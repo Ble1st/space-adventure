@@ -41,6 +41,7 @@ for (int i = 0; i < args.Length; i++)
         case "--flagswaps": Empire.FlagSwapMax = int.Parse(args[++i]); break;
         case "--stripcap": Empire.StripCap = int.Parse(args[++i]); break;
         case "--nomuster": Empire.Muster = false; break;   // Welle G: alter Weg (Angriff einzeln)
+        case "--capfleet": Bot.CapFleet = true; break;
         case "--hunter": Hunter.On = true; break;
         case "--mix": Hunter.Mix = true; Hunter.MixAt = long.Parse(args[++i]); break;
     }
@@ -238,7 +239,7 @@ while (u.Tick < ticks && !metrics.AllGoals)
 }
 metrics.Final(sw.Elapsed.TotalMilliseconds);
 var summary = metrics.Summary(sw.Elapsed.TotalMilliseconds)
-    + $"\nSammeln vor Belagerung (Welle G): {bot.Emp.MusterOrders} Befehle, {bot.Emp.MusterShips} Schiffe, gewartet {bot.Emp.MusterWait} Ticks";
+    + $"\nÜberzählige verkauft (capfleet): {bot.SoldIdle}" + $"\nSammeln vor Belagerung (Welle G): {bot.Emp.MusterOrders} Befehle, {bot.Emp.MusterShips} Schiffe, gewartet {bot.Emp.MusterWait} Ticks";
 Console.WriteLine(summary);
 if (pilot.Led is { } led2)
 {

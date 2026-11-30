@@ -250,13 +250,30 @@ public sealed class Bot
     {
         UpgradeFlagship();
         ManageCommands();
+        if (CapFleet) SellIdle();
         if (U.Tick < _nextBuy) return;
         float price = NextBuyBudget();
         if (P.Wallet < price + Reserve) return;
         var want = NextRole();
+        if (CapFleet && want is not null && (Commands.Commanded(U, U.PlayerActor) >= Commands.Capacity(U, U.PlayerActor).Ships - 1 || IdleShips().Count > 0)) want = null;   // Test 10: Flotte an der Befehlskapazität halten
         if (want is null) { _nextBuy = U.Tick + 2000; return; }
         BuyShip(want);
         _nextBuy = U.Tick + 400;
+    }
+
+    public static bool CapFleet; public int SoldIdle; long _nextSell;
+    List<Ship> IdleShips() => PlayerFleet.Owned(U).Where(s => s.Id != U.PlayerShip && s.Id != _flagship && s.Command is null && s.Squadron.Value == 0 && !s.IsRental() && s.ModelKey != "foreman" && s.CarrierHome.Value == 0 && s.Transit is null).ToList();
+    /// <summary>Test 10 (--capfleet): unbefehlte Schiffe, die mit dem Flaggschiff am selben Liegeplatz stehen, über den Hangar verkaufen (Spielerweg: Dienst hangar sell:id).</summary>
+    void SellIdle()
+    {
+        if (U.Tick < _nextSell) return; _nextSell = U.Tick + 600;
+        var me = P.Me; if (me.DockedAt.Value == 0 || !U.Stations.TryGetValue(me.DockedAt, out var st)) return;
+        var svc = P.Svc(st, "hangar"); if (svc is null) return;
+        foreach (var s in IdleShips().Where(x => x.DockedAt == me.DockedAt && x.CargoCapacity > 0 || x.DockedAt == me.DockedAt).Take(4))
+        {
+            var r = P.Do(st, svc, $"sell:{s.Id.Value}");
+            if (r.Success) { SoldIdle++; L.Event($"Überzähliges Schiff #{s.Id.Value} {s.ModelKey} verkauft: {r.Message}"); }
+        }
     }
 
     /// <summary>Mindestgeld für den nächsten Kauf (grobe Schätzung des billigsten brauchbaren Modells).</summary>
