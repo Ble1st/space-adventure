@@ -27,6 +27,7 @@ for (int i = 0; i < args.Length; i++)
         case "--domwar": Empire.DomWar = true; break;
         case "--banditonly": Empire.BanditOnly = true; Empire.BanditFirst = true; break;
         case "--austerity": Empire.Aus = true; Empire.AusMin = int.Parse(args[++i]); break;
+        case "--ausinfl": Empire.AusInfl = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
         case "--nodonate": Empire.NoDonate = true; break;
         case "--banditfirst": Empire.BanditFirst = true; break;
         case "--domshare": Empire.DomShare = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
