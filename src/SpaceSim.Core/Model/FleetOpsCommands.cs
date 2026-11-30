@@ -34,8 +34,11 @@ public sealed record TaxiCommand(AutoLimits Limits, StationId Dest = default, St
 /// Außerhalb eines Kriegs ist der Angriff ein Verbrechen wie ein eigener Schuss.
 /// Welle A (<see cref="EconomyRules.FleetAttackOnce"/>): <paramref name="War"/> = der Befehl begann im Krieg mit dem Ziel (endet mit Frieden oder
 /// Waffenstillstand); <paramref name="Reported"/> = Verbrechen und Meldung dieses Angriffs sind schon erfolgt (je Befehl einmal). Beide additiv gespeichert.
+/// Welle G (<see cref="EconomyRules.SiegeMuster"/>): <paramref name="Group"/> = Sammelgruppe (Schiffs-Id des ersten Gruppenschiffs, default = keine),
+/// <paramref name="MusterUntil"/> = Frist des Sammelns (Tick; −1 = gesammelt, greift an), <paramref name="Muster"/> = Sammelpunkt im Zielsektor. Additiv gespeichert.
 /// </summary>
-public sealed record AttackCommand(ShipId Ship, StationId Station, GateId Gate, SectorId Sector, bool War = false, bool Reported = false) : ShipCommand
+public sealed record AttackCommand(ShipId Ship, StationId Station, GateId Gate, SectorId Sector, bool War = false, bool Reported = false,
+    ShipId Group = default, long MusterUntil = 0, Vec2 Muster = default) : ShipCommand
 {
     public override string Kind => CommandKinds.Attack;
 }

@@ -113,6 +113,10 @@ public sealed class Actor
     /// <summary>Ausbau Punkt 17: Tick des letzten Banditenbaus (Wirtschaftsstation oder Vorposten), 0 = nie.
     /// Abklingzeit <see cref="EconomyRules.BanditRebuildCooldownTicks"/>. Gespeichert, gehasht nur wenn ≠ 0.</summary>
     public long LastBanditTick;
+    /// <summary>Welle G: Tick, an dem der Sitz der Banditenfraktion fiel (0 = nie) — so lange <see cref="EconomyRules.BanditSeatRebuildTicks"/> bleibt der
+    /// Sektor <see cref="BanditSeatLostSector"/> für einen neuen Sitz gesperrt. Gespeichert, gehasht nur wenn gesetzt.</summary>
+    public long BanditSeatLostTick;
+    public int BanditSeatLostSector;
     /// <summary>Ausbau Punkt 9: seit diesem Tick trägt die Firmenkasse den Unterhalt ihres Sitzes nicht (−1 = bezahlt). Gespeichert, gehasht wenn gesetzt.</summary>
     public long SeatArrearsSince = -1;
     /// <summary>Phase 28 (Prüfung Phase 27): bis zu diesem Tick kündigt die Polizei keine neue Festnahme an (nach Flucht, Ergeben oder Ende eines Polizeigefechts); 0 = keine Sperre.</summary>

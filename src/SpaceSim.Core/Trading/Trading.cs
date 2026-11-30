@@ -170,6 +170,7 @@ public static class TradeActions
     {
         int min = u.Rules.TradeRefusalWantedLevel;
         if (ship.Id != u.PlayerShip || u.FactionOf(station) is not { } f) return null;
+        if (u.Rules.OwnStationsAlwaysTrade && station.Owner == u.PlayerActor) return null;   // Welle G: an eigenen Stationen immer (auch ohne eigene Spielerfraktion)
         // Runde 40: im Krieg mit der Stationsfraktion verweigert die Station Handel (auch im Waffenstillstand — AtWar, nicht Hostile)
         if (Simulation.Wars.AtWar(u, u.PlayerActor, f))
             return $"Handel verweigert: Krieg mit {(u.Factions.TryGetValue(f, out var wf) ? wf.Name : "der Fraktion")}.";

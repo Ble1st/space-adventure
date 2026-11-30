@@ -444,3 +444,35 @@ Gemessen (`fuelwhy`, gleicher Spielstand): Notkäufe 1 390 → 2 (114 000 → 57
 Vorher: Notbenzin 3,14 Mio Cr (≈ 205 000 Cr/h), normaler Flottentreibstoff 1,24 Mio (≈ 81 000 Cr/h), Kasse am Ende 16 Cr, 3–4 Sektoren gehalten,
 1,39 ms/Tick. Nachher: Notbenzin 0 Cr, Flottentreibstoff 1,16 Mio (≈ 76 000 Cr/h), Steuern 1,62 → 1,94 Mio, Kasse am Ende 629 635 Cr, 4 Sektoren
 durchgehend, 0,71 ms/Tick (die Notkauf-Schleife kostete auch Rechenzeit).
+
+## 18. Welle G: gemeinsamer Angriff (Sammeln vor der Belagerung), Versorger holt Raketen
+
+Befund (Sonnet-Test 8, Proben `siegefly`/`siegerally`, Antriebswerk Hephaistos mit 7 000 Hülle, 8 Kampfschiffe drei Sprünge entfernt): einzeln
+erteilte Angriffsbefehle lassen jedes Schiff mit eigenem Tempo losfliegen (Ankunft im Zielsektor über 443 Takte gestreut); ein Verband erteilte den
+Angriff nur dem Anführer, die übrigen folgten ihm — das Führungsschiff kam allein an und stand im Feuer der Geschütze. Erst „Sammelpunkt“, dann
+Angriff: Station fiel in 566 Takten, kein Schiff verloren, Ankunft gleichzeitig.
+
+- **Regel** (`siegeMuster`, Code aus, Standardwelt an; `Simulation/Orders/SiegeMuster.cs`): bekommen mindestens zwei eigene Schiffe zusammen einen
+  Angriffsbefehl auf eine Station oder ein Tor — „Angreifen“ an einen Verband im Flottenbildschirm (jedes kampffähige Mitglied bekommt ihn, die übrigen
+  folgen dem Anführer) oder „Verband greift an“ auf der Zielkarte —, fliegt jedes zuerst zu seinem Platz um einen **Sammelpunkt** im Zielsektor:
+  außerhalb der Geschützreichweite des Ziels und der verteidigenden Stationen dort (+ `siegeMusterMargin` 40), auf der Seite des Eintrittstors der
+  Gruppe. Angriff, sobald `siegeMusterShare` (75 %, aufgerundet, mindestens zwei) dort ist oder nach `siegeMusterTicks` (2 400 = 10 min). Kein Zufall,
+  Zustand nur im Befehl (`AttackCommand.Group/MusterUntil/Muster`, additiv gespeichert und gehasht). Läuft schon eine Belagerung mit eigenen Schiffen,
+  treten neue gleich bei. Schiffsziele bleiben wie bisher (bewegen sich).
+- **Anzeige:** Flotte „Sammelt sich vor X (n/m da, Angriff ab k · spätestens m:ss)“, Meldung beim Befehl („… sammeln sich vor X (außer
+  Geschützreichweite) — Angriff, sobald k da sind …“) und beim Start („Gruppe gesammelt (n von m) — Angriff auf X beginnt.“).
+- **Versorger holt Raketen** (`supplyAllGoods`): der Versorgungsbefehl (Welle D) fuhr nur für Waren mit Bedarf ≥ 10 Einheiten und wählte nach
+  Einheiten — ein leergeschossener Raketenwerfer (6 Raketen) löste nie eine Fahrt aus. Jetzt je Ware eine Mindestmenge (Raketen 1, Munition 5,
+  Treibstoff 10) und Rangfolge nach Wert (Einheiten × Basispreis).
+- **Eigene Stationen handeln immer** (`ownStationsAlwaysTrade`): mit eigener Spielerfraktion gab es keine Lücke (Fahndungen gehen nie an die eigene
+  Fraktion); ohne sie (`playerOwnFaction` aus) verweigerte die eigene Station dem Staatsfeind den Handel — jetzt nicht mehr.
+- Tests `WelleGTests`; Selbsttest-Stufe 178 (zwei echte Tipps „Verband greift an“ → Sammeln → gemeinsamer Angriff). Spielerbot: gemeinsamer Angriff
+  vor jeder Belagerung (Standard an, `--nomuster` aus), `--welleg` überträgt die Regeln auf ältere Spielstände.
+
+**Bot-Lauf** (Spielstand Test 8 D bei Tick 500 000 → 900 000, `--s4 --supply --evlog --richgate 1000000 --austerity 4 --nodonate --wellef
+--banditonly`; vorher ohne Welle-G-Regeln mit `--nomuster`, nachher mit `--welleg`): Belagerungen begonnen 20 → 21, Belagerungsrunden 65 → 28
+(je Belagerung 3,3 → 1,3), eigene Schiffsverluste 44 → 2, Kampfschiffe am Ende 9 → 55, gehaltene Sektoren am Ende 8 → 10. Banditen: vorher fiel
+der Sitz elfmal (nur ausgeschaltet, Abgrund wechselte zwischen herrenlos und Banditen hin und her) und Abgrund wurde erst über 14 Baustellen im
+Fenster gehalten (Kampagne erledigt bei Takt 614 553); nachher fiel der Sitz einmal (Takt 517 201, zerstört), Abgrund war herrenlos und ab Takt
+527 050 Spielersektor bis zum Ende, Kampagne erledigt bei 518 007. 15 Sammelbefehle mit 62 Schiffen, gewartet zusammen 9 386 Takte.
+

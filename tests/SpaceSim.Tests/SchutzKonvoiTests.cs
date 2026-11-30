@@ -22,6 +22,7 @@ public class SchutzKonvoiTests
     internal static void RevertSchutz(WorldDef def)
     {
         var r = def.Rules ??= new EconomyRules();
+        WelleGTests.RevertWelleG(def);   // Welle G (danach): Sammeln vor dem Angriff, Banditensitz, Kleines aus
         WelleFTests.RevertWelleF(def);   // Welle F (danach): Reich, Flottentreibstoff, Kriegspleite aus
         WelleETests.RevertWelleE(def);   // Welle E (danach): Großkampfschiff-Aufträge aus
         WelleDTests.RevertWelleD(def);   // Welle D (danach): Flottenversorgung, Regale, Nachschub aus

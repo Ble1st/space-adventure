@@ -199,6 +199,9 @@ public sealed class ActorSave
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long LastSmugglerRetireTick { get; set; }
     /// <summary>Ausbau Punkt 17 (additiv): letzter Banditenbau (Wirtschaftsstation oder Vorposten); fehlt = nie.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long LastBanditTick { get; set; }
+    /// <summary>Welle G (additiv): Sitzverlust der Banditen (Tick, Sektor); fehlt = nie.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long BanditSeatLostTick { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int BanditSeatLostSector { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? SeatArrearsSince { get; set; }
     /// <summary>Phase 28 (additiv): Festnahme-Sperre bis zu diesem Tick; fehlt = keine.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long ArrestCooldownUntil { get; set; }

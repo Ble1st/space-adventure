@@ -242,6 +242,7 @@ public sealed partial class Empire
             if (!P.GoToSector(st.Sector, out var why)) { if (!P.Danger()) { DNote($"Banditen: Weg zu {U.Sectors[st.Sector].Name} verwehrt: {why}"); _nextBandit = U.Tick + 6000; } return true; }
             if (P.Me.DockedAt.Value != 0) P.Undock();
             if (_banditRounds == 0 || U.Tick - _lastGather > 20000) { P.Run(1500); _lastGather = U.Tick; }
+            if (MusterBeforeSiege(st) && !U.Stations.ContainsKey(st.Id)) return true;   // Welle G: Verband sammelt sich vor dem Ziel, greift gemeinsam an
             var me = P.Me;
             var slots = PlayerGunnery.WeaponSlots(U, me);
             if (slots.Count == 0) { DNote("Banditen: Führungsschiff ohne Waffen"); _nextBandit = U.Tick + 5000; return true; }

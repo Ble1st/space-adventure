@@ -1571,6 +1571,7 @@ public partial class Main : Node3D
 		if (BuildEvent(e)) return;   // eigene Stationen (Main.Build.cs)
 		if (FleetOpsEvent(e)) return;   // Flottenbefehle (Main.FleetOps.cs)
 		if (WelleFEvent(e)) return;   // Welle F (Main.WelleF.cs)
+		if (WelleGEvent(e)) return;   // Welle G (Main.WelleG.cs)
 		if (UniverseEventEvent(e)) return;   // Universumsereignisse (Main.UniverseEvents.cs)
 		if (WormholeEvent(e)) return;   // Wurmlöcher (Main.Wormholes.cs)
 		if (PilotEvent(e)) return;   // Piloten: Rangwechsel (Main.Pilots.cs)

@@ -64,6 +64,12 @@ public sealed class FleetAttackExecutor : IOrderExecutor
             return CommandStatus.Running;
         }
         if (FleetAttack.SiegeTargetOf(u, a) is not { } target || !FleetAttack.StillTarget(u, target)) return Done(u, ship);
+        // Welle G: erst sammeln (Sammelpunkt außerhalb der Geschützreichweite), dann gemeinsam angreifen
+        if (SiegeMuster.Gathering(a))
+        {
+            if (SiegeMuster.Step(u, ship, a)) return CommandStatus.Running;
+            if (ship.Command is AttackCommand na) a = na;
+        }
         var spot = AssaultExecutor.Standoff(u, target.Sector, target.Position, ship);
         if (!(ship.Transit is null && ship.Sector == target.Sector && Vec2.Distance(ship.Position, spot) <= 5f))
         {
@@ -82,6 +88,7 @@ public sealed class FleetAttackExecutor : IOrderExecutor
     {
         var a = (AttackCommand)command;
         if (a.Ship.Value != 0) return u.Ships.TryGetValue(a.Ship, out var t) ? $"Greift {PlayerCombat.Describe(u, t)} an" : "Greift an (Ziel weg)";
+        if (SiegeMuster.Describe(u, a) is { } muster) return muster;   // Welle G
         return FleetAttack.SiegeTargetOf(u, a) is { } st ? $"Greift {st.Name} an" : "Greift an (Ziel weg)";
     }
 }

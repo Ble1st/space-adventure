@@ -104,13 +104,22 @@ public static class FleetSupply
         var need = new Dictionary<GoodId, float>();
         foreach (var t in targets) AddNeed(u, t, need);
         GoodId? best = null; float bestGap = 0f;
+        bool all = u.Rules.SupplyAllGoods;
         foreach (var (g, n) in need.OrderBy(kv => kv.Key.Value))
         {
             float gap = n - supplier.Cargo.GetValueOrDefault(g);
-            if (n >= 10f && gap > n * 0.5f && gap > bestGap && supplier.FreeUnits(u, g) >= 1f) { best = g; bestGap = gap; }
+            // Welle G (G3b): Raketen (Magazin 6–12) und Munition fielen unter die Mindestmenge 10 bzw. verloren gegen hunderte Einheiten Treibstoff —
+            // mit der Regel zählt je Ware eine eigene Mindestmenge und der Wert der Lücke (Einheiten × Basispreis)
+            float min = all ? MinNeed(u, g) : 10f;
+            float score = all ? gap * (u.GoodOf(g)?.BasePrice ?? 1f) : gap;
+            if (n >= min && gap > n * 0.5f && score > bestGap && supplier.FreeUnits(u, g) >= 1f) { best = g; bestGap = score; }
         }
         return best;
     }
+
+    /// <summary>Welle G: Mindestbedarf einer Ware für eine Nachschubfahrt — Raketen ab 1, Munition ab 5, Treibstoff ab 10 Einheiten.</summary>
+    public static float MinNeed(Universe u, GoodId g) =>
+        Missiles.MissileGood(u) is { } m && m.Id == g ? 1f : Rearm.AmmoGood(u) is { } a && a.Id == g ? 5f : 10f;
 
     /// <summary>
     /// Nächstes eigenes Schiff im Einsatzgebiet (Verband des Versorgers, sonst der Sektor <paramref name="sector"/>), das außer Reichweite steht, nicht

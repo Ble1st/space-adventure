@@ -60,6 +60,18 @@ public static class CapitalOrders
     /// <summary>Ist dieses Schiff ein Großkampfschiff (KI-Kriegsschiff eines Modells aus <see cref="EconomyRules.CapitalModels"/>)?</summary>
     public static bool IsCapital(Universe u, Ship s) => Wars.IsWarship(s) && u.Rules.CapitalModels.Contains(s.ModelKey);
 
+    /// <summary>
+    /// Welle G (G3a): ein Großkampfschiff ist zerstört — die Abklingzeit des nächsten Auftrags seiner Fraktion zählt ab jetzt (vorher nur ab dem letzten
+    /// Auftrag, der schon lange zurücklag: die Fraktion bestellte sofort einen neuen). Das Schiff existiert beim Ereignis noch.
+    /// </summary>
+    public static void OnDeparted(Universe u, ShipDeparted d)
+    {
+        if (!u.Rules.CapitalCooldownFromLoss || d.Reason != DepartureReason.Destroyed || !u.Ships.TryGetValue(d.Ship, out var s) || !IsCapital(u, s)) return;
+        if (u.FactionOf(s) is not { } f) return;
+        var state = CapitalOrderState.Of(u);
+        if (!state.LastOrder.TryGetValue(f.Value, out var last) || last < u.Tick) state.LastOrder[f.Value] = u.Tick;
+    }
+
     /// <summary>Großkampfschiffe einer Fraktion plus ihre laufenden Aufträge.</summary>
     public static int CountOf(Universe u, FactionId f)
     {
@@ -292,10 +304,23 @@ public static class CapitalOrders
 }
 
 /// <summary>Welle E: <see cref="CapitalOrders"/> im Sicherheitsmodul nach der Marine (Intervall 50). Ohne Regel nichts.</summary>
-public sealed class CapitalOrderSystem : ISimSystem
+public sealed class CapitalOrderSystem : ISimSystem, ISimEventListener
 {
     public const int Interval = 50;
-    public void Step(Universe u, int dt) => CapitalOrders.Step(u);
+    public void Step(Universe u, int dt) { if (u.Rules.CapitalCooldownFromLoss) Attach(u); CapitalOrders.Step(u); }   // Welle G: auch ohne Runner-Anmeldung (Balance-Werkzeug mit Zeitmessung)
+
+    Universe? _sub;
+    Action<SimEvent>? _handler;
+
+    /// <summary>Welle G (G3a): hört auf zerstörte Großkampfschiffe (Regel <see cref="EconomyRules.CapitalCooldownFromLoss"/>).</summary>
+    public void Attach(Universe u)
+    {
+        if (ReferenceEquals(_sub, u)) return;
+        if (_sub is not null && _handler is not null) _sub.Events.Raised -= _handler;
+        _handler = e => { if (e is ShipDeparted d) CapitalOrders.OnDeparted(u, d); };
+        u.Events.Raised += _handler;
+        _sub = u;
+    }
 }
 
 /// <summary>Welle E: Speichern/Laden/Hash (additiv, v17 bleibt; gehasht nur wenn vorhanden).</summary>

@@ -266,19 +266,16 @@ public static class FleetAttack
     /// </summary>
     public static int OrderWing(Universe u, AttackCommand target, out string message)
     {
-        int n = 0;
-        string? why = null;
-        foreach (var s in Wing(u))
-        {
-            if (Commands.Give(u, s, target, out var m, ignoreCapacity: s.Squadron.Value != 0)) n++;
-            else why ??= m;
-        }
+        // Welle G: Station/Tor mit mindestens zwei Schiffen — erst sammeln, dann gemeinsam angreifen (ohne Regel jedes Schiff einzeln wie bisher)
+        int n = SiegeMuster.Order(u, Wing(u), target, s => s.Squadron.Value != 0, out var mustered, out var why);
         string name = target.Ship.Value != 0 && u.Ships.TryGetValue(target.Ship, out var ts) ? PlayerCombat.Describe(u, ts)
             : SiegeTargetOf(u, target)?.Name ?? "das Ziel";
         bool crime = target.Ship.Value != 0 ? u.Ships.TryGetValue(target.Ship, out var t2) && IsCrime(u, t2.Owner)
             : SiegeTargetOf(u, target) is { } st && !SiegeIsWar(u, st);
+        string crimeText = crime ? " — außerhalb eines Kriegs ein Verbrechen." : ".";
         message = n == 0 ? "Verband greift nicht an: " + (why ?? "kein bewaffnetes Schiff frei.")
-            : $"Verband ({n}) greift {name} an" + (crime ? " — außerhalb eines Kriegs ein Verbrechen." : ".");
+            : mustered.Contains("sammeln") ? $"Verband: {mustered.TrimEnd('.')}{crimeText}"   // Welle G: erst sammeln
+            : $"Verband ({n}) greift {name} an" + crimeText;
         return n;
     }
 }

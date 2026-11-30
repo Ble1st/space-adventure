@@ -33,7 +33,9 @@ public sealed class BanditSystem : ISimSystem
         var id = a.Id;
         var fid = new FactionId(id.Value);
         var seat = Bandits.Seat(u, id);
-        if (seat is null) return;   // der Sitz ist unzerstörbar (Versteck: nur ausgeschaltet); FactionViability meldet nur NoHideout/CannotHunt
+        // Welle G: ein gefallener Sitz wird erst wieder gebaut, wenn Raum frei ist und die Kasse ihn ganz trägt (keine Notbeschaffung, keine Geldquelle);
+        // bis dahin tut die sitzlose Bande hier nichts (ohne Regel ist der Sitz unzerstörbar und dieser Zweig nie erreicht)
+        if (seat is null) { BanditSeatLoss.TryReseat(u, a, immediate: false); return; }
 
         // ── 1. Schutzflotte: Unterhalt, Kauf, Befehl ──
         var warships = u.ShipsById().Where(s => Wars.IsWarship(s) && s.Owner == id).ToList();

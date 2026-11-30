@@ -42,6 +42,7 @@ public static class Wars
     public static string? ServiceRefusal(Universe u, Station st, Ship ship)
     {
         if (!ship.IsPlayer || u.FactionOf(st) is not { } f || !AtWar(u, u.PlayerActor, f)) return null;
+        if (u.Rules.OwnStationsAlwaysTrade && st.Owner == u.PlayerActor) return null;   // Welle G: eigene Station
         return $"Krieg mit {(u.Factions.TryGetValue(f, out var fa) ? fa.Name : "der Fraktion")}";
     }
 

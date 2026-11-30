@@ -377,3 +377,26 @@ Wunsch: NPCs sollen auch Schlachtkreuzer (Leviathan, XL) bauen können. Gemessen
 - **Anzeige:** Stationsinfo der Werft „Bauauftrag: Leviathan für [X] — Material n %“ / „— Montage n %“, Toast im Spielersektor bei Fertigstellung, Balance-Zeile „Großkampfschiffe (Welle E …)“, Option `--capital on|off`; `--aiwar` nimmt eine Liste (zweiter Krieg).
 - **Messung** (Balance Release, Standardwelt): ohne Krieg kein Auftrag — 20 000 Takte Hash 468C12C868FC081D wie vorher, 60 000 und 300 000 Takte bitgleich mit `--capital off` (0 Aufträge; mit Preisfaktor 1,5 und Reichtumsfaktor 6 gab es einen „reich“-Auftrag bei Takt 50 350, deshalb 2,5/5). Kriegslauf (`--treasury 1:2000000@3980,2:2000000@3980 --aiwar 2:1@4000,2:1@45000`, 200 000 Takte, Seeds Standard/1/2/3): je Seed 2 Aufträge bei Takt 4000, fertig nach 18 000–42 000 Takten (Seed 3: einer verfallen, 1 544 Cr zurück) — der erste Krieg ist da schon mit Tribut vorbei, im zweiten kämpfen die Leviathane (Standardseed 2 913 Schüsse, 6 Belagerungen als Verteidiger, 5 Seeschlachten); alle Fraktionen handlungsfähig, Verlustquote 0,19–0,21 % (aus 0,18–0,24 %), Exporte im Rauschen.
 - **Schwäche:** in den Kriegsläufen fällt der Schnitt von Schildgenerator Mk1 / Panzerplattierung S auf 0,27–0,29× (3 von 4 Seeds; ohne Aufträge 0,32–0,36×): ungenutzte Werftregale stehen am Leerlaufrabatt (Ausbau Punkt 12), weil die Fraktionen andere Kampfmodelle kaufen, solange Werftmodule reserviert sind. Material sammelt sich langsam (18 000+ Takte), weil die Modulwerke meist auf Zutaten warten.
+
+## Welle G: Sitz der Banditen fällt, Abklingzeit der Großkampfschiffe ab Verlust (umgesetzt)
+
+Befund (Sonnet-Spieltests 6–8): der Sitz der etablierten Banditen („Freistatt“, Versteck-Typ) wurde bei Hülle 0 nur ausgeschaltet
+(`StationCombat.FallToZero`: Verstecke) und kam nach ≈ 1 800 Takten mit 25 % Hülle zurück; Abgrund ließ sich nur mit einem Trick halten
+(eigene Baustellen im Fenster, solange alles aus war). Eine Fraktion bestellte nach dem Verlust ihres Leviathans sofort den nächsten
+(Welle E: die Abklingzeit zählte nur ab dem letzten Auftrag, der längst vorbei war).
+
+- **Sitz fällt** (`banditSeatFalls`, Code aus, Standardwelt an; `Simulation/BanditSeatLoss.cs`): der Sitz einer *etablierten* Banditenfraktion
+  (`Bandits.IsEstablished`) wird bei Hülle 0 zerstört (Abgang Grund a „siege“). Entscheidung: keine Kapitulation — ein erobertes Versteck wäre ein
+  Hehlerposten des Spielers (Schwarzmarkt, Kaperschiff-Heimat); das passt nicht. Folgen ohne Zufall: die Werke der Bande im Sitzsektor werden
+  herrenlos (Besitz „Freie Kapitäne“, Markt/Lager/Kasse bleiben) — die Bande verliert den Sektor über die Einflussregel; die Schutzflotte zerstreut
+  sich (Abgang Grund c „seat_lost“); Kaperschiffe bleiben, verlieren aber ihre Heimat.
+- **Not-Sitz nur in freiem Raum:** sofort, wenn die Bandenkasse den vollen Preis trägt (`banditSeatCostFactor` × Baukosten, keine Geldquelle), in einem
+  herrenlosen oder eigenen Sektor ohne Spielereigentum (Station oder Behörde), nicht im verlorenen Sektor vor Ablauf von `banditSeatRebuildTicks`
+  (12 000). Sonst ist die Bande **sitzlos**: Kaperschiffe warten ohne Heimat, kein Nachbau, keine Schutzflotte; `BanditSystem` versucht in seinem Takt
+  einen neuen Sitz, sobald Raum frei ist und die Kasse reicht. Die Handlungsfähigkeitsprüfung meldet „kein Versteck“ wie bisher; Gesetzlose bekommen
+  keine Notbeschaffung, also keine Schleife. Fraktionszeile „sitzlos (Sitz gefallen, Abgrund gesperrt noch m:ss)“. Kleine Piratenverstecke
+  (`pirate_hideout`) bleiben wie bisher nur ausschaltbar.
+- **Großkampfschiff-Abklingzeit ab Verlust** (`capitalCooldownFromLoss`): wird ein Großkampfschiff zerstört, zählt die Abklingzeit des nächsten Auftrags
+  seiner Fraktion ab diesem Takt (`CapitalOrderSystem` hört auf `ShipDeparted`).
+- Gespeichert additiv: `ActorSave.BanditSeatLostTick/BanditSeatLostSector` (gehasht nur wenn gesetzt). Ereignisse `BanditSeatLost` (Meldung),
+  `BanditReseated`. Tests `WelleGTests`. Den gemeinsamen Angriff (G1) beschreibt docs/FLOTTEN.md Abschnitt 18.

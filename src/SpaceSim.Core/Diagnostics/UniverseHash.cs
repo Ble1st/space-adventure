@@ -177,6 +177,7 @@ public static class UniverseHash
             if (a.LastSmugglerTick != 0) Mix((ulong)a.LastSmugglerTick + 0x5001u);   // Ausbau Punkt 5: letzter Schmugglerkauf
             if (a.LastSmugglerRetireTick != 0) Mix((ulong)a.LastSmugglerRetireTick + 0x5002u);   // Ausbau Punkt 5: letzter Schmugglerverkauf
             if (a.LastBanditTick != 0) Mix((ulong)a.LastBanditTick + 0x1701u);   // Ausbau Punkt 17: letzter Banditenbau
+            if (a.BanditSeatLostTick != 0) { Mix(0x6201u); Mix((ulong)a.BanditSeatLostTick); Mix((ulong)a.BanditSeatLostSector); }   // Welle G: Sitzverlust
             if (a.SeatArrearsSince >= 0) Mix((ulong)a.SeatArrearsSince + 0x9002u);   // Ausbau Punkt 9: Unterhaltsrückstand des Firmensitzes
             Mix((ulong)a.CreatedTick);       // Phase 27 (Prüfung Phase 26): Gründungszeit (Aufbauzeit der Rücklage hängt daran)
             if (a.ArrestCooldownUntil != 0) Mix((ulong)a.ArrestCooldownUntil + 0x2802u);   // Phase 28: Festnahme-Sperre

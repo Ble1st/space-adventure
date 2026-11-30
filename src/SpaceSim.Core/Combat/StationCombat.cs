@@ -230,8 +230,11 @@ public static class StationCombat
         }
         if (StationProtection.IsDestructible(u, st) && !StationProtection.IsGovernment(u, st))
         {
+            bool banditSeat = BanditSeatLoss.Applies(u, st);   // Welle G (auch ohne Kapitulationsregel)
+            var sector = st.Sector;
             u.Events.Publish(new StationFell(st.Id, st.Name, st.Sector, old, taker, "destroyed"));
             Departures.RemoveStation(u, st, DepartureReason.Destroyed, "siege");
+            if (banditSeat) BanditSeatLoss.OnLost(u, old, sector);
             return;
         }
         Cond(st).Disabled = true;
@@ -248,6 +251,15 @@ public static class StationCombat
     {
         var old = st.Owner;
         bool pirate = Capitulation.IsPirate(u, st);
+        // Welle G: der Sitz einer etablierten Banditenfraktion fällt — zerstört, die Bande verliert den Sektor (BanditSeatLoss)
+        if (BanditSeatLoss.Applies(u, st))
+        {
+            var sector = st.Sector;
+            u.Events.Publish(new StationFell(st.Id, st.Name, sector, old, attacker, "destroyed"));
+            Departures.RemoveStation(u, st, DepartureReason.Destroyed, "siege");
+            BanditSeatLoss.OnLost(u, old, sector);
+            return;
+        }
         if (st.Immortal || StationProtection.IsHideout(u, st) || (pirate && !StationProtection.IsDestructible(u, st)))
         {
             Cond(st).Disabled = true;

@@ -40,6 +40,7 @@ for (int i = 0; i < args.Length; i++)
         case "--haulerfb": Empire.HaulerFallback = true; break;
         case "--flagswaps": Empire.FlagSwapMax = int.Parse(args[++i]); break;
         case "--stripcap": Empire.StripCap = int.Parse(args[++i]); break;
+        case "--nomuster": Empire.Muster = false; break;   // Welle G: alter Weg (Angriff einzeln)
         case "--hunter": Hunter.On = true; break;
         case "--mix": Hunter.Mix = true; Hunter.MixAt = long.Parse(args[++i]); break;
     }
@@ -71,6 +72,14 @@ if (args.Contains("--wellef") && def.Rules is { } wfr)
     ur.PlayerSectorTaxShare = wfr.PlayerSectorTaxShare; ur.PlayerGovernmentMaintenanceShare = wfr.PlayerGovernmentMaintenanceShare;
     ur.PlayerFuelPriority = wfr.PlayerFuelPriority; ur.PlayerFuelDebtLimit = wfr.PlayerFuelDebtLimit; ur.PlayerStrandedWaitTicks = wfr.PlayerStrandedWaitTicks;
     ur.WarBrokeTicks = wfr.WarBrokeTicks; ur.WarBrokeMaxTicks = wfr.WarBrokeMaxTicks;
+}
+// Welle G: wie --wellef die Welle-G-Regeln der Welt-Datei auf einen älteren Spielstand
+if (args.Contains("--welleg") && def.Rules is { } wgr)
+{
+    var ur = u.Rules;
+    ur.SiegeMuster = wgr.SiegeMuster; ur.SiegeMusterShare = wgr.SiegeMusterShare; ur.SiegeMusterTicks = wgr.SiegeMusterTicks; ur.SiegeMusterMargin = wgr.SiegeMusterMargin;
+    ur.BanditSeatFalls = wgr.BanditSeatFalls; ur.BanditSeatCostFactor = wgr.BanditSeatCostFactor; ur.BanditSeatRebuildTicks = wgr.BanditSeatRebuildTicks;
+    ur.CapitalCooldownFromLoss = wgr.CapitalCooldownFromLoss; ur.SupplyAllGoods = wgr.SupplyAllGoods; ur.OwnStationsAlwaysTrade = wgr.OwnStationsAlwaysTrade;
 }
 if (Array.IndexOf(args, "--probe3") is var p3 && p3 >= 0) { Probe3.Run(u, args[p3 + 1], seed, outDir); return; }
 if (args.Contains("--sites"))
@@ -228,7 +237,8 @@ while (u.Tick < ticks && !metrics.AllGoals)
     metrics.Phase = bot.Phase;
 }
 metrics.Final(sw.Elapsed.TotalMilliseconds);
-var summary = metrics.Summary(sw.Elapsed.TotalMilliseconds);
+var summary = metrics.Summary(sw.Elapsed.TotalMilliseconds)
+    + $"\nSammeln vor Belagerung (Welle G): {bot.Emp.MusterOrders} Befehle, {bot.Emp.MusterShips} Schiffe, gewartet {bot.Emp.MusterWait} Ticks";
 Console.WriteLine(summary);
 if (pilot.Led is { } led2)
 {

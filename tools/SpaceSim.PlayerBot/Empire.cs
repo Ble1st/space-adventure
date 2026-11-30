@@ -642,6 +642,7 @@ public sealed partial class Empire
         if (P.Me.DockedAt.Value != 0) P.Undock();
         var me = P.Me;
         if (_siegeStart < 0) { _siegeStart = U.Tick; Note($"Belagerung beginnt: {st.Name} Hülle {StationCombat.Hull(U, st):0}"); }
+        if (MusterBeforeSiege(st) && !U.Stations.ContainsKey(st.Id)) return true;   // Welle G: erst sammeln, dann gemeinsam angreifen
         var slots = PlayerGunnery.WeaponSlots(U, me);
         if (slots.Count == 0) { Note("Flaggschiff ohne Waffen"); EndWar(); return true; }
         float reach = slots.Select(s => Gunnery.WeaponAt(U, me, s)).Where(m => m is not null).Select(m => WeaponProfile.Of(m!).Range).DefaultIfEmpty(40f).Min();

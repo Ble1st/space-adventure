@@ -158,6 +158,20 @@ public static class Squadrons
     {
         if (!u.Ships.TryGetValue(sq.Leader, out var leader)) { message = "Kein Anführer."; return false; }
         bool work = IsWorkCommand(command);
+        // Welle G: Angriff auf Station/Tor eines Spielerverbands — jedes kampffähige Mitglied bekommt den Befehl mit Sammelpunkt, die übrigen folgen
+        if (!work && command is AttackCommand atk && sq.Owner == u.PlayerActor && SiegeMuster.Applies(u, atk))
+        {
+            var able = sq.Members.Select(id => u.Ships.GetValueOrDefault(id)).Where(m => m is not null && m.Id != u.PlayerShip && Commands.Check(u, m, atk) is null).Select(m => m!).ToList();
+            if (able.Count >= 2)
+            {
+                int n = SiegeMuster.Order(u, able, atk, _ => true, out var mm, out _);
+                foreach (var id in sq.Members)
+                    if (u.Ships.TryGetValue(id, out var m) && m.Command is not AttackCommand) { if (m.Id == leader.Id && m.Id != u.PlayerShip) Commands.Give(u, m, new HoldCommand(), out _, ignoreCapacity: true); else FollowLeader(u, sq, m); }
+                u.Events.Publish(new SquadronChanged(sq.Id, "command", leader.Id));
+                message = $"{sq.Name}: {mm}";
+                return n > 0;
+            }
+        }
         if (!work)
         {
             if (!Commands.Give(u, leader, command, out message, ignoreCapacity: true)) return false;
