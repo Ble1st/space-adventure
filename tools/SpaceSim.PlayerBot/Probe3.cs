@@ -27,6 +27,7 @@ public static class Probe3
         P($"== Probe {mode} bei Tick {u.Tick}, aktives Schiff #{u.PlayerShip.Value} {pilot.Me.ModelKey} in {u.Sectors[pilot.Me.Sector].Name}, Kasse {pilot.Wallet:0}");
         switch (mode)
         {
+            case "einfluss": ProbeInfluence.Run(u, P); break;
             case "wing": Wing(u, pilot, P); break;
             case "shadow": Shadow(u, pilot, P); break;
             case "jumpfit": JumpFit(u, P); break;
