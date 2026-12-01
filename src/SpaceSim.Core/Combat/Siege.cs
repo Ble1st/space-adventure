@@ -55,7 +55,7 @@ public static class Siege
         else
         {
             u.Events.Publish(new SiegeStarted(e.Id, t.Ref.Station, t.Sector, attacker.Owner, msg));
-            if (u.Stations.TryGetValue(t.Ref.Station, out var ast)) EconomicHoldout.OnAttacked(u, ast);   // Alarm: Verteidiger aus der Nähe
+            if (u.Stations.TryGetValue(t.Ref.Station, out var ast)) { EconomicHoldout.OnAttacked(u, ast); PlayerStationAlarm.OnAttacked(u, ast); }   // Alarm: Verteidiger aus der Nähe (Welle H: auch Spielerbehörden)
         }
         Reinforce(u, e);
         return e;
@@ -113,6 +113,7 @@ public static class Siege
     /// </summary>
     public static void Reinforce(Universe u, Encounter e)
     {
+        PlayerStationAlarm.JoinDefenders(u, e);   // Welle H (3): eigene Wachschiffe verteidigen eine belagerte Spielerbehörde
         if (SiegeTargets.Of(u, e) is not { } st || st.Defenders.Count == 0) return;
         // Phase 31: Fraktionen der Angreifer verteidigen nicht (ein Tor kann einer Angreiferfraktion gehören — ihr Ende verteidigt sie nicht gegen sich selbst)
         var attackers = new HashSet<int>();

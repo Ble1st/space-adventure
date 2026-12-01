@@ -1520,6 +1520,8 @@ public partial class Main : Node3D
 	internal int TestTargetStation => _targetStation?.Value ?? 0;
 	internal void TestClearTarget() { _target = null; _targetStation = null; }
 	internal string LastWarMessage { get; private set; } = "";
+	/// <summary>Welle H (3): letzte Alarmmeldung einer eigenen Behörde (Selbsttest).</summary>
+	internal string LastStationAlarm { get; private set; } = "";
 	internal SpaceSim.Core.Model.StationId TestStationTarget => _fight.StationTarget;
 	internal void TestArmStation() => ArmStationAttack();
 	internal bool TestFireSlot(int slot) => FireWeapon(slot, quiet: true);
@@ -1671,7 +1673,9 @@ public partial class Main : Node3D
 			// Wirtschaftsstationen halten stand (docs/KAMPF.md): Alarm und Notschild — im eigenen Sektor als Meldung, eigene Stationen auch anderswo als Hinweis
 			case StationAlarmRaised al:
 				var alMsg = MaskUnknownFactions(al.Message);   // Punkt 16b
-				if (al.Sector == _session.U.PlayerSector) _hud.Toast(alMsg, 5f);
+				// Welle H (3): eine eigene Behörde wird belagert — wichtige Meldung mit Ort, auch aus anderen Sektoren
+				if (al.Owner == _session.U.PlayerActor && _session.U.Stations.TryGetValue(al.Station, out var alSt) && SpaceSim.Core.Combat.PlayerStationAlarm.Covers(_session.U, alSt)) { LastStationAlarm = alMsg; _hud.Alert(alMsg, 8f); }
+				else if (al.Sector == _session.U.PlayerSector) _hud.Toast(alMsg, 5f);
 				else if (al.Owner == _session.U.PlayerActor) _hud.Info(alMsg, 4f);
 				break;
 			case StationEmergencyShield es when es.Raised && es.Sector == _session.U.PlayerSector:

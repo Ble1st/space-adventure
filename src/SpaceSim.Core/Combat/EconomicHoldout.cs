@@ -63,7 +63,7 @@ public static class EconomicHoldout
     public static void AfterHit(Universe u, Station st, float hullFraction)
     {
         var r = u.Rules;
-        if (!r.EconomicEmergencyShield || !IsEconomic(u, st) || hullFraction <= 0f || hullFraction >= r.EconomicEmergencyShieldHull) return;
+        if (!r.EconomicEmergencyShield || !(IsEconomic(u, st) || PlayerStationAlarm.Covers(u, st)) || hullFraction <= 0f || hullFraction >= r.EconomicEmergencyShieldHull) return;
         var c = Cond(st);
         if (c.EmergencyUntil > u.Tick || c.EmergencyCooldownUntil > u.Tick) return;
         int ticks = Math.Max(1, r.EconomicEmergencyShieldTicks);

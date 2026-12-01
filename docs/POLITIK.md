@@ -515,3 +515,33 @@ genau 2 400 Ticks „leere Kasse“ ohne laufende Belagerung.
 
 Schalter Code aus, Standardwelt an; ohne Spielerreich und Krieg ist die NPC-Welt bitgleich (Balance 20 000 Ticks Hash 468C12C868FC081D vorher und
 nachher). Tests `WelleFTests`; Selbsttest-Stufe 177.
+
+## Welle H: Beziehung vom Boden, Durchgangsrecht, Alarm für Behörden (drei Spieltests 9–11)
+
+Regeln in `Model/EconomyRules.WelleH.cs` (Code aus = alte Regel, Standardwelt an); ohne Spielerreich, Sperren gegen den Spieler und Angriffe auf
+Spielerbehörden ist die NPC-Welt bitgleich (Balance 20 000 Ticks Hash 468C12C868FC081D vorher und nachher).
+
+**1. Beziehung kommt vom Boden wieder hoch** (`playerContestLossPerDay` 0,05). Ursache (Ereignislog Test 11, Jäger Seed 35): eine Spende hob die Beziehung
+um +0,10 (höchstens einmal je Fraktion und Tag), der umkämpfte Sektor zog `ContestOpinionLoss` 0,02 je Beziehungsschritt (100 Ticks) ab — nach ≈ 500
+Ticks stand sie wieder am Boden −0,45 (2 047 „player_contest“-Abzüge gegen 489 Spenden), Sperren blieben für immer. Geprüft: der Abzug trifft schon nur
+die Fraktion, mit der der Sektor umkämpft ist (`ContestedBetween` je Paar, beide über `ContestedShare`). Neu: je Fraktion und Spieltag höchstens 0,05,
+gleichmäßig auf die Schritte verteilt (rein, ohne Zustand, `PlayerContestCap`). Gemessen (Test, dauerhaft umkämpft, eine 5000-Cr-Spende je Tag):
+mit Deckel −0,40 → +0,25 in 14 Tagen, über der ersten Sperrschwelle samt Rückweg-Spanne (−0,05) nach Tag 9; ohne Deckel jeden Tag wieder −0,45.
+
+**2. Durchgangsrecht trotz Sperren** (`playerTransitRight`). Befund: „Weg zu Werft Delta verwehrt (Embargo)“ — weder Großkampfschiff noch Schatten
+kaufbar, Märsche „aufgegeben“. Außerhalb eines Krieges mit der Sektorfraktion wird eine Abweisung ohne Verbrechen zu Zoll (Stufe × 8 Cr), wenn
+(a) der Spieler im Sektor eine eigene, fertige und bezahlte (nicht ruhende) Station hat — auch beladen, auch per Sprungantrieb — oder (b) ein leeres
+Spielerschiff ein Tor der Hauptroute benutzt (die Hauptrouten bilden einen Spannbaum, jede Werft ist erreichbar). Das Embargo für beladene Schiffe auf
+fremden Wegen und das Schmuggelverbot bleiben; im Krieg gilt alles wie bisher, ebenso für einen Spieler, der bei der Sektorfraktion gesucht ist (ab
+„verwarnt“): die Spielersperre für Verbrecher bleibt (`PlayerTransit`, in `GateAccess.CheckLevel`).
+
+**3. Alarm für Spielerbehörden** siehe docs/KAMPF.md „Welle H“.
+
+**4. Spielerbot** (tools/SpaceSim.PlayerBot, `Empire.WelleH.cs`): (a) Kriegserklärung erst, wenn drei Viertel des Verbands im Zielsektor stehen (vorher
+nach vier Versuchen auch mit 0 von 7), sonst nach 12 Versuchen Abbruch ohne Krieg; nie zwei Kriege gleichzeitig; (b) Anführer = stärkstes Kampfschiff mit
+mindestens halber Hülle (vorher schlug „ganz heil“ die Kampfkraft), beim Rückzug Wechsel in ein gesundes Kampfschiff im Sektor; (c) Frieden wegen
+erfolgloser Belagerung nur, wenn die Station in den letzten drei Runden nicht 5 % Hülle+Schild verloren hat; (d) nach Totalverlust (kein Sektor, kein HQ)
+mit Geld Verband neu kaufen, Krieg ohne HQ, Bau auch in KI-Sektoren ohne eigene Station; (e) Ziele nur mit Einfluss, im schon eigenen umkämpften Sektor
+nur Behörden; (f) nicht über die Befehlskapazität kaufen; Flaggschiff-Tausch nimmt das gekaufte Schiff wirklich (vorher parkte es, `--capfleet`
+verkaufte es als überzählig, Kauf/Verkauf alle 3000 Ticks) und bewertet das alte Schiff wie die Kandidaten; (g) Spenden standardmäßig an (ab 50 000 Cr,
+nicht im Krieg mit der Fraktion).

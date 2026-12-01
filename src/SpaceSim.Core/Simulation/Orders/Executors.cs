@@ -283,6 +283,8 @@ public sealed class GuardExecutor : IOrderExecutor
     public CommandStatus Step(Universe u, Ship ship, ShipCommand command, int dt)
     {
         if (!u.Stations.TryGetValue(((GuardCommand)command).Station, out var st)) return CommandStatus.Failed;
+        // Welle H (3): eine alarmierte Spielerbehörde in Reichweite geht vor (danach zurück zur eigenen Wache)
+        if (Combat.PlayerStationAlarm.RedirectFor(u, ship) is { } alarm) st = alarm;
         return OrderMove.MoveTo(u, ship, st.Sector, st.DockPoint(ship.Id), st.Id, out _);
     }
 

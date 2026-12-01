@@ -227,7 +227,7 @@ public sealed class Bot
     {
         if (U.Tick < _nextFlagCheck || Emp.CampaignActive || Hunter.On || _flagSwaps >= Empire.FlagSwapMax) return;
         _nextFlagCheck = U.Tick + 3000;
-        var flag = Flag; double cur = flag.Stats.ContactMining * Math.Min(1.0, flag.Stats.Cargo / 60.0);
+        var flag = Flag; double cur = flag.Stats.ContactMining * Math.Min(2.0, flag.Stats.Cargo / 60.0);   // Welle H: dieselbe Wertung wie die Kandidaten (vorher 1.0 → ein Maulwurf schlug sich selbst, Dauerkauf)
         if (P.Wallet < 6000f) return;
         var yard = P.NearestWith("shipdealer", st => st.TypeKey == "shipyard"); if (yard is null) return;
         var svc = P.Svc(yard, "shipdealer"); if (svc is null) return;
@@ -241,9 +241,18 @@ public sealed class Bot
         }
         if (best is null) return;
         if (!P.GoToStation(yard, out _)) return;
+        var before = PlayerFleet.Owned(U).Select(x => x.Id).ToHashSet();
         var r = P.Do(yard, svc, $"buy:{best.Model.Key}");
         L.Event($"Flaggschiff-Tausch {best.Model.Name} {best.Price:0} Cr (Rate {best.Stats.ContactMining:0.0}/s, Hold {best.Stats.Cargo:0}): {(r.Success ? "ok" : r.Message)}");
-        if (r.Success) { _flagship = U.PlayerShip; Purchases++; M.Purchases++; _flagSwaps++; }
+        if (r.Success)
+        {
+            Purchases++; M.Purchases++; _flagSwaps++;
+            // Welle H (f): ein Kauf macht das Schiff nicht mehr aktiv (es parkt an der Werft) — vorher blieb das Flaggschiff das alte, der neue Schürfer lag ohne
+            // Befehl, „--capfleet“ verkaufte ihn als überzählig und der Tausch begann von vorn (Jäger-Start: alle 3000 Ticks Kauf und Verkauf, nie ein Schürfer)
+            var bought = PlayerFleet.Owned(U).Where(x => !before.Contains(x.Id)).OrderByDescending(x => x.Id.Value).FirstOrDefault();
+            if (bought is not null) { _flagship = _realFlag = bought.Id; SwitchToFlag(); }
+            else _flagship = U.PlayerShip;
+        }
     }
 
     void Fleet()
@@ -256,6 +265,7 @@ public sealed class Bot
         if (P.Wallet < price + Reserve) return;
         var want = NextRole();
         if (CapFleet && want is not null && (Commands.Commanded(U, U.PlayerActor) >= Commands.Capacity(U, U.PlayerActor).Ships - 1 || IdleShips().Count > 0)) want = null;   // Test 10: Flotte an der Befehlskapazität halten
+        if (want is not null && Empire.AtCapacity(U)) want = null;   // Welle H (f): nie über die Befehlskapazität kaufen (das Schiff bekäme keinen Befehl)
         if (want is null) { _nextBuy = U.Tick + 2000; return; }
         BuyShip(want);
         _nextBuy = U.Tick + 400;
@@ -389,13 +399,15 @@ public sealed class Bot
     bool Military()
     {
         var own = PlayerSeats.OwnSectors(U);
-        if (own.Count == 0) return false;
-        AssignPatrols(own);
+        // Welle H (d): nach Totalverlust (kein eigener Sektor) mit Geld den Verband neu kaufen — vorher kaufte der Bot ohne Sektor nie wieder Kampfschiffe
+        bool restart = own.Count == 0 && Empire.S4 && Emp.Rich && P.Wallet >= 300000f;
+        if (own.Count == 0 && !restart) return false;
+        if (own.Count > 0) AssignPatrols(own);
         if (U.Tick < _nextMil) return false;
         var policeNow = PlayerFleet.Owned(U).Count(s => s.Id != U.PlayerShip && s.Has(Capability.Combat) && s.Command is PatrolCommand or GuardCommand);
         var mil = MilitaryShips();
         int big = mil.Count(s => U.ShipClasses.TryGetValue(s.ClassKeyOf(U), out var c) && c.Size >= SlotSize.L);
-        bool needPolice = policeNow < 6 + 2 && mil.Count < 70;
+        bool needPolice = own.Count > 0 && policeNow < 6 + 2 && mil.Count < 70 && !Empire.AtCapacity(U);   // Welle H (f): Streifen nur mit freier Befehlskapazität
         bool needMil = Empire.S4 ? (big < 12 && mil.Count < 130) : (mil.Count < 40 || big < 10) && mil.Count < 70;
         if (!needPolice && !needMil) return false;
         if (P.Wallet < 150000f) return false;

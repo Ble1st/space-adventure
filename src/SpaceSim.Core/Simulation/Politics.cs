@@ -414,7 +414,8 @@ public sealed class FactionPolicySystem : ISimSystem
             foreach (var a in factions)
             {
                 int contested = ContestedBetween(u, me2, a);
-                if (contested > 0) PlayerStanding.Change(u, a, -rules.ContestOpinionLoss * contested, "player_contest");
+                // Welle H (1): je Fraktion und Tag gedeckelt (kleiner als eine Tagesspende), damit die Beziehung vom Boden wieder hochkommen kann
+                if (contested > 0) PlayerStanding.Change(u, a, -PlayerContestCap.Limit(rules, rules.ContestOpinionLoss * contested), "player_contest");
             }
     }
 

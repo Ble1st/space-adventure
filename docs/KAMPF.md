@@ -400,3 +400,18 @@ Befund (Sonnet-Spieltests 6–8): der Sitz der etablierten Banditen („Freistat
   seiner Fraktion ab diesem Takt (`CapitalOrderSystem` hört auf `ShipDeparted`).
 - Gespeichert additiv: `ActorSave.BanditSeatLostTick/BanditSeatLostSector` (gehasht nur wenn gesetzt). Ereignisse `BanditSeatLost` (Meldung),
   `BanditReseated`. Tests `WelleGTests`. Den gemeinsamen Angriff (G1) beschreibt docs/FLOTTEN.md Abschnitt 18.
+
+## Welle H: Alarm für Spielerbehörden (umgesetzt)
+
+Befund (Spieltests 9–11): die KI-Marine zerstörte oder eroberte ungeschützte Behörden des Spielers (HQ, Sektor-HQ, Firmensitz) in ≈ 5000 Ticks, die
+Flotte stand woanders und der Spieler erfuhr nichts davon (`EconomicHoldout` galt nur für Wirtschaftsstationen, `Siege.Reinforce` nahm nur KI-Schiffe).
+Regel `playerStationAlarm` (Code aus, Standardwelt an; `Combat/PlayerStationAlarm.cs`), nur für eigene Behörden (Regierungsart außer Forschung und
+Kleinstation):
+- **Meldung**: Beginn der Belagerung und jeder Treffer halten den Alarm (`StationCondition.AlarmUntil`, `economicAlarmTicks`); ein neuer Alarm meldet
+  `StationAlarmRaised` „Alarm: deine Behörde X (Sektor) wird angegriffen — n Wachschiffe unterwegs“; die Ansicht zeigt sie als große Meldung, auch aus
+  anderen Sektoren.
+- **Notschild** wie bei Wirtschaftsstationen (unter 50 % Hülle 75 % weniger Hüllenschaden, Abklingzeit).
+- **Wachschiffe**: eigene bewaffnete Schiffe mit dem Befehl „Wache“ an einer eigenen Station (Einsatzregel Verteidigen/Angriff, Hülle über
+  `escortRetreatHull`) bis `playerAlarmJumps` (2) Sprünge entfernt fliegen zur alarmierten Behörde und treten im Sektor dem Gefecht auf der Seite der
+  Station bei (Begleittaktik); danach kehren sie zu ihrer Wache zurück (der Befehl bleibt). Kein Geld aus dem Nichts, kein Zufallszug.
+Tests `WelleHTests`, Selbsttest-Stufe 179.

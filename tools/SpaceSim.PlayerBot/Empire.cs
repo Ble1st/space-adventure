@@ -465,7 +465,7 @@ public sealed partial class Empire
     bool War()
     {
         if (S4 && _ws != WarState.Done && U.Tick >= _nextWar && U.Tick >= _diagNext && !CampaignActive) { _diagNext = U.Tick + 30000; var m0 = PlayerFleet.Owned(U).Where(s => s.Has(Capability.Combat) && U.ShipModels.TryGetValue(s.ModelKey, out var mm) && mm.Jobs.Count == 0).ToList(); Note($"Kriegslage: Zustand {_ws}, Kampfschiffe {m0.Count}, groß {m0.Count(s => U.ShipClasses.TryGetValue(s.ClassKeyOf(U), out var c) && c.Size >= SlotSize.L)}, Kasse {Wallet:0}, HQ {(PlayerHq.Current(U) is null ? "nein" : "ja")}, nächster Krieg ab {_nextWar}"); }
-        if (_ws == WarState.Done || U.Tick < _nextWar || PlayerHq.Current(U) is null) return false;
+        if (_ws == WarState.Done || U.Tick < _nextWar || (PlayerHq.Current(U) is null && !Restarting)) return false;   // Welle H (d): nach Totalverlust ohne HQ neu beginnen
         var mil = PlayerFleet.Owned(U).Where(s => s.Has(Capability.Combat) && U.ShipModels.TryGetValue(s.ModelKey, out var m) && m.Jobs.Count == 0).ToList();
         int big = mil.Count(s => U.ShipClasses.TryGetValue(s.ClassKeyOf(U), out var c) && c.Size >= SlotSize.L);
         if (CampaignActive && (mil.Count < 2 || Wallet < 0f)) { Note($"Feldzug beendet: {mil.Count} Kampfschiffe, Kasse {Wallet:0}"); EndWar(); return true; }
@@ -477,11 +477,13 @@ public sealed partial class Empire
             {
                 // Ziel: schwächste kriegsfähige Fraktion mit einer fangbaren Station (Sektor-HQ/Wirtschaftsstation), nicht im Bündnis
                 var me = U.PlayerFaction!.Value;
+                // Welle H (a): nie zwei Kriege gleichzeitig — läuft schon einer (auch von der KI erklärt), erst diesen beenden
+                if (OtherWar(default)) { _nextWar = U.Tick + 3000; return false; }
                 var cands = U.NpcFactionIds().Where(f => Wars.PlayerDeclareIssue(U, f) is null).ToList();
                 if (cands.Count == 0) { _nextWar = U.Tick + 6000; Note("Kein Kriegsziel: " + string.Join(" | ", U.NpcFactionIds().Select(f => $"F{f.Value}: {Wars.PlayerDeclareIssue(U, f)}"))); return false; }
                 FactionId? f0n = null;
                 foreach (var cf in cands.OrderBy(f => Wars.Strength(U, f)))
-                    if (!S4 || U.StationsById().Any(s => !s.IsBuildSite && U.FactionOf(s) == cf && U.Sectors[s.Sector].Owner == cf && !StationProtection.IsHideout(U, s) && U.StationTypes[s.TypeKey].Government != GovernmentKind.Outpost && s.Owner != U.PlayerActor && !StationCombat.IsDown(U, s))) { f0n = cf; break; }
+                    if (!S4 || U.StationsById().Any(s => !s.IsBuildSite && U.FactionOf(s) == cf && U.Sectors[s.Sector].Owner == cf && !StationProtection.IsHideout(U, s) && HasInfluence(s) && s.Owner != U.PlayerActor && !StationCombat.IsDown(U, s))) { f0n = cf; break; }
                 if (f0n is null) { _nextWar = U.Tick + 6000; if (S4) Note("Kein Kriegsziel: keine kriegsfähige Fraktion mit angreifbarer Station in eigenem Sektor"); return false; }
                 var f0 = f0n.Value;
                 _enemy = f0;
@@ -491,10 +493,10 @@ public sealed partial class Empire
                 if (S4)
                 {
                     // Sektor mit den schwächsten tragenden Stationen zuerst, darin Firmensitz > Sektor-HQ > Werft > HQ
-                    var secs = U.StationsById().Where(s => !s.IsBuildSite && U.FactionOf(s) == f0 && U.Sectors[s.Sector].Owner == f0 && !StationProtection.IsHideout(U, s) && U.StationTypes[s.TypeKey].Government != GovernmentKind.Outpost)
+                    var secs = U.StationsById().Where(s => !s.IsBuildSite && U.FactionOf(s) == f0 && U.Sectors[s.Sector].Owner == f0 && !StationProtection.IsHideout(U, s) && HasInfluence(s))
                         .GroupBy(s => s.Sector).Select(g => (sec: g.Key, score: g.Where(x => Prio(x) <= 3).Sum(x => Guns(x) * 3 + HullOf(x) / 400f) + 4 * (U.Hops(P.Me.Sector, g.Key) is var h2 && h2 < 0 ? 9 : h2) + (g.Any(x => Prio(x) <= 3) ? 0 : 30)))
                         .OrderBy(x => x.score).ToList();
-                    if (secs.Count > 0) st = U.StationsById().Where(s => !s.IsBuildSite && s.Sector == secs[0].sec && U.FactionOf(s) == f0 && !StationProtection.IsHideout(U, s) && U.StationTypes[s.TypeKey].Government != GovernmentKind.Outpost)
+                    if (secs.Count > 0) st = U.StationsById().Where(s => !s.IsBuildSite && s.Sector == secs[0].sec && U.FactionOf(s) == f0 && !StationProtection.IsHideout(U, s) && HasInfluence(s))
                         .OrderBy(Prio).ThenBy(Guns).ThenBy(HullOf).FirstOrDefault() ?? st;
                 }
                 if (st is null) { _nextWar = U.Tick + 6000; return false; }
@@ -522,15 +524,18 @@ public sealed partial class Empire
             WarLog.Add($"[{U.Tick}] Ziel {(mine ? "erobert" : "weg")}");
             Mark(mine ? "Station erobert" : "Station zerstört");
             var next = U.StationsById().Where(x => !x.IsBuildSite && x.Sector == secId && U.FactionOf(x) == _enemy && !StationProtection.IsHideout(U, x) && x.Owner != U.PlayerActor
-                && U.StationTypes[x.TypeKey].Government != GovernmentKind.Outpost && !StationCombat.IsDown(U, x))
+                && HasInfluence(x) && !StationCombat.IsDown(U, x)
+                && (U.Sectors[secId].Owner != U.PlayerFaction || Prio(x) <= 4))   // Welle H (e): im schon eigenen, umkämpften Sektor nur noch Behörden
                 .OrderBy(x => S4 ? Prio(x) : 0).ThenBy(x => U.StationTypes[x.TypeKey].Defense?.Guns.Count ?? 0).ThenBy(x => U.StationTypes[x.TypeKey].Defense?.Hull ?? 0f).FirstOrDefault();
             if (mine) Garrison(s2!);
-            if (next is not null && (U.Sectors[secId].Owner != U.PlayerFaction || (S4 && U.Sectors[secId].Contested)) && _chain < (S4 ? 30 : 12)) { _target = next.Id; _chain++; _siegeStart = -1; _siegeRounds = 0; Note($"Nächstes Ziel im Sektor: {next.Name} ({next.TypeKey})"); return true; }
+            if (next is not null && (U.Sectors[secId].Owner != U.PlayerFaction || (S4 && U.Sectors[secId].Contested)) && _chain < (S4 ? 30 : 12)) { _target = next.Id; _chain++; _siegeStart = -1; _siegeRounds = 0; _siegeHull.Clear(); _retreats = 0; Note($"Nächstes Ziel im Sektor: {next.Name} ({next.TypeKey})"); return true; }
             EndWar(); return true;
         }
         // Verband: stärkstes Kampfschiff als Anführer
-        var sorted = mil.Where(s => !s.IsRental()).OrderByDescending(s => (s.Hull >= s.MaxHull * 0.9f ? 1000f : 0f) + s.Stats.WeaponPower + s.Stats.Hull * 0.02f).ToList();
-        var leader = sorted.First();
+        // Welle H (b): Anführer = stärkstes gesunde Kampfschiff (vorher zählte „ganz heil“ mehr als die Kampfkraft — ein heiler Wächter schlug einen Leviathan)
+        var sorted = mil.Where(s => !s.IsRental()).OrderByDescending(s => s.Hull >= s.MaxHull * 0.5f ? 1 : 0).ThenByDescending(Power).ThenBy(s => s.Id.Value).ToList();
+        if (sorted.Count == 0) { EndWar(); return true; }
+        var leader = PickLeader(sorted)!;
         if (_ws == WarState.Declared)
         {
             B.UseFlag(leader.Id);
@@ -563,8 +568,11 @@ public sealed partial class Empire
                 if (!P.GoToSector(st.Sector, out var why)) { if (!P.Danger()) { Note($"Marsch zu {U.Sectors[st.Sector].Name}: {why}"); _warTry++; P.Run(600); if (_warTry > 6) { Note("Marsch aufgegeben"); EndWar(); } } return true; }
             }
             P.Run(1200);   // Verband sammelt sich (Folgeflug der Mitglieder)
-            if (S4 && Wars.PlayerWar(U, _enemy) is null && _gather++ < 4 && (Squadrons.Get(U, P.Me)?.Members.Count(id => id != P.Me.Id && U.Ships.TryGetValue(id, out var gm) && gm.Sector == st.Sector) ?? 0) < 3) { Note("Sammeln: Verband noch nicht im Zielsektor"); if (Squadrons.Get(U, P.Me) is { } sqf) foreach (var mid in sqf.Members.Where(id => id != P.Me.Id)) if (U.Ships.TryGetValue(mid, out var mm) && mm.Sector != st.Sector && !_resup.ContainsKey(mid) && !_garrison.ContainsKey(mid) && Commands.Give(U, mm, new GoToCommand(st.Sector, st.Position + new Vec2(70f, 20f), default), out _, ignoreCapacity: true)) S4Note($"Mitglied #{mid.Value} bekommt GoTo {U.Sectors[st.Sector].Name} (Folgen kam nicht an)"); if (Squadrons.Get(U, P.Me) is { } sqg) S4Note("Sammeln: Mitglieder " + string.Join(", ", sqg.Members.Where(id => id != P.Me.Id && U.Ships.ContainsKey(id)).Select(id => { var m = U.Ships[id]; return $"#{id.Value} {m.ModelKey}@{U.Sectors[m.Sector].Name}:{m.Command?.GetType().Name ?? "-"}{(m.Transit is null ? "" : "→")}:Mun{AmmoFrac(m):0.0}:Tank{m.TotalFuel:0}/{m.Stats.FuelCapacity:0}:{(m.Emergency ? "NOTFALL" : "")}:Dock{m.DockedAt.Value}:Weg{(U.FindRoute(m.Sector, st.Sector, GateAccess.ProfileOf(U, m)) is { } rr ? rr.Count.ToString() : "keiner:" + GateAccess.BlockReason(U, m, m.Sector, st.Sector))}"; }))); return true; }
+            // Welle H (a): erst erklären, wenn der Verband steht (drei Viertel im Zielsektor) — vorher nach 4 Versuchen auch mit 0 von 7; nach 12 Versuchen ohne Krieg abbrechen
+            if (S4 && Wars.PlayerWar(U, _enemy) is null && !SquadronReady(st.Sector, out _, out _) && _gather >= 12) { Note("Verband kommt nicht im Zielsektor an — Feldzug ohne Kriegserklärung abgebrochen"); EndWar(); return true; }
+            if (S4 && Wars.PlayerWar(U, _enemy) is null && !SquadronReady(st.Sector, out _, out _) && _gather++ < 12) { Note("Sammeln: Verband noch nicht im Zielsektor"); if (Squadrons.Get(U, P.Me) is { } sqf) foreach (var mid in sqf.Members.Where(id => id != P.Me.Id)) if (U.Ships.TryGetValue(mid, out var mm) && mm.Sector != st.Sector && !_resup.ContainsKey(mid) && !_garrison.ContainsKey(mid) && Commands.Give(U, mm, new GoToCommand(st.Sector, st.Position + new Vec2(70f, 20f), default), out _, ignoreCapacity: true)) S4Note($"Mitglied #{mid.Value} bekommt GoTo {U.Sectors[st.Sector].Name} (Folgen kam nicht an)"); if (Squadrons.Get(U, P.Me) is { } sqg) S4Note("Sammeln: Mitglieder " + string.Join(", ", sqg.Members.Where(id => id != P.Me.Id && U.Ships.ContainsKey(id)).Select(id => { var m = U.Ships[id]; return $"#{id.Value} {m.ModelKey}@{U.Sectors[m.Sector].Name}:{m.Command?.GetType().Name ?? "-"}{(m.Transit is null ? "" : "→")}:Mun{AmmoFrac(m):0.0}:Tank{m.TotalFuel:0}/{m.Stats.FuelCapacity:0}:{(m.Emergency ? "NOTFALL" : "")}:Dock{m.DockedAt.Value}:Weg{(U.FindRoute(m.Sector, st.Sector, GateAccess.ProfileOf(U, m)) is { } rr ? rr.Count.ToString() : "keiner:" + GateAccess.BlockReason(U, m, m.Sector, st.Sector))}"; }))); return true; }
             _gather = 0;
+            if (Wars.PlayerWar(U, _enemy) is null && OtherWar(_enemy)) { Note("Krieg erklären verschoben: ein anderer Krieg läuft"); P.Run(600); return true; }   // Welle H (a)
             if (Wars.PlayerWar(U, _enemy) is null)
             {
                 int near = Squadrons.Get(U, P.Me) is { } sq0 ? sq0.Members.Count(id => id != P.Me.Id && U.Ships.TryGetValue(id, out var ms) && ms.Sector == st.Sector) : 0;
@@ -665,9 +673,14 @@ public sealed partial class Empire
         Note($"Belagerungsrunde {_siegeRounds}: Schüsse {string.Join(" ", cnt.Select(k => $"{k.Key}={k.Value}"))}; Stationshülle {hull0:0}→{(U.Stations.TryGetValue(st.Id, out var sc) ? StationCombat.Hull(U, sc) : 0):0}; Abstand {Vec2.Distance(P.Me.Position, st.Position):0} (Radius {st.Radius}); Schiff #{P.Me.Id.Value} {P.Me.ModelKey} Sektor {U.Sectors[P.Me.Sector].Name} (PlayerSector {U.Sectors[U.PlayerSector].Name}), Station in {U.Sectors[st.Sector].Name}, andocken {P.Me.DockedAt.Value}, Transit {(P.Me.Transit is null ? "nein" : "ja")}; eigene Hülle {P.Me.Hull:0}/{P.Me.MaxHull:0}; letzte Weigerung: {lastMsg}");
         if (U.Stations.TryGetValue(st.Id, out var after) && (after.Owner == U.PlayerActor || U.FactionOf(after) != _enemy)) return true;
         float hp = U.Stations.TryGetValue(st.Id, out var a2) ? StationCombat.Hull(U, a2) : 0;
+        _siegeHull.Add(hp + (U.Stations.TryGetValue(st.Id, out var a3) ? StationCombat.Shield(U, a3) : 0f));
+        bool progress = SiegeProgress();   // Welle H (c): solange die Station sichtbar Hülle/Schild verliert, kein Frieden
+        // Welle H (b): Rückzug des Anführers, aber ein gesundes, stärkeres Kampfschiff steht im Sektor → in dieses wechseln statt die Runde zu verschenken
+        if (retreat && PickLeader(PlayerFleet.Owned(U).Where(x => x.Sector == st.Sector && x.Has(Capability.Combat) && U.ShipModels.TryGetValue(x.ModelKey, out var lm) && lm.Jobs.Count == 0 && x.Hull >= x.MaxHull * 0.6f)) is { } fresh && fresh.Id != P.Me.Id)
+        { Note($"Anführer wechselt: #{P.Me.Id.Value} {P.Me.ModelKey} zieht sich zurück, #{fresh.Id.Value} {fresh.ModelKey} übernimmt"); B.UseFlag(fresh.Id); return true; }
         if (S4 && ammoRet) { AmmoTrips++; Heal(); Rearm(); var m2 = P.Me; if (AmmoFrac(m2) < AmmoReturn) { _dry[m2.Id] = U.Tick + 8000; DryVisits++; S4Note($"Flaggschiff nach Nachschub weiter unter {AmmoReturn:0%} (Regal leer) — kämpft mit Energiewaffen weiter"); } return true; }
-        if (retreat || cnt.GetValueOrDefault("NoAmmo") > cnt.GetValueOrDefault("Fired")) { _retreats++; Heal(); Rearm(); if (_retreats > 8) { Note($"Belagerung ohne Erfolg nach {_retreats} Rückzügen (Stationshülle {hp:0}) — Frieden/Tribut"); EndWar(); } return true; }
-        if (_siegeRounds > 12) { Note($"Belagerung ohne Erfolg nach {_siegeRounds} Runden (Stationshülle {hp:0}) — Frieden/Tribut"); EndWar(); }
+        if (retreat || cnt.GetValueOrDefault("NoAmmo") > cnt.GetValueOrDefault("Fired")) { _retreats++; Heal(); Rearm(); if (_retreats > 8 && !progress && _siegeRounds > 12) { Note($"Belagerung ohne Erfolg nach {_retreats} Rückzügen (Stationshülle {hp:0}) — Frieden/Tribut"); EndWar(); } return true; }
+        if (_siegeRounds > 12 && (!progress || _siegeRounds > 40)) { Note($"Belagerung ohne Erfolg nach {_siegeRounds} Runden (Stationshülle {hp:0}) — Frieden/Tribut"); EndWar(); }
         return true;
     }
 
@@ -692,7 +705,7 @@ public sealed partial class Empire
         if (lead is not null && Squadrons.Get(U, lead) is { } sq) Squadrons.Disband(U, sq, out _);
         Heal();
         B.RestoreFlag();
-        _siegeStart = -1; _siegeRounds = 0; _retreats = 0; _warTry = 0; _wars++; _chain = 0;
+        _siegeStart = -1; _siegeRounds = 0; _retreats = 0; _warTry = 0; _wars++; _chain = 0; _siegeHull.Clear(); _gather = 0;
         _ws = (PlayerSeats.OwnSectors(U).Count >= 10 || _wars >= 30) ? WarState.Done : WarState.Idle; _nextWar = U.Tick + 14000;
     }
 }

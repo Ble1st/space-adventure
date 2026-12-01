@@ -80,7 +80,8 @@ public sealed partial class Empire
             foreach (var sec in U.Sectors.Values.OrderBy(s => s.Id.Value))
             {
                 if (sec.Owner == me || _done.Contains(sec.Id)) continue;
-                if ((NoFlood || S4) && U.IsNpcFaction(sec.Owner) && !(S4 && PlayerOwnIn(sec) > 0 && Wars.PlayerWar(U, sec.Owner) is null)) continue;
+                // Welle H (d): nach Totalverlust (kein eigener Sektor) darf S4 auch ohne eigene Station in einem KI-Sektor neu anfangen (nicht im Krieg mit dem Besitzer)
+                if ((NoFlood || S4) && U.IsNpcFaction(sec.Owner) && !(S4 && (PlayerOwnIn(sec) > 0 || PlayerSeats.OwnSectors(U).Count == 0) && Wars.PlayerWar(U, sec.Owner) is null)) continue;
                 if (_domFail.TryGetValue(sec.Id, out var ft) && U.Tick - ft < 15000) continue;
                 if (U.IsNpcFaction(sec.Owner) && (!Bandit(sec.Owner) || !_banditPeaceFail) && Math.Min(Relations.Effective(U, U.PlayerActor, new ActorId(sec.Owner.Value)), Relations.Effective(U, new ActorId(sec.Owner.Value), U.PlayerActor)) < 0.02f) { blocked[sec.Owner] = blocked.GetValueOrDefault(sec.Owner) + 1; continue; }
                 if (PlayerBuilding.SectorIssue(U, sec.Id) is { } why) { if (!_domWhy.TryGetValue(sec.Id, out var old) || old != why) { _domWhy[sec.Id] = why; DNote($"Bau in {sec.Name} gesperrt: {why}"); } continue; }
@@ -146,12 +147,12 @@ public sealed partial class Empire
             if (Wars.PlayerWar(U, f) is not null) { var c = P.Book("Waffenstillstand", () => C.Execute(U, $"ceasefire:{f.Value}")); DNote($"Waffenstillstand {f.Value}: {c.Message}"); }
             acted = true;
         }
-        if (Mixed && !NoDonate && Wallet > 300000f)
+        if (!NoDonate && Wallet > 50000f)   // Welle H (g): Spenden standardmäßig an (vorher nur gemischt und ab 300 000 Cr)
             foreach (var f in U.NpcFactionIds())
             {
                 if (Bandit(f)) continue;
                 float rr = Math.Min(Relations.Effective(U, U.PlayerActor, new ActorId(f.Value)), Relations.Effective(U, new ActorId(f.Value), U.PlayerActor));
-                if (rr >= 0.45f || (rr < -0.3f && !(S4 && Wars.PlayerWar(U, f) is null)) || (_donTry.TryGetValue(f, out var dt) && U.Tick - dt < 2400)) continue;
+                if (rr >= 0.45f || Wars.PlayerWar(U, f) is not null || (_donTry.TryGetValue(f, out var dt) && U.Tick - dt < 2400)) continue;
                 _donTry[f] = U.Tick;
                 var amt = U.Rules.DonationAmounts.Where(a => a <= Wallet * 0.05f).DefaultIfEmpty(0f).Max(); if (amt <= 0) continue;
                 var dr = P.Book("Spende", () => C.Execute(U, $"donate:{f.Value}:{amt:0}"));
@@ -226,7 +227,7 @@ public sealed partial class Empire
         var caps = mil.Where(x => x.Stats.Hull >= 600f).ToList();
         if (caps.Count < CapitalWanted) { BuyCapital(); _nextBandit = U.Tick + 300; return true; }
         if (Wallet < 200000f) return false;
-        var leader = caps.OrderByDescending(s => (s.Hull >= s.MaxHull * 0.9f ? 1000f : 0f) + s.Stats.WeaponPower + s.Stats.Hull * 0.02f).First();
+        var leader = PickLeader(caps)!;   // Welle H (b): stärkstes gesundes Großkampfschiff
         B.UseFlag(leader.Id);
         try
         {

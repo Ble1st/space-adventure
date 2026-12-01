@@ -195,6 +195,7 @@ public static class StationCombat
         if (MaxShield(u, st) > 0f) c.ShieldPauseUntil = u.Tick + u.Rules.ShieldDelayTicks;
         float before = Hull(u, st);
         EconomicHoldout.OnAttacked(u, st);   // Wirtschaftsstationen halten stand: jeder Treffer hält den Alarm aufrecht
+        PlayerStationAlarm.OnAttacked(u, st);   // Welle H (3): Alarm für Spielerbehörden
         c.HullMissing = MathF.Min(MaxHull(u, st), c.HullMissing + EconomicHoldout.Damp(u, st, hit.HullDamage));
         float dealt = before - Hull(u, st);
         // Kapitulation (docs/KAMPF.md): unterschrittene Hüllenschwellen — die Station würfelt, ob sie aufgibt (sonst kämpft sie weiter)

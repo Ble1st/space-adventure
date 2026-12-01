@@ -192,7 +192,7 @@ public class BalanceFixTests
         sec.Contested = true;
         sec.Influence[owner] = 0.5f; sec.Influence[me] = 0.45f;
         FactionPolicySystem.StepRelations(u);
-        Assert.Equal(o0 - u.Rules.ContestOpinionLoss, Relations.Effective(u, owner, u.PlayerActor), 4);
+        Assert.Equal(o0 - PlayerContestCap.Limit(u.Rules, u.Rules.ContestOpinionLoss), Relations.Effective(u, owner, u.PlayerActor), 4);   // Welle H: je Tag gedeckelt
         Assert.Equal(t0, Relations.Effective(u, third, u.PlayerActor), 4);
         // KI-Paar Besitzer–Dritter: nur die übliche Drift, kein Umkämpft-Abzug durch den Spieler
         var u2 = World();

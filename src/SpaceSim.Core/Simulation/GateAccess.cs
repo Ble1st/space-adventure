@@ -186,6 +186,9 @@ public static class GateAccess
             if (v.Policy > result.Policy) result = v with { Toll = result.Toll + v.Toll };
             else result = result with { Toll = result.Toll + (v.Policy == AccessPolicy.Toll ? v.Toll : 0f) };
         }
+        // Welle H (2): Durchgangsrecht des Spielers außerhalb eines Krieges — Abweisung ohne Verbrechen wird Zoll (eigene Station im Sektor, leer auf der Hauptroute)
+        if (result.Policy == AccessPolicy.Deny && result.Crime is null && PlayerTransit.Relieved(u, gate, sector, profile))
+            result = new AccessVerdict(AccessPolicy.Toll, level * u.Rules.GateTollPerLevel, $"{sector.Name}: Zoll (Durchgangsrecht trotz {AccessNames.Level(level)})");
         if (undetected && result.Policy != AccessPolicy.Allow) return new AccessVerdict(AccessPolicy.Allow, 0f, $"{sector.Name}: unentdeckt", true);
         if (result.Policy != AccessPolicy.Toll) result = result with { Toll = 0f };
         return result;
