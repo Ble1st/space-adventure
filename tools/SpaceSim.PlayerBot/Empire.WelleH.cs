@@ -61,4 +61,29 @@ public sealed partial class Empire
 
     /// <summary>(f) Ist die Befehlskapazität für Einzelbefehle erschöpft?</summary>
     public static bool AtCapacity(Universe u) => Commands.Commanded(u, u.PlayerActor) >= Commands.Capacity(u, u.PlayerActor).Ships;
+
+    /// <summary>(f) Platz für ein Kampfschiff: ein Einzelbefehl ist frei oder ein Streifenverband nimmt es auf (Verband zählt als ein Befehl).</summary>
+    public static bool RoomForCombat(Universe u) => !AtCapacity(u) || PatrolSquadronRoom(u);
+
+    static bool PatrolSquadronRoom(Universe u) =>
+        u.Squadrons.Values.Any(s => s.Owner == u.PlayerActor && s.Name.StartsWith(PatrolSquadronName) && s.Members.Count < u.Rules.SquadronMaxMembers)
+        || u.Squadrons.Values.Count(s => s.Owner == u.PlayerActor) < Commands.Capacity(u, u.PlayerActor).Squadrons;
+
+    public const string PatrolSquadronName = "Streifenverband";
+
+    /// <summary>
+    /// (f) Ein Kampfschiff ohne freien Einzelbefehl in einen Streifenverband (bestehend mit Platz, sonst neu mit Streife über die eigenen Sektoren): der
+    /// Spielerweg, mehr Schiffe als Einzelbefehle zu führen (vorher half sich der Bot mit „ignoreCapacity“ beim Flügelangriff).
+    /// </summary>
+    public static bool JoinPatrolSquadron(Universe u, Ship s, List<SectorId> sectors)
+    {
+        var sq = u.Squadrons.Values.Where(x => x.Owner == u.PlayerActor && x.Name.StartsWith(PatrolSquadronName) && x.Members.Count < u.Rules.SquadronMaxMembers)
+            .OrderBy(x => x.Id.Value).FirstOrDefault();
+        if (sq is not null) return Squadrons.Join(u, sq, s, out _);
+        if (u.Squadrons.Values.Count(x => x.Owner == u.PlayerActor) >= Commands.Capacity(u, u.PlayerActor).Squadrons || sectors.Count == 0) return false;
+        var created = Squadrons.Create(u, s, PatrolSquadronName, out _);
+        if (created is null) return false;
+        Squadrons.SetRules(u, created, Engagement.Defend);
+        return Squadrons.Command(u, created, new PatrolCommand(sectors), out _);
+    }
 }

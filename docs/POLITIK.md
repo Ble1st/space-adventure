@@ -542,6 +542,25 @@ nach vier Versuchen auch mit 0 von 7), sonst nach 12 Versuchen Abbruch ohne Krie
 mindestens halber Hülle (vorher schlug „ganz heil“ die Kampfkraft), beim Rückzug Wechsel in ein gesundes Kampfschiff im Sektor; (c) Frieden wegen
 erfolgloser Belagerung nur, wenn die Station in den letzten drei Runden nicht 5 % Hülle+Schild verloren hat; (d) nach Totalverlust (kein Sektor, kein HQ)
 mit Geld Verband neu kaufen, Krieg ohne HQ, Bau auch in KI-Sektoren ohne eigene Station; (e) Ziele nur mit Einfluss, im schon eigenen umkämpften Sektor
-nur Behörden; (f) nicht über die Befehlskapazität kaufen; Flaggschiff-Tausch nimmt das gekaufte Schiff wirklich (vorher parkte es, `--capfleet`
+nur Behörden; (f) nicht über die Befehlskapazität kaufen — Kampfschiffe ohne freien Einzelbefehl kommen in Streifenverbände (Verband zählt als ein
+Befehl; im Krieg fliegen sie als Ganzes in den Zielsektor), Nachzügler mit leerem Tank oder ohne Weg zählen beim Sammeln nicht; Flaggschiff-Tausch nimmt das gekaufte Schiff wirklich (vorher parkte es, `--capfleet`
 verkaufte es als überzählig, Kauf/Verkauf alle 3000 Ticks) und bewertet das alte Schiff wie die Kandidaten; (g) Spenden standardmäßig an (ab 50 000 Cr,
 nicht im Krieg mit der Fraktion).
+
+Bot-Läufe (je 1,3 Mio. Ticks ab Tick 0, `--s4 --supply --evlog --richgate 1000000 --austerity 4 --banditfirst`, Welt default-world.json; Rohdaten
+scratchpad `wh/vor`, `wh/nach1` (H1–H4 ohne Streifenverband), `wh/nach2` (+ Nachzügler), `wh/nach` (+ Streifenverbände)):
+
+| Lauf | Spitze Sektoren | Ende Sektoren | Kasse Ende | Kampfschiffe Ende | Verluste | Sperren gg. Spieler | Kriege |
+|---|---|---|---|---|---|---|---|
+| Schürfer 32 vorher | 11 (600k) | 11 | 0,28 Mio. | 70 | 25 | 219 | 18 |
+| Schürfer 32 nach1 / nach2 / nach | 11 (940k) / 7 / 7 | 11 / 7 / 7 | 12,3 / 8,0 / 6,9 Mio. | 15 / 12 / 12 | 41 / 64 / 153 | 135 / 183 / 164 | 30 / 30 / 30 |
+| Jäger 35 vorher | 3 (180k) | 0 | 4,66 Mio. | 63 | 68 | 178 | 22 |
+| Jäger 35 nach1 / nach2 / nach | 7 / 8 / 6 | 4 / 7 / 5 | 0,09 / 0,07 / 4,95 Mio. | 12 / 14 / 7 | 136 / 98 / 38 | 226 / 104 / 130 | 21 / 30 / 22 |
+| Händler 31 vorher | 3 (200k) | 3 | 10,0 Mio. | 71 | 222 | 146 | 35 |
+| Händler 31 nach1 / nach2 / nach | 3 / 11 (900k) / 8 | 3 / 11 / 3 | 6,2 / 3,7 / 0,0 Mio. | 14 / 18 / 14 | 15 / 626 / 76 | 92 / 160 / 646 | 5 / 26 / 18 |
+
+Befund: Jäger- und Händlerstart kommen deutlich weiter (Spitze 6–11 statt 3, der Jäger endet nicht mehr bei 0 Sektoren), der Schürfer erreicht
+11/11 nur im ersten Nachher-Lauf. Hauptursache der Streuung ist (f): vorher kaufte der Bot 60–70 Kampfschiffe über die Befehlskapazität und setzte sie
+über `ignoreCapacity` im Flügelangriff ein; ehrlich begrenzt hält er 7–18 Kampfschiffe (Streifenverbände helfen wenig, weil der Bot im Herrschaftsmodus
+selten in den Militärkauf kommt). Die Pfade sind sehr empfindlich (kleine Änderungen verschieben Kriege und Belagerungen). Offen: Bot-Kaufstrategie für
+Kampfschiffe in Verbänden (statt Einzelstreifen) und Abbau der verbliebenen `ignoreCapacity`-Befehle im Flügelangriff.

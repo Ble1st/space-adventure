@@ -407,8 +407,8 @@ public sealed class Bot
         var policeNow = PlayerFleet.Owned(U).Count(s => s.Id != U.PlayerShip && s.Has(Capability.Combat) && s.Command is PatrolCommand or GuardCommand);
         var mil = MilitaryShips();
         int big = mil.Count(s => U.ShipClasses.TryGetValue(s.ClassKeyOf(U), out var c) && c.Size >= SlotSize.L);
-        bool needPolice = own.Count > 0 && policeNow < 6 + 2 && mil.Count < 70 && !Empire.AtCapacity(U);   // Welle H (f): Streifen nur mit freier Befehlskapazität
-        bool needMil = Empire.S4 ? (big < 12 && mil.Count < 130) : (mil.Count < 40 || big < 10) && mil.Count < 70;
+        bool needPolice = own.Count > 0 && policeNow < 6 + 2 && mil.Count < 70 && Empire.RoomForCombat(U);   // Welle H (f): nur mit freiem Einzelbefehl oder Platz im Streifenverband
+        bool needMil = (Empire.S4 ? (big < 12 && mil.Count < 130) : (mil.Count < 40 || big < 10) && mil.Count < 70) && Empire.RoomForCombat(U);   // Welle H (f)
         if (!needPolice && !needMil) return false;
         if (P.Wallet < 150000f) return false;
         _nextMil = U.Tick + 600;
@@ -446,7 +446,12 @@ public sealed class Bot
         foreach (var s in PlayerFleet.Owned(U).Where(x => x.Id != U.PlayerShip && x.Id != _flagship && x.Has(Capability.Combat) && x.Squadron.Value == 0 && x.Command is null && IsMilitary(x)))
         {
             ShipCommand cmd = (k++ % 2 == 0 && seats.Count > 0) ? new GuardCommand(seats[(k / 2) % seats.Count].Id) : new PatrolCommand(ids);
-            if (!Commands.Give(U, s, cmd, out var msg, ignoreCapacity: false)) { if (U.Tick % 4000 < 40) L.Event($"Streife #{s.Id.Value}: {msg}"); }
+            if (!Commands.Give(U, s, cmd, out var msg, ignoreCapacity: false))
+            {
+                // Welle H (f): kein Einzelbefehl frei → in einen Streifenverband (zählt als ein Befehl)
+                if (Empire.JoinPatrolSquadron(U, s, ids)) { L.Event($"Streifenverband: #{s.Id.Value} {s.ModelKey}"); continue; }
+                if (U.Tick % 4000 < 40) L.Event($"Streife #{s.Id.Value}: {msg}");
+            }
             else L.Event($"Streife/Wache #{s.Id.Value} {cmd.Kind}");
         }
     }

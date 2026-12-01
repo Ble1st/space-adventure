@@ -556,6 +556,9 @@ public sealed partial class Empire
                 if (Commands.Give(U, s2, new GoToCommand(st.Sector, st.Position + new Vec2(70f + sent * 6f, 20f), default), out _)) sent++;
             }
             if (sent > 0) Note($"{sent} weitere Kampfschiffe fliegen als Verstärkung in den Zielsektor");
+            // Welle H (f): Streifenverbände (mehr Schiffe als Einzelbefehle) fliegen als Ganzes mit in den Zielsektor
+            foreach (var psq in U.Squadrons.Values.Where(x => x.Owner == U.PlayerActor && x.Name.StartsWith(PatrolSquadronName)).ToList())
+                if (Squadrons.Command(U, psq, new GoToCommand(st.Sector, st.Position + new Vec2(90f, -30f), default), out _)) Note($"Streifenverband ({psq.Members.Count}) fliegt mit in den Zielsektor");
             Note($"Verband {sq.Members.Count} Schiffe (Anführer #{lead.Id.Value}, {lead.ModelKey}, Waffenkraft {lead.Stats.WeaponPower:0})");
             _ws = WarState.Marching; _wsSince = U.Tick; return true;
         }
@@ -701,6 +704,9 @@ public sealed partial class Empire
             if (Wars.PlayerWar(U, _enemy) is null) Mark("Frieden/Tribut");
         }
         foreach (var a in PlayerFleet.Owned(U).Where(x => x.Command is AttackCommand).ToList()) { Commands.Cancel(U, a, "Krieg beendet"); }
+        // Welle H (f): Streifenverbände zurück auf Streife über die eigenen Sektoren
+        var ownIds = PlayerSeats.OwnSectors(U).Select(x => x.Id).ToList();
+        if (ownIds.Count > 0) foreach (var psq in U.Squadrons.Values.Where(x => x.Owner == U.PlayerActor && x.Name.StartsWith(PatrolSquadronName)).ToList()) Squadrons.Command(U, psq, new PatrolCommand(ownIds), out _);
         var lead = PlayerFleet.Owned(U).Where(s => s.Squadron.Value != 0 && Squadrons.Get(U, s)?.Leader == s.Id).FirstOrDefault();
         if (lead is not null && Squadrons.Get(U, lead) is { } sq) Squadrons.Disband(U, sq, out _);
         Heal();
