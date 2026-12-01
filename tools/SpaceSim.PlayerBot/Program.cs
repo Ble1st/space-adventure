@@ -83,6 +83,9 @@ if (args.Contains("--welleg") && def.Rules is { } wgr)
     ur.BanditSeatFalls = wgr.BanditSeatFalls; ur.BanditSeatCostFactor = wgr.BanditSeatCostFactor; ur.BanditSeatRebuildTicks = wgr.BanditSeatRebuildTicks;
     ur.CapitalCooldownFromLoss = wgr.CapitalCooldownFromLoss; ur.SupplyAllGoods = wgr.SupplyAllGoods; ur.OwnStationsAlwaysTrade = wgr.OwnStationsAlwaysTrade;
 }
+// Welle H2: Vergleichslauf ohne Durchgangsrecht (H2) und ohne Contest-Tagesdeckel (H1); --welleh2 setzt die ehrliche Befehlsgrenze der Welt-Datei auf einen älteren Spielstand
+if (args.Contains("--noh12")) { u.Rules.PlayerTransitRight = false; u.Rules.PlayerContestLossPerDay = 0f; }
+if (args.Contains("--welleh2") && def.Rules is { } wh2r) u.Rules.FleetCapacityHonest = wh2r.FleetCapacityHonest;
 if (Array.IndexOf(args, "--probe3") is var p3 && p3 >= 0) { Probe3.Run(u, args[p3 + 1], seed, outDir); return; }
 if (args.Contains("--sites"))
 {
@@ -208,10 +211,11 @@ if (args.Contains("--evlog")) { var evNames = new HashSet<string> { "StationFell
     // Welle F: bei Frieden „broke“ beide Kassen gegen ihre Rücklage (welche Seite ist pleite?)
     u.Events.Raised += e => { if (e is SpaceSim.Core.Events.PeaceConcluded pc && pc.Reason == "broke") foreach (var f in new[] { pc.A, pc.B }) if (u.Actors.TryGetValue(f, out var a)) log.Event($"KERN broke-Seite {f.Value} {a.Name}: Kasse {a.Treasury.Credits:0} Rücklage {FactionViability.Reserve(u, f):0} Spieler {u.IsPlayerFaction(f)}"); }; }
 var pilot = new Pilot(u, log, seed);
+var h2 = new H2Measure(u, outDir);
 var metrics = new Metrics(u, pilot, Path.Combine(outDir, "zeitleiste.csv"), Path.Combine(outDir, "zeitleiste.txt"), every);
 var levOut = new StreamWriter(Path.Combine(outDir, "leviathane.csv")) { AutoFlush = true }; levOut.WriteLine("tick;eigene_leviathane;npc_leviathane_je_fraktion;eigene_grosse;krieg_paare;sektoren_eigen;sperren");
 long nextLev = 0;
-pilot.OnTick = uu => { metrics.OnTick(uu); if (u.Tick >= nextLev) { nextLev = u.Tick + 10000; var all = u.Ships.Values.Where(s => s.ModelKey == "battlecruiser" || s.ModelKey == "carrier"); levOut.WriteLine($"{u.Tick};{all.Count(s => s.Owner == u.PlayerActor && s.ModelKey == "battlecruiser")};{string.Join(" ", all.Where(s => s.Owner != u.PlayerActor && s.ModelKey == "battlecruiser").GroupBy(s => s.Owner.Value).Select(g => g.Key + ":" + g.Count()))};{all.Count(s => s.Owner == u.PlayerActor)};{string.Join(" ", u.Wars.Select(w => w.A.Value + "-" + w.B.Value))};{u.Sectors.Values.Count(x => x.Owner == u.PlayerFaction)};{u.Sectors.Values.Count(x => x.Access.EntryLevel > 0)}"); } };
+pilot.OnTick = uu => { metrics.OnTick(uu); h2.OnTick(); if (u.Tick >= nextLev) { nextLev = u.Tick + 10000; var all = u.Ships.Values.Where(s => s.ModelKey == "battlecruiser" || s.ModelKey == "carrier"); levOut.WriteLine($"{u.Tick};{all.Count(s => s.Owner == u.PlayerActor && s.ModelKey == "battlecruiser")};{string.Join(" ", all.Where(s => s.Owner != u.PlayerActor && s.ModelKey == "battlecruiser").GroupBy(s => s.Owner.Value).Select(g => g.Key + ":" + g.Count()))};{all.Count(s => s.Owner == u.PlayerActor)};{string.Join(" ", u.Wars.Select(w => w.A.Value + "-" + w.B.Value))};{u.Sectors.Values.Count(x => x.Owner == u.PlayerFaction)};{u.Sectors.Values.Count(x => x.Access.EntryLevel > 0)}"); } };
 var bot = new Bot(pilot, log, metrics);
 pilot.Runner.Run(u, 200);   // Preise stehen erst nach dem ersten Takt
 pilot.Led = new Ledger(u);
@@ -242,6 +246,7 @@ metrics.Final(sw.Elapsed.TotalMilliseconds);
 var summary = metrics.Summary(sw.Elapsed.TotalMilliseconds)
     + $"\nÜberzählige verkauft (capfleet): {bot.SoldIdle}" + $"\nSammeln vor Belagerung (Welle G): {bot.Emp.MusterOrders} Befehle, {bot.Emp.MusterShips} Schiffe, gewartet {bot.Emp.MusterWait} Ticks";
 Console.WriteLine(summary);
+{ var h2s = h2.Summary() + $"Sammeln: abgewiesen mangels Einzelbefehl {bot.Emp.MusterCapRefused} Schiffe\n"; File.WriteAllText(Path.Combine(outDir, "durchgang.txt"), h2s); Console.WriteLine(h2s); }
 if (pilot.Led is { } led2)
 {
     double hrs = u.Tick / 4.0 / 3600.0;

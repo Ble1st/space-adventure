@@ -89,6 +89,7 @@ public sealed class Pilot
             var gate = U.Gates[route[0]];
             if (!FlyTo(gate.Position)) { why = "Gefahr"; return false; }
             var chk = Book("Zoll/Torsprung", () => GateAccess.TryPlayerJump(U, me, gate));
+            H2Measure.Current?.OnJump(chk.Allowed, chk.Message);   // Welle H2: Messung Durchgangsrecht
             if (!chk.Allowed) { why = chk.Message; return false; }
             TollsPaid += chk.Toll;
             var far = U.Gates[gate.Target];

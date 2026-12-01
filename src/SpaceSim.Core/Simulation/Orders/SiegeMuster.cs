@@ -166,13 +166,26 @@ public static class SiegeMuster
     /// (Gruppe = kleinste Schiffs-Id, Sammelpunkt, Frist); sonst jedes den Befehl wie bisher. <paramref name="ignoreCapacity"/> gilt je Schiff
     /// (Verbandsmitglieder zählen über den Verband). Liefert die Zahl der Schiffe mit Befehl.
     /// </summary>
-    public static int Order(Universe u, IReadOnlyList<Ship> ships, AttackCommand a, Func<Ship, bool> ignoreCapacity, out string message, out string? why)
+    public static int Order(Universe u, IReadOnlyList<Ship> ships, AttackCommand a, Func<Ship, bool> ignoreCapacity, out string message, out string? why) =>
+        Order(u, ships, a, ignoreCapacity, out message, out why, out _);
+
+    /// <summary>Wie oben; <paramref name="capacityRefused"/> = Schiffe, die mangels freiem Einzelbefehl keinen Befehl bekamen (Welle H2: in der Meldung genannt).</summary>
+    public static int Order(Universe u, IReadOnlyList<Ship> ships, AttackCommand a, Func<Ship, bool> ignoreCapacity, out string message, out string? why, out int capacityRefused)
     {
         why = null;
+        capacityRefused = 0;
         var able = new List<Ship>();
+        bool honest = u.Rules.FleetCapacityHonest;
+        int free = honest ? HonestCapacity.Free(u) : 0;
         foreach (var s in ships.OrderBy(s => s.Id.Value))
         {
             if (Commands.Check(u, s, a) is { } issue) { why ??= issue; continue; }
+            // Welle H2: freie Schiffe ohne laufenden Befehl nur bis zur Kapazität — vorab gezählt, damit Sammelgruppe und Meldung die wirkliche Gruppe kennen
+            if (honest && !(ignoreCapacity(s) && !HonestCapacity.Binds(u, s)) && HonestCapacity.NeedsSingle(s))
+            {
+                if (free <= 0) { capacityRefused++; continue; }
+                free--;
+            }
             able.Add(s);
         }
         var cmd = a;
@@ -184,8 +197,11 @@ public static class SiegeMuster
         }
         int n = 0;
         foreach (var s in able)
+        {
+            bool capped = !(ignoreCapacity(s) && !HonestCapacity.Binds(u, s)) && Commands.CapacityIssue(u, s) is not null;
             if (Commands.Give(u, s, cmd, out var m, ignoreCapacity: ignoreCapacity(s))) n++;
-            else why ??= m;
+            else { why ??= m; if (capped) capacityRefused++; }
+        }
         string name = FleetAttack.SiegeTargetOf(u, a)?.Name ?? "das Ziel";
         if (cmd.Group.Value != 0 && n >= 2)
         {
@@ -194,6 +210,12 @@ public static class SiegeMuster
             u.Events.Publish(new SiegeMusterChanged(cmd.Group, name, 0, n, true, message));
         }
         else message = n == 0 ? "" : $"{n} Schiff{(n == 1 ? "" : "e")} greift {name} an.";
+        if (capacityRefused > 0)
+        {
+            string r = HonestCapacity.RefusedText(capacityRefused) + ".";
+            message = message.Length == 0 ? r : message + " " + r;
+            why ??= r;
+        }
         return n;
     }
 

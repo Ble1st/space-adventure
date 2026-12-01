@@ -257,7 +257,12 @@ public static class FleetAttack
         var wing = Wing(u);
         if (wing.Count == 0) return null;
         int ok = wing.Count(s => TargetIssue(u, s, target) is null);
-        return ok == 0 ? null : $"{ok} Schiff{(ok == 1 ? "" : "e")}";
+        if (u.Rules.FleetCapacityHonest)   // Welle H2: freie Schiffe ohne Befehl nur bis zur Kapazität
+        {
+            int need = wing.Count(s => TargetIssue(u, s, target) is null && HonestCapacity.NeedsSingle(s));
+            ok -= Math.Max(0, need - HonestCapacity.Free(u));
+        }
+        return ok <= 0 ? null : $"{ok} Schiff{(ok == 1 ? "" : "e")}";
     }
 
     /// <summary>
@@ -267,15 +272,19 @@ public static class FleetAttack
     public static int OrderWing(Universe u, AttackCommand target, out string message)
     {
         // Welle G: Station/Tor mit mindestens zwei Schiffen — erst sammeln, dann gemeinsam angreifen (ohne Regel jedes Schiff einzeln wie bisher)
-        int n = SiegeMuster.Order(u, Wing(u), target, s => s.Squadron.Value != 0, out var mustered, out var why);
+        int n = SiegeMuster.Order(u, Wing(u), target, s => s.Squadron.Value != 0, out var mustered, out var why, out int refused);
+        // Welle H2: abgewiesene freie Schiffe (keine freien Einzelbefehle) werden am Ende einmal genannt
+        string refusedText = refused > 0 ? HonestCapacity.RefusedText(refused) + "." : "";
+        if (refused > 0) mustered = mustered.Replace(" " + refusedText, "").Replace(refusedText, "");
         string name = target.Ship.Value != 0 && u.Ships.TryGetValue(target.Ship, out var ts) ? PlayerCombat.Describe(u, ts)
             : SiegeTargetOf(u, target)?.Name ?? "das Ziel";
         bool crime = target.Ship.Value != 0 ? u.Ships.TryGetValue(target.Ship, out var t2) && IsCrime(u, t2.Owner)
             : SiegeTargetOf(u, target) is { } st && !SiegeIsWar(u, st);
         string crimeText = crime ? " — außerhalb eines Kriegs ein Verbrechen." : ".";
-        message = n == 0 ? "Verband greift nicht an: " + (why ?? "kein bewaffnetes Schiff frei.")
+        message = n == 0 ? "Verband greift nicht an: " + (refused > 0 ? refusedText : why ?? "kein bewaffnetes Schiff frei.")
             : mustered.Contains("sammeln") ? $"Verband: {mustered.TrimEnd('.')}{crimeText}"   // Welle G: erst sammeln
             : $"Verband ({n}) greift {name} an" + crimeText;
+        if (n > 0 && refused > 0) message += " " + refusedText;
         return n;
     }
 }

@@ -46,7 +46,13 @@ public static class FleetFormations
         int until = u.Rules.RallyDeadlineTicks > 0 ? (int)Math.Min(int.MaxValue, u.Tick + u.Rules.RallyDeadlineTicks) : 0;
         var cmd = new RallyCommand(at.Id, leader.Id, until);
         foreach (var s in group) if (Commands.Check(u, s, cmd) is { } why) { message = $"{OrderMove.ShipName(u, s.Id)}: {why}"; return false; }
-        foreach (var s in group) Commands.Give(u, s, cmd, out _, ignoreCapacity: true);   // vorübergehend; danach ein Verband
+        // Welle H2: die Sammelbefehle sind Einzelbefehle, bis der Verband steht — vorher prüfen, dass sie in die Kapazität passen (nie kurz darüber)
+        if (u.Rules.FleetCapacityHonest && group.Count(HonestCapacity.NeedsSingle) - HonestCapacity.Free(u) is var over && over > 0)
+        {
+            message = $"Sammelpunkt: {HonestCapacity.RefusedText(over)} („Bilden“ in der Flotte) oder weniger Schiffe wählen.";
+            return false;
+        }
+        foreach (var s in group) Commands.Give(u, s, cmd, out _, ignoreCapacity: true);   // vorübergehend; danach ein Verband (Welle H2: in der Kapazität)
         message = $"Sammelpunkt {at.Name}: {group.Count} Schiffe fliegen hin und bilden dort einen Verband.";
         return true;
     }

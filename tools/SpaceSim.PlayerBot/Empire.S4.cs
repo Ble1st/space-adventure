@@ -96,9 +96,9 @@ public sealed partial class Empire
                 LoadUp(s, st);
                 if (AmmoFrac(s) < AmmoReturn) { _dry[s.Id] = U.Tick + 8000; DryVisits++; if (DryVisits <= 25) S4Note($"Nachschub leer bei {st.Name}: #{s.Id.Value} {s.ModelKey} bleibt bei {AmmoFrac(s):0.00} (Regal {AmmoStock(st):0})"); _resup.Remove(kv.Key); if (s.Command is not null) Commands.Cancel(U, s, "Regal leer"); }
                 else if (AmmoFrac(s) > 0.6f || U.Tick - (s.CommandSince) > 40000) { _resup.Remove(kv.Key); if (s.Command is not null) Commands.Cancel(U, s, "nachgeladen"); }
-                else { _supFail[st.Id] = U.Tick; var alt = SupplyFor(s); if (alt is not null && alt.Id != st.Id) { _resup[kv.Key] = alt.Id; Commands.Give(U, s, new GoToCommand(alt.Sector, alt.DockPoint(s.Id), alt.Id), out _, ignoreCapacity: true); } else _resup.Remove(kv.Key); }
+                else { _supFail[st.Id] = U.Tick; var alt = SupplyFor(s); if (alt is not null && alt.Id != st.Id) { _resup[kv.Key] = alt.Id; Commands.Give(U, s, new GoToCommand(alt.Sector, alt.DockPoint(s.Id), alt.Id), out _, ignoreCapacity: !U.Rules.FleetCapacityHonest); } else _resup.Remove(kv.Key); }
             }
-            else if (s.Command is null && s.Transit is null) Commands.Give(U, s, new GoToCommand(st.Sector, st.DockPoint(s.Id), st.Id), out _, ignoreCapacity: true);
+            else if (s.Command is null && s.Transit is null) Commands.Give(U, s, new GoToCommand(st.Sector, st.DockPoint(s.Id), st.Id), out _, ignoreCapacity: !U.Rules.FleetCapacityHonest);
         }
         // 2) Kampfschiffe mit leerem Magazin zur Versorgung schicken (Wache und Nachschub ausgenommen)
         foreach (var s in PlayerFleet.Owned(U))
@@ -109,7 +109,7 @@ public sealed partial class Empire
             var sup = SupplyFor(s);
             if (sup is null) { _dry[s.Id] = U.Tick + 8000; continue; }
             if (s.Command is not null) Commands.Cancel(U, s, "Munition unter 30 %");
-            if (Commands.Give(U, s, new GoToCommand(sup.Sector, sup.DockPoint(s.Id), sup.Id), out _, ignoreCapacity: true)) { _resup[s.Id] = sup.Id; ResupplyTrips++; if (ResupplyTrips <= 30 || ResupplyTrips % 20 == 0) S4Note($"Nachschubfahrt #{s.Id.Value} {s.ModelKey} ({AmmoFrac(s):0.00} Munition) → {sup.Name} [{U.Sectors[sup.Sector].Name}] (Fahrt Nr. {ResupplyTrips})"); }
+            if (Commands.Give(U, s, new GoToCommand(sup.Sector, sup.DockPoint(s.Id), sup.Id), out _, ignoreCapacity: !U.Rules.FleetCapacityHonest)) { _resup[s.Id] = sup.Id; ResupplyTrips++; if (ResupplyTrips <= 30 || ResupplyTrips % 20 == 0) S4Note($"Nachschubfahrt #{s.Id.Value} {s.ModelKey} ({AmmoFrac(s):0.00} Munition) → {sup.Name} [{U.Sectors[sup.Sector].Name}] (Fahrt Nr. {ResupplyTrips})"); }
         }
         // 3) Wachen: nur solange die Station mein ist und der Sektor nicht mir gehört
         foreach (var kv in _garrison.ToList())
@@ -134,7 +134,7 @@ public sealed partial class Empire
         foreach (var s in cand.Take(want))
         {
             if (s.Command is not null) Commands.Cancel(U, s, "Wache");
-            if (Commands.Give(U, s, new GuardCommand(st.Id), out _, ignoreCapacity: true)) { _garrison[s.Id] = st.Id; n++; GuardPosts++; }
+            if (Commands.Give(U, s, new GuardCommand(st.Id), out _, ignoreCapacity: !U.Rules.FleetCapacityHonest)) { _garrison[s.Id] = st.Id; n++; GuardPosts++; }
         }
         S4Note($"Wache an {st.Name} ({U.Sectors[st.Sector].Name}): {n} Schiffe (jetzt {_garrison.Count(kv => kv.Value == st.Id)})");
     }
@@ -148,7 +148,7 @@ public sealed partial class Empire
             if (!U.Ships.TryGetValue(id, out var s)) { _s4Free.Remove(id); continue; }
             if (_garrison.ContainsKey(id) || _resup.ContainsKey(id) || s.Command is AttackCommand || s.Sector != st.Sector || s.Hull < s.MaxHull * RetreatHull || (AmmoFrac(s) < 0.4f && !Dry(s))) continue;
             if (s.Command is not null && s.Command is not GoToCommand) continue;
-            if (Commands.Give(U, s, new AttackCommand(default, st.Id, default, st.Sector), out _, ignoreCapacity: true)) { n++; AttackOrders++; }
+            if (Commands.Give(U, s, new AttackCommand(default, st.Id, default, st.Sector), out _, ignoreCapacity: !U.Rules.FleetCapacityHonest)) { n++; AttackOrders++; }
         }
         return n;
     }

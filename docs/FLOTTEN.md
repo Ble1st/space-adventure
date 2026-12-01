@@ -476,3 +476,30 @@ der Sitz elfmal (nur ausgeschaltet, Abgrund wechselte zwischen herrenlos und Ban
 Fenster gehalten (Kampagne erledigt bei Takt 614 553); nachher fiel der Sitz einmal (Takt 517 201, zerstört), Abgrund war herrenlos und ab Takt
 527 050 Spielersektor bis zum Ende, Kampagne erledigt bei 518 007. 15 Sammelbefehle mit 62 Schiffen, gewartet zusammen 9 386 Takte.
 
+
+## 19. Welle H2: ehrliche Befehlsgrenze, Messung Durchgangsrecht und Contest-Deckel
+
+**Befehlsgrenze** (Regel `fleetCapacityHonest`, Code aus, Standardwelt an; `Model/EconomyRules.WelleH2.cs`, `Simulation/Orders/HonestCapacity.cs`):
+`Commands.Give` ignoriert `ignoreCapacity` für freie Spielerschiffe (nicht im Verband, kein Bordjäger) — ein **neuer** Einzelbefehl kommt nur bis zur
+Kapazität, ein laufender Befehl darf wie bisher geändert werden. Damit gilt die Grenze überall: „Verband greift an“ und `SiegeMuster.Order` zählen die
+freien Plätze vorab (Sammelgruppe = wirklich beauftragte Schiffe), die Meldung nennt den Rest („n Schiffe ohne freien Einzelbefehl – erst einen Verband
+bilden“), die Taste zählt nur die erlaubten Schiffe; der Sammelpunkt prüft vorher, dass seine Sammelbefehle (Einzelbefehle bis zur Verbandsbildung) in
+die Kapazität passen, sonst abgewiesen; der Konvoi bildet den Verband vor den Befehlen (unverändert, zählt über den Verband); ein übernommenes Pannenschiff
+folgt nur mit freiem Einzelbefehl. Verbandsmitglieder zählen über den Verband. NPC-Befehle (Polizei, Piraten, Banditen, Söldner, Träger, Herrenlose) sind
+nicht betroffen. Der Spielerbot gibt seine Befehle nur noch in der Grenze (Sammeln, Nachschub, Wachen, Angriffe). Tests `WelleH2Tests`, Selbsttest-Stufe 180.
+
+**Messung H1/H2 im Bot** (`tools/SpaceSim.PlayerBot/H2Measure.cs`, Ausgaben `durchgang.txt/.csv`, `contest.csv`; `--noh12` schaltet Durchgangsrecht und
+Contest-Deckel aus): Läufe je 1,3 Mio. Takte ab 0, `--s4 --supply --evlog --richgate 1000000 --austerity 4 --banditfirst`, Rohdaten scratchpad `wh2/an`, `wh2/aus`.
+
+| Lauf | Zoll dank Durchgangsrecht | Sprünge abgewiesen | Flotte Route blockiert | gesperrte Torseiten beladen (Tagesmittel) | Contest-Abzug größter Tag | Tage unter −0,15 (F1/F2/F3) | Spitze/Ende Sektoren |
+|---|---|---|---|---|---|---|---|
+| Schürfer 32 an / aus | 112 / – | 4 / 20 | 690 / 519 | 1,2 / 4,5 | 0,05 / 0,55 | 63/60/52 / 443/468/465 | 7/7 / 9/8 |
+| Jäger 35 an / aus | 62 / – | 1 / 6 | 205 / 177 | 2,0 / 1,8 | 0,05 / 0,48 | 259/34/222 / 83/62/480 | 6/5 / 5/4 |
+| Händler 31 an / aus | 1 578 / – | 2 / 22 | 297 / 1 864 | 3,0 / 9,4 | 0,05 / 0,56 | 325/225/305 / 411/414/69 | 8/3 / 3/2 |
+
+Befund: der Tagesdeckel hält (größter Tagesabzug genau 0,05 statt bis 0,56); mit Deckel heben Spenden die Beziehung beim Schürfer dauerhaft über die erste
+Sperrschwelle (8–11 Anstiege je Fraktion, fast alle ≤ 4 Tage nach einer Spende, 52–63 statt 443–468 Tage darunter), ohne Deckel bleibt sie am Boden −0,45
+(Welle C). Das Durchgangsrecht lässt je Lauf 62–1 578 Durchfahrten gegen Zoll statt abgewiesen durch, die abgewiesenen Torsprünge des aktiven Schiffs fallen
+von 6–22 auf 1–4, beim Händler sinken blockierte Flottenrouten 1 864 → 297. Die Befehlsgrenze änderte an diesen Läufen nichts (der Bot war seit Welle H
+schon begrenzt, 0 Schiffe beim Sammeln abgewiesen; „an“ ist bitgleich mit Welle H „nach“). Spitze/Ende der Sektoren streut stark mit dem Pfad (Jäger und
+Händler mit Regeln besser, Schürfer ohne).

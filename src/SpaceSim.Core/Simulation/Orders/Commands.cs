@@ -85,6 +85,7 @@ public static class Commands
     public static bool Give(Universe u, Ship ship, ShipCommand command, out string message, bool ignoreCapacity = false, OrderExecutors? executors = null)
     {
         executors ??= OrderExecutors.Default;
+        if (ignoreCapacity && HonestCapacity.Binds(u, ship)) ignoreCapacity = false;   // Welle H2: freie Spielerschiffe nie über die Kapazität
         var issue = Check(u, ship, command, executors) ?? (ignoreCapacity ? null : CapacityIssue(u, ship));
         if (issue is not null) { message = issue; return false; }
         if (ship.Command is { } old && executors.TryGet(old.Kind, out var oldEx))

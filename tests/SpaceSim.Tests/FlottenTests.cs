@@ -427,6 +427,7 @@ public class FlottenTests
     static FleetRun RunFleet(int traders, int ticks)
     {
         var u = World();
+        u.Rules.FleetCapacityHonest = false;   // Welle H2: der Messaufbau nutzt bewusst ignoreCapacity (die Grenze prüfen Flotten_Kommandokapazitaet und WelleH2Tests)
         var run = new FleetRun { Traders = traders };
         u.PlayerWallet.Credits = 20000f;
         var beta = u.StationsById().First(s => s.Name == "Handelsstation Beta");

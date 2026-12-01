@@ -194,6 +194,7 @@
   "playerTransitRight": true,
   "playerStationAlarm": true,
   "playerAlarmJumps": 2,
+  "fleetCapacityHonest": true,
   "shipHeat": true,
   "shieldSectors": true,
   "suns": true,

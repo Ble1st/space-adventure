@@ -13,7 +13,7 @@ public sealed partial class Empire
 {
     /// <summary>Gemeinsamer Angriff (Standard an).</summary>
     public static bool Muster = true;
-    public int MusterOrders, MusterShips; public long MusterWait;
+    public int MusterOrders, MusterShips, MusterCapRefused; public long MusterWait;
     StationId _musterFor;
 
     /// <summary>Kampfschiffe des Kriegsverbands (wie <see cref="OrderMilWing"/>, ohne Sektorfilter).</summary>
@@ -37,10 +37,10 @@ public sealed partial class Empire
         _musterFor = st.Id;
         var wing = MusterWing();
         if (wing.Count < 2) return false;
-        int n = SiegeMuster.Order(U, wing, new AttackCommand(default, st.Id, default, st.Sector), _ => true, out var msg, out _);
+        int n = SiegeMuster.Order(U, wing, new AttackCommand(default, st.Id, default, st.Sector), s => s.Squadron.Value != 0 || !U.Rules.FleetCapacityHonest, out var msg, out _, out int capRefused);
         var cmd = wing.Select(s => s.Command).OfType<AttackCommand>().FirstOrDefault(a => SiegeMuster.Gathering(a));
         if (cmd is null) { Note($"Sammeln: {msg}"); return false; }
-        MusterOrders++; MusterShips += n;
+        MusterOrders++; MusterShips += n; MusterCapRefused += capRefused;
         Note($"Sammeln vor {st.Name}: {msg}");
         long t0 = U.Tick;
         P.FlyTo(cmd.Muster + new Vec2(-10f, 6f));

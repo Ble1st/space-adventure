@@ -135,6 +135,7 @@ public static class Derelicts
         if (breakdown)
         {
             if (Commands.Give(u, d, new FollowCommand(claimer.Id), out _, ignoreCapacity: true)) message += " Es folgt dir zur Auftragsstation.";
+            else message += " Es liegt geparkt — kein freier Einzelbefehl zum Folgen (Welle H2: Befehlskapazität), selbst hinfliegen oder in einen Verband nehmen.";
         }
         else message += " Es liegt geparkt — Befehle über die Flotte.";
         u.Events.Publish(new DerelictClaimed(d.Id, claimer.Id, prev, message));
