@@ -227,7 +227,7 @@ public class WelleHTests
     public void Behoerde_Belagert_AlarmMitOrt_WacheKommtUndVerteidigt()
     {
         var (u, hq, guard, _, ev) = AlarmScenario();
-        var al = Assert.Single(ev.OfType<StationAlarmRaised>().Where(a => a.Station == hq.Id));
+        var al = Assert.Single(ev.OfType<StationAlarmRaised>(), a => a.Station == hq.Id);
         Assert.Equal(u.PlayerActor, al.Owner);
         Assert.Contains("Delta", al.Message);
         Assert.Equal(1, al.Responders);
