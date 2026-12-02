@@ -705,6 +705,9 @@ public partial class SelfTest : Node
 						foreach (var kv in pl.Cargo.ToList()) pl.Cargo.Remove(kv.Key);
 						// Runde 38: der Spieler ist seine eigene Fraktion — die Gilde wird ihr feind (vorher: der Union, deren Mitglied er war)
 						var mine = uni.Player.Membership ?? union;
+						// Welle H: das Durchgangsrecht (leer über ein Hauptroutentor = Zoll statt Abweisung) ist hier aus — geprüft wird die Sperre selbst
+						bool transit0 = uni.Rules.PlayerTransitRight;
+						uni.Rules.PlayerTransitRight = false;
 						SpaceSim.Core.Simulation.Relations.Set(uni, guild, mine, -0.9f);
 						int lvl = SpaceSim.Core.Simulation.FactionPolicySystem.SetLevel(uni, gamma, 3);
 						Check(lvl == 3 && gamma.Access.EntryLevel == 3, "Gamma (Kontrolle der Gilde) sperrt auf Stufe 3 gegen die Fraktion des Spielers");
@@ -742,6 +745,7 @@ public partial class SelfTest : Node
 						Check(System.Math.Abs(before - uni.PlayerWallet.Credits - uni.Rules.GateTollPerLevel) < 0.01f && _m.LastJumpMessage.Contains("Zoll"),
 							$"Zoll {uni.Rules.GateTollPerLevel:0} Cr aus der Spielerkasse an die Gilde („{_m.LastJumpMessage}“)");
 						SpaceSim.Core.Simulation.FactionPolicySystem.SetLevel(uni, gamma, 0);
+						uni.Rules.PlayerTransitRight = transit0;
 						SpaceSim.Core.Simulation.Relations.Set(uni, guild, union, 0.25f);
 						if (mine != union) SpaceSim.Core.Simulation.Relations.Set(uni, guild, mine, uni.Rules.PlayerStartRelationOther);
 						// Ausbau Punkt 17: der Dauerzoll der Banditen im Abgrund bleibt — sonst ist kein Sektor gesperrt
