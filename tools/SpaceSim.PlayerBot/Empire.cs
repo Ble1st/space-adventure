@@ -483,17 +483,17 @@ public sealed partial class Empire
                 if (cands.Count == 0) { _nextWar = U.Tick + 6000; Note("Kein Kriegsziel: " + string.Join(" | ", U.NpcFactionIds().Select(f => $"F{f.Value}: {Wars.PlayerDeclareIssue(U, f)}"))); return false; }
                 FactionId? f0n = null;
                 foreach (var cf in cands.OrderBy(f => Wars.Strength(U, f)))
-                    if (!S4 || U.StationsById().Any(s => !s.IsBuildSite && U.FactionOf(s) == cf && U.Sectors[s.Sector].Owner == cf && !StationProtection.IsHideout(U, s) && HasInfluence(s) && s.Owner != U.PlayerActor && !StationCombat.IsDown(U, s))) { f0n = cf; break; }
+                    if (!S4 || U.StationsById().Any(s => !s.IsBuildSite && U.FactionOf(s) == cf && (Cleanup || U.Sectors[s.Sector].Owner == cf) && !StationProtection.IsHideout(U, s) && HasInfluence(s) && s.Owner != U.PlayerActor && !StationCombat.IsDown(U, s))) { f0n = cf; break; }
                 if (f0n is null) { _nextWar = U.Tick + 6000; if (S4) Note("Kein Kriegsziel: keine kriegsfähige Fraktion mit angreifbarer Station in eigenem Sektor"); return false; }
                 var f0 = f0n.Value;
                 _enemy = f0;
-                var st = U.StationsById().Where(s => !s.IsBuildSite && U.FactionOf(s) == f0 && U.Sectors[s.Sector].Owner == f0 && !StationProtection.IsHideout(U, s))
+                var st = U.StationsById().Where(s => !s.IsBuildSite && U.FactionOf(s) == f0 && (Cleanup || U.Sectors[s.Sector].Owner == f0) && !StationProtection.IsHideout(U, s))
                     .OrderBy(s => IsHq(s) ? 1 : 0).ThenBy(s => U.StationTypes[s.TypeKey].Defense?.Hull ?? 0f)
                     .ThenBy(s => U.Hops(P.Me.Sector, s.Sector) is var h && h < 0 ? 99 : h).FirstOrDefault();
                 if (S4)
                 {
                     // Sektor mit den schwächsten tragenden Stationen zuerst, darin Firmensitz > Sektor-HQ > Werft > HQ
-                    var secs = U.StationsById().Where(s => !s.IsBuildSite && U.FactionOf(s) == f0 && U.Sectors[s.Sector].Owner == f0 && !StationProtection.IsHideout(U, s) && HasInfluence(s))
+                    var secs = U.StationsById().Where(s => !s.IsBuildSite && U.FactionOf(s) == f0 && (Cleanup || U.Sectors[s.Sector].Owner == f0) && !StationProtection.IsHideout(U, s) && HasInfluence(s))
                         .GroupBy(s => s.Sector).Select(g => (sec: g.Key, score: g.Where(x => Prio(x) <= 3).Sum(x => Guns(x) * 3 + HullOf(x) / 400f) + 4 * (U.Hops(P.Me.Sector, g.Key) is var h2 && h2 < 0 ? 9 : h2) + (g.Any(x => Prio(x) <= 3) ? 0 : 30)))
                         .OrderBy(x => x.score).ToList();
                     if (secs.Count > 0) st = U.StationsById().Where(s => !s.IsBuildSite && s.Sector == secs[0].sec && U.FactionOf(s) == f0 && !StationProtection.IsHideout(U, s) && HasInfluence(s))
@@ -512,6 +512,7 @@ public sealed partial class Empire
         return false;
     }
 
+    public static bool Cleanup;   // Test 13: auch NPC-Stationen in eigenen Sektoren angreifen
     bool IsHq(Station s) => U.StationTypes.TryGetValue(s.TypeKey, out var t) && t.Government == GovernmentKind.Headquarters;
 
     bool Campaign(List<Ship> mil)
@@ -525,10 +526,10 @@ public sealed partial class Empire
             Mark(mine ? "Station erobert" : "Station zerstört");
             var next = U.StationsById().Where(x => !x.IsBuildSite && x.Sector == secId && U.FactionOf(x) == _enemy && !StationProtection.IsHideout(U, x) && x.Owner != U.PlayerActor
                 && HasInfluence(x) && !StationCombat.IsDown(U, x)
-                && (U.Sectors[secId].Owner != U.PlayerFaction || Prio(x) <= 4))   // Welle H (e): im schon eigenen, umkämpften Sektor nur noch Behörden
+                && (Cleanup || U.Sectors[secId].Owner != U.PlayerFaction || Prio(x) <= 4))   // Welle H (e): im schon eigenen, umkämpften Sektor nur noch Behörden
                 .OrderBy(x => S4 ? Prio(x) : 0).ThenBy(x => U.StationTypes[x.TypeKey].Defense?.Guns.Count ?? 0).ThenBy(x => U.StationTypes[x.TypeKey].Defense?.Hull ?? 0f).FirstOrDefault();
             if (mine) Garrison(s2!);
-            if (next is not null && (U.Sectors[secId].Owner != U.PlayerFaction || (S4 && U.Sectors[secId].Contested)) && _chain < (S4 ? 30 : 12)) { _target = next.Id; _chain++; _siegeStart = -1; _siegeRounds = 0; _siegeHull.Clear(); _retreats = 0; Note($"Nächstes Ziel im Sektor: {next.Name} ({next.TypeKey})"); return true; }
+            if (next is not null && (Cleanup || U.Sectors[secId].Owner != U.PlayerFaction || (S4 && U.Sectors[secId].Contested)) && _chain < (S4 ? 30 : 12)) { _target = next.Id; _chain++; _siegeStart = -1; _siegeRounds = 0; _siegeHull.Clear(); _retreats = 0; Note($"Nächstes Ziel im Sektor: {next.Name} ({next.TypeKey})"); return true; }
             EndWar(); return true;
         }
         // Verband: stärkstes Kampfschiff als Anführer
@@ -712,6 +713,6 @@ public sealed partial class Empire
         Heal();
         B.RestoreFlag();
         _siegeStart = -1; _siegeRounds = 0; _retreats = 0; _warTry = 0; _wars++; _chain = 0; _siegeHull.Clear(); _gather = 0;
-        _ws = (PlayerSeats.OwnSectors(U).Count >= 10 || _wars >= 30) ? WarState.Done : WarState.Idle; _nextWar = U.Tick + 14000;
+        _ws = ((PlayerSeats.OwnSectors(U).Count >= 10 && !Cleanup) || _wars >= 30) ? WarState.Done : WarState.Idle; _nextWar = U.Tick + 14000;
     }
 }

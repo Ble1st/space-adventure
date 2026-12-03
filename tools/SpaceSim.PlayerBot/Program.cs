@@ -41,6 +41,7 @@ for (int i = 0; i < args.Length; i++)
         case "--haulerfb": Empire.HaulerFallback = true; break;
         case "--flagswaps": Empire.FlagSwapMax = int.Parse(args[++i]); break;
         case "--stripcap": Empire.StripCap = int.Parse(args[++i]); break;
+        case "--cleanup": Empire.Cleanup = true; break;
         case "--nomuster": Empire.Muster = false; break;   // Welle G: alter Weg (Angriff einzeln)
         case "--capfleet": Bot.CapFleet = true; break;
         case "--hunter": Hunter.On = true; break;
