@@ -115,6 +115,15 @@ if (opts.TryGetValue("feuds", out var feOpt)) { bool fon = feOpt == "on"; u.Rule
 if (opts.TryGetValue("capital", out var capOpt2)) u.Rules.CapitalOrders = capOpt2 == "on";   // Welle E: Großkampfschiff-Aufträge (Vergleichsläufe)
 if (opts.TryGetValue("capitalpeace", out var capPOpt)) u.Rules.CapitalKeepInPeace = capPOpt == "on";   // Welle E: Großkampfschiff bleibt im Frieden (Vergleichsläufe)
 if (opts.TryGetValue("navy", out var navyOpt)) u.Rules.NavalBattles = u.Rules.WarDefense = u.Rules.WarEscorts = navyOpt == "on";
+// Welle I/J: Sperren für KI-Kriegsschiffe und die Welle-J-Regeln (Vergleichsläufe)
+if (opts.TryGetValue("warshiplocks", out var wslOpt)) u.Rules.WarshipsRespectLocks = wslOpt == "on";
+if (opts.TryGetValue("revenge", out var revOpt)) u.Rules.RevengeWars = revOpt == "on";
+if (opts.TryGetValue("annexseat", out var anxOpt)) u.Rules.AnnexWithForeignSeat = anxOpt == "on";
+if (opts.TryGetValue("banditbuild", out var bbldOpt)) u.Rules.PlayerBuildBanditSectors = bbldOpt == "on";
+if (opts.TryGetValue("followgiveup", out var fguOpt)) u.Rules.FollowGiveUp = fguOpt == "on";
+if (opts.TryGetValue("seatstable", out var sstOpt)) u.Rules.SeatStableTicks = int.Parse(sstOpt, CultureInfo.InvariantCulture);
+if (opts.TryGetValue("wellej", out var wjOpt) && wjOpt == "off")
+{ u.Rules.AnnexWithForeignSeat = u.Rules.PlayerBuildBanditSectors = u.Rules.RevengeWars = u.Rules.FollowGiveUp = false; u.Rules.SeatStableTicks = 0; }
 // Ausbau Punkt 8: --wear off = kein Stationsverschleiß (alte Regel); Nachtrag 2b: --navycool off = keine Abkühlzeit, Rücklage ohne kämpfende Schiffe
 if (opts.TryGetValue("wear", out var wearOpt)) u.Rules.StationWear = wearOpt == "on";
 // Liegezeit an Stationen: --dwell N = KI-Schiffe liegen N Ticks nach der Ankunft, bevor sie weiterfliegen (0 = sofort)
@@ -201,6 +210,18 @@ var whStats = new WormholeStats();   // Wurmlöcher
 u.Events.Raised += whStats.On;
 var capStats = new CapitalStats();   // Welle E: Großkampfschiff-Aufträge
 u.Events.Raised += e => capStats.On(u, e);
+// Welle J: Revanchekriege, Groll, Besitzwechsel von Stationen (mit Grund), aufgegebenes Gefolge
+int wjRevenge = 0, wjGrievance = 0, wjFollowGaveUp = 0; var wjOwner = new SortedDictionary<string, int>(StringComparer.Ordinal);
+u.Events.Raised += e =>
+{
+    switch (e)
+    {
+        case RevengeWarDeclared: wjRevenge++; break;
+        case GrievanceNoted: wjGrievance++; break;
+        case FollowGaveUp: wjFollowGaveUp++; break;
+        case StationOwnerChanged oc: wjOwner[oc.Reason] = wjOwner.GetValueOrDefault(oc.Reason) + 1; break;
+    }
+};
 u.Events.Raised += e =>
 {
     // Ausbau Punkt 17: Banditenfraktion — Zoll, Abgaben, Hehlerei, Flotte, Bauten, Beuteanteil, Überfälle, Gebietswechsel
@@ -1323,6 +1344,7 @@ if (u.Modules.Count > 0)
         Console.WriteLine(ueStats.Line(u));
         Console.WriteLine(whStats.Line(u));
         Console.WriteLine(capStats.Line(u));
+        Console.WriteLine($"Welle J: Revanchekriege {wjRevenge}, Groll-Einträge {wjGrievance}, Gefolge aufgegeben {wjFollowGaveUp}, Besitzwechsel von Stationen {(wjOwner.Count == 0 ? "keine" : string.Join(", ", wjOwner.Select(kv => $"{kv.Key} {kv.Value}")))}");
         Console.WriteLine($"Gasernte (Nebel {(u.Rules.NebulaEffects ? "an" : "aus")}, Nebelsektoren {u.Sectors.Values.Count(s => s.Nebula)}, Gasfelder {u.Sectors.Values.Sum(s => s.GasFields.Count)}): "
             + $"KI geschöpft {gasCollected:0} E., ausgeliefert {gasDelivered:0} E. in {gasTrips} Lieferungen ({gasDeliveredCr:0} Cr); Sammler jetzt {collectors}; "
             + $"Ionengas getankt {ionTanks}× ({ionTankUnits:0.#} E.); Ø Preis/Basis letzte 25%: Gas {Price(gasG)}, Ionengas {Price(ionG)}");

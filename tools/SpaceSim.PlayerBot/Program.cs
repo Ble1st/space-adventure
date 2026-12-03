@@ -48,6 +48,7 @@ for (int i = 0; i < args.Length; i++)
         case "--warcap": Empire.WarCap = int.Parse(args[++i]); break;
         case "--peaceextras": Empire.PeaceExtras = true; break;
         case "--nostop": Empire.NoStop = true; break;
+        case "--nowellej": Empire.WelleJBot = false; break;   // Welle J: alter Bot (kein Rumpf-Feldzug, Banditen nur per Krieg, --noflood ohne Bauschiffe)
         case "--nowellei": Empire.WelleIBot = false; break;   // Welle I: alter Bot (kein Eingliedern/Stationskauf, Ende bei 10 Sektoren)
         case "--nomuster": Empire.Muster = false; break;   // Welle G: alter Weg (Angriff einzeln)
         case "--capfleet": Bot.CapFleet = true; break;
@@ -105,6 +106,14 @@ if (args.Contains("--welleg") && def.Rules is { } wgr)
 // Welle H2: Vergleichslauf ohne Durchgangsrecht (H2) und ohne Contest-Tagesdeckel (H1); --welleh2 setzt die ehrliche Befehlsgrenze der Welt-Datei auf einen älteren Spielstand
 if (args.Contains("--noh12")) { u.Rules.PlayerTransitRight = false; u.Rules.PlayerContestLossPerDay = 0f; }
 if (args.Contains("--welleh2") && def.Rules is { } wh2r) u.Rules.FleetCapacityHonest = wh2r.FleetCapacityHonest;
+// Welle J: ein älterer Spielstand trägt seine gespeicherten Regeln — mit --wellej gelten die Welle-J-Regeln der Welt-Datei
+if (args.Contains("--wellej") && def.Rules is { } wjr)
+{
+    u.Rules.AnnexWithForeignSeat = wjr.AnnexWithForeignSeat; u.Rules.PlayerBuildBanditSectors = wjr.PlayerBuildBanditSectors;
+    u.Rules.RevengeWars = wjr.RevengeWars; u.Rules.RevengeWarWarWeight = wjr.RevengeWarWarWeight; u.Rules.RevengeWarInfluenceWeight = wjr.RevengeWarInfluenceWeight;
+    u.Rules.RevengeWarMinGrievance = wjr.RevengeWarMinGrievance; u.Rules.RevengeWarStrengthRatio = wjr.RevengeWarStrengthRatio; u.Rules.RevengeWarCooldownTicks = wjr.RevengeWarCooldownTicks;
+    u.Rules.FollowGiveUp = wjr.FollowGiveUp; u.Rules.FollowGiveUpTries = wjr.FollowGiveUpTries; u.Rules.SeatStableTicks = wjr.SeatStableTicks;
+}
 if (Array.IndexOf(args, "--probe3") is var p3 && p3 >= 0) { Probe3.Run(u, args[p3 + 1], seed, outDir); return; }
 if (args.Contains("--sites"))
 {

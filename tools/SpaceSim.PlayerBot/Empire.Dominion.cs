@@ -81,14 +81,14 @@ public sealed partial class Empire
             {
                 if (sec.Owner == me || _done.Contains(sec.Id)) continue;
                 // Welle H (d): nach Totalverlust (kein eigener Sektor) darf S4 auch ohne eigene Station in einem KI-Sektor neu anfangen (nicht im Krieg mit dem Besitzer)
-                if ((NoFlood || S4) && U.IsNpcFaction(sec.Owner) && !(S4 && (PlayerOwnIn(sec) > 0 || PlayerSeats.OwnSectors(U).Count == 0) && Wars.PlayerWar(U, sec.Owner) is null)) continue;
+                if ((NoFlood || S4) && U.IsNpcFaction(sec.Owner) && !BanditPeaceful(sec.Owner) && !(S4 && (PlayerOwnIn(sec) > 0 || PlayerSeats.OwnSectors(U).Count == 0) && Wars.PlayerWar(U, sec.Owner) is null)) continue;
                 if (_domFail.TryGetValue(sec.Id, out var ft) && U.Tick - ft < 15000) continue;
-                if (U.IsNpcFaction(sec.Owner) && (!Bandit(sec.Owner) || !_banditPeaceFail) && Math.Min(Relations.Effective(U, U.PlayerActor, new ActorId(sec.Owner.Value)), Relations.Effective(U, new ActorId(sec.Owner.Value), U.PlayerActor)) < 0.02f) { blocked[sec.Owner] = blocked.GetValueOrDefault(sec.Owner) + 1; continue; }
+                if (U.IsNpcFaction(sec.Owner) && !BanditPeaceful(sec.Owner) && (!Bandit(sec.Owner) || !_banditPeaceFail) && Math.Min(Relations.Effective(U, U.PlayerActor, new ActorId(sec.Owner.Value)), Relations.Effective(U, new ActorId(sec.Owner.Value), U.PlayerActor)) < 0.02f) { blocked[sec.Owner] = blocked.GetValueOrDefault(sec.Owner) + 1; continue; }
                 if (PlayerBuilding.SectorIssue(U, sec.Id) is { } why) { if (!_domWhy.TryGetValue(sec.Id, out var old) || old != why) { _domWhy[sec.Id] = why; DNote($"Bau in {sec.Name} gesperrt: {why}"); } continue; }
                 int hops = U.Hops(P.Me.Sector, sec.Id); if (hops < 0) { if (!_domWhy.ContainsKey(sec.Id)) { _domWhy[sec.Id] = "kein Weg"; DNote($"{sec.Name}: kein Weg ({GateAccess.BlockReason(U, P.Me, P.Me.Sector, sec.Id)})"); } continue; }
                 var (pw, o, t) = Shares(sec);
                 double sc = (sec.Owner.Value == 0 ? -5 : 0) + o * 0.2 + hops;   // herrenlos und schwach zuerst
-                if (U.IsNpcFaction(sec.Owner) && Math.Min(Relations.Effective(U, U.PlayerActor, new ActorId(sec.Owner.Value)), Relations.Effective(U, new ActorId(sec.Owner.Value), U.PlayerActor)) < 0.02f) { blocked[sec.Owner] = blocked.GetValueOrDefault(sec.Owner) + 1; continue; }   // Beziehung erst heben
+                if (U.IsNpcFaction(sec.Owner) && !BanditPeaceful(sec.Owner) && Math.Min(Relations.Effective(U, U.PlayerActor, new ActorId(sec.Owner.Value)), Relations.Effective(U, new ActorId(sec.Owner.Value), U.PlayerActor)) < 0.02f) { blocked[sec.Owner] = blocked.GetValueOrDefault(sec.Owner) + 1; continue; }   // Beziehung erst heben (Welle J: Banditen friedlich über Einfluss)
                 if (sc < bs) { bs = sc; _cur = sec.Id; }
             }
             if (_cur is { } nc) { _curSince = U.Tick; DNote($"Neues Ziel: {U.Sectors[nc].Name} (Besitzer {U.Sectors[nc].Owner.Value})"); }

@@ -44,14 +44,21 @@ public sealed partial class Empire
         Note($"Sammeln vor {st.Name}: {msg}");
         long t0 = U.Tick;
         P.FlyTo(cmd.Muster + new Vec2(-10f, 6f));
-        while (U.Tick < cmd.MusterUntil + 20 && !wing.Any(s => U.Ships.TryGetValue(s.Id, out var x) && x.Command is AttackCommand a && a.MusterUntil < 0))
+        string why = "Frist";
+        while (U.Tick < cmd.MusterUntil + 20)
         {
+            if (wing.Any(s => U.Ships.TryGetValue(s.Id, out var x) && x.Command is AttackCommand a && a.MusterUntil < 0)) { why = "Gruppe gesammelt"; break; }
             P.Step();
-            if (!U.Ships.ContainsKey(P.Me.Id) || P.Danger()) break;
+            if (!U.Ships.ContainsKey(P.Me.Id)) { why = "Flaggschiff verloren"; break; }
+            if (P.Danger()) { why = "Gefahr am Flaggschiff"; break; }
         }
-        var (ready, total) = (wing.Count(s => U.Ships.TryGetValue(s.Id, out var x) && x.Command is AttackCommand a && a.MusterUntil < 0), wing.Count);
+        // Welle J (9): ehrliche Meldung — am Platz (SiegeMuster.Status), greifen schon an, noch unterwegs, Befehl verloren; dazu der Grund des Endes
+        int attacking = wing.Count(s => U.Ships.TryGetValue(s.Id, out var x) && x.Command is AttackCommand a && a.MusterUntil < 0);
+        int gathering = wing.Count(s => U.Ships.TryGetValue(s.Id, out var x) && x.Command is AttackCommand a && a.MusterUntil > 0);
+        int lost = wing.Count - attacking - gathering;
+        var (ready, total) = SiegeMuster.Status(U, cmd);
         MusterWait += U.Tick - t0;
-        Note($"Gesammelt nach {U.Tick - t0} Ticks: {ready}/{total} greifen an");
+        Note($"Sammeln endet nach {U.Tick - t0} Ticks ({why}): {attacking} greifen an, {gathering} sammeln noch ({ready}/{Math.Max(total, gathering)} am Platz), {lost} ohne Angriffsbefehl");
         return true;
     }
 }

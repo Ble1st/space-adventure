@@ -31,6 +31,13 @@ public sealed partial class Empire
     {
         if (!WelleIBot || U.PlayerFaction is null || U.Tick < _wiNext) return;
         _wiNext = U.Tick + 500;
+        // Welle J (7): Angebote können zwischen Liste und Ausführung verschwinden (Station weg) — ein Fehler bricht den Lauf nicht mehr ab
+        try { WelleIStep(); }
+        catch (KeyNotFoundException ex) { Note($"Welle I: Angebot verschwunden ({ex.Message})"); }
+    }
+
+    void WelleIStep()
+    {
         if (U.Rules.SuperpowerGoal && U.WelleI is { SuperpowerTick: > 0 }) Mark("Supermacht");
         foreach (var o in C.Offers(U).Where(o => o.Key.StartsWith("annex:") && o.Possible).ToList())
         {

@@ -2846,6 +2846,7 @@ public partial class SelfTest : Node
 			case 179: if (WelleHStage(_frame - _stageStart)) Next(); break;   // Welle H: Spende hebt die Beziehung über die Sperrschwelle, Alarm für eigene Behörde (SelfTest.WelleH.cs)
 			case 180: if (WelleH2Stage(_frame - _stageStart)) Next(); break;   // Welle H2: „Verband greift an“ hält die Befehlsgrenze (SelfTest.WelleH2.cs)
 			case 181: if (WelleIStage(_frame - _stageStart)) Next(); break;   // Welle I: Eingliedern, Stationskauf, HQ umwidmen (SelfTest.WelleI.cs)
+			case 182: if (WelleJStage(_frame - _stageStart)) Next(); break;   // Welle J: Rumpffraktion eingliedern, Groll, Revanchekrieg (SelfTest.WelleJ.cs)
 			case 172: if (WelleAStage(_frame - _stageStart)) Next(); break;   // Welle A: Angriffsbefehl per Tipp → ein Verbrechen je Angriff, Frieden beendet den Kriegsangriff (SelfTest.WelleA.cs)
 			case 171: if (ShieldSectorStage(_frame - _stageStart)) Next(); break;   // Richtungsschilde: „Schild“ per Tipp ausrichten, Treffer von hinten, Rauten (SelfTest.ShieldSectors.cs)
 			case 162: if (BlueprintMercStage(_frame - _stageStart)) Next(); break;   // Lücken IP2: Bauplan speichern/kaufen, Söldner anheuern (SelfTest.BlueprintMerc.cs)
@@ -2870,7 +2871,7 @@ public partial class SelfTest : Node
 
 	void Next() { _stage++; _stageStart = _frame; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
-	const int LastStage = 181;
+	const int LastStage = 182;
 	string _p25RaiderEnd = "";
 	int _p25RaiderFight;
 	List<SectorId> _p8Sectors = new(); readonly HashSet<string> _p8Types = new(); int _p8Over;
