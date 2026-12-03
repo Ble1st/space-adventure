@@ -117,7 +117,11 @@ public class EigeneStationenTests
         u.Rules.PlayerBuilding = false;
         Assert.Contains("abgeschaltet", PlayerBuilding.TypeIssue(u, t));
         // Ausbau Punkt 17: Abgrund gehört den Banditen (Beziehung −0,6 = feindlich) — Bau greift die Fremdregel, nicht die Versteckregel
+        // Welle J (J2): im Banditensektor trotz feindlicher Beziehung erlaubt; Regel aus = alter Grund
+        Assert.Null(PlayerBuilding.SectorIssue(u, new SectorId(11)));
+        u.Rules.PlayerBuildBanditSectors = false;
         Assert.Contains("feindlich", PlayerBuilding.SectorIssue(u, new SectorId(11)));
+        u.Rules.PlayerBuildBanditSectors = true;
         // Delta hat das Korsaren-Versteck — Nutzerentscheidung „auch in Sektoren mit Piratenversteck“: erlaubt (Regel an); Regel aus = alter Grund
         Assert.Null(PlayerBuilding.SectorIssue(u, Delta));
         u.Rules.PlayerBuildHideoutSectors = false;

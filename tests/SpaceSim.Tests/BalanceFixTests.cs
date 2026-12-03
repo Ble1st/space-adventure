@@ -169,7 +169,11 @@ public class BalanceFixTests
         var u = World();
         // Ausbau Punkt 17: Der Abgrund gehört den Banditen (feindlich) — Bauversuch dort greift die Fremdregel. Das Korsaren-Versteck liegt in Delta (Gilde, freundlich).
         Assert.Contains(u.Sectors[Delta].Stations, id => StationProtection.IsHideout(u, u.Stations[id]));
+        // Welle J (J2): im Banditensektor trotz feindlicher Beziehung erlaubt; Regel aus = alter Grund
+        Assert.Null(PlayerBuilding.SectorIssue(u, Abgrund));
+        u.Rules.PlayerBuildBanditSectors = false;
         Assert.Contains("feindlich", PlayerBuilding.SectorIssue(u, Abgrund));
+        u.Rules.PlayerBuildBanditSectors = true;
         var p = Ready(u, "solar_plant", Delta);
         var site = PlayerBuilding.Start(u, u.StationTypes["solar_plant"], p, 0f);
         foreach (var id in u.Sectors[Delta].Stations.Where(i => i != site.Id))
