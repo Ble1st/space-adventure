@@ -10,8 +10,8 @@ namespace SpaceSim.PlayerBot;
 /// </summary>
 public sealed partial class Empire
 {
-    public static long CleanupAuto = -1, CleanupAt = -1; public static string HqPolicy = "keep"; public static bool NoStop;
-    long _elevenSince = -1, _cleanupOn = -1, _polNext; public int HqClosed, HqRested; StationId _ownHq; public readonly List<string> CleanupLog = new();
+    public static long CleanupAuto = -1, CleanupAt = -1; public static string HqPolicy = "convert"; public static bool NoStop;   // Welle I: eroberte Fraktions-HQs umwidmen (Sektor bleibt); keep/close/rest wie Test 14
+    long _elevenSince = -1, _cleanupOn = -1, _polNext; public int HqClosed, HqRested, HqConverted; StationId _ownHq; public readonly List<string> CleanupLog = new();
     public long CleanupStarted => _cleanupOn;
 
     void CleanupTick()
@@ -32,6 +32,7 @@ public sealed partial class Empire
         {
             if (hq.Id == _ownHq) continue;
             if (HqPolicy == "close") { var r = C.Execute(U, $"hq:close:{hq.Id.Value}"); if (r.Success) { HqClosed++; CleanupLog.Add($"[{U.Tick}] HQ geschlossen {hq.Name} in {U.Sectors[hq.Sector].Name}"); } }
+            else if (HqPolicy == "convert") { var r = C.Execute(U, $"hqconvert:{hq.Id.Value}"); if (r.Success) { HqConverted++; CleanupLog.Add($"[{U.Tick}] HQ umgewidmet {hq.Name} in {U.Sectors[hq.Sector].Name}"); } }
             else if (HqPolicy == "rest" && !hq.Dormant) { var r = C.Execute(U, $"rest:on:{hq.Id.Value}"); if (r.Success) { HqRested++; CleanupLog.Add($"[{U.Tick}] HQ ruht {hq.Name} in {U.Sectors[hq.Sector].Name}"); } }
         }
     }

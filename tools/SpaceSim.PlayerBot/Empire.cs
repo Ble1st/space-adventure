@@ -39,7 +39,7 @@ public sealed partial class Empire
 
     public bool Step()
     {
-        S4Tick(); S4Csv(); AusStep(); CleanupTick();
+        S4Tick(); S4Csv(); AusStep(); CleanupTick(); WelleITick();
         if (U.Tick < 2000) return false;
         if (CampaignActive) { P.Where = "Empire:campaign"; if (S4) Diplo(); return War(); }
         LockRevert();
@@ -542,6 +542,7 @@ public sealed partial class Empire
             B.UseFlag(leader.Id);
             if (P.Me.Id != leader.Id) { P.Run(20); if (P.Me.Id != leader.Id) { Note("Verband: Wechsel ins Führungsschiff fehlgeschlagen"); _nextWar = U.Tick + 3000; return true; } }
             Heal();
+            if (WelleIBot && (AmmoFrac(P.Me) < 0.8f || P.Me.Systems.MissilesMissing > 0f)) Rearm();   // Welle I: Munition und Raketen vor dem Angriff auffüllen
             var lead = P.Me;
             Squadron? sq = Squadrons.Get(U, lead);
             if (sq is null) { sq = Squadrons.Create(U, lead, "Kriegsflotte", out var msg); if (sq is null) { Note($"Verband gründen: {msg}"); _ws = WarState.Marching; return true; } }
@@ -713,6 +714,8 @@ public sealed partial class Empire
         Heal();
         B.RestoreFlag();
         _siegeStart = -1; _siegeRounds = 0; _retreats = 0; _warTry = 0; _wars++; _chain = 0; _siegeHull.Clear(); _gather = 0;
-        _ws = ((PlayerSeats.OwnSectors(U).Count >= 10 && !Cleanup) || _wars >= (Cleanup ? Math.Max(400, WarCap) : WarCap)) ? WarState.Done : WarState.Idle; _nextWar = U.Tick + 14000;
+        // Welle I: der Feldzug endet erst mit allen Sektoren (vorher bei 10 Sektoren oder 30 Kriegen); die Kriegsgrenze gilt nur, wenn keine KI-Fraktion mehr einen Sektor hält
+        bool npcLeft = U.Sectors.Values.Any(x => U.IsNpcFaction(x.Owner) && !Bandits.IsEstablished(U, x.Owner));
+        _ws = ((PlayerSeats.OwnSectors(U).Count >= U.Sectors.Count && !Cleanup) || (_wars >= (Cleanup ? Math.Max(400, WarCap) : WarCap) && !npcLeft)) ? WarState.Done : WarState.Idle; _nextWar = U.Tick + (WelleIBot ? 8000 : 14000);
     }
 }

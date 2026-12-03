@@ -147,7 +147,7 @@ public sealed partial class Empire
             if (Wars.PlayerWar(U, f) is not null) { var c = P.Book("Waffenstillstand", () => C.Execute(U, $"ceasefire:{f.Value}")); DNote($"Waffenstillstand {f.Value}: {c.Message}"); }
             acted = true;
         }
-        if (!NoDonate && Wallet > 50000f)   // Welle H (g): Spenden standardmäßig an (vorher nur gemischt und ab 300 000 Cr)
+        if (!NoDonate && Wallet > (WelleIBot ? 150000f : 50000f) && !(WelleIBot && CampaignActive))   // Welle I: bei knapper Kasse oder im Feldzug keine Spenden   // Welle H (g): Spenden standardmäßig an (vorher nur gemischt und ab 300 000 Cr)
             foreach (var f in U.NpcFactionIds())
             {
                 if (Bandit(f)) continue;
@@ -197,7 +197,8 @@ public sealed partial class Empire
     bool BanditCampaign()
     {
         if (_banditDone || U.Tick < _nextBandit) return false;
-        if (S4 && !BanditOnly && U.Sectors.Values.Any(sc9 => U.IsNpcFaction(sc9.Owner) && !Bandits.IsEstablished(U, sc9.Owner))) return false;
+        // Welle I: die Banditenkampagne darf beginnen, sobald höchstens drei Sektoren fehlen (vorher erst nach allen KI-Sektoren)
+        if (S4 && !BanditOnly && U.Sectors.Values.Any(sc9 => U.IsNpcFaction(sc9.Owner) && !Bandits.IsEstablished(U, sc9.Owner)) && (!WelleIBot || PlayerSeats.OwnSectors(U).Count < U.Sectors.Count - 3 || CampaignActive)) return false;
         if (U.PlayerFaction is { } mf0 && U.Sectors.Values.All(sc0 => sc0.Owner == mf0)) { _banditDone = true; return false; }
         var bf = U.NpcFactionIds().Where(f => Bandits.IsEstablished(U, f)).Select(f => (FactionId?)f).FirstOrDefault();
         if (bf is null) { _banditDone = true; return false; }

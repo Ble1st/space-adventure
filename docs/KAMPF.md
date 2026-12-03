@@ -415,3 +415,9 @@ Kleinstation):
   `escortRetreatHull`) bis `playerAlarmJumps` (2) Sprünge entfernt fliegen zur alarmierten Behörde und treten im Sektor dem Gefecht auf der Seite der
   Station bei (Begleittaktik); danach kehren sie zu ihrer Wache zurück (der Befehl bleibt). Kein Geld aus dem Nichts, kein Zufallszug.
 Tests `WelleHTests`, Selbsttest-Stufe 179.
+
+## Welle I
+
+- **Sammeln trotz laufender Spielerbelagerung** (`musterDuringPlayerSiege`): im Jäger-Lauf meldete das Sammeln in allen 64 Fällen „0/n greifen an“ — die Welle-G-Regel „läuft schon eine Spielerbelagerung → sofort beitreten“ ließ die Schiffe einzeln ankommen. Jetzt wartet ein Sammelbefehl auch dann auf seinen Anteil (oder die Frist) und tritt gemeinsam bei.
+- **Notsitz und Eingliedern** siehe docs/POLITIK.md „Welle I“.
+- **Lagerdienst** (test14, Tick 133562): `ServiceRequest.Offer` ist nie mehr null (eine Standardanfrage hat den leeren Schlüssel), kein Dienst stürzt an der strengen Zerlegung ab; der Bot prüfte `FirstOrDefault` auf eine Struktur mit `is { }` (immer wahr) — korrigiert.
