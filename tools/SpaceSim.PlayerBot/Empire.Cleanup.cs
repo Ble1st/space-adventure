@@ -10,7 +10,7 @@ namespace SpaceSim.PlayerBot;
 /// </summary>
 public sealed partial class Empire
 {
-    public static long CleanupAuto = -1; public static string HqPolicy = "keep"; public static bool NoStop;
+    public static long CleanupAuto = -1, CleanupAt = -1; public static string HqPolicy = "keep"; public static bool NoStop;
     long _elevenSince = -1, _cleanupOn = -1, _polNext; public int HqClosed, HqRested; StationId _ownHq; public readonly List<string> CleanupLog = new();
     public long CleanupStarted => _cleanupOn;
 
@@ -20,12 +20,12 @@ public sealed partial class Empire
         if (_ownHq.Value == 0 && PlayerHq.Current(U) is { } h0 && U.Tick > 0) _ownHq = h0.Id;
         int secs = U.Sectors.Values.Count(s => s.Owner == me);
         if (secs >= U.Sectors.Count) { if (_elevenSince < 0) _elevenSince = U.Tick; } else _elevenSince = -1;
-        if (CleanupAuto >= 0 && !Cleanup && _elevenSince >= 0 && U.Tick - _elevenSince >= CleanupAuto)
+        if (!Cleanup && ((CleanupAuto >= 0 && _elevenSince >= 0 && U.Tick - _elevenSince >= CleanupAuto) || (CleanupAt >= 0 && U.Tick >= CleanupAt)))
         {
             Cleanup = true; _cleanupOn = U.Tick; _nextWar = U.Tick; if (_ws == WarState.Done) _ws = WarState.Idle;
             Note($"Cleanup beginnt: {secs}/{U.Sectors.Count} Sektoren seit Tick {_elevenSince}; HQ-Politik {HqPolicy}"); CleanupLog.Add($"[{U.Tick}] Cleanup beginnt");
         }
-        if (Cleanup && CleanupAuto >= 0 && _ws == WarState.Done && U.Tick >= _cleanupOn) { _ws = WarState.Idle; _nextWar = U.Tick + 2000; }
+        if (Cleanup && (CleanupAuto >= 0 || CleanupAt >= 0) && _ws == WarState.Done && U.Tick >= _cleanupOn) { _ws = WarState.Idle; _nextWar = U.Tick + 2000; }
         if (HqPolicy == "keep" || U.Tick < _polNext) return;
         _polNext = U.Tick + 100;
         foreach (var hq in PlayerHq.All(U))
