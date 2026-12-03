@@ -36,10 +36,12 @@ public partial class SelfTest
 			Tap(at, true);
 		}
 		if (k == 10) Tap(at, false);
+		// bestätigende Taste vorrollen (ein Neuaufbau nach dem ersten Tipp kann die Rollposition verschieben)
+		if (k is 11 or 12 or 13 && R45Button(hud.CcMyFaction, "Wirklich?") is { } w) HqVisible(w);
 		if (k == 14)
 		{
 			var b = R45Button(hud.CcMyFaction, "Wirklich?");
-			if (b is null || HqVisible(b) is not { } p) { Fail($"FS: bestätigende Taste für „{label}“ nicht sichtbar"); return false; }
+			if (b is null || HqVisible(b) is not { } p) { Fail($"FS: bestätigende Taste für „{label}“ nicht sichtbar (Taste {(b is null ? "fehlt" : b.GetGlobalRect().ToString())}, Tasten {string.Join(",", Buttons(hud.CcMyFaction).Where(x => x.IsVisibleInTree()).Select(x => x.Text + (x.State == Ui.Kit.KitButtonState.Disabled ? "(aus)" : "")))} | {hud.CcMyFaction.TestPolicyMessage})"); return false; }
 			at = p;
 			Tap(at, true);
 		}

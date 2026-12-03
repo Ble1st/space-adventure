@@ -35,6 +35,7 @@ public partial class SelfTest
 				_wjSeat = u.StationsById().First(s => s.Owner == (ActorId)_wjRump && StationProtection.KindOf(u, s) == GovernmentKind.Headquarters).Id;
 				_wjMargin = u.Rules.OwnerSwitchMargin;
 				u.Rules.OwnerSwitchMargin = 100f;   // Sektorkontrolle kippt zwischen den Tipps nicht zurück
+				u.Rules.StationBuyOffers = false;   // keine „Kaufen“-Tasten für die Stationen der Rumpffraktion: „Eingliedern“ bleibt ohne Rollen sichtbar
 				foreach (var s in u.Sectors.Values.Where(s => s.Owner == _wjRump).ToList())
 				{
 					s.Owner = me;
@@ -51,11 +52,15 @@ public partial class SelfTest
 			case 10: PressButton(hud.CcComms, "Diplomatie", true); return false;
 			case 12: PressButton(hud.CcComms, "Diplomatie", false); hud.Screens.Current?.Refresh(); return false;
 			case 14: hud.CcComms.TestSelectFaction(_wjRump); hud.Screens.Current?.Refresh(); return false;
-			case >= 18 and <= 24: return FdTap(hud, f - 18, "Eingliedern", "Eingliedern (Rumpf)");
-			case >= 28 and <= 34: return FdTap(hud, f - 28, "Wirklich", "Eingliedern bestätigen (Rumpf)");
+			// Vorrollen in jedem Bild (je nach Weltverlauf stehen viele „Kaufen“-Tasten darunter; ein Neuaufbau kann die Rollposition zurücksetzen)
+			case >= 15 and <= 21: { if (FdButton(hud, "Eingliedern") is { } b0) { R45Visible(hud, b0); HqVisible(b0); } return f >= 18 && FdTap(hud, f - 18, "Eingliedern", "Eingliedern (Rumpf)"); }
+			case >= 22 and <= 24: return FdTap(hud, f - 18, "Eingliedern", "Eingliedern (Rumpf)");
+			case >= 25 and <= 31: { if (FdButton(hud, "Wirklich") is { } b1) { R45Visible(hud, b1); HqVisible(b1); } return f >= 28 && FdTap(hud, f - 28, "Wirklich", "Eingliedern bestätigen (Rumpf)"); }
+			case >= 32 and <= 34: return FdTap(hud, f - 28, "Wirklich", "Eingliedern bestätigen (Rumpf)");
 			case 40:
 			{
 				u.Rules.OwnerSwitchMargin = _wjMargin;
+				u.Rules.StationBuyOffers = true;
 				Check(!u.IsNpcFaction(_wjRump) && !u.Stations.ContainsKey(_wjSeat) && !u.Stations.Values.Any(s => s.Owner == (ActorId)_wjRump),
 					$"WJ: zwei Tipps gliedern die Rumpffraktion samt Sitz ein ({hud.CcComms.TestMessage} | {_m.TestWelleIText})");
 				// Groll: eine andere Fraktion verliert zwei Sektoren an den Spieler (Einfluss)

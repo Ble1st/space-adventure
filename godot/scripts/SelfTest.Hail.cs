@@ -23,6 +23,14 @@ public partial class SelfTest
 		Tap(b.GetGlobalRect().GetCenter(), down);
 	}
 
+	string HlDiag(SpaceSim.Core.Model.Universe u)
+	{
+		if (!u.Ships.TryGetValue(_hlRaider, out var r)) return "Kaperer weg";
+		var me = u.Ships[u.PlayerShip];
+		var scan = SpaceSim.Core.Flight.SectorScan.For(u, u.PlayerShip, me.Position);
+		return $"Kaperer #{r.Id.Value} Sektor {r.Sector.Value}/{me.Sector.Value} Transit {r.Transit is not null} Dock {r.DockedAt.Value} Tarn {r.Cloaked} Abst {Vec2.Distance(r.Position, me.Position):0} AmFuss {u.PlayerOnFoot} PSektor {u.PlayerSector.Value} Scan {scan.Count(c => c.Id == r.Id.Value)}";
+	}
+
 	bool HailStage(int f)
 	{
 		var u = _m.Session.U;
@@ -48,10 +56,25 @@ public partial class SelfTest
 				hud.Flight.SetScanOpen(true);
 				return false;
 			}
+			case 14:
+			{
+				// je nach Weltverlauf hat der Kaperer inzwischen wieder abgelegt oder ist losgeflogen — zurück neben den Spieler (Scanliste zeigt nur Schiffe im Sektor, nicht angedockt)
+				var me = u.Ships[u.PlayerShip];
+				if (u.Ships.TryGetValue(_hlRaider, out var raider))
+				{
+					if (raider.Transit is not null) u.FinishTransit(raider);
+					raider.Order = null;
+					raider.DockedAt = default;
+					if (raider.Sector != me.Sector) u.MoveShip(raider, me.Sector);
+					raider.Position = me.Position + new Vec2(45f, 0f);
+				}
+				hud.Flight.SetScanOpen(true);
+				return false;
+			}
 			case 16:
 			{
 				var row = hud.Flight.Scan.TestRow($"#{_hlRaider.Value}");
-				Check(row is not null, $"HL: Kaperer steht in der Scanliste ({hud.Flight.Scan.TestRowCount} Zeilen)");
+				Check(row is not null, $"HL: Kaperer steht in der Scanliste ({hud.Flight.Scan.TestRowCount} Zeilen; {HlDiag(u)})");
 				Check(hud.Flight.Scan.TestHailButton.State != Ui.Kit.KitButtonState.Disabled, "HL: „📡 Funk“ ist für ein Schiff bereit");
 				TapKit(hud.Flight.Scan.TestHailButton, true, "Funk");
 				return false;

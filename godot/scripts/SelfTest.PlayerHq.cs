@@ -26,6 +26,10 @@ public partial class SelfTest
 		if (n is not ScrollContainer sc) return r.GetCenter();
 		var view = sc.GetGlobalRect();
 		if (view.Encloses(r)) return r.GetCenter();
+		// ganz unten gerollt (oder ganz oben) reicht es, wenn die Mitte der Taste sichtbar ist (lange Inhalte je nach Weltverlauf)
+		var bar = sc.GetVScrollBar();
+		bool atEnd = sc.ScrollVertical >= (int)(bar.MaxValue - bar.Page) - 1;
+		if ((atEnd || sc.ScrollVertical == 0) && view.HasPoint(r.GetCenter())) return r.GetCenter();
 		float dy = r.Position.Y - view.Position.Y - 40f;
 		sc.ScrollVertical = (int)Mathf.Clamp(sc.ScrollVertical + dy / Mathf.Max(0.01f, sc.GetGlobalTransform().Scale.Y), 0f, (float)sc.GetVScrollBar().MaxValue);
 		return null;
