@@ -26,7 +26,7 @@ public sealed class MissionService : IStationService
     public IReadOnlyList<ServiceOffer> Offers(Universe u, Station station, Ship ship)
     {
         var list = new List<ServiceOffer>();
-        foreach (var o in u.MissionOffers.Where(o => o.At == station.Id).OrderBy(o => o.Id))
+        foreach (var o in u.MissionOffers.Where(o => o.At == station.Id && !MissionRules.OfferStale(u, o)).OrderBy(o => o.Id))   // Welle J (7)
         {
             if (MissionRules.Types.Get(o.Type) is not { } type) continue;
             string? issue = MissionRules.AcceptIssue(u, o.Id, ship, remote: false);

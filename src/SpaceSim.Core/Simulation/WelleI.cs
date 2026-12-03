@@ -120,7 +120,7 @@ public static class Annexation
     /// <summary>Besiegt = KI-Fraktion (Staat/Gilde, keine Banditen) ohne eigenen Sektor und ohne Sitz.</summary>
     public static bool Defeated(Universe u, FactionId f) =>
         u.IsNpcFaction(f) && u.Actors.TryGetValue(f, out var a) && a.Kind is ActorKind.State or ActorKind.Guild
-        && !Bandits.IsEstablished(u, f) && !OwnsSector(u, f) && !SeatRelocation.HasSeat(u, f);
+        && !Bandits.IsEstablished(u, f) && !OwnsSector(u, f) && (u.Rules.AnnexWithForeignSeat || !SeatRelocation.HasSeat(u, f));   // Welle J (1): Sitz im fremden Sektor erlaubt
 
     static bool Economic(Universe u, Station st) =>
         !st.IsBuildSite && u.StationTypes.TryGetValue(st.TypeKey, out var t) && t.Government == GovernmentKind.None && !t.Hideout;
@@ -143,7 +143,8 @@ public static class Annexation
         if (!u.IsNpcFaction(f)) return "Keine KI-Fraktion.";
         if (!u.Actors.TryGetValue(f, out var a) || a.Kind is not (ActorKind.State or ActorKind.Guild) || Bandits.IsEstablished(u, f)) return "Diese Fraktion lässt sich nicht eingliedern.";
         if (OwnsSector(u, f)) return "Sie hält noch einen Sektor — erst besiegen.";
-        if (SeatRelocation.HasSeat(u, f)) return "Sie hat noch einen Sitz.";
+        // Welle J (1): ohne eigenen Sektor steht ein verbliebener Sitz zwangsläufig in einem fremden Sektor — mit AnnexWithForeignSeat eingliederbar
+        if (!u.Rules.AnnexWithForeignSeat && SeatRelocation.HasSeat(u, f)) return "Sie hat noch einen Sitz.";
         float price = Price(u, f);
         if (u.PlayerWallet.Credits < price) return $"Ablöse {price:0} Cr fehlt.";
         return null;
@@ -181,7 +182,7 @@ public static class Annexation
             sectors.Add(st.Sector);
             if (Economic(u, st))
             {
-                st.Owner = u.PlayerActor;
+                StationOwnership.Transfer(u, st, u.PlayerActor, "annexed");   // Welle J (5): Besitzwechsel mit Ereignis
                 st.Credits = 0f;
                 st.Condition?.Timers.Clear();
                 moved++;
@@ -193,6 +194,7 @@ public static class Annexation
         foreach (var a in u.Actors.Values) if (a.Membership == f) a.Membership = null;
         foreach (var a in u.Actors.Values) a.Wanted.Remove(f);
         actor.Treasury.Credits = 0f;
+        if (u.WelleJ is { } wj) { wj.Grievance.Remove(f.Value); wj.LastRevenge.Remove(f.Value); }   // Welle J: kein Groll einer aufgelösten Fraktion
         WelleIState.Of(u).Dissolved.Add(f.Value);
         if (u.Factions.TryGetValue(f, out var ff)) ff.Territory.Clear();
         foreach (var sid in sectors.OrderBy(s => s.Value)) if (u.Sectors.TryGetValue(sid, out var sec)) SectorControl.Update(u, sec);
@@ -368,7 +370,7 @@ public static class StationBuy
             a.Treasury.Credits += price;
             u.Events.Publish(new TreasuryIncome(seller, "station_sale", price));
         }
-        st.Owner = u.PlayerActor;
+        StationOwnership.Transfer(u, st, u.PlayerActor, "bought");   // Welle J (5): Besitzwechsel mit Ereignis
         st.Condition?.Timers.Clear();
         foreach (var s in u.ShipsById())
             if (s.HomeBase == st.Id && s.Owner != u.PlayerActor)

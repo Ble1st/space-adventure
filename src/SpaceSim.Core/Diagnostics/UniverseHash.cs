@@ -251,6 +251,7 @@ public static class UniverseHash
         // Ausbau Punkt 3: Schutzverträge (Spielerpolitik), Konvois (ohne Konvoi mischt nichts)
         Persistence.BlueprintMercCodec.Mix(u, includePlayerPolitics, Mix, MixF, MixString);   // Baupläne (Spielerpolitik), Söldner — nur wenn vorhanden
         if (includePlayerPolitics) Bars.BarCodec.Mix(u, Mix, MixF);   // Bars: Rubbellos und Losverkauf (Spieleraktion; nur wenn vorhanden)
+        Simulation.WelleJCodec.Mix(u, includePlayerPolitics, Mix);   // Welle J: Groll, Revanche, Sektorwechsel (nur Spielerpolitik)
         Simulation.WelleICodec.Mix(u, includePlayerPolitics, Mix);   // Welle I: Not-Sitze, Auflösungen (Welt), Supermacht (Spielerpolitik)
         if (includePlayerPolitics) Simulation.WelleCCodec.Mix(u, Mix, MixF);   // Welle C: weiches Ansehen (nur wenn vorhanden)
         if (includePlayerPolitics) Simulation.WelleBCodec.Mix(u, Mix, MixF);   // Welle B: Flottenabgabe, Spenden (nur wenn vorhanden)

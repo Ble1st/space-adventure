@@ -340,6 +340,7 @@ public sealed class MissionAcceptAction : ICommsAction
     public static string PreviewLine(Universe u, MissionOffer o, Ship ship, string? issue)
     {
         var type = MissionRules.Types.Get(o.Type);
+        if (MissionRules.OfferStale(u, o)) return issue ?? "Angebot abgelaufen (Station existiert nicht mehr).";   // Welle J (7)
         long frist = type?.DeadlineOf(u, o, ship) ?? MissionRules.DeadlineFrom(u, ship, u.Stations[o.At]) - u.Tick;
         string ziel = type?.TargetText(u, o) ?? (u.Stations.TryGetValue(o.At, out var st0) ? st0.Name : "");
         string head;
@@ -365,6 +366,7 @@ public sealed class MissionAcceptAction : ICommsAction
         if (!u.Rules.MissionsActive || !u.Ships.TryGetValue(u.PlayerShip, out var ship)) return list;
         foreach (var o in u.MissionOffers.Where(o => o.Args.TryGetValue("channel", out var ch) && ch == "comms").OrderBy(o => o.Id))
         {
+            if (MissionRules.OfferStale(u, o)) continue;   // Welle J (7): Angebots-/Zielstation weg
             string? issue = MissionRules.AcceptIssue(u, o.Id, ship, remote: true);
             var type = MissionRules.Types.Get(o.Type);
             list.Add(new CommsOffer($"{KeyId}:accept:{o.Id}", $"Auftrag annehmen: {type?.DescribeOffer(u, o) ?? o.Type}",
@@ -379,6 +381,7 @@ public sealed class MissionAcceptAction : ICommsAction
         if (!u.Ships.TryGetValue(u.PlayerShip, out var ship)) return new(offer, "Auftrag annehmen", "", 0f, false, "Kein aktives Schiff.");
         var o = u.MissionOffers.FirstOrDefault(x => x.Id == id);
         if (o is null) return new(offer, "Auftrag annehmen", "Angebot unbekannt oder abgelaufen.", 0f, false, "Angebot unbekannt.");
+        if (MissionRules.OfferStale(u, o)) return new(offer, "Auftrag annehmen", "Angebot abgelaufen (Station existiert nicht mehr).", 0f, false, "Angebot abgelaufen.");   // Welle J (7)
         var type = MissionRules.Types.Get(o.Type);
         string? issue = MissionRules.AcceptIssue(u, id, ship, remote: true);
         return new(offer, $"Auftrag annehmen: {type?.DescribeOffer(u, o) ?? o.Type}",

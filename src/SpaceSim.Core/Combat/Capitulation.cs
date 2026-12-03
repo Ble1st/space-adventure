@@ -118,7 +118,7 @@ public static class Capitulation
         Wars.OnLoss(u, old, attacker, value);
         bool player = u.Actors.TryGetValue(taker, out var ta) && ta.Kind == ActorKind.Player;
         if (player && !Wars.AtWar(u, taker, old)) Wanted.ReportAssault(u, taker, st.Sector, old, "capture_station");
-        st.Owner = taker;
+        Simulation.StationOwnership.Transfer(u, st, taker, "capitulated");   // Welle J (5)
         if (u.Rules.CapitulationCooldownTicks > 0) st.CapitulationLockUntil = u.Tick + u.Rules.CapitulationCooldownTicks;   // Ausgleich: Kapitulationssperre
         var c = st.Condition ??= new StationCondition();
         c.Disabled = false;

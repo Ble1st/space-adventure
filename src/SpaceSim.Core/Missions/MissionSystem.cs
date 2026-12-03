@@ -18,6 +18,14 @@ public static class MissionRules
 
     // ───────── Prüfung ─────────
 
+    /// <summary>
+    /// Welle J (7): ein Angebot, dessen Angebots- oder Zielstation nicht mehr existiert (abgerissen, zerstört, eingegliedert), ist veraltet — Comms, Dock und
+    /// Annahme überspringen es (vorher KeyNotFoundException in der Vorschau). Rein.
+    /// </summary>
+    public static bool OfferStale(Universe u, MissionOffer o) =>
+        !u.Stations.ContainsKey(o.At)
+        || (o.Args.TryGetValue("target", out var ts) && int.TryParse(ts, out var tv) && tv > 0 && !u.Stations.ContainsKey(new StationId(tv)));
+
     /// <summary>Ist der Auftraggeber eine KI-Fraktion, mit der der Spieler im Krieg steht, oder wird er dort gesucht (Stufe ≥ <see cref="EconomyRules.MissionWantedBlockLevel"/>)? Dann keine Aufträge.</summary>
     public static bool Forbidden(Universe u, ActorId client)
     {
@@ -85,6 +93,7 @@ public static class MissionRules
         var offer = u.MissionOffers.FirstOrDefault(o => o.Id == offerId);
         if (offer is null) return "Angebot unbekannt.";
         if (offer.Expires > 0 && u.Tick >= offer.Expires) return "Angebot abgelaufen.";
+        if (OfferStale(u, offer)) return "Angebot abgelaufen (Station existiert nicht mehr).";   // Welle J (7)
         if (!remote && ship.DockedAt != offer.At) return "Dafür musst du an der Station andocken.";
         var type = Types.Get(offer.Type);
         if (type is null) return "Unbekannter Auftragstyp.";
@@ -504,6 +513,10 @@ public sealed class MissionSystem : ISimSystem, ISimEventListener
     public static void OnEvent(Universe u, SimEvent e)
     {
         if (!u.Rules.MissionsActive || u.Missions.Count == 0) return;
+        // Welle J (4, Rechenzeit): ohne aktiven Auftrag (die Liste behält erledigte) keine Kopie je Ereignis
+        int active = 0;
+        foreach (var x in u.Missions) if (x.State == MissionState.Active) active++;
+        if (active == 0) return;
         foreach (var m in u.Missions.Where(x => x.State == MissionState.Active).ToList())
         {
             if (MissionRules.Types.Get(m.Type) is not { } t) continue;

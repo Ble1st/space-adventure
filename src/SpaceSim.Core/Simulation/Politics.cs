@@ -142,6 +142,7 @@ public static class SectorControl
                 if (u.Factions.TryGetValue(old, out var fo)) fo.Territory.Remove(sector.Id);
                 if (u.Factions.TryGetValue(leader.Key, out var fn)) fn.Territory.Add(sector.Id);
                 u.Events.Publish(new SectorOwnerChanged(sector.Id, old, leader.Key));
+                SectorFlips.Note(u, sector, old, leader.Key);   // Welle J (3, 8): Groll und Sektorwechsel mit dem Spieler
                 changed = true;
             }
         }

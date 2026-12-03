@@ -60,6 +60,94 @@ public sealed class TraderSystem : ISimSystem
     [ThreadStatic] static Dictionary<StationId, (float ToBuy, float DistToBuy, float FuelPrice)>? t_buyLeg;
     [ThreadStatic] static Dictionary<(StationId, StationId), (float ToSell, float FuelCost, float Risk)>? t_sellLeg;
     [ThreadStatic] static Dictionary<(SectorId, SectorId), (List<GateId>? Route, float Risk)>? t_risk;
+    // Welle J (4): Verkaufsstationen einer Ware nach Preis absteigend (Index aufsteigend bei Gleichstand) — je Kaufstation endet die Suche beim ersten
+    // Abnehmer, dessen Schranke das bisher Beste nicht mehr schlagen kann (alle folgenden sind billiger). Reiner Puffer eines Aufrufs.
+    readonly record struct BuyCand(float Ub0, int Gi, int Bi, Good Good, IReadOnlyList<Station> Traders, IReadOnlyList<StockEntry> Entries, float Units, float Available, float MaxSell, float MaxCap);
+    [ThreadStatic] static List<BuyCand>? t_cands;
+    /// <summary>Welle J (4): Abnehmer eines Sektors mit Ladegrenze ≥ 1, nach Preis absteigend (Index aufsteigend bei Gleichstand), je Aufruf.</summary>
+    sealed class LiveSells
+    {
+        public int Count;
+        public (float NegPrice, int Index)[] Key = new (float, int)[16];
+        public float[] Cap = new float[16], Suffix = new float[16];
+    }
+    sealed class GoodSells
+    {
+        public int Stamp = -1; public float MaxPrice, MaxCap;
+        public LiveSells?[] BySector = new LiveSells?[16];   // je Sektor-Id
+        public readonly List<int> Sectors = new();          // vorhandene Sektor-Ids aufsteigend (feste Reihenfolge)
+    }
+    [ThreadStatic] static Dictionary<GoodId, GoodSells>? t_goodSells;
+    [ThreadStatic] static int t_callStamp;
+    [ThreadStatic] static HashSet<GoodId>? t_incomingGoods;
+
+    /// <summary>
+    /// Welle J (4, Rechenzeit): je Aufruf und Ware einmal die Abnehmer, die überhaupt etwas nehmen könnten — Ladegrenze = was er annimmt (abzüglich dessen,
+    /// was andere Händler schon bringen) und bezahlen kann, genau die Grenzen der Ladung in der Bewertung —, nach Sektor getrennt und nach Preis absteigend
+    /// sortiert, mit dem Suffix-Maximum der Grenze (die Schranke über alle weiteren Abnehmer eines Sektors sinkt damit monoton). Reine Zwischenwerte.
+    /// </summary>
+    static GoodSells LiveFor(Universe u, GoodId good, IReadOnlyList<Station> traders, IReadOnlyList<StockEntry> entries, Dictionary<(StationId, GoodId), float>? incoming,
+        HashSet<GoodId>? incomingGoods)
+    {
+        var all = t_goodSells ??= new Dictionary<GoodId, GoodSells>();
+        if (!all.TryGetValue(good, out var g)) all[good] = g = new GoodSells();
+        if (g.Stamp == t_callStamp) return g;
+        foreach (int sk0 in g.Sectors) g.BySector[sk0]!.Count = 0;
+        g.MaxPrice = 0f; g.MaxCap = 0f;
+        bool anyIncoming = incoming is not null && incomingGoods is not null && incomingGoods.Contains(good);
+        var rules = u.Rules;
+        for (int k = 0; k < traders.Count; k++)
+        {
+            var ek = entries[k];
+            float pk = ek.Price;
+            if (pk <= 0f) continue;
+            var stk = traders[k];
+            float acc = stk.AcceptableUnits(ek, rules);
+            if (anyIncoming) acc -= incoming!.GetValueOrDefault((stk.Id, good));
+            float cap = MathF.Min(MathF.Floor(acc), MathF.Floor(MathF.Max(0f, stk.Credits) / pk));
+            if (cap < 1f) continue;   // nimmt nichts an oder kann nichts bezahlen (in der Bewertung wäre load < 1)
+            int sec = stk.Sector.Value;
+            if (sec < 0) continue;
+            if (sec >= g.BySector.Length) Array.Resize(ref g.BySector, Math.Max(sec + 1, g.BySector.Length * 2));
+            var l = g.BySector[sec];
+            if (l is null)
+            {
+                g.BySector[sec] = l = new LiveSells();
+                int at = g.Sectors.BinarySearch(sec);
+                g.Sectors.Insert(at < 0 ? ~at : at, sec);
+            }
+            if (l.Count == l.Key.Length) { int n2 = l.Key.Length * 2; Array.Resize(ref l.Key, n2); Array.Resize(ref l.Cap, n2); Array.Resize(ref l.Suffix, n2); }
+            l.Key[l.Count] = (-pk, k); l.Cap[l.Count] = cap; l.Count++;
+            g.MaxPrice = MathF.Max(g.MaxPrice, pk); g.MaxCap = MathF.Max(g.MaxCap, cap);
+        }
+        foreach (int sk1 in g.Sectors)
+        {
+            var l = g.BySector[sk1]!;
+            if (l.Count == 0) continue;
+            Array.Sort(l.Key, l.Cap, 0, l.Count);   // Schlüssel eindeutig (Index) → feste Reihenfolge
+            float run = 0f;
+            for (int k = l.Count - 1; k >= 0; k--) { run = MathF.Max(run, l.Cap[k]); l.Suffix[k] = run; }
+        }
+        g.Stamp = t_callStamp;
+        return g;
+    }
+
+    // Welle J (4): Indizes der Hersteller einer Ware in der Händlerliste (StationsTrading), je Liste und Tick einmal ermittelt. Die Liste wechselt mit jeder
+    // Strukturänderung (neue Liste), Rezepte ändern sich zur Laufzeit nur mit ihr — innerhalb eines Ticks und derselben Liste ist die Herstellermenge fest.
+    sealed class ProducerCache { public object? List; public long Tick = long.MinValue; public int[] Index = new int[16]; public int Count; }
+    [ThreadStatic] static Dictionary<GoodId, ProducerCache>? t_producers;
+
+    static ProducerCache ProducerIndices(Universe u, GoodId good, IReadOnlyList<Station> traders)
+    {
+        var all = t_producers ??= new Dictionary<GoodId, ProducerCache>();
+        if (!all.TryGetValue(good, out var c)) all[good] = c = new ProducerCache();
+        if (ReferenceEquals(c.List, traders) && c.Tick == u.Tick) return c;
+        if (c.Index.Length < traders.Count) c.Index = new int[Math.Max(traders.Count, c.Index.Length * 2)];
+        int n = 0;
+        for (int bi = 0; bi < traders.Count; bi++) if (traders[bi].Produces(good)) c.Index[n++] = bi;
+        c.Count = n; c.List = traders; c.Tick = u.Tick;
+        return c;
+    }
 
     public static (TradeOrder? Order, float Score) BestTrade(Universe u, Ship ship)
     {
@@ -82,6 +170,8 @@ public sealed class TraderSystem : ISimSystem
         // Phase 19: für alle Abnehmer (Regel ReserveIncoming) — seit kein Händler mehr über die Annahme ablädt, blieb der zweite Händler auf einer Ladung
         // sitzen, die schon ein anderer brachte, warf sie ab und verlor das Geld dafür (KI-Händler gingen reihenweise pleite)
         Dictionary<(StationId, GoodId), float>? incoming = null;
+        HashSet<GoodId>? incomingGoods = null;
+        t_incomingGoods?.Clear();
         bool reserveAll = u.Rules.ReserveIncoming;
         foreach (var o in u.Ships.Values)
             if (o != ship && o.Order is TradeOrder io && u.Stations.TryGetValue(io.Sell, out var target) && (reserveAll || target.IsBuildSite))
@@ -90,10 +180,14 @@ public sealed class TraderSystem : ISimSystem
                 float amount = o.Phase == TradePhase.GoingToSell ? o.Cargo.GetValueOrDefault(io.Good)
                     : o.CapacityVolumeFor(u, io.Good) / u.Goods[io.Good].VolumePerUnit;
                 incoming[(io.Sell, io.Good)] = incoming.GetValueOrDefault((io.Sell, io.Good)) + amount;
+                (incomingGoods ??= t_incomingGoods ??= new HashSet<GoodId>()).Add(io.Good);
             }
 
         TradeOrder? best = null;
         float bestScore = 0f;
+        // Welle J (4): Schlüssel des Besten (Ware in Aufzählreihenfolge, Kauf-, Verkaufsindex) — die sortierte Suche besucht Paare in anderer Reihenfolge;
+        // bei exakt gleicher Bewertung gewinnt wie zuvor das in der alten Reihenfolge erste Paar (gleiche Wahl, gleiche Hashes)
+        int bestG = int.MaxValue, bestBi = int.MaxValue, bestSi = int.MaxValue, gi = -1;
         // Phase 12: Grenzen eines Automatikauftrags (Spielerflotte: Reichweite, höchster Einkaufspreis, Rücklage); KI ohne Befehl: keine
         var limits = AutoLimitRules.Of(ship);
         // Runde 24: die Verlustkauf-Sperre gilt auch für die Spieler-Automatik (je Auftrag abschaltbar: AutoLimits.AllowLoss)
@@ -117,36 +211,67 @@ public sealed class TraderSystem : ISimSystem
             if (here is not null && here.Market.TryGetValue(fg, out var he) && he.Price > 0f) fuelHere = he.Price;
             fuelAvg = Refuel.FuelPrice(u, ship, fg);
         }
+        // Welle J (4, Rechenzeit): erst alle Kaufkandidaten (Ware, Herstellerstation) mit ihrer billigen oberen Schranke sammeln, dann in absteigender
+        // Schranke prüfen — das bisher Beste wächst früh, der Rest fällt über dieselben Schranken weg (bei ~900 Spielerstationen kostete ein Aufruf 2 ms).
+        // Die Wahl bleibt dieselbe: jede Schranke liegt echt über jeder Bewertung, die sie verdeckt, und Gleichstände entscheidet der Schlüssel der alten
+        // Reihenfolge (Ware, Kauf-, Verkaufsindex).
+        t_callStamp++;   // Welle J (4): Kassen-Suffixe gelten nur innerhalb dieses Aufrufs
+        var cands = t_cands ??= new List<BuyCand>();
+        cands.Clear();
         foreach (var good in u.Goods.Values)
         {
+            gi++;
             float capacityUnits = ship.CapacityVolumeFor(good.Form) / good.VolumePerUnit;
             if (capacityUnits < 1f) continue;   // Ware passt nicht in den Laderaum (Frachtform-Regel)
             var traders = u.StationsTrading(good.Id);
             if (traders.Count < 2) continue;
             var entries = u.StationsTradingEntries(good.Id);   // Phase 17: Eintrag i = Markt der Station i (spart die Suche je Paar)
             // Punkt 13: höchster Preis der Ware (obere Schranke jeder Spanne) für die Schranke je Kaufstation unten
-            float maxSell = float.NegativeInfinity;
-            for (int k = 0; k < entries.Count; k++) maxSell = MathF.Max(maxSell, entries[k].Price);
-            for (int bi = 0; bi < traders.Count; bi++)
+            var producers = ProducerIndices(u, good.Id, traders);   // Welle J (4): nur Hersteller der Ware (vorher jede handelnde Station geprüft)
+            if (producers.Count == 0) continue;
+            // Welle J (4): höchster Preis und höchste Ladegrenze unter den Abnehmern, die überhaupt etwas nehmen können (LiveFor) — enger als der höchste
+            // Preis aller Einträge; ohne einen solchen Abnehmer gibt es für diese Ware keine Runde
+            GoodSells? liveG = null;   // erst beim ersten Hersteller mit Ware (spart die Abnehmerliste für Waren ohne Angebot)
+            float maxSell = 0f;
+            for (int pi = 0; pi < producers.Count; pi++)
             {
+                int bi = producers.Index[pi];
                 var buy = traders[bi];
                 // Phase 5a: Lager ohne Rezept beliefern, nicht leerkaufen (IsStockOnly). Phase 14: nur beim Hersteller einkaufen (Rezeptausgang). Vorher
                 // kauften Händler Zutaten bei Verbrauchern wieder auf und fuhren sie zum nächsten Verbraucher (Nahrung Kolonie → Farm, Wasser Lebenserhaltung
                 // → Farm): Der Verbraucher kaufte teuer und verkaufte billig zurück, die Kolonie blutete so aus (dauerhaft am Preisdeckel, Kasse leer).
                 // Beides zusammen = die Station stellt die Ware her (ein Lager ohne Rezept stellt nichts her).
-                if (!buy.Produces(good.Id)) continue;
-                if (!Docking.Allows(buy, shipSize)) continue;   // Phase 30: Station zu klein für dieses Schiff
                 var b = entries[bi];
-                float available = b.Amount - reserved.GetValueOrDefault((buy.Id, good.Id));
+                // Welle J (4): billigste Filter zuerst (reine Filter, Reihenfolge ohne Einfluss): Bestand < 1 ⇒ verfügbar < 1; Preis ≤ 0 fällt unten ohnehin
+                if (b.Amount < 1f || b.Price <= 0f) continue;
+                if (liveG is null) { liveG = LiveFor(u, good.Id, traders, entries, incoming, incomingGoods); maxSell = liveG.MaxPrice; }
+                if (liveG.MaxCap < 1f) break;
+                if (!Docking.Allows(buy, shipSize)) continue;   // Phase 30: Station zu klein für dieses Schiff
+                float available = reserved.Count == 0 ? b.Amount : b.Amount - reserved.GetValueOrDefault((buy.Id, good.Id));
                 if (available < 1f) continue;
                 float units = MathF.Min(capacityUnits, available);
                 if (limits is not null && (!AutoLimitRules.InRange(u, limits, buy.Sector) || !AutoLimitRules.PriceOk(limits, good, b.Price))) continue;
                 if (b.Price <= 0f) continue;
                 units = MathF.Min(units, MathF.Floor(spendable / b.Price));
                 if (units < 1f) continue;
+                if (maxSell - b.Price <= 0f) continue;   // kein Abnehmer zahlt mehr
                 // Punkt 13 (Rechenzeit): Schranke wie je Paar unten, mit der höchsten Spanne der Ware und Fahrzeit ≥ 2 (Hin- und Weiterweg je ≥ 1 Tick) —
                 // kann keine Verkaufsstation diese Kaufstation über das bisher Beste heben, entfällt die Suche samt Hinweg-Schätzung
-                if (units * (maxSell - b.Price) / 2f * 1.001f + 0.01f - upkeepPerTick <= bestScore) continue;
+                float ub0 = MathF.Min(units, liveG.MaxCap) * (maxSell - b.Price) / 2f * 1.001f + 0.01f - upkeepPerTick;
+                if (ub0 <= bestScore) continue;
+                cands.Add(new BuyCand(ub0, gi, bi, good, traders, entries, units, available, maxSell, liveG.MaxCap));
+            }
+        }
+        cands.Sort(static (x, y) => y.Ub0 != x.Ub0 ? y.Ub0.CompareTo(x.Ub0) : x.Gi != y.Gi ? x.Gi.CompareTo(y.Gi) : x.Bi.CompareTo(y.Bi));
+        foreach (var cand in cands)
+        {
+            if (cand.Ub0 <= bestScore) break;   // absteigend: keine weitere Kaufstation kann das Beste noch schlagen
+            var good = cand.Good; var traders = cand.Traders; var entries = cand.Entries;
+            int gi_ = cand.Gi, bi = cand.Bi;
+            float units = cand.Units, available = cand.Available, maxSell = cand.MaxSell;
+            var buy = traders[bi];
+            var b = entries[bi];
+            {
                 if (!buyLegs.TryGetValue(buy.Id, out var leg))
                 {
                     // Punkt 13: Reisezeit und Strecke des Hinwegs in einem Durchgang mit dem einmal ermittelten Profil des Schiffs (gleiche Route, gleiche Rechnung)
@@ -159,11 +284,41 @@ public sealed class TraderSystem : ISimSystem
                 float toBuy = leg.ToBuy;
                 if (float.IsPositiveInfinity(toBuy)) continue;
                 float fuelPrice = leg.FuelPrice, distToBuy = leg.DistToBuy;
-                if (units * (maxSell - b.Price) / (toBuy + 1f) * 1.001f + 0.01f - upkeepPerTick <= bestScore) continue;   // Punkt 13: dieselbe Schranke mit dem Hinweg
-                for (int si = 0; si < traders.Count; si++)
+                float unitsUb = MathF.Min(units, cand.MaxCap);
+                if (unitsUb * (maxSell - b.Price) / (toBuy + 1f) * 1.001f + 0.01f - upkeepPerTick <= bestScore) continue;   // Punkt 13: dieselbe Schranke mit dem Hinweg
+                // Welle J (4): dazu der Treibstoff des Hinwegs (jede Runde zahlt ihn; Verbrauch wächst mit der Strecke) — ohne lohnende Runde (Bestes 0) prüfte
+                // ein Aufruf sonst alle Paare, um nichts zu finden (Spielstand Test 19 B2: 307 von 360 Aufrufen)
+                float fuelBuy = Refuel.TripFuelCostWithLeg(u, ship, distToBuy, 0f, fuelPrice);
+                if (Hopeless(unitsUb * (maxSell - b.Price) - fuelBuy, toBuy + 1f, upkeepPerTick, bestScore)) continue;
+                var buyDock = buy.DockPoint(ship.Id);
+                float speed = Travel.SpeedOf(ship);
+                var liveAll = LiveFor(u, good.Id, traders, entries, incoming, incomingGoods);
+                foreach (int secKey in liveAll.Sectors)
                 {
-                    // Punkt 13: billigste Prüfung zuerst (reine Filter, Reihenfolge ohne Einfluss auf das Ergebnis)
-                    if (entries[si].Price - b.Price <= 0f) continue;
+                    var live = liveAll.BySector[secKey]!;
+                    if (live.Count == 0) continue;
+                    // Welle J (4): kürzester möglicher Weg in den Sektor der Verkaufsstationen — Hinweg + Sprünge + 1 + Strecke bis zum ersten Tor (die echte
+                    // Strecke ist mindestens so lang). Ab der ersten Station dieses Sektors ohne Aussicht kommt im Sektor nichts Besseres (absteigender Preis).
+                    var secB = new SectorId(secKey);
+                    if (!risks.TryGetValue((buy.Sector, secB), out var lrS))
+                    {
+                        var lrouteS = u.CachedRoute(buy.Sector, secB, ladenProfile);
+                        risks[(buy.Sector, secB)] = lrS = (lrouteS, lrouteS is null ? 0f : ThreatMap.RouteRisk(u, buy.Sector, secB));
+                    }
+                    if (lrS.Route is null) continue;
+                    float dGate = lrS.Route.Count > 0 ? Vec2.Distance(buyDock, u.Gates[lrS.Route[0]].Position) : 0f;
+                    float lbT = toBuy + dGate / speed + lrS.Route.Count + 1;
+                    float fuelLb = Refuel.TripFuelCostWithLeg(u, ship, distToBuy, dGate, fuelPrice);   // Treibstoff mindestens bis zum ersten Tor
+                    var suffix = live.Suffix;
+                    var caps = live.Cap;
+                for (int oi = 0; oi < live.Count; oi++)
+                {
+                    int si = live.Key[oi].Index;
+                    // Welle J (4): absteigender Preis — ab der ersten Station ohne Spanne oder ohne Aussicht (Schranke wie unten) kommt nichts Besseres;
+                    // die Kassengrenze aller weiteren Abnehmer (Suffix-Maximum) fällt ebenfalls nur — die Schranke sinkt also monoton
+                    if (entries[si].Price - b.Price <= 0f) break;
+                    if (Hopeless(MathF.Min(units, suffix[oi]) * (entries[si].Price - b.Price) - fuelLb, lbT, upkeepPerTick, bestScore)) break;
+                    float capS = caps[oi];
                     var sell = traders[si];
                     if (sell.Id == buy.Id) continue;
                     if (!Docking.Allows(sell, shipSize)) continue;   // Phase 30
@@ -175,6 +330,16 @@ public sealed class TraderSystem : ISimSystem
                     // zählt mindestens einen Tick), Unterhalt je Tick fest. Kann das Paar selbst mit Spielraum gegen Rundung (0,1 % + 0,01) das bisher Beste nicht
                     // übertreffen (gewählt wird nur bei „größer“), wird es übersprungen: dieselbe Wahl, nur ohne die teuren Schritte für aussichtslose Paare.
                     if (units * margin / (toBuy + 1f) * 1.001f + 0.01f - upkeepPerTick <= bestScore) continue;
+                    // Welle J (4, Rechenzeit): dieselbe Schranke mit der echten Fahrzeit Kauf → Verkauf (billig: Route je Sektorpaar zwischengespeichert, Strecke
+                    // aus Luftlinien) — vorher erst nach Annahme-, Kassen- und Treibstoffrechnung; bei vielen Stationen bestanden Zehntausende Paare die lose Schranke
+                    var lr0 = lrS;   // Verkaufsstation liegt im Sektor secB
+                    // die geplante Ladung ist höchstens, was die Kasse des Abnehmers bezahlt (unten: load ≤ floor(Kasse ÷ Preis)) — gleiche Schranke, enger
+                    float uLoad = MathF.Min(units, capS);
+                    if (uLoad < 1f) continue;
+                    if (Hopeless(uLoad * margin - fuelLb, lbT, upkeepPerTick, bestScore)) continue;
+                    float d0 = Travel.DistanceAlongRoute(u, lr0.Route, buyDock, sell.DockPoint(ship.Id));
+                    float ts0 = d0 / speed + lr0.Route.Count + 1;
+                    if (Hopeless(uLoad * margin - Refuel.TripFuelCostWithLeg(u, ship, distToBuy, d0, fuelPrice), toBuy + ts0, upkeepPerTick, bestScore)) continue;
                     // Prüfung Runde 2 (Leerfahrten): schon beim Planen die Kaufschutz-Bedingung mit dem erwarteten Einkaufspreis bei Ankunft prüfen — Bestand des
                     // Herstellers nach den Käufen, die andere Händler dort schon vorhaben (Preisformel Ziel ÷ Bestand, als Verhältnis auf den heutigen Preis).
                     // Gemessen: die Abnehmerseite (unterwegs befindliche Lieferungen) zusätzlich einzurechnen senkte Umsatz und Exporte — nur die Verkäuferseite.
@@ -228,12 +393,24 @@ public sealed class TraderSystem : ISimSystem
                     // deckte, und verloren bei jeder Fahrt Geld bis zur Pleite (Lauf M: 215 Händler-Pleiten in 144 h)
                     float upkeep = upkeepPerTick * (toBuy + toSell);
                     float score = (profit - fuelCost - risk - upkeep) / (toBuy + toSell);
-                    if (score > bestScore) { bestScore = score; best = new TradeOrder(buy.Id, sell.Id, good.Id); }
+                    if (score > bestScore || (best is not null && score == bestScore && (gi_, bi, si).CompareTo((bestG, bestBi, bestSi)) < 0))
+                    {
+                        bestScore = score; best = new TradeOrder(buy.Id, sell.Id, good.Id);
+                        bestG = gi_; bestBi = bi; bestSi = si;
+                    }
+                }
                 }
             }
         }
         return (best, bestScore);
     }
+
+    /// <summary>
+    /// Welle J (4): obere Schranke einer Bewertung (Zähler = höchstens möglicher Gewinn nach Treibstoff, Nenner = kürzeste mögliche Fahrzeit) mit Spielraum
+    /// gegen Rundung in beide Richtungen; true = kann das bisher Beste nicht schlagen (gewählt wird nur bei „größer“).
+    /// </summary>
+    static bool Hopeless(float num, float time, float upkeepPerTick, float best) =>
+        (num >= 0f ? num * 1.001f : num * 0.999f) / time + 0.01f - upkeepPerTick <= best;
 
     /// <summary>Prüfung Runde 2: Preisfaktor der Marktformel Ziel ÷ Bestand (gedeckelt 0,25…4) — für den Vergleich erwarteter mit heutigen Preisen.</summary>
     static float StockFactor(StockEntry e, float amount) => Math.Clamp(e.Target / MathF.Max(amount, 1f), 0.25f, 4f);

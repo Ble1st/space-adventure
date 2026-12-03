@@ -46,6 +46,7 @@ for (int i = 0; i < args.Length; i++)
         case "--hqpolicy": Empire.HqPolicy = args[++i]; break;
         case "--cleanupat": Empire.CleanupAt = long.Parse(args[++i]); break;
         case "--warcap": Empire.WarCap = int.Parse(args[++i]); break;
+        case "--peaceextras": Empire.PeaceExtras = true; break;
         case "--nostop": Empire.NoStop = true; break;
         case "--nowellei": Empire.WelleIBot = false; break;   // Welle I: alter Bot (kein Eingliedern/Stationskauf, Ende bei 10 Sektoren)
         case "--nomuster": Empire.Muster = false; break;   // Welle G: alter Weg (Angriff einzeln)
@@ -53,6 +54,17 @@ for (int i = 0; i < args.Length; i++)
         case "--hunter": Hunter.On = true; break;
         case "--mix": Hunter.Mix = true; Hunter.MixAt = long.Parse(args[++i]); break;
     }
+// Welle J: unbekannte Schalter abweisen (Test 5 lief mit „--dom“ unbemerkt in einen Krieg)
+{
+    var known = new HashSet<string> { "--world", "--start", "--seed", "--ticks", "--out", "--every", "--load", "--save-at", "--save-every", "--richgate", "--only",
+        "--dominion", "--domwar", "--banditonly", "--austerity", "--ausinfl", "--nodonate", "--banditfirst", "--domshare", "--domforemen", "--mixed", "--s4",
+        "--supply", "--needbig", "--noflood", "--refinery", "--haulerfb", "--flagswaps", "--stripcap", "--cleanup", "--cleanupauto", "--hqpolicy", "--cleanupat",
+        "--warcap", "--peaceextras", "--nostop", "--nowellei", "--nomuster", "--capfleet", "--hunter", "--mix", "--wellec", "--welled", "--wellef", "--welleg",
+        "--welleh2", "--wellej", "--nowellej", "--noh12", "--probe3", "--sites", "--run", "--fuelreport", "--fightreport", "--shelfreport", "--sectorreport",
+        "--atkprobe", "--yardprobe", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
+    var bad = args.Where(a => a.StartsWith("--", StringComparison.Ordinal) && !known.Contains(a)).ToList();
+    if (bad.Count > 0) { Console.Error.WriteLine($"Unbekannte Schalter: {string.Join(", ", bad)}"); Environment.Exit(64); }
+}
 Directory.CreateDirectory(outDir); Empire.S4Out = outDir;
 var def = WorldBuilder.Parse(File.ReadAllText(world));
 var u = loadFile is null ? WorldBuilder.Build(def, seed, start) : SaveGameJson.Read(File.ReadAllText(loadFile)).Universe;
@@ -104,6 +116,15 @@ if (args.Contains("--sites"))
         foreach (var kv in site.Required) Console.WriteLine($"   {u.Goods[kv.Key].Name}: {st.Stock(kv.Key).Amount:0.0000}/{kv.Value:0.0000} fehlt {site.Missing(st, kv.Key):0.0000}");
     }
     foreach (var f in PlayerFleet.Owned(u).Where(x => x.ModelKey == "foreman")) Console.WriteLine($"Bauschiff {f.Id.Value} in {u.Sectors[f.Sector].Name} Befehl {f.Command?.GetType().Name} Ladung {f.UsedVolume(u):0} Kasse {f.Credits:0} Tick {u.Tick} Pos {f.Position.X:0},{f.Position.Y:0} Transit {(f.Transit is null ? "nein" : "ja")} Order {f.Order?.GetType().Name} Treibstoff {f.TotalFuel:0}/{f.Stats.FuelCapacity:0} Bauplatz-Abstand {PlayerBuilding.OwnSites(u).Select(x => Vec2.Distance(f.Position, x.Position)).DefaultIfEmpty(-1).Min():0}");
+    return;
+}
+if (args.Contains("--pricereport"))   // Test 19: Preise/Warenwege je Gut aus einem Spielstand (nach 200 Ticks Takt)
+{
+    new SimulationRunner().Run(u, 200);
+    var sn = SpaceSim.Core.Diagnostics.EconomyStats.Snapshot(u);
+    foreach (var g in sn.Goods.OrderBy(x => x.PriceRatio)) Console.WriteLine($"{g.Name,-24} Ø {g.PriceRatio:0.00}x Basis, Bestand {g.TotalStock:0}");
+    int mine = u.StationsById().Count(s => s.Owner == u.PlayerActor), npc = u.StationsById().Count(s => s.Owner != u.PlayerActor && !s.IsBuildSite && s.Market.Count > 0);
+    Console.WriteLine($"Stationen mit Markt: Spieler {mine}, andere {npc}; Händler/Schürfer KI: {u.Ships.Values.Count(s => s.IsEconomyAi && s.Role == ShipRole.Trader)}/{u.Ships.Values.Count(s => s.IsEconomyAi && s.Role == ShipRole.Miner)}");
     return;
 }
 if (args.Contains("--fuelreport"))
@@ -214,7 +235,7 @@ u.Events.Raised += e =>
     { var h = u.Tick / 14400; var oh = fuelHour.GetValueOrDefault(h); fuelHour[h] = (oh.cost, oh.units, oh.emerg + er2.Cost); }
 };
 var log = new Log(Path.Combine(outDir, "ereignisse.log"), () => u.Tick);
-if (args.Contains("--evlog")) { var evNames = new HashSet<string> { "StationFell", "StationDeparted", "WarDeclared", "PeaceConcluded", "SectorOwnerChanged", "PlayerGovernmentUnpaidChanged", "AllianceFormed", "TributePaid", "SupplyPanicRaised", "SectorControlChanged", "SectorAccessChanged", "StationCapitulationRolled", "CapitalOrderPlaced", "CapitalShipCompleted", "CapitalOrderEnded" }; u.Events.Raised += e => { if (evNames.Contains(e.GetType().Name)) log.Event("KERN " + e.GetType().Name + " " + e); };
+if (args.Contains("--evlog")) { var evNames = new HashSet<string> { "StationFell", "StationDeparted", "WarDeclared", "PeaceConcluded", "SectorOwnerChanged", "PlayerGovernmentUnpaidChanged", "AllianceFormed", "TributePaid", "SupplyPanicRaised", "SectorControlChanged", "SectorAccessChanged", "StationCapitulationRolled", "CapitalOrderPlaced", "CapitalShipCompleted", "CapitalOrderEnded", "StationOwnerChanged", "StationBought", "FactionAnnexed", "RevengeWarDeclared", "GrievanceNoted", "FollowGaveUp" }; u.Events.Raised += e => { if (evNames.Contains(e.GetType().Name)) log.Event("KERN " + e.GetType().Name + " " + e); };
     // Welle F: bei Frieden „broke“ beide Kassen gegen ihre Rücklage (welche Seite ist pleite?)
     u.Events.Raised += e => { if (e is SpaceSim.Core.Events.PeaceConcluded pc && pc.Reason == "broke") foreach (var f in new[] { pc.A, pc.B }) if (u.Actors.TryGetValue(f, out var a)) log.Event($"KERN broke-Seite {f.Value} {a.Name}: Kasse {a.Treasury.Credits:0} Rücklage {FactionViability.Reserve(u, f):0} Spieler {u.IsPlayerFaction(f)}"); }; }
 var pilot = new Pilot(u, log, seed);

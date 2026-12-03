@@ -178,6 +178,9 @@ public sealed partial class FactionsScreen : CommandScreen, ISessionScreen
 
 		// Ausbau Punkt 6: Fehden und Regierungskrise — eigene Zeile; schiebt Persönlichkeit und Beziehungen um eine Zeile nach unten
 		TestFeud = isFaction ? Feuds.FactionLine(u, new FactionId(sel.Value)) : "";
+		// Welle J (3): Groll wegen an dich verlorener Sektoren (Revanchekrieg möglich) — in der Fehdenzeile
+		TestRevenge = isFaction && !isMe ? RevengeWar.Line(u, new FactionId(sel.Value)) ?? "" : "";
+		if (TestRevenge.Length > 0) TestFeud = TestFeud.Length > 0 ? $"{TestFeud} · {TestRevenge}" : TestRevenge;
 		float shift = 0f;
 		if (TestFeud.Length > 0)
 		{
@@ -311,6 +314,7 @@ public sealed partial class FactionsScreen : CommandScreen, ISessionScreen
 	/// <summary>Runde 45, Selbsttest: Bündniszeile der gewählten Fraktion.</summary>
 	public string TestAlliance { get; private set; } = "";
 	/// <summary>Ausbau Punkt 6: Fehde-/Krisenzeile der gewählten Fraktion (leer = keine).</summary>
+	public string TestRevenge { get; private set; } = "";
 	public string TestFeud { get; private set; } = "";
 	/// <summary>Eigenes Hauptquartier, Selbsttest: HQ-Zeile im Detail der eigenen Fraktion.</summary>
 	public string TestHq { get; private set; } = "";

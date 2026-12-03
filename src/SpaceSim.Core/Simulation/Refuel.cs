@@ -124,7 +124,8 @@ public static class Refuel
         Station? best = null;
         float bestTime = float.PositiveInfinity;
         // Punkt 13: dieselbe Reihenfolge wie FuelStations (nach Id), ohne Liste und Sortierung je Aufruf
-        foreach (var st in u.StationsById())
+        // Welle J (4, Rechenzeit): nur Stationen mit Markteintrag der Ware (Handelsindex, ebenfalls nach Id) — SellsFuel verlangt den Eintrag ohnehin
+        foreach (var st in u.StationsTrading(good))
         {
             if (!SellsFuel(st, good)) continue;
             if (st.Id == exclude || !Docking.Allows(u, st, ship)) continue;   // Phase 30
@@ -226,8 +227,10 @@ public static class Refuel
         if (preferred is not null && preferred.Market.TryGetValue(good, out var pe) && pe.Price > 0f) return pe.Price;
         float sum = 0f;
         int n = 0;
-        foreach (var st in u.StationsById())
-            if (st.Market.TryGetValue(good, out var e) && e.Price > 0f) { sum += e.Price; n++; }
+        // Welle J (4, Rechenzeit): über den Handelsindex der Ware (dieselben Stationen in Id-Reihenfolge, gleiche Summe) statt über alle Stationen
+        u.StationsTrading(good);
+        var entries = u.StationsTradingEntries(good);
+        for (int i = 0; i < entries.Count; i++) { var e = entries[i]; if (e.Price > 0f) { sum += e.Price; n++; } }
         return n > 0 ? sum / n : u.Goods[good].BasePrice;
     }
 

@@ -51,13 +51,15 @@ public sealed class MinerSystem : ISimSystem
     }
 
     /// <summary>Erwarteter Erlös einer Einheit der Mischung dieser Klasse an dieser Station (Preise der Waren, die sie kauft).</summary>
-    static float MixValue(Universe u, AsteroidClass cls, Station st)
+    static float MixValue(Universe u, AsteroidClass cls, Station st) => MixValue(u, cls, st, cls.Yields.Sum(y => y.Weight));
+
+    /// <summary>Welle J (4): wie oben mit vorab summiertem Gewicht (gleiche Summe, gleiche Rechnung; der Markteintrag wird nur einmal gesucht).</summary>
+    static float MixValue(Universe u, AsteroidClass cls, Station st, float total)
     {
-        float total = cls.Yields.Sum(y => y.Weight);
         if (total <= 0f) return 0f;
         float value = 0f;
         foreach (var y in cls.Yields)
-            if (st.Market.TryGetValue(y.Good, out var e) && st.AcceptableUnits(y.Good, u.Rules) >= 5f) value += y.Weight / total * e.Price;
+            if (st.Market.TryGetValue(y.Good, out var e) && st.AcceptableUnits(e, u.Rules) >= 5f) value += y.Weight / total * e.Price;
         return value;
     }
 
@@ -66,15 +68,49 @@ public sealed class MinerSystem : ISimSystem
     /// und Bewertung = Wert einer Einheit der Mischung je Tick Umlaufzeit, gemindert durch Gedränge am Feld. Reine Auswertung.
     /// Die Abbaurate berücksichtigt die Laserstufe des Schiffs (bei Stufe 1 wie bisher).
     /// </summary>
-    [ThreadStatic] static Dictionary<(AsteroidClass, StationId), float>? t_mix;
     [ThreadStatic] static Dictionary<AsteroidClass, float>? t_basis;
+    // Welle J (4, Rechenzeit): je Aufruf und Gesteinsklasse die Stationen (in der Aufzählreihenfolge) mit Mischungswert > 0 — Stationen ohne Erzhandel
+    // (bei ~900 Spielerstationen fast alle) haben Wert 0, ihre Bewertung wäre nie > 0 und damit nie gewählt
+    [ThreadStatic] static Dictionary<AsteroidClass, List<(Station St, float Value)>>? t_oreStations;
+    [ThreadStatic] static HashSet<AsteroidClass>? t_oreDone;
+    [ThreadStatic] static Dictionary<(SectorId, int), int>? t_crowd;
+
+    // Welle J (4, Rechenzeit): Stationen (in der Aufzählreihenfolge von u.Stations) mit Markteintrag für mindestens eine Erzart der Klasse — nur sie können
+    // einen Mischungswert > 0 haben. Gültig, solange der Handelsindex jeder dieser Waren derselbe ist (er baut bei jeder Struktur- oder Eintragsänderung neue
+    // Listen; ohne Neuaufbau ist auch die Stationsmenge und ihre Reihenfolge unverändert).
+    sealed class OreHolderCache { public object[] Keys = Array.Empty<object>(); public readonly List<Station> List = new(); }
+    [ThreadStatic] static Dictionary<AsteroidClass, OreHolderCache>? t_oreHolders;
+
+    static List<Station> OreHolders(Universe u, AsteroidClass cls)
+    {
+        var all = t_oreHolders ??= new Dictionary<AsteroidClass, OreHolderCache>();
+        if (!all.TryGetValue(cls, out var c)) all[cls] = c = new OreHolderCache();
+        var keys = new object[cls.Yields.Count];
+        for (int i = 0; i < keys.Length; i++) keys[i] = u.StationsTrading(cls.Yields[i].Good);
+        bool same = keys.Length == c.Keys.Length;
+        for (int i = 0; same && i < keys.Length; i++) same = ReferenceEquals(keys[i], c.Keys[i]);
+        if (same) return c.List;
+        c.List.Clear();
+        var holders = new HashSet<Station>(ReferenceEqualityComparer.Instance);
+        foreach (var k in keys) foreach (var st in (IReadOnlyList<Station>)k) holders.Add(st);
+        foreach (var st in u.Stations.Values) if (holders.Contains(st)) c.List.Add(st);
+        c.Keys = keys;
+        return c.List;
+    }
 
     public static (MineOrder? Order, Vec2 FieldPos, float Score) BestMine(Universe u, Ship ship)
     {
         var shipSize = Docking.SizeOf(u, ship);   // Phase 30
-        var mixOf = t_mix ??= new Dictionary<(AsteroidClass, StationId), float>();
         var basisOf = t_basis ??= new Dictionary<AsteroidClass, float>();
-        mixOf.Clear(); basisOf.Clear();
+        basisOf.Clear();
+        var oreStations = t_oreStations ??= new Dictionary<AsteroidClass, List<(Station, float)>>();
+        foreach (var l in oreStations.Values) l.Clear();
+        var oreDone = t_oreDone ??= new HashSet<AsteroidClass>();
+        oreDone.Clear();
+        var crowdOf = t_crowd ??= new Dictionary<(SectorId, int), int>();
+        crowdOf.Clear();
+        foreach (var other in u.Ships.Values)
+            if (other != ship && other.Order is MineOrder mo) crowdOf[(mo.Sector, mo.Field)] = crowdOf.GetValueOrDefault((mo.Sector, mo.Field)) + 1;
         MineOrder? best = null;
         Vec2 bestFieldPos = default;
         float bestScore = 0f;
@@ -99,24 +135,29 @@ public sealed class MinerSystem : ISimSystem
                 float mineTicks = ship.CapacityVolumeFor(GoodForm.Solid) / MathF.Max(0.01f, orePerTick);   // Erz ist fest
                 if (!basisOf.TryGetValue(cls, out float basis)) basisOf[cls] = basis = cls.MeanBasePrice(u);
                 // Gedränge am Feld mindert den Wert: Jeder weitere Miner teilt sich dieselben Asteroiden und drückt den Preis (Herdenschutz)
-                int crowd = 0;
-                foreach (var other in u.Ships.Values)
-                    if (other != ship && other.Order is MineOrder mo && mo.Sector == sector.Id && mo.Field == fi) crowd++;
+                int crowd = crowdOf.GetValueOrDefault((sector.Id, fi));   // Welle J (4): einmal je Aufruf gezählt (gleiche Zahl)
                 float crowding = 1f / (1f + CrowdPenalty * crowd);
                 // Punkt 13 (Rechenzeit): Anflug zum Feld und Arbeitspunkt hängen nicht an der Station — einmal je Feld (bei Bedarf) statt je Station
                 var workPoint = field.WorkPoint(ship.Id);
                 float toField = float.NaN;
-                foreach (var st in u.Stations.Values)
+                if (oreDone.Add(cls))
+                {
+                    if (!oreStations.TryGetValue(cls, out var build)) oreStations[cls] = build = new List<(Station, float)>();
+                    // Phase 17: Mischungswert je Klasse und Station nur einmal je Aufruf (reine Funktion; Felder gleicher Klasse teilen ihn)
+                    float wsum = cls.Yields.Sum(y => y.Weight);
+                    if (wsum > 0f) foreach (var st0 in OreHolders(u, cls)) { float v0 = MixValue(u, cls, st0, wsum); if (v0 > 0f) build.Add((st0, v0)); }
+                }
+                foreach (var (st, value) in oreStations[cls])
                 {
                     if (limits is not null && !AutoLimitRules.InRange(u, limits, st.Sector)) continue;
                     if (!Docking.Allows(st, shipSize)) continue;   // Phase 30: Station groß genug
-                    // Phase 17: Mischungswert je Klasse und Station nur einmal je Aufruf (reine Funktion; Felder gleicher Klasse teilen ihn)
-                    var key = (cls, st.Id);
-                    if (!mixOf.TryGetValue(key, out float value)) mixOf[key] = value = MixValue(u, cls, st);
                     if (value < basis * MinPriceFactor) continue;
                     if (!TraderSystem.CanAfford(st, value, ship.CapacityVolumeFor(GoodForm.Solid))) continue;
                     if (!u.IsReachable(sector.Id, st.Sector, laden)) continue;
                     if (float.IsNaN(toField)) toField = Travel.Estimate(u, ship.Sector, ship.Position, sector.Id, workPoint, ship);
+                    // Welle J (4, Rechenzeit): obere Schranke ohne Lieferweg, Risiko und Treibstoff (alle mindern nur) — kann sie das bisher Beste nicht schlagen
+                    // (gewählt wird nur bei „größer“), entfällt die Schätzung des Lieferwegs; Reihenfolge unverändert, gleiche Wahl
+                    if (value / (toField + mineTicks) * crowding * 1.0001f <= bestScore) continue;
                     float time = toField + mineTicks
                                + Travel.Estimate(u, sector.Id, workPoint, st.Sector, st.DockPoint(ship.Id), ship, laden);
                     // Phase 11: Risikoabschlag aus der Lagekarte — Liegezeit im Feldsektor und beladene Fahrt zur Station

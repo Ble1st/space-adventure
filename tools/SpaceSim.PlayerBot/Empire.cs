@@ -44,6 +44,7 @@ public sealed partial class Empire
         if (CampaignActive) { P.Where = "Empire:campaign"; if (S4) Diplo(); return War(); }
         LockRevert();
         if (!Rich) return false;
+        P.Where = "Empire:peace"; if (PeaceStep()) return true;
         P.Where = "Empire:hq"; if (Hq()) return true;
         P.Where = "Empire:supply"; if (SupplyStep()) return true;
         if (Only == "court") { P.Where = "Empire:court"; return Court(); }

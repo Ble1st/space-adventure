@@ -1575,6 +1575,7 @@ public partial class Main : Node3D
 		if (WelleFEvent(e)) return;   // Welle F (Main.WelleF.cs)
 		if (WelleGEvent(e)) return;   // Welle G (Main.WelleG.cs)
 		if (WelleIEvent(e)) return;   // Welle I (Main.WelleI.cs)
+		if (WelleJEvent(e)) return;   // Welle J (Main.WelleJ.cs)
 		if (UniverseEventEvent(e)) return;   // Universumsereignisse (Main.UniverseEvents.cs)
 		if (WormholeEvent(e)) return;   // Wurmlöcher (Main.Wormholes.cs)
 		if (PilotEvent(e)) return;   // Piloten: Rangwechsel (Main.Pilots.cs)

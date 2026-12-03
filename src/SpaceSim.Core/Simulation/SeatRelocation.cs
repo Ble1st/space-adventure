@@ -30,6 +30,7 @@ public static class SeatRelocation
         foreach (var sec in Candidates(u, f))
         {
             if (strict && !StrictSeat.SectorAllowed(u, f, sec)) continue;
+            if (SectorFlips.RecentlyFlipped(u, sec.Id)) continue;   // Welle J (8): nicht im gerade zwischen Spieler und KI gewechselten Sektor
             var own = sec.Stations.Where(id => u.Stations.TryGetValue(id, out var s) && s.Owner == (ActorId)f).Select(id => u.Stations[id].Position).ToList();
             var anchor = own.Count > 0 ? new Vec2(own.Average(p => p.X), own.Average(p => p.Y)) : new Vec2(0f, 0f);
             float max = MathF.Max(220f, sec.Extent);

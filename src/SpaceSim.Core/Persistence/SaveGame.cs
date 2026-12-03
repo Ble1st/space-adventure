@@ -89,6 +89,7 @@ public sealed class SaveGame
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.CapitalOrderSave? CapitalOrders { get; set; }   // Welle E: Großkampfschiff-Aufträge
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleCSave? WelleC { get; set; }   // Welle C: weiches Ansehen
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleISave? WelleI { get; set; }   // Welle I
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleJSave? WelleJ { get; set; }   // Welle J
     /// <summary>Phase 28 (additiv, v17 bleibt): laufende Kriege und Friedensschlüsse je Fraktionspaar; fehlt = keine.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<WarSave>? Wars { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<long[]>? PeaceSince { get; set; }

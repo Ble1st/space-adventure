@@ -33,6 +33,11 @@ public sealed class TransportMission : IMissionType
         float volume = r.MissionTransportUnits;
         int hops = Math.Max(1, u.Hops(st.Sector, target.Sector));
         float reward = r.MissionTransportBaseReward + hops * r.MissionTransportRewardPerHop;
+        // Welle J (4, Rechenzeit): reicht schon die Mindestbelohnung (ohne Flugminuten) nicht ins Budget, scheitert das Angebot ohnehin unten — die teure
+        // Flugzeitschätzung entfällt (gleiche Zufallszahlen, gleiches Ergebnis; z. B. alle Spielerstationen ohne Auftragsbudget)
+        if (!u.Actors.TryGetValue(st.Owner, out var a0)) return null;
+        float minReward = MathF.Round(reward);
+        if (MissionRules.SpentToday(u, st.Owner.Value) + minReward > MissionRules.BudgetOf(u, a0) + 0.0001f || FactionViability.Spendable(u, a0) < minReward - 0.0001f) return null;
         if (r.MissionTransportRewardPerMinute > 0f)   // Runde 44: je geschätzter Flugminute
             reward += r.MissionTransportRewardPerMinute * MissionRules.TripTicks(u, st.Sector, st.DockPoint(default), target.Sector, target.DockPoint(default), null) / (60f * SimClock.TicksPerSecond);
         reward = MathF.Round(reward);

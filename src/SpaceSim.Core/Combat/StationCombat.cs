@@ -221,7 +221,7 @@ public static class StationCombat
         ActorId taker = !player && u.FactionOf(attacker) is { } fa && u.Actors.ContainsKey(fa) ? (ActorId)fa : attacker;
         if (StationProtection.IsCapturable(u, st) && u.Actors.ContainsKey(taker))
         {
-            st.Owner = taker;
+            Simulation.StationOwnership.Transfer(u, st, taker, "captured");   // Welle J (5)
             var c = Cond(st);
             c.Disabled = false;
             c.HullMissing = MaxHull(u, st) * (1f - u.Rules.StationReenableShare);

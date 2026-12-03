@@ -48,7 +48,7 @@ public static class Wars
 
     public static int CountOf(Universe u, FactionId f) => u.Wars.Count(w => w.Involves(f));
 
-    static (int, int) Key(FactionId a, FactionId b) => a.Value < b.Value ? (a.Value, b.Value) : (b.Value, a.Value);
+    internal static (int, int) Key(FactionId a, FactionId b) => a.Value < b.Value ? (a.Value, b.Value) : (b.Value, a.Value);
 
     /// <summary>Kriegsfähige Fraktion: Staat oder Gilde (keine Gesetzlosen, nicht die Spielerfraktion ohne Akteur).</summary>
     public static bool CanWage(Universe u, FactionId f) =>
@@ -644,6 +644,8 @@ public sealed class WarSystem : ISimSystem
                 Wars.Declare(u, a, me);
                 return;
             }
+        // Welle J (3): Revanchekrieg unabhängig von der Beziehung (Groll aus an den Spieler verlorenen Sektoren)
+        RevengeWar.Try(u);
     }
 
     /// <summary>Kasse unter der Rücklage (nach deren Aufbauzeit) — dann ist Frieden Pflicht.</summary>

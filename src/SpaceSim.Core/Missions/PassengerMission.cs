@@ -58,8 +58,14 @@ public sealed class PassengerMission : IMissionType
             "diplomat" or "refugee" => 1 + MissionRng.NextInt(rng, 2),
             _ => MissionRng.NextFloat(rng) < 0.1f ? 4 + MissionRng.NextInt(rng, 3) : 1 + MissionRng.NextInt(rng, 3),
         };
-        long ticks = MissionRules.TripTicks(u, st.Sector, st.DockPoint(default), target.Sector, target.DockPoint(default), null);
         float factor = kind switch { "rush" => r.PassengerRushFactor, "vip" => r.PassengerVipFactor, "refugee" => r.PassengerRefugeeFactor, "diplomat" => r.PassengerDiplomatFactor, _ => 1f };
+        // Welle J (4, Rechenzeit): Mindestfahrpreis (ohne Flugminuten) schon über Budget/Kasse → das Angebot scheitert unten ohnehin; die Flugzeitschätzung
+        // entfällt (gleiche Zufallszahlen, gleiches Ergebnis)
+        if (!u.Actors.TryGetValue(st.Owner, out var client0)) return null;
+        float fareMin = r.PassengerBaseFare * pax * factor;
+        float rewardMin = MathF.Round(fareMin) + MathF.Round(fareMin * r.PassengerTipShare);
+        if (MissionRules.SpentToday(u, st.Owner.Value) + rewardMin > MissionRules.BudgetOf(u, client0) + 0.0001f || FactionViability.Spendable(u, client0) < rewardMin - 0.0001f) return null;
+        long ticks = MissionRules.TripTicks(u, st.Sector, st.DockPoint(default), target.Sector, target.DockPoint(default), null);
         float fare = (r.PassengerBaseFare + r.PassengerFarePerMinute * ticks / (60f * SimClock.TicksPerSecond)) * pax * factor;
         float tip = MathF.Round(fare * r.PassengerTipShare);
         float reward = MathF.Round(fare) + tip;

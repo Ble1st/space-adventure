@@ -243,6 +243,8 @@ public sealed class Universe
     public Simulation.WelleCState? WelleC { get; set; }
     /// <summary>Welle I: Not-Sitze, eingegliederte Fraktionen, Supermacht (gespeichert; nur wenn vorhanden).</summary>
     public Simulation.WelleIState? WelleI { get; set; }
+    /// <summary>Welle J: Groll, Revanchekriege, Sektorwechsel mit dem Spieler (nur aus Spielerhandlungen).</summary>
+    public Simulation.WelleJState? WelleJ { get; set; }
     public int NextWormholeId { get; set; } = 1;
     /// <summary>Phase 28: laufende Kriege zwischen Fraktionen (Reihenfolge der Erklärung; gespeichert und gehasht, wenn welche laufen). Regeln in <see cref="Simulation.Wars"/>.</summary>
     public List<War> Wars { get; } = new();
@@ -550,9 +552,17 @@ public sealed class Universe
         if (from == to) return new List<GateId>();
         if (!Sectors.ContainsKey(from)) return null;
         profile = Normalize(profile);
-        var prev = new Dictionary<SectorId, (SectorId from, GateId gate)>();
-        var seen = new HashSet<SectorId> { from };
-        var queue = new Queue<SectorId>();
+        // Welle J (4, Rechenzeit): Suchpuffer je Thread wiederverwendet (Breitensuche läuft je Tick für jede Route neu, solange Sperren gelten);
+        // ein verschachtelter Aufruf bekommt eigene Puffer
+        bool reuse = t_routeDepth == 0;
+        t_routeDepth++;
+        try
+        {
+        var prev = reuse ? (t_routePrev ??= new()) : new Dictionary<SectorId, (SectorId from, GateId gate)>();
+        var seen = reuse ? (t_routeSeen ??= new()) : new HashSet<SectorId>();
+        var queue = reuse ? (t_routeQueue ??= new()) : new Queue<SectorId>();
+        prev.Clear(); seen.Clear(); queue.Clear();
+        seen.Add(from);
         queue.Enqueue(from);
         while (queue.Count > 0)
         {
@@ -575,7 +585,13 @@ public sealed class Universe
             }
         }
         return null;
+        }
+        finally { t_routeDepth--; }
     }
+    [ThreadStatic] static int t_routeDepth;
+    [ThreadStatic] static Dictionary<SectorId, (SectorId from, GateId gate)>? t_routePrev;
+    [ThreadStatic] static HashSet<SectorId>? t_routeSeen;
+    [ThreadStatic] static Queue<SectorId>? t_routeQueue;
 
     /// <summary>Anzahl Gate-Sprünge zwischen zwei Sektoren, -1 wenn nicht erreichbar (physisch).</summary>
     public int Hops(SectorId from, SectorId to) => FindRoute(from, to)?.Count ?? -1;

@@ -337,7 +337,21 @@ public class FollowExecutor : IOrderExecutor
         if (station.Value == 0 && ship.IsPlayer && ship.DockedAt.Value != 0 && ship.Transit is null) ship.DockedAt = default;
         if (station.Value != 0 ? ship.DockedAt == station : OrderMove.Near(ship, sector, pos, KeepRange)) return CommandStatus.Running;
         if (station.Value != 0 && u.Stations.TryGetValue(station, out var dst)) pos = dst.DockPoint(ship.Id);
-        if (!OrderMove.Go(u, ship, sector, pos, station)) ship.NextThinkTick = u.Tick + OrderMove.RetryTicks;
+        bool giveUp = u.Rules.FollowGiveUp && ship.Owner == u.PlayerActor;   // Welle J (6): nur Spielerschiffe (NPC-Takt unverändert)
+        if (!OrderMove.Go(u, ship, sector, pos, station))
+        {
+            ship.NextThinkTick = u.Tick + OrderMove.RetryTicks;
+            // Welle J (6): vorher wartete ein Gefolgsschiff ewig, wenn die Reise nie angetreten werden konnte (Ziel hinter einer Sperre, pleite, Tank leer) —
+            // jetzt nach FollowGiveUpTries Fehlversuchen in Folge Aufgabe mit Grund
+            if (giveUp && ++ship.CommandStep >= Math.Max(1, u.Rules.FollowGiveUpTries))
+            {
+                string why = !OrderMove.Reachable(u, ship, sector) ? "Ziel nicht erreichbar (Sperre oder Tor zu)"
+                    : u.WalletOf(ship).Credits <= 0f ? "keine Credits für die Reise" : "Reise nicht möglich (Treibstoff)";
+                u.Events.Publish(new FollowGaveUp(ship.Id, target.Id, why));
+                return CommandStatus.Failed;
+            }
+        }
+        else if (giveUp) ship.CommandStep = 0;
         return CommandStatus.Running;
     }
 

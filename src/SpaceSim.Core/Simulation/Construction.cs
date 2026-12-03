@@ -170,7 +170,7 @@ public static class ConstructionRules
             // übriges Material, das das neue Projekt nicht braucht, nimmt die Baustelle nicht weiter an (Wunschbestand = Bestand)
             foreach (var e in site.Market.Values) e.Target = e.Amount;
             site.Name = $"Baustelle {StationFactory.BuiltName(u, type, sector)}";
-            site.Owner = owner;
+            StationOwnership.Transfer(u, site, owner, "site_reused");   // Welle J (5)
             u.TouchStructure();
         }
         else

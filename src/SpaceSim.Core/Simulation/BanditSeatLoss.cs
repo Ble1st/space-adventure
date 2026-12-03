@@ -41,7 +41,7 @@ public static class BanditSeatLoss
             foreach (var id in sec.Stations.OrderBy(i => i.Value).ToList())
                 if (u.Stations.TryGetValue(id, out var st) && st.Owner == bandit && !StationProtection.IsHideout(u, st))
                 {
-                    st.Owner = u.FreeActor;
+                    StationOwnership.Transfer(u, st, u.FreeActor, "bandit_seat_lost");   // Welle J (5)
                     released++;
                 }
         // Schutzflotte zerstreut sich (Abgang Grund c), Kaperschiffe bleiben, verlieren aber ihre Heimat

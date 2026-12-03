@@ -69,7 +69,10 @@ public static class PlayerBuilding
         var owner = sec.Owner;
         string name = u.Factions.TryGetValue(owner, out var fa) ? fa.Name : "die Fraktion";
         if (u.PlayerFaction is { } me && Wars.AtWar(u, owner, me)) return $"Krieg mit {name} — kein Bau in {sec.Name}.";
-        if (Relations.Effective(u, (ActorId)owner, u.PlayerActor) <= u.Rules.HostileRelation) return $"{name} ist dir feindlich gesinnt — kein Bau in {sec.Name}.";
+        // Welle J (2): etablierte Banditen sind jedem feindlich (−0,6 und tiefer) — ohne Ausnahme könnte der Spieler ihren Sektor nie friedlich über Einfluss
+        // gewinnen. Mit PlayerBuildBanditSectors zählt dort nur Krieg und eine gegen ihn gerichtete Sperre (der Banditenzoll richtet sich gegen niemanden).
+        bool banditOk = u.Rules.PlayerBuildBanditSectors && Bandits.IsEstablished(u, owner);
+        if (!banditOk && Relations.Effective(u, (ActorId)owner, u.PlayerActor) <= u.Rules.HostileRelation) return $"{name} ist dir feindlich gesinnt — kein Bau in {sec.Name}.";
         var acc = sec.Access;
         if (acc.Enforced && (acc.EntryLevel >= 4 || (acc.EntryLevel >= 1 && u.PlayerFaction is { } pf && acc.Against == pf)))
             return $"{name} sperrt {sec.Name} gegen dich (Stufe {acc.EntryLevel}) — kein Bau.";
