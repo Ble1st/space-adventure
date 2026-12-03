@@ -512,7 +512,7 @@ public sealed partial class Empire
         return false;
     }
 
-    public static bool Cleanup;   // Test 13: auch NPC-Stationen in eigenen Sektoren angreifen
+    public static int WarCap = 30; public static bool Cleanup;   // Test 13: auch NPC-Stationen in eigenen Sektoren angreifen
     bool IsHq(Station s) => U.StationTypes.TryGetValue(s.TypeKey, out var t) && t.Government == GovernmentKind.Headquarters;
 
     bool Campaign(List<Ship> mil)
@@ -713,6 +713,6 @@ public sealed partial class Empire
         Heal();
         B.RestoreFlag();
         _siegeStart = -1; _siegeRounds = 0; _retreats = 0; _warTry = 0; _wars++; _chain = 0; _siegeHull.Clear(); _gather = 0;
-        _ws = ((PlayerSeats.OwnSectors(U).Count >= 10 && !Cleanup) || _wars >= (Cleanup ? 400 : 30)) ? WarState.Done : WarState.Idle; _nextWar = U.Tick + 14000;
+        _ws = ((PlayerSeats.OwnSectors(U).Count >= 10 && !Cleanup) || _wars >= (Cleanup ? Math.Max(400, WarCap) : WarCap)) ? WarState.Done : WarState.Idle; _nextWar = U.Tick + 14000;
     }
 }

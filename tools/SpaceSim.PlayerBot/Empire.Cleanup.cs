@@ -26,7 +26,7 @@ public sealed partial class Empire
             Note($"Cleanup beginnt: {secs}/{U.Sectors.Count} Sektoren seit Tick {_elevenSince}; HQ-Politik {HqPolicy}"); CleanupLog.Add($"[{U.Tick}] Cleanup beginnt");
         }
         if (Cleanup && CleanupAuto >= 0 && _ws == WarState.Done && U.Tick >= _cleanupOn) { _ws = WarState.Idle; _nextWar = U.Tick + 2000; }
-        if (!Cleanup || HqPolicy == "keep" || U.Tick < _polNext) return;
+        if (HqPolicy == "keep" || U.Tick < _polNext) return;
         _polNext = U.Tick + 100;
         foreach (var hq in PlayerHq.All(U))
         {

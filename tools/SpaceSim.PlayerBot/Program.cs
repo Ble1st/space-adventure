@@ -44,6 +44,7 @@ for (int i = 0; i < args.Length; i++)
         case "--cleanup": Empire.Cleanup = true; break;
         case "--cleanupauto": Empire.CleanupAuto = long.Parse(args[++i]); break;
         case "--hqpolicy": Empire.HqPolicy = args[++i]; break;
+        case "--warcap": Empire.WarCap = int.Parse(args[++i]); break;
         case "--nostop": Empire.NoStop = true; break;
         case "--nomuster": Empire.Muster = false; break;   // Welle G: alter Weg (Angriff einzeln)
         case "--capfleet": Bot.CapFleet = true; break;
