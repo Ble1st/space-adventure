@@ -39,7 +39,7 @@ public sealed partial class Empire
 
     public bool Step()
     {
-        S4Tick(); S4Csv(); AusStep();
+        S4Tick(); S4Csv(); AusStep(); CleanupTick();
         if (U.Tick < 2000) return false;
         if (CampaignActive) { P.Where = "Empire:campaign"; if (S4) Diplo(); return War(); }
         LockRevert();
@@ -713,6 +713,6 @@ public sealed partial class Empire
         Heal();
         B.RestoreFlag();
         _siegeStart = -1; _siegeRounds = 0; _retreats = 0; _warTry = 0; _wars++; _chain = 0; _siegeHull.Clear(); _gather = 0;
-        _ws = ((PlayerSeats.OwnSectors(U).Count >= 10 && !Cleanup) || _wars >= 30) ? WarState.Done : WarState.Idle; _nextWar = U.Tick + 14000;
+        _ws = ((PlayerSeats.OwnSectors(U).Count >= 10 && !Cleanup) || _wars >= (Cleanup ? 400 : 30)) ? WarState.Done : WarState.Idle; _nextWar = U.Tick + 14000;
     }
 }

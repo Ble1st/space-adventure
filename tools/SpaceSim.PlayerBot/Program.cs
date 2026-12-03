@@ -42,6 +42,9 @@ for (int i = 0; i < args.Length; i++)
         case "--flagswaps": Empire.FlagSwapMax = int.Parse(args[++i]); break;
         case "--stripcap": Empire.StripCap = int.Parse(args[++i]); break;
         case "--cleanup": Empire.Cleanup = true; break;
+        case "--cleanupauto": Empire.CleanupAuto = long.Parse(args[++i]); break;
+        case "--hqpolicy": Empire.HqPolicy = args[++i]; break;
+        case "--nostop": Empire.NoStop = true; break;
         case "--nomuster": Empire.Muster = false; break;   // Welle G: alter Weg (Angriff einzeln)
         case "--capfleet": Bot.CapFleet = true; break;
         case "--hunter": Hunter.On = true; break;
@@ -216,7 +219,8 @@ var h2 = new H2Measure(u, outDir);
 var metrics = new Metrics(u, pilot, Path.Combine(outDir, "zeitleiste.csv"), Path.Combine(outDir, "zeitleiste.txt"), every);
 var levOut = new StreamWriter(Path.Combine(outDir, "leviathane.csv")) { AutoFlush = true }; levOut.WriteLine("tick;eigene_leviathane;npc_leviathane_je_fraktion;eigene_grosse;krieg_paare;sektoren_eigen;sperren");
 long nextLev = 0;
-pilot.OnTick = uu => { metrics.OnTick(uu); h2.OnTick(); if (u.Tick >= nextLev) { nextLev = u.Tick + 10000; var all = u.Ships.Values.Where(s => s.ModelKey == "battlecruiser" || s.ModelKey == "carrier"); levOut.WriteLine($"{u.Tick};{all.Count(s => s.Owner == u.PlayerActor && s.ModelKey == "battlecruiser")};{string.Join(" ", all.Where(s => s.Owner != u.PlayerActor && s.ModelKey == "battlecruiser").GroupBy(s => s.Owner.Value).Select(g => g.Key + ":" + g.Count()))};{all.Count(s => s.Owner == u.PlayerActor)};{string.Join(" ", u.Wars.Select(w => w.A.Value + "-" + w.B.Value))};{u.Sectors.Values.Count(x => x.Owner == u.PlayerFaction)};{u.Sectors.Values.Count(x => x.Access.EntryLevel > 0)}"); } };
+var cm = new CleanupMeasure(u, outDir, metrics);
+pilot.OnTick = uu => { metrics.OnTick(uu); h2.OnTick(); cm.OnTick(); if (u.Tick >= nextLev) { nextLev = u.Tick + 10000; var all = u.Ships.Values.Where(s => s.ModelKey == "battlecruiser" || s.ModelKey == "carrier"); levOut.WriteLine($"{u.Tick};{all.Count(s => s.Owner == u.PlayerActor && s.ModelKey == "battlecruiser")};{string.Join(" ", all.Where(s => s.Owner != u.PlayerActor && s.ModelKey == "battlecruiser").GroupBy(s => s.Owner.Value).Select(g => g.Key + ":" + g.Count()))};{all.Count(s => s.Owner == u.PlayerActor)};{string.Join(" ", u.Wars.Select(w => w.A.Value + "-" + w.B.Value))};{u.Sectors.Values.Count(x => x.Owner == u.PlayerFaction)};{u.Sectors.Values.Count(x => x.Access.EntryLevel > 0)}"); } };
 var bot = new Bot(pilot, log, metrics);
 pilot.Runner.Run(u, 200);   // Preise stehen erst nach dem ersten Takt
 pilot.Led = new Ledger(u);
@@ -234,7 +238,7 @@ var wd = new Thread(() =>
 }) { IsBackground = true };
 wd.Start();
 long lastTick = -1; int stuck = 0;
-while (u.Tick < ticks && !metrics.AllGoals)
+while (u.Tick < ticks && (Empire.NoStop || !metrics.AllGoals))
 {
     if (saveEvery > 0 && savePrefix is not null && u.Tick >= nextSave) { nextSave = (u.Tick / saveEvery + 1) * saveEvery; File.WriteAllText($"{savePrefix}{u.Tick / saveEvery * saveEvery}.json", SaveGameJson.Write(u, DateTimeOffset.UtcNow)); }
     if (saveAt >= 0 && u.Tick >= saveAt && saveFile is not null) { File.WriteAllText(saveFile, SaveGameJson.Write(u, DateTimeOffset.UtcNow)); saveAt = -1; log.Event("Spielstand gespeichert " + saveFile); }
@@ -245,6 +249,7 @@ while (u.Tick < ticks && !metrics.AllGoals)
 }
 metrics.Final(sw.Elapsed.TotalMilliseconds);
 var summary = metrics.Summary(sw.Elapsed.TotalMilliseconds)
+    + $"\nTest14: Cleanup ab Tick {bot.Emp.CleanupStarted}, HQ-Politik {Empire.HqPolicy}, HQ geschlossen {bot.Emp.HqClosed}, geruht {bot.Emp.HqRested}; Stationsfaelle {cm.Falls}, Notsitze {cm.Reseats} (gezahlt {cm.SeatPaid:0}, erlassen {cm.SeatWaived:0}), je Fraktion {string.Join(" ", cm.SeatsPerFaction.Select(k => k.Key + ":" + k.Value))}, ganz ohne Stationen: {string.Join(" ", cm.FirstGone.Select(k => k.Key + "@" + k.Value))}"
     + $"\nÜberzählige verkauft (capfleet): {bot.SoldIdle}" + $"\nSammeln vor Belagerung (Welle G): {bot.Emp.MusterOrders} Befehle, {bot.Emp.MusterShips} Schiffe, gewartet {bot.Emp.MusterWait} Ticks";
 Console.WriteLine(summary);
 { var h2s = h2.Summary() + $"Sammeln: abgewiesen mangels Einzelbefehl {bot.Emp.MusterCapRefused} Schiffe\n"; File.WriteAllText(Path.Combine(outDir, "durchgang.txt"), h2s); Console.WriteLine(h2s); }
