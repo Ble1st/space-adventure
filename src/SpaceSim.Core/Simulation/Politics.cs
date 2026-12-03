@@ -226,6 +226,7 @@ public sealed class FactionPolicySystem : ISimSystem
             // Ausbau Punkt 17: etablierte Banditen sind kein politischer Partner — ohne diese Zeile stünde jede KI-Fraktion wegen der
             // Vorgabe −0,6 auf Sperrstufe 3 gegen sie und würde alle ihre Sektoren gegen „Feinde" abschotten (auch gegen freie Händler)
             if (Bandits.IsEstablished(u, other)) continue;
+            if (WelleIState.IsDissolved(u, other)) continue;   // Welle I: eingegliederte Fraktion ist kein Partner mehr
             float r = Relations.Effective(u, f, other);
             if (r < worst) { worst = r; against = other; }
         }

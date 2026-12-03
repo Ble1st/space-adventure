@@ -189,7 +189,7 @@ public static class SiegeMuster
             able.Add(s);
         }
         var cmd = a;
-        if (Applies(u, a) && able.Count >= 2 && FleetAttack.SiegeTargetOf(u, a) is { } t && !RunningForPlayer(u, t))
+        if (Applies(u, a) && able.Count >= 2 && FleetAttack.SiegeTargetOf(u, a) is { } t && (u.Rules.MusterDuringPlayerSiege || !RunningForPlayer(u, t)))   // Welle I (5): auch bei laufender Belagerung sammeln
         {
             var p = Point(u, t, able);
             long until = u.Rules.SiegeMusterTicks > 0 ? u.Tick + u.Rules.SiegeMusterTicks : long.MaxValue / 4;

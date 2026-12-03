@@ -123,16 +123,17 @@ public sealed class Universe
     /// </summary>
     public IReadOnlyList<FactionId> NpcFactionIds()
     {
-        if (_npcFactions is null || _npcFactionsCount != Factions.Count)
+        int key = Factions.Count + 1000 * (WelleI?.Dissolved.Count ?? 0);   // Welle I: eingegliederte Fraktionen fallen heraus
+        if (_npcFactions is null || _npcFactionsCount != key)
         {
-            _npcFactions = Factions.Keys.Where(f => !IsPlayerFaction(f)).OrderBy(f => f.Value).ToList();
-            _npcFactionsCount = Factions.Count;
+            _npcFactions = Factions.Keys.Where(f => !IsPlayerFaction(f) && !Simulation.WelleIState.IsDissolved(this, f)).OrderBy(f => f.Value).ToList();
+            _npcFactionsCount = key;
         }
         return _npcFactions;
     }
 
     /// <summary>Runde 38: ist <paramref name="f"/> eine KI-Fraktion (vorhanden, nicht der Spieler)?</summary>
-    public bool IsNpcFaction(FactionId f) => Factions.ContainsKey(f) && !IsPlayerFaction(f);
+    public bool IsNpcFaction(FactionId f) => Factions.ContainsKey(f) && !IsPlayerFaction(f) && !Simulation.WelleIState.IsDissolved(this, f);
 
     /// <summary>Der Spielerakteur.</summary>
     public Actor Player => Actors[PlayerActor];
@@ -240,6 +241,8 @@ public sealed class Universe
     public Simulation.CapitalOrderState? CapitalOrders { get; set; }
     /// <summary>Welle C: weiches Ansehen des Spielers (Ausgangswert und offener Verlust je KI-Fraktion; null = nie benutzt). Gespeichert, gehasht (Spielerpolitik) nur wenn vorhanden.</summary>
     public Simulation.WelleCState? WelleC { get; set; }
+    /// <summary>Welle I: Not-Sitze, eingegliederte Fraktionen, Supermacht (gespeichert; nur wenn vorhanden).</summary>
+    public Simulation.WelleIState? WelleI { get; set; }
     public int NextWormholeId { get; set; } = 1;
     /// <summary>Phase 28: laufende Kriege zwischen Fraktionen (Reihenfolge der Erklärung; gespeichert und gehasht, wenn welche laufen). Regeln in <see cref="Simulation.Wars"/>.</summary>
     public List<War> Wars { get; } = new();

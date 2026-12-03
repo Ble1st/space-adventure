@@ -133,6 +133,7 @@ public static class Capitulation
         if (u.Sectors.TryGetValue(st.Sector, out var sec) && SectorControl.Update(u, sec)) u.TouchAccess();
         u.Events.Publish(new StationFell(st.Id, st.Name, st.Sector, old, taker, "capitulated"));
         if (wasHq && oldFaction is { } cf) GovernmentCrisis.Start(u, cf);   // Ausbau Punkt 6: Regierungskrise
+        if (wasHq && oldFaction is { } lf) StrictSeat.NoteLost(u, lf, st.Sector);   // Welle I (1): nicht im verlorenen Sektor
         if (oldFaction is { } of) SeatRelocation.Ensure(u, of);
     }
 }

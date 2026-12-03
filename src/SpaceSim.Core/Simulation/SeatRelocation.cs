@@ -25,15 +25,20 @@ public static class SeatRelocation
     {
         if (!u.IsNpcFaction(f) || !u.Actors.TryGetValue(f, out var actor) || actor.Kind == ActorKind.Outlaw || HasSeat(u, f)) return null;
         if (SeatType(u) is not { } t) return null;
+        bool strict = StrictSeat.Active(u);   // Welle I (1): eigener, nicht umkämpfter Sektor, Abklingzeit, Erlass nur einmal
+        if (strict && StrictSeat.CooldownIssue(u, f) is not null) return null;
         foreach (var sec in Candidates(u, f))
         {
+            if (strict && !StrictSeat.SectorAllowed(u, f, sec)) continue;
             var own = sec.Stations.Where(id => u.Stations.TryGetValue(id, out var s) && s.Owner == (ActorId)f).Select(id => u.Stations[id].Position).ToList();
             var anchor = own.Count > 0 ? new Vec2(own.Average(p => p.X), own.Average(p => p.Y)) : new Vec2(0f, 0f);
             float max = MathF.Max(220f, sec.Extent);
             var spot = Outposts.FreeSpot(u, sec, anchor, t.Radius, t.Radius + 30f, max) ?? Outposts.FreeSpot(u, sec, new Vec2(0f, 0f), t.Radius, 0f, max);
             if (spot is not { } p) continue;
             float cost = t.BuildCost * MathF.Max(0f, u.Rules.StationBuildCostFactor);
-            float paid = MathF.Min(cost * Math.Clamp(u.Rules.SeatRelocationShare, 0f, 1f), MathF.Max(0f, actor.Treasury.Credits));
+            float paid;
+            if (strict) { if (StrictSeat.Payment(u, f, actor, cost) is not { } pay) return null; paid = pay; }
+            else paid = MathF.Min(cost * Math.Clamp(u.Rules.SeatRelocationShare, 0f, 1f), MathF.Max(0f, actor.Treasury.Credits));
             actor.Treasury.Credits -= paid;
             var id = u.NewStationId();
             string name = u.Factions.TryGetValue(f, out var fac) ? $"{t.Name} – {fac.Name}" : StationFactory.BuiltName(u, t, sec.Id);
@@ -44,6 +49,7 @@ public static class SeatRelocation
             u.Events.Publish(new StationBuilt(id, sec.Id, t.Key));
             if (paid > 0f) u.Events.Publish(new TreasuryUpkeep(actor.Id, "seat", paid, 0f));
             u.Events.Publish(new SeatRelocated(f, id, sec.Id, paid, cost - paid));
+            if (strict) StrictSeat.Record(u, f);
             if (SectorControl.Update(u, sec)) u.TouchAccess();
             return st;
         }

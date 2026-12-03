@@ -273,6 +273,7 @@ public static class StationCombat
         Departures.RemoveStation(u, st, DepartureReason.Destroyed, "siege");
         // Sektorkontrolle wie bisher im Takt des SectorControlSystem (Zerstörungen durch Kaperer an Stellungen ändern den Stand der NPC-Welt nicht)
         if (wasHq && oldFaction is { } cf) GovernmentCrisis.Start(u, cf);   // Ausbau Punkt 6: Regierungskrise
+        if (wasHq && oldFaction is { } lf) StrictSeat.NoteLost(u, lf, st.Sector);   // Welle I (1): nicht im verlorenen Sektor
         if (oldFaction is { } of) SeatRelocation.Ensure(u, of);
     }
 

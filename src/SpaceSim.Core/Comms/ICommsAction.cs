@@ -112,6 +112,9 @@ public sealed class CommsActions
         r.Register(new MercenaryAction());         // Söldner anheuern/entlassen
         r.Register(new DonationAction());          // Welle B: Spende gegen Ansehen
         r.Register(new RestAction());              // Welle C: eigene Behörde ruhen lassen / wieder an
+        r.Register(new AnnexAction());             // Welle I: besiegte Fraktion eingliedern
+        r.Register(new HqConvertAction());         // Welle I: erobertes HQ in Sektor-Behörde umwidmen
+        r.Register(new StationBuyAction());        // Welle I: NPC-Station im eigenen Sektor kaufen
         return r;
     }
 

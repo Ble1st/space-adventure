@@ -66,6 +66,8 @@ public sealed partial class CommsScreen : CommandScreen, ISessionScreen
 	public readonly System.Collections.Generic.List<string> TestMediateKeys = new();
 	/// <summary>Selbsttest Welle B: Spendenschlüssel der Diplomatie-Detailansicht.</summary>
 	public readonly System.Collections.Generic.List<string> TestDonationKeys = new();
+	/// <summary>Welle I: Schlüssel der Knöpfe „Eingliedern“ und „Kaufen – Station“ im gewählten Detail (Selbsttest).</summary>
+	public readonly System.Collections.Generic.List<string> TestWelleIKeys = new();
 	/// <summary>Ausbau Punkt 16 (Selbsttest): Diplomatie-Auswahl auf eine Fraktion setzen.</summary>
 	public void TestSelectFaction(FactionId f) { int i = KnownFactions(Ctx.U).IndexOf(f); if (i >= 0) { _diplSel = i; _detailOpen = true; Invalidate(); } }
 	/// <summary>Ausbau Punkt 16: nur bekannte KI-Fraktionen stehen in der Diplomatie.</summary>
@@ -431,6 +433,20 @@ public sealed partial class CommsScreen : CommandScreen, ISessionScreen
 				TestDonationKeys.Add(dk);
 				ActionButton(dk, $"Spende {amount:0} Cr", confirm: false);
 			}
+		// Welle I: besiegte Fraktion eingliedern (zwei Tipps) und ihre Wirtschaftsstationen in deinen Sektoren kaufen (zwei Tipps)
+		TestWelleIKeys.Clear();
+		if (u.Rules.AnnexDefeated && me is not null && Annexation.Defeated(u, f))
+		{
+			string ak = $"annex:{f.Value}";
+			TestWelleIKeys.Add(ak);
+			ActionButton(ak, "Eingliedern", confirm: true);
+		}
+		foreach (var bk in SpaceSim.Core.Comms.StationBuyAction.KeysFor(u, f))
+		{
+			TestWelleIKeys.Add(bk);
+			string sname = SpaceSim.Core.Comms.CommsActions.TryId(bk, "stationbuy", out var bid) && u.Stations.TryGetValue(new StationId(bid), out var bst) ? StationNames.WithoutOwner(u, bst) : "Station";
+			ActionButton(bk, $"Kaufen – {sname}", confirm: true);
+		}
 		TestMediateKeys.Clear();
 		if (u.Rules.PlayerMediation)
 			foreach (var c in Mediation.Conflicts(u).Where(c => c.A == f || c.B == f).ToList())

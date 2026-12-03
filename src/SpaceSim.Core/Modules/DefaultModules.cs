@@ -201,6 +201,7 @@ public sealed class PoliticsModule : ISimModule
          .Add(new PlayerContestSystem(), PlayerContestSystem.Interval)   // Welle B (2b): KI reagiert auf Spieler-Stationsflut
          .Add(new WelleCSystem(), WelleCSystem.Interval)                 // Welle C (3): weiches Ansehen erholt sich
          .Add(new FleetLevySystem(), FleetLevySystem.Interval)           // Welle B (3): Abgabe auf den Flottengewinn
+         .Add(new WelleISystem(), WelleISystem.Interval)                 // Welle I (7): Meilenstein Supermacht
          .Add(new SpaceSim.Core.Comms.CommsSystem(), SpaceSim.Core.Comms.CommsSystem.Interval);   // Runde 40: Posteingang aus Ereignissen
 }
 

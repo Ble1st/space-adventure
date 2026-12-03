@@ -169,6 +169,8 @@ public sealed partial class MyFactionScreen : CommandScreen
 	public string TestUpkeepLine { get; private set; } = "";
 	/// <summary>Eigenes Hauptquartier, Selbsttest: Zeile des Hauptquartiers (Name und Unterhalt, oder Vorschau bzw. Grund).</summary>
 	public string TestHqLine { get; private set; } = "";
+	/// <summary>Welle I: Schlüssel des Knopfs „In Sektor-Behörde umwidmen“ (Selbsttest).</summary>
+	public string TestHqConvertKey { get; private set; } = "";
 	/// <summary>Ausbau Punkt 9, Selbsttest: Zeile des Firmensitzes (Name oder Vorschau bzw. Grund) und der Büros.</summary>
 	public string TestFirmSeatLine { get; private set; } = "";
 	public string TestOfficeLine { get; private set; } = "";
@@ -246,6 +248,7 @@ public sealed partial class MyFactionScreen : CommandScreen
 		}
 		// Eigenes Hauptquartier (POLITIK.md „Eigenes Hauptquartier“): gründen (zwei Tipps) oder aufgeben, alles über die Comms-Registry („hq:…“)
 		TestHqLine = "";
+		TestHqConvertKey = "";
 		if (u.Rules.PlayerHq)
 		{
 			At(card, Text("Hauptquartier", 16, Cyan), 20, y, width - 40, 22);
@@ -260,6 +263,16 @@ public sealed partial class MyFactionScreen : CommandScreen
 					y = WrappedText(card, TestHqLine, 20, y, width - 40, 14, White, 19) + 6;
 					PolicyButton(card, $"hq:close:{hq.Id.Value}", "Hauptquartier aufgeben", 20, y, MathF.Min(320f, width - 40), confirm: true);
 					y += 64;
+					// Welle I (3): erobertes HQ in eine Sektor-Behörde umwidmen (der Sektor bleibt, Unterhalt einer Behörde)
+					if (u.Rules.HqConvert)
+					{
+						string ck = $"hqconvert:{hq.Id.Value}";
+						TestHqConvertKey = ck;
+						PolicyButton(card, ck, "In Sektor-Behörde umwidmen", 20, y, MathF.Min(320f, width - 40), confirm: true);
+						y += 62;
+						var cp = Ctx.Comms.Preview(u, ck);
+						y = WrappedText(card, cp.Possible ? cp.Preview : cp.Reason ?? "", 20, y, width - 40, 12, cp.Possible ? new Color(Dim, 0.95f) : Orange, 16) + 8;
+					}
 				}
 			}
 			else

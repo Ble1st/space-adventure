@@ -64,11 +64,11 @@ public sealed class Extras
                 switch (svc.Key)
                 {
                     case "storage":
-                        if (offers.FirstOrDefault(o => o.Key.StartsWith("store:") && o.Amount > 0) is { } so)
+                        if (offers.FirstOrDefault(o => o.Key.StartsWith("store:") && o.Amount > 0) is { Key: not null } so)
                         { var r = P.Do(st, svc, so.Key, so.Good, 1f); line += $"; einlagern: {r.Message}"; var f = svc.Offers(U, st, P.Me).FirstOrDefault(o => o.Key.StartsWith("fetch:") && o.Amount > 0); if (f.Key is not null) line += $"; abholen: {P.Do(st, svc, f.Key, f.Good, 1f).Message}"; }
                         break;
                     case "research":
-                        if (offers.FirstOrDefault(o => o.Key.StartsWith("fund:") && o.Amount > 0 && o.Price <= 600f) is { } fo) line += $"; fördern: {P.Do(st, svc, fo.Key).Message}";
+                        if (offers.FirstOrDefault(o => o.Key.StartsWith("fund:") && o.Amount > 0 && o.Price <= 600f) is { Key: not null } fo) line += $"; fördern: {P.Do(st, svc, fo.Key).Message}";
                         break;
                     case "court":
                         foreach (var o in offers.Where(o => o.Amount > 0)) line += $"; Strafe: {P.Do(st, svc, o.Key).Message}";

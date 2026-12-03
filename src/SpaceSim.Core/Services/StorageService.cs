@@ -78,9 +78,10 @@ public sealed class StorageService : IStationService
     }
 
     /// <summary>Strenge Zerlegung: nur "store:&lt;GoodId&gt;" und "fetch:&lt;GoodId&gt;" mit positiver Zahl.</summary>
-    static bool TryParse(string offer, out string action, out GoodId good)
+    static bool TryParse(string? offer, out string action, out GoodId good)
     {
         action = ""; good = default;
+        if (offer is null) return false;   // Welle I (8): Standardangebot ohne Schlüssel
         int sep = offer.IndexOf(':');
         if (sep < 0) return false;
         string head = offer[..sep], tail = offer[(sep + 1)..];

@@ -103,6 +103,8 @@ public sealed class War
     /// <see cref="EconomyRules.WarBrokeTicks"/>; gespeichert, gehasht nur wenn gesetzt.
     /// </summary>
     public long BrokeSinceA, BrokeSinceB;
+    /// <summary>Welle I (6): letzter Fortschritt des Spielers (Verlust der KI-Seite) in einem Krieg mit ihm (0 = keiner); gespeichert, gehasht nur wenn gesetzt.</summary>
+    public long ProgressTick;
 
     public bool Involves(FactionId f) => A == f || B == f;
     public FactionId Other(FactionId f) => A == f ? B : A;

@@ -124,8 +124,9 @@ public static class Wars
         if (u.PlayerFaction is not { } me) return "Du bist keine eigene Fraktion.";
         if (!CanWage(u, f)) return "Mit dieser Fraktion kann man keinen Krieg führen.";
         if (AtWar(u, me, f)) return "Schon im Krieg.";
-        if (u.PeaceSince.TryGetValue(Key(me, f), out var peace) && u.Tick - peace < r.PeaceCooldownTicks)
-            return $"Frieden ist zu frisch (noch {(r.PeaceCooldownTicks - (u.Tick - peace)) / 240} min).";
+        int cool = WarProgress.PeaceCooldown(u, f);   // Welle I (6): kürzer gegen Fraktionen im Spielergebiet
+        if (u.PeaceSince.TryGetValue(Key(me, f), out var peace) && u.Tick - peace < cool)
+            return $"Frieden ist zu frisch (noch {(cool - (u.Tick - peace)) / 240} min).";
         if (u.Player.Treasury.Credits < r.WarChest) return $"Kriegskasse fehlt ({r.WarChest:0} Cr nötig).";
         return null;
     }
@@ -501,6 +502,7 @@ public static class Wars
     {
         if (u.Wars.Count == 0 || u.FactionOf(owner) is not { } f || u.FactionOf(attacker) is not { } g || Between(u, f, g) is not { } w) return;
         if (w.A == f) w.LossA += value; else w.LossB += value;
+        WarProgress.Note(u, w, f);   // Welle I (6)
     }
 
     /// <summary>Kriegsschiff einer Fraktion (Etikett, KI)?</summary>
@@ -612,7 +614,7 @@ public sealed class WarSystem : ISimSystem
                 if (Wars.AiTributeDeal(u, w) is { } deal) { Wars.ConcludeTributePeace(u, w, deal.Payer, deal.Winner, deal.Amount, deal.Demand); continue; }
                 if (Wars.TributeWinner(u, w) is not null) Wars.MarkOffered(u, w);
             }
-            if (ticks >= r.WarMinTicks && w.Weariness >= 1f) { Wars.MakePeace(u, w, "weary"); continue; }
+            if (ticks >= r.WarMinTicks && w.Weariness >= 1f && !WarProgress.Progressing(u, w)) { Wars.MakePeace(u, w, "weary"); continue; }   // Welle I (6): Fortschritt hält auf
             // Runde 40: ab Müdigkeit AiOfferWeariness bietet die KI dem Spieler Waffenstillstand/Frieden per Comms an (höchstens ein Angebot je OfferCooldownTicks)
             if (u.PlayerFaction is { } pf && w.Involves(pf) && w.Weariness >= r.AiOfferWeariness && Wars.OfferCooldownLeft(u, w) == 0)
             {

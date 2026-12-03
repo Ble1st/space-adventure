@@ -38,6 +38,7 @@ public static class PlayerStatsInfo
             ("Eigene Schiffe verloren", s.ShipsLost.ToString(De)),
             ("Kopfgelder", $"{s.Bounties} · {Cr(s.BountyCredits)}"),
             ("Steuern aus eigenem Gebiet", Cr(s.TaxCredits)),   // Welle C (1)
+            ("Eigene Sektoren", $"{Simulation.WelleISystem.OwnSectors(u)} von {u.Sectors.Count}" + (u.WelleI is { SuperpowerTick: > 0 } wi ? $" · Supermacht seit {Simulation.WelleISystem.Since(u, wi.SuperpowerTick)}" : "")),   // Welle I (7)
             ("Aufträge erfüllt / gescheitert", $"{s.MissionsDone} / {s.MissionsFailed}"),
             ("Sektorwechsel", s.Jumps.ToString(De)),
         };

@@ -22,6 +22,7 @@ public class SchutzKonvoiTests
     internal static void RevertSchutz(WorldDef def)
     {
         var r = def.Rules ??= new EconomyRules();
+        WelleITests.RevertWelleI(def);   // Welle I (danach): Not-Sitz, Eingliedern, Umwidmen, Sammeln, Kriegsfortschritt, Endspiel aus
         WelleH2Tests.RevertWelleH2(def);   // Welle H2 (danach): ehrliche Befehlsgrenze aus
         WelleHTests.RevertWelleH(def);   // Welle H (danach): Contest-Deckel, Durchgangsrecht, Alarm für Spielerbehörden aus
         WelleGTests.RevertWelleG(def);   // Welle G (danach): Sammeln vor dem Angriff, Banditensitz, Kleines aus

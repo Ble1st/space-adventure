@@ -88,6 +88,7 @@ public sealed class SaveGame
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleBSave? WelleB { get; set; }   // Welle B: Flottenabgabe, Spenden
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.CapitalOrderSave? CapitalOrders { get; set; }   // Welle E: Großkampfschiff-Aufträge
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleCSave? WelleC { get; set; }   // Welle C: weiches Ansehen
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleISave? WelleI { get; set; }   // Welle I
     /// <summary>Phase 28 (additiv, v17 bleibt): laufende Kriege und Friedensschlüsse je Fraktionspaar; fehlt = keine.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<WarSave>? Wars { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<long[]>? PeaceSince { get; set; }
@@ -302,6 +303,7 @@ public sealed class WarSave
     /// <summary>Ausbau Punkt 6: Müdigkeitszuschlag aus Vermittlungen und Tick der letzten Vermittlung.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float MediationBonus { get; set; }
     /// <summary>Welle F (3): Beginn der ununterbrochenen Pleite von A bzw. B (0 = keine).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long ProgressTick { get; set; }   // Welle I (6)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long BrokeSinceA { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long BrokeSinceB { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long LastMediationTick { get; set; }

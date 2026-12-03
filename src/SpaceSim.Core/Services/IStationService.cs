@@ -22,7 +22,12 @@ public readonly record struct ServiceOffer(string Key, string Text, float Price,
 /// <param name="Offer">Schlüssel des auszuführenden Angebots (<see cref="ServiceOffer.Key"/>), z.B. "buy:3" oder "sell_all"; der Dienst prüft ihn streng.</param>
 /// <param name="Good">Nur für Dienste, die die Ware nicht im Schlüssel führen; der Handelsdienst liest sie aus dem Schlüssel und ignoriert dieses Feld.</param>
 /// <param name="Units">Gewünschte Menge; ≤ 0 = so viel wie möglich.</param>
-public readonly record struct ServiceRequest(string Offer, GoodId Good, float Units);
+public readonly record struct ServiceRequest(string Offer, GoodId Good, float Units)
+{
+    // Welle I (8): eine Standardanfrage (default) trägt keinen Schlüssel — nie null, damit kein Dienst an der strengen Zerlegung abstürzt
+    readonly string? _offer = Offer;
+    public string Offer { get => _offer ?? ""; init => _offer = value; }
+}
 
 /// <summary>Ergebnis eines Dienst-Aufrufs.</summary>
 /// <param name="Success">Angebot wurde ausgeführt; false = nichts bewegt, kein Event, kein Zustandswechsel.</param>
