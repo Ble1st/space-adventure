@@ -254,7 +254,8 @@ var levOut = new StreamWriter(Path.Combine(outDir, "leviathane.csv")) { AutoFlus
 long nextLev = 0;
 var cm = new CleanupMeasure(u, outDir, metrics);
 var audit = new StationAudit(u, Path.Combine(outDir, "stationsabgleich.csv"));
-pilot.OnTick = uu => { metrics.OnTick(uu); h2.OnTick(); cm.OnTick(); audit.OnTick(); if (u.Tick >= nextLev) { nextLev = u.Tick + 10000; var all = u.Ships.Values.Where(s => s.ModelKey == "battlecruiser" || s.ModelKey == "carrier"); levOut.WriteLine($"{u.Tick};{all.Count(s => s.Owner == u.PlayerActor && s.ModelKey == "battlecruiser")};{string.Join(" ", all.Where(s => s.Owner != u.PlayerActor && s.ModelKey == "battlecruiser").GroupBy(s => s.Owner.Value).Select(g => g.Key + ":" + g.Count()))};{all.Count(s => s.Owner == u.PlayerActor)};{string.Join(" ", u.Wars.Select(w => w.A.Value + "-" + w.B.Value))};{u.Sectors.Values.Count(x => x.Owner == u.PlayerFaction)};{u.Sectors.Values.Count(x => x.Access.EntryLevel > 0)}"); } };
+var revp = new RevengeProbe(u, Path.Combine(outDir, "revanche.csv"));
+pilot.OnTick = uu => { metrics.OnTick(uu); h2.OnTick(); cm.OnTick(); audit.OnTick(); revp.OnTick(); if (u.Tick >= nextLev) { nextLev = u.Tick + 10000; var all = u.Ships.Values.Where(s => s.ModelKey == "battlecruiser" || s.ModelKey == "carrier"); levOut.WriteLine($"{u.Tick};{all.Count(s => s.Owner == u.PlayerActor && s.ModelKey == "battlecruiser")};{string.Join(" ", all.Where(s => s.Owner != u.PlayerActor && s.ModelKey == "battlecruiser").GroupBy(s => s.Owner.Value).Select(g => g.Key + ":" + g.Count()))};{all.Count(s => s.Owner == u.PlayerActor)};{string.Join(" ", u.Wars.Select(w => w.A.Value + "-" + w.B.Value))};{u.Sectors.Values.Count(x => x.Owner == u.PlayerFaction)};{u.Sectors.Values.Count(x => x.Access.EntryLevel > 0)}"); } };
 var bot = new Bot(pilot, log, metrics);
 pilot.Runner.Run(u, 200);   // Preise stehen erst nach dem ersten Takt
 pilot.Led = new Ledger(u);
