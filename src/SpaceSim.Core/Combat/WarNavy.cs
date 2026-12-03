@@ -251,7 +251,7 @@ public static class WarNavy
                 {
                     if (cache.Map.ContainsKey(s.Id)) continue;
                     var from = ThreatMap.Where(u, s).Sector;
-                    int hops = from == t.Sector ? 0 : u.CachedRoute(from, t.Sector)?.Count ?? -1;
+                    int hops = WarshipLocks.Hops(u, s, from, t.Sector);   // Welle I: mit Regel über das echte Profil
                     if (hops >= 0 && hops <= jumps) cands.Add((s, hops));
                 }
                 int n = engagedAt.GetValueOrDefault(((int)t.Ref.Kind, t.Ref.Id));
@@ -317,8 +317,9 @@ public static class WarNavy
                 if (u.Sectors.TryGetValue(leg.Sector, out var ls) && ls.Owner == f) touchesOwn = true;
             }
             if (!risky || !touchesOwn) continue;
-            int hops = from == here ? 0 : u.CachedRoute(from, here)?.Count ?? -1;
+            int hops = WarshipLocks.Hops(u, warship, from, here);   // Welle I: mit Regel über das echte Profil
             if (hops < 0 || hops > Math.Max(0, r.WarEscortJumps)) continue;
+            if (r.WarshipsRespectLocks && tr.Legs.Count > 0 && WarshipLocks.Hops(u, warship, here, tr.Legs[^1].Sector) < 0) continue;   // Ziel des Schützlings hinter einer Sperre
             best = s; bv = v;
         }
         return best;

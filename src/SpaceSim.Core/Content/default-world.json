@@ -203,6 +203,7 @@
   "annexStationShare": 0.5,
   "hqConvert": true,
   "hqConvertCostShare": 0.5,
+  "warshipsRespectLocks": true,
   "musterDuringPlayerSiege": true,
   "warProgressHoldsWeariness": true,
   "warProgressTicks": 2400,

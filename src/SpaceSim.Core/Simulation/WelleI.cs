@@ -252,6 +252,16 @@ public static class HqConversion
     }
 }
 
+/// <summary>Welle I (Nachtrag 4): Routen der KI-Streitkräfte mit dem echten Profil (<see cref="EconomyRules.WarshipsRespectLocks"/>), sonst physisch.</summary>
+public static class WarshipLocks
+{
+    public static List<GateId>? Route(Universe u, Ship s, SectorId from, SectorId to) =>
+        u.Rules.WarshipsRespectLocks ? u.CachedRoute(from, to, GateAccess.ProfileOf(u, s)) : u.CachedRoute(from, to);
+
+    /// <summary>Sprünge (0 im selben Sektor, −1 unerreichbar).</summary>
+    public static int Hops(Universe u, Ship s, SectorId from, SectorId to) => from == to ? 0 : Route(u, s, from, to)?.Count ?? -1;
+}
+
 /// <summary>Welle I (6): Fortschritt des Spielers im Krieg hält die Müdigkeit auf; kürzere Abklingzeit gegen Fraktionen im Spielergebiet.</summary>
 public static class WarProgress
 {

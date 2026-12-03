@@ -29,6 +29,7 @@ public class WelleITests
         r.AnnexDefeated = false;
         r.HqConvert = false;
         r.MusterDuringPlayerSiege = false;
+        r.WarshipsRespectLocks = false;
         r.WarProgressHoldsWeariness = false;
         r.PlayerRewarCooldownTicks = 0;
         r.SuperpowerGoal = false;
@@ -388,5 +389,41 @@ public class WelleITests
         new SimulationRunner().Run(u, 500);
         new SimulationRunner().Run(v, 500);
         Assert.Equal(UniverseHash.Compute(u), UniverseHash.Compute(v));
+    }
+
+    // ───────── Nachtrag 4: Sperren gelten auch für KI-Kriegsschiffe ─────────
+
+    [Fact]
+    public void KiKriegsschiffe_RespektierenSperren_KeinBefehlHinterSperre()
+    {
+        foreach (bool rule in new[] { true, false })
+        {
+            var u = World(r => r.WarshipsRespectLocks = rule);
+            Wars.Declare(u, Guild, Union);
+            Relations.Set(u, (ActorId)Union, (ActorId)Guild, -0.9f); Relations.Set(u, (ActorId)Guild, (ActorId)Union, -0.9f);   // wie im Krieg (sonst Hauptroute Stufe 3 = Zoll)
+            var locked = u.Sectors.Values.Where(s => s.Owner == Union).ToList();
+            foreach (var sec in locked) { sec.Access.EntryLevel = 5; sec.Access.Enforced = true; sec.Access.Against = Guild; sec.Access.ExpiresTick = -1; }
+            GateAccess.SyncRestricted(u);
+            u.TouchAccess();
+            var yard = u.StationsById().First(st => u.FactionOf(st) == Guild && st.TypeKey == "shipyard");
+            var m = u.ShipModels["bastion"];
+            var ship = ShipPurchase.Create(u, u.NewShipId(), m.Key, u.ShipClasses[m.ClassKey].Slots, m.Fit, ShipRole.Warship, Controller.Ai, (ActorId)Guild, yard, 0f);
+            u.AddShip(ship); ship.RecomputeStats(u);
+            Assert.Equal(!rule, GateAccess.ProfileOf(u, ship).IsPhysical);
+            var target = Wars.PickTarget(u, Guild, ship);
+            if (target is not null) { var rt = u.FindRoute(ship.Sector, target.Sector, GateAccess.ProfileOf(u, ship)); _out.WriteLine($"Regel {rule}: {target.Name} in {u.Sectors[target.Sector].Name} von {u.Sectors[ship.Sector].Name}, Route {string.Join(",", rt ?? new())} restricted {u.AccessRestricted} " + string.Join(" ", (rt ?? new()).Select(g => GateAccess.Evaluate(u, u.Gates[g], GateAccess.ProfileOf(u, ship)).Reason))); }
+            var lockedIds = locked.Select(s => s.Id).ToHashSet();
+            if (rule)
+            {
+                // gewählt wird nur, was mit dem echten Profil erreichbar ist (Wurmlöcher haben keinen Kontrollpunkt und bleiben offen)
+                var prof = GateAccess.ProfileOf(u, ship);
+                Assert.True(target is null || target.Sector == ship.Sector || u.FindRoute(ship.Sector, target.Sector, prof) is not null, "Ziel hinter der Sperre gewählt");
+                var behind = u.StationsById().First(st => st.Owner == (ActorId)Union && lockedIds.Contains(st.Sector) && u.FindRoute(ship.Sector, st.Sector, prof) is null);
+                Assert.NotNull(u.FindRoute(ship.Sector, behind.Sector));   // physisch erreichbar — nur die Sperre hält es auf
+                Assert.False(Commands.Give(u, ship, new AssaultCommand(behind.Sector, behind.Id), out _, ignoreCapacity: true));
+            }
+            else Assert.NotNull(target);
+            _out.WriteLine($"Regel {rule}: Ziel {target?.Name ?? "keins"}");
+        }
     }
 }

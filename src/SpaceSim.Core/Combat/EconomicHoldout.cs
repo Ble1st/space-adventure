@@ -115,7 +115,7 @@ public static class EconomicHoldout
             foreach (var (st, f) in alarms)
             {
                 if (f != sf && !Alliances.Allied(u, sf, f)) continue;
-                int hops = from == st.Sector ? 0 : u.CachedRoute(from, st.Sector)?.Count ?? -1;
+                int hops = WarshipLocks.Hops(u, s, from, st.Sector);   // Welle I: mit Regel über das echte Profil
                 if (hops < 0 || hops > jumps) continue;
                 if (hops < bestHops || (hops == bestHops && best is not null && st.Id.Value < best.Id.Value)) { best = st; bestHops = hops; }
             }

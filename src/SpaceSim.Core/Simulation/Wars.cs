@@ -543,7 +543,7 @@ public static class Wars
             Gate? side = null; int hops = int.MaxValue;
             foreach (var half in new[] { g, far })
             {
-                var route = u.FindRoute(ship.Sector, half.Sector);
+                var route = u.Rules.WarshipsRespectLocks ? WarshipLocks.Route(u, ship, ship.Sector, half.Sector) : u.FindRoute(ship.Sector, half.Sector);
                 if (route is null) continue;
                 if (route.Count < hops) { hops = route.Count; side = half; }
             }
@@ -576,7 +576,7 @@ public static class Wars
             foreach (var st in u.StationsById())
             {
                 if (st.IsBuildSite || st.Owner != (ActorId)enemy || StationProtection.IsHideout(u, st) || StationCombat.IsDown(u, st)) continue;
-                var route = u.FindRoute(ship.Sector, st.Sector);
+                var route = u.Rules.WarshipsRespectLocks ? WarshipLocks.Route(u, ship, ship.Sector, st.Sector) : u.FindRoute(ship.Sector, st.Sector);
                 if (route is null) continue;
                 int hops = route.Count;
                 if (hops < bestHops || (hops == bestHops && best is not null && st.Id.Value < best.Id.Value)) { best = st; bestHops = hops; }

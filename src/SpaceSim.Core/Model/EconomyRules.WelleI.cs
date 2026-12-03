@@ -37,6 +37,14 @@ public sealed partial class EconomyRules
     /// <summary>Kosten der Umwidmung = Baukosten des Behördentyps × Baukostenfaktor × dieser Anteil (Senke).</summary>
     public float HqConvertCostShare = 0.5f;
 
+    // ---- I4b: Sperren gelten auch für KI-Kampfschiffe ----
+
+    /// <summary>
+    /// Nutzerentscheidung (Nachtrag zu Punkt 4): KI-Kriegsschiffe routen mit ihrem echten Profil statt dem physischen (sie brechen keine Sperren mehr). Ziele
+    /// hinter einer Sperre gelten für Angriff, Abwehr, Alarm und Geleit als unerreichbar — kein Befehl, kein Geisterauftrag. Aus = Kriegsschiffe brechen durch (alt).
+    /// </summary>
+    public bool WarshipsRespectLocks;
+
     // ---- I5: Sammeln auch bei laufender Spielerbelagerung ----
 
     /// <summary>Ein Sammelbefehl wartet auch dann auf seinen Anteil (oder die Frist), wenn der Spieler das Ziel schon belagert. Aus = sofort beitreten (alt).</summary>

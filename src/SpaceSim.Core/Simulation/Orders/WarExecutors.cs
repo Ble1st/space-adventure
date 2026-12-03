@@ -52,6 +52,8 @@ public sealed class AssaultExecutor : IOrderExecutor
     {
         var a = (AssaultCommand)command;
         if (TargetOf(u, a) is not { } t || !StillTarget(u, ship, t)) return CommandStatus.Done;
+        // Welle I: hinter einer Sperre ist das Ziel unerreichbar — Befehl endet (kein Geisterauftrag)
+        if (u.Rules.WarshipsRespectLocks && ship.Transit is null && ship.Sector != t.Sector && !OrderMove.Reachable(u, ship, t.Sector)) return CommandStatus.Done;
         var spot = Standoff(u, t.Sector, t.Position, ship);
         if (!(ship.Transit is null && ship.Sector == t.Sector && Vec2.Distance(ship.Position, spot) <= 5f))
         {
