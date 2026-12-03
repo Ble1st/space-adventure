@@ -422,3 +422,17 @@ Tests `WelleHTests`, Selbsttest-Stufe 179.
 - **Notsitz und Eingliedern** siehe docs/POLITIK.md „Welle I“.
 - **Lagerdienst** (test14, Tick 133562): `ServiceRequest.Offer` ist nie mehr null (eine Standardanfrage hat den leeren Schlüssel), kein Dienst stürzt an der strengen Zerlegung ab; der Bot prüfte `FirstOrDefault` auf eine Struktur mit `is { }` (immer wahr) — korrigiert.
 - **Sperren gelten auch für KI-Kriegsschiffe** (Nutzerentscheidung, Nachtrag zu Punkt 4; `warshipsRespectLocks`): Kriegsschiffe routen mit ihrem echten Profil statt dem physischen (`GateAccess.ProfileOf`), Kriegsziel- und Torwahl (`Wars.PickTarget`, `PickGateTarget`), gezielte Abwehr, Alarm der Wirtschaftsstationen und Kriegsgeleit zählen Sprünge über dieses Profil (`WarshipLocks.Hops`); ein Angriffsbefehl auf ein Ziel hinter einer Sperre wird nicht erteilt und ein laufender endet (kein Geisterauftrag). Wurmlöcher haben weiter keinen Kontrollpunkt. Später kommen sie per Sprungantrieb hinein. Messung Kriegslauf (`--treasury 1:2000000@3980,2:2000000@3980 --aiwar 2:1@4000`, 60000 Ticks) aus → an: Belagerungen 0 → 1 (eine Station kapituliert), Seeschlachten 5 → 4 (zerstört 15 → 5), Abwehrbefehle 2 → 3, Kriegsgeleite 4 → 7, Frieden in beiden Läufen bei Tick 10000 durch Tribut (9217 → 8520 Cr), alle Fraktionen handlungsfähig (aus: Quillon 0,4 % unter Polizeiminimum), Verlustquote 0,22 %, Preise im Zielbereich. Der Krieg endet hier vor den ersten Sperren (Mindestdauer der Sperre), deshalb kaum Wirkung; in längeren Kriegen mit Stufe 3+ gegen den Gegner erreichen Kriegsschiffe nur noch Ziele auf offenen Wegen (Hauptroute bis Stufe 3 sperrt Feinde ganz) — Kriege können dann zahnlos werden, bis der Sprungantrieb kommt.
+
+## Welle J (umgesetzt)
+
+- **Gefolge gibt auf** (`followGiveUp`, 6 Versuche): ein Spielerschiff mit Folge-/Begleitbefehl, dessen Reise zum Ziel wiederholt nicht angetreten werden
+  kann (Ziel hinter Sperre/Tor zu, pleite, kein Treibstoff), wartete ewig. Jetzt endet der Befehl mit Grund (`FollowGaveUp`, Meldung bei eigenen Schiffen).
+- **Sammeln** (Bot): die Meldung „0/n greifen an“ hieß nur, dass noch niemand am Ziel kämpfte. Neu: „Sammeln endet nach X Ticks (Grund): n greifen an,
+  m sammeln noch (am Platz/gesamt), k ohne Angriffsbefehl“.
+- **Veraltete Angebote**: Annahme oder Vorschau eines Auftrags, dessen Station (oder Zielstation) nicht mehr existiert, warf `KeyNotFoundException` —
+  jetzt „Angebot abgelaufen“, Comms und Dock blenden sie aus; der Bot fängt den Fall ab.
+- **Rechenzeit** (verhaltensneutral, Hashes gleich): `TraderSystem.BestTrade` mit Erzeugerindex, Abnehmern je Ware nach Sektor und Preis sortiert,
+  strengen Obergrenzen samt Treibstoff und Sektor-Mindestreisezeit, gleicher Gleichstandsregel; `MinerSystem` mit Erzhändler-Cache und Wertgrenze vor der
+  Liefer-Schätzung; `FindRoute` ohne Speicheranforderungen; Auftrags-Vorabprüfung des Mindestlohns. Echter Spielstand mit 867 Spielerstationen: 6,3–8,3 →
+  3,1–4,0 ms/Tick (Händler 4,2–4,5 → 0,65–0,9 ms, Schürfer 1,3–1,5 → 0,6–0,8 ms). Ziel „deutlich unter 2 ms“ nicht erreicht: Markt, Produktion und offener
+  Bedarf wachsen linear mit den Stationen.

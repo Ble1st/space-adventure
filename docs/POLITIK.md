@@ -575,3 +575,33 @@ Befunde aus drei Spieltests mit dem Ziel „Supermacht“ (Händler und Schürfe
 - **Kriegsfortschritt** (`warProgressHoldsWeariness`): in einem Krieg mit dem Spieler endet der Krieg nicht durch Müdigkeit, solange eine Spielerbelagerung gegen die KI-Seite läuft oder sie in den letzten 2400 Ticks etwas verloren hat (`War.ProgressTick`); harte Grenze 40000 Ticks Kriegsdauer. Grund: die Verluste der KI-Seite trieben die Müdigkeit über 1 — der Fortschritt selbst beendete den Krieg nach der Mindestdauer. Neue Kriegserklärung des Spielers gegen eine Fraktion, die noch einen Sektor im Spielergebiet hält (grenzt an einen Spielersektor oder vom Spieler umkämpft): Abklingzeit 8000 statt 30000 Ticks (`playerRewarCooldownTicks`).
 - **Endspiel** (`superpowerGoal`, `stationBuyOffers`): Meilenstein „Supermacht: alle Sektoren“ (Alarm, Statistikzeile „Eigene Sektoren n von 11 · Supermacht seit …“). Kaufangebot für NPC-Wirtschaftsstationen in eigenen Sektoren (Comms `stationbuy:<Station>`, im Diplomatie-Detail des Besitzers, zwei Tipps): Preis = Baukosten × 1,5 + Stationskasse + Lager zum Grundpreis an die Kasse des Besitzers (die Kasse der Station gehört danach dem Spieler, ist aber bezahlt — keine Geldquelle). Zustimmung ab Beziehung 0,2, bei besiegter Fraktion oder fraktionslosem Besitzer; nie im Krieg, nie Banditen/Gesetzlose.
 - Kriegssperren gelten für Kampfschiffe des Spielers weiter wie für Händler und jetzt auch für KI-Kriegsschiffe (Nutzerentscheidung; `warshipsRespectLocks`, siehe docs/KAMPF.md „Welle I“; der Weg in einen gesperrten Sektor kommt später über den Sprungantrieb).
+
+## Welle J: Rumpffraktionen, Abgrund friedlich, Revanchekrieg, Besitzwechsel sichtbar, Not-Sitz-Sperre
+
+Fünf Spieltests (15–19) nach Welle I. Regeln in `Model/EconomyRules.WelleJ.cs` (Code-Vorgabe aus, Standardwelt an), Logik in `Simulation/WelleJ.cs`,
+Rücksetzer `WelleJTests.RevertWelleJ` (zuerst in `SchutzKonvoiTests.RevertSchutz`). Ohne Spielerhandlung bleibt die NPC-Welt bitgleich (Bilanz 20 000 Ticks
+Release 468C12C868FC081D, 60 000 Ticks 23733792714435FC vorher und nachher).
+
+- **J1 Eingliedern lockern** (`annexWithForeignSeat`): Befund — besiegte Fraktionen behielten Sektor-HQ/Behörden in Spielersektoren und waren deshalb nie
+  eingliederbar („erst besiegen“), blieben aber ohne eigenen Sektor handlungsunfähig. Jetzt reicht „kein eigener Sektor“; der Sitz im fremden Sektor wird
+  mit eingegliedert. Preis unverändert (20 000 + 0,5 × Baukosten der *Wirtschafts*stationen — Behörden zählen nicht, sie verlassen die Welt). Geprüft, dass
+  nichts hängen bleibt: keine Heimatbasis auf entfernte Stationen, kein Krieg, keine Fahndung, kein Groll der Fraktion, Speichern/Laden bitgleich.
+- **J2 Abgrund friedlich** (`playerBuildBanditSectors`): Ursache gemessen — der Spieler durfte im Banditensektor nicht bauen, weil die Beziehung zur Bande
+  feindlich ist; die Sperre der Bande (Stufe 1, `Against` leer) hätte nicht verboten. Entscheidung: Bau im Sektor einer etablierten Bande trotz feindlicher
+  Beziehung erlaubt (nicht im Krieg mit ihr, nicht hinter einer gegen ihn gerichteten Sperre). So kippt der Abgrund über Einfluss (Test: 16 Spielerstationen
+  genügen), ohne Belagerung. Der Bot nutzt das (`BanditPeaceful`).
+- **J3 Revanchekrieg** (`revengeWars`): Ursache gemessen (Spielstände Test 15/19): die Beziehungen der KI zum Spieler lagen bei 0,45…0,94; die Erklärungsschwelle
+  liegt bei −0,61…−0,64, die Ansehens-Untergrenze von Welle C (−0,45) darüber — die alte Regel konnte nie greifen; viele Fraktionen hatten zudem keine
+  freie Kriegskasse. Neu: Groll je an den Spieler verlorenem Sektor (im Krieg 1, friedlich über Einfluss 0,5 — Entscheidung: Einfluss zählt, aber halb,
+  weil eine Übernahme durch Bauen ebenso Gebiet kostet, aber keine Gewalt war). Ab Groll 1 erklärt die Fraktion den Krieg, wenn sie zahlen (Kriegskasse aus
+  `Spendable`) und kämpfen kann (Stärke ≥ Spielerstärke), nie in der Friedens-Abklingzeit, nie wenn der Spieler schon Krieg führt, höchstens alle 60 000
+  Ticks je Fraktion; der Groll wird verbraucht. Anzeige: Fraktionsdetail „Groll wegen verlorener Sektoren“, Großmeldung bei der Erklärung.
+- **J5 Besitzwechsel sichtbar**: Befund Test 5 Lauf B — nur 16 `StationDeparted`, weil die Stationen nicht verschwanden, sondern per Stationskauf (Welle I)
+  an den Spieler gingen (300 000 → 600 000 Ticks: 58 von 64 NPC-Wirtschaftsstationen gekauft, 0 entfernt); das Bot-Protokoll schrieb `StationBought` nicht
+  mit. Jetzt veröffentlicht jeder Besitzwechsel `StationOwnerChanged` (Kapitulation, Eroberung, Kauf, Eingliederung, Banditensitz, wiederverwendeter Bauplatz;
+  eine Stelle `StationOwnership.Transfer`), der Bot protokolliert ihn.
+- **J8 Not-Sitz** (`seatStableTicks` 12 000): kein Not-Sitz in einem Sektor, dessen Besitz in den letzten 12 000 Ticks zwischen Spieler und KI wechselte.
+  Dass eine einzelne Kapitulation einen Sektor kippen kann, ist gewollt: Hauptquartier und Sektor-HQ tragen Einfluss 6 bzw. 4 — wer die Behörde nimmt,
+  nimmt den Sektor.
+- **J10 Überschuss**: Spielerproduzenten von Nahrung/Wasser/Wasserstoff lagen (Spielstand Test 19 B2) bei 0,6 × Lagerziel, höchstens eine über 2,4 × —
+  die Bedarfsregel greift, keine Änderung. Flottenabgabe = 49–51 % des Flotten-Marktsaldos (Regel 0,5), 21–25 % des Umsatzes; keine Änderung.
