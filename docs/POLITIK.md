@@ -863,11 +863,11 @@ der KI-KI-Kriegslauf (`--treasury 1:2000000@3980,2:2000000@3980 --aiwar 2:1@4000
   Betriebskapital als Startkasse (Besitzer Freie Kapitäne), sonst von einem Investor der Ziehung; kein neues Geld. (b) **Fondskauf an Spielerwerften**
   (`traderFundPlayerYards`): der Rückfallkauf des Fonds aus einem Bausatz zahlt an einer Spielerwerft den Materialwert (Bausatz zum Marktpreis samt Montage)
   statt der Pauschale. (c) **Betriebsgeld** (`playerStationOperating`, Anteil 0,5, höchstens 1 500 Cr je Station und Tag): eigene Wirtschaftsstationen mit
-  Rezept bekommen aus der Spielerkasse Geld bis zum halben Betriebskapital, nie unter den Vorrat der Behörden (Welle C); Umbuchung `StationCashMoved`,
+  Rezept (auch Werften, deren Bausatz-Zutaten Welle D nicht deckt) bekommen aus der Spielerkasse Geld bis zum halben Betriebskapital, nie unter den Vorrat der Behörden (Welle C); Umbuchung `StationCashMoved`,
   Zeile in „Deine Fraktion“. Kein Kreislauf: eigene Stationen geben nur Geld **über** dem Betriebskapital an den Spieler ab (Welle F).
   **Gemessen** (Bilanz, Testtreiber `--annexall 20000`: der Spieler gliedert bei Tick 20 000 alle drei KI-Fraktionen ein, 70 Stationen, 9 Sektoren; 300 000
-  Ticks danach; `--endgame off` = B3 aus): Handelsfahrten je 20 000 Ticks 2 700–3 600 (aus: 1 370–3 000), Händler-/Schürferpleiten 7/0 (aus: 23/4),
-  Median-Kasse der Spielerstationen 4 000–16 300 Cr (aus: 190–6 200), Betriebsgeld ≈ 50 000–100 000 Cr je 20 000 Ticks nach dem Anlauf (≈ 2,5–5 Cr/Tick).
+  Ticks danach; `--endgame off` = B3 aus): Handelsfahrten je 20 000 Ticks 2 760–3 590 (aus: 1 370–3 000), Händler-/Schürferpleiten 3/0 (aus: 23/4),
+  Median-Kasse der Spielerstationen 4 800–13 000 Cr (aus: 190–6 200), Betriebsgeld ≈ 55 000–105 000 Cr je 20 000 Ticks nach dem Anlauf (≈ 3–5 Cr/Tick).
   Mit `--killyards 20000` (alle Werften weg): mit B3 entsteht nach 2 400 Ticks eine Werft aus dem Fonds, Handelskapazität 80,5/80 bis zum Ende; ohne B3
   keine Werft, Kapazität 80,5 → 68,7, 8 Händlerpleiten. Preise überall im Zielbereich.
 - **B4 Fiskalbremse ohne KI-Gegner** (`playerFiscalSmooth`, `playerFiscalFollowPerDay` 0,1). Befund Test 34: die Schwelle sprang mit nur einer reichen
