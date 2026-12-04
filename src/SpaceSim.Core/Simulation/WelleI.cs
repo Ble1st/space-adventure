@@ -156,17 +156,38 @@ public static class Annexation
         int eco = list.Count(st => Economic(u, st));
         int ships = u.ShipsById().Count(s => s.Owner == (ActorId)f);
         return $"Ablöse {Price(u, f):0} Cr (Senke). {eco} Wirtschaftsstation{(eco == 1 ? "" : "en")} gehen an dich (Unterhalt aus ihrer Kasse, sonst aus deiner); "
-            + $"{list.Count - eco} Behörden/Baustellen und {ships} Schiffe verlassen die Welt; Kasse, Kriege, Bündnisse und Aufträge enden.";
+            + $"{list.Count - eco} Behörden/Baustellen und {ships} Schiffe verlassen die Welt; Kasse, Kriege, Bündnisse und Aufträge enden."
+            + (AiAnnexRules.RivalText(u, f) is { } rival ? " " + rival : "");   // Welle M (1): Konkurrenz einer KI-Fraktion
     }
 
     /// <summary>Gliedert ein (ohne Prüfung; vorher <see cref="Issue"/>). Liefert die Meldung.</summary>
     public static string Annex(Universe u, FactionId f)
     {
-        var me = u.PlayerFaction!.Value;
+        var (name, price, moved, gone) = AnnexInto(u, f, null, Price(u, f));
+        string msg = $"{name} eingegliedert ({price:0} Cr): {moved} Station{(moved == 1 ? "" : "en")} gehören jetzt dir, {gone} Schiffe verlassen die Welt.";
+        u.Events.Publish(new FactionAnnexed(f, name, price, moved, gone, msg));
+        return msg;
+    }
+
+    /// <summary>
+    /// Gemeinsame Eingliederung (Welle I für den Spieler, Welle M für eine KI-Fraktion <paramref name="annexer"/>). Spieler: Ablöse aus der Spielerkasse,
+    /// Stationskassen und Fraktionskasse verschwinden (Senke), Mitglieder werden frei, die übrigen KI-Fraktionen bekommen Groll (Welle K). KI: Ablöse aus der
+    /// Kasse der Eingliedernden (Ereignis „annex“), Stationskassen bleiben bei den Stationen (Betriebskonto — kein neues Geld, ohne Kasse gingen sie pleite),
+    /// die Fraktionskasse geht an die Eingliedernde, Mitglieder (Firmen) treten ihr bei; kein Groll. Behörden, Baustellen, Schiffe, Kriege, Bündnisse, Fehden,
+    /// Aufträge usw. enden in beiden Fällen gleich.
+    /// </summary>
+    internal static (string Name, float Price, int Moved, int Gone) AnnexInto(Universe u, FactionId f, FactionId? annexer, float price)
+    {
         var actor = u.Actors[f];
         string name = u.Factions.TryGetValue(f, out var fac) ? fac.Name : actor.Name;
-        float price = Price(u, f);
-        u.PlayerWallet.Credits -= price;
+        Actor? aiActor = annexer is { } af ? u.Actors[af] : null;
+        ActorId to = aiActor?.Id ?? u.PlayerActor;
+        if (aiActor is null) u.PlayerWallet.Credits -= price;
+        else
+        {
+            aiActor.Treasury.Credits -= price;
+            u.Events.Publish(new TreasuryUpkeep(aiActor.Id, "annex", price, 0f));
+        }
         // Aufträge dieser Fraktion enden ohne Strafe (Reservierung zurück, dann verschwindet die Kasse)
         foreach (var m in u.Missions.Where(m => m.State == MissionState.Active && m.Client == (ActorId)f).ToList()) MissionRules.Fail(u, m, "annexed", penalty: false);
         foreach (var w in u.Wars.Where(w => w.Involves(f)).ToList()) Wars.MakePeace(u, w, "annexed");
@@ -182,8 +203,8 @@ public static class Annexation
             sectors.Add(st.Sector);
             if (Economic(u, st))
             {
-                StationOwnership.Transfer(u, st, u.PlayerActor, "annexed");   // Welle J (5): Besitzwechsel mit Ereignis
-                st.Credits = 0f;
+                StationOwnership.Transfer(u, st, to, "annexed");   // Welle J (5): Besitzwechsel mit Ereignis
+                if (aiActor is null) st.Credits = 0f;
                 st.Condition?.Timers.Clear();
                 moved++;
             }
@@ -191,20 +212,25 @@ public static class Annexation
         }
         int gone = 0;
         foreach (var s in u.ShipsById().Where(s => s.Owner == (ActorId)f).ToList()) { Departures.RemoveShip(u, s, DepartureReason.Sold, "annexed"); gone++; }
-        foreach (var a in u.Actors.Values) if (a.Membership == f) a.Membership = null;
+        foreach (var a in u.Actors.Values) if (a.Membership == f) a.Membership = a.Id == (ActorId)f ? null : annexer;   // Welle M: Firmen treten der KI bei, beim Spieler werden sie frei
         foreach (var a in u.Actors.Values) a.Wanted.Remove(f);
+        if (aiActor is not null && actor.Treasury.Credits > 0f)
+        {
+            float left = actor.Treasury.Credits;
+            aiActor.Treasury.Credits += left;
+            u.Events.Publish(new TreasuryUpkeep(actor.Id, "annexed", left, 0f));
+            u.Events.Publish(new TreasuryIncome(aiActor.Id, "annex_treasury", left));
+        }
         actor.Treasury.Credits = 0f;
         if (u.WelleJ is { } wj) { wj.Grievance.Remove(f.Value); wj.LastRevenge.Remove(f.Value); }   // Welle J: kein Groll einer aufgelösten Fraktion
-        RevengeK.OnAnnexed(u, f);   // Welle K (1): die übrigen Fraktionen bekommen Groll
+        if (aiActor is null) RevengeK.OnAnnexed(u, f);   // Welle K (1): nur Spieler-Eingliederungen wecken Groll (Welle M)
         WelleIState.Of(u).Dissolved.Add(f.Value);
         if (u.Factions.TryGetValue(f, out var ff)) ff.Territory.Clear();
         foreach (var sid in sectors.OrderBy(s => s.Value)) if (u.Sectors.TryGetValue(sid, out var sec)) SectorControl.Update(u, sec);
         foreach (var sec in u.Sectors.Values) if (sec.Access.Against == f) { sec.Access.Against = null; }
         u.TouchStructure();
         u.TouchAccess();
-        string msg = $"{name} eingegliedert ({price:0} Cr): {moved} Station{(moved == 1 ? "" : "en")} gehören jetzt dir, {gone} Schiffe verlassen die Welt.";
-        u.Events.Publish(new FactionAnnexed(f, name, price, moved, gone, msg));
-        return msg;
+        return (name, price, moved, gone);
     }
 }
 

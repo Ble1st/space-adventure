@@ -171,6 +171,8 @@ public sealed partial class MyFactionScreen : CommandScreen
 	public string TestFiscalLine { get; private set; } = "";
 	/// <summary>Welle L, Selbsttest: Zeile des Händlerfonds und der fremden Büros in eigenen Sektoren.</summary>
 	public string TestFundLine { get; private set; } = "";
+	/// <summary>Welle M: Sektoranteil / Koalition gegen dich.</summary>
+	public string TestCoalitionLine { get; private set; } = "";
 	public string TestForeignOfficeLine { get; private set; } = "";
 	/// <summary>Eigenes Hauptquartier, Selbsttest: Zeile des Hauptquartiers (Name und Unterhalt, oder Vorschau bzw. Grund).</summary>
 	public string TestHqLine { get; private set; } = "";
@@ -369,6 +371,9 @@ public sealed partial class MyFactionScreen : CommandScreen
 		// Welle L (1): Händlerfonds aus versickerten Sektorsteuern; (4) fremde Büros in eigenen Sektoren
 		TestFundLine = TraderFund.Line(u);
 		if (TestFundLine.Length > 0) y = WrappedText(card, TestFundLine, 20, y, width - 40, 13, new Color(Dim, 0.95f), 18) + 6;
+		// Welle M (2): Sektoranteil und Koalition gegen dich
+		TestCoalitionLine = CoalitionRules.StatusLine(u);
+		if (TestCoalitionLine.Length > 0) y = WrappedText(card, TestCoalitionLine, 20, y, width - 40, 13, CoalitionRules.Current(u) is not null ? Orange : new Color(Dim, 0.95f), 18) + 6;
 		var foreignOffices = PlayerHostOffices.Foreign(u);
 		TestForeignOfficeLine = foreignOffices.Count == 0 ? "" :
 			$"Fremde Büros in deinen Sektoren: {foreignOffices.Count} ({string.Join(", ", foreignOffices.Take(4).Select(o => $"{ActorNames.Tagged(u, o.Owner)} in {u.Sectors[o.Sector].Name}"))}{(foreignOffices.Count > 4 ? " …" : "")})"

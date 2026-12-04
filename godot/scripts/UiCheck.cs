@@ -19,6 +19,7 @@ namespace SpaceAdventure;
 /// </summary>
 public partial class UiCheck : Node
 {
+	float _wmBreak; int _wmDelay;   // Welle M: Koalitionszustände der Prüfung
 	readonly Main _m;
 	readonly string _dir;
 	public UiCheck(Main m, string dir) { _m = m; _dir = dir; }
@@ -273,6 +274,38 @@ public partial class UiCheck : Node
 				_m.HudRef.CcComms.TestSetTab("diplomacy");
 				if (SpaceSim.Core.Simulation.PlayerHostOffices.Foreign(w).FirstOrDefault() is { } of && w.FactionOf(of.Owner) is { } hf) _m.HudRef.CcComms.TestSelectFaction(hf);
 			}, 12);
+			// Welle M: Koalition gegen den Spieler — Comms-Diplomatie (Zeile „Koalition“), „Deine Fraktion“ (Koalitionszeile), Fraktionsdetail; danach wieder ohne
+			// Koalition (keine Meldungen in späteren Zuständen: Zerfall/Kriegserklärung gesperrt, solange die Zustände laufen)
+			Add("kz-comms-koalition", () =>
+			{
+				var w = u();
+				_m.HudRef.Toast("", 0.01f);
+				var npc = w.NpcFactionIds().Where(f => !SpaceSim.Core.Simulation.Bandits.IsEstablished(w, f)).ToList();
+				_wmBreak = w.Rules.CoalitionBreakShare; _wmDelay = w.Rules.CoalitionDeclareDelayTicks;
+				w.Rules.CoalitionBreakShare = 0f; w.Rules.CoalitionDeclareDelayTicks = int.MaxValue;
+				var info = new SpaceSim.Core.Simulation.CoalitionInfo { Since = w.Tick };
+				foreach (var f in npc) info.Members.Add(f.Value);
+				SpaceSim.Core.Simulation.WelleMState.Of(w).Coalition = info;
+				_m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Comms);
+				_m.HudRef.CcComms.TestSetTab("diplomacy");
+				if (npc.Count > 0) _m.HudRef.CcComms.TestSelectFaction(npc[0]);
+			}, 12);
+			Add("kz-meinefraktion-koalition", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.MyFaction); }, 12);
+			Add("kz-fraktionsdetail-koalition", () =>
+			{
+				var w = u();
+				_m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Factions);
+				var fr = _m.HudRef.CcFactions;
+				var first = w.NpcFactionIds().FirstOrDefault(f => !SpaceSim.Core.Simulation.Bandits.IsEstablished(w, f));
+				fr.Selected = new SpaceSim.Core.Model.ActorId(first.Value); fr.TestDetailOpen = true;
+			}, 12);
+			Add("kz-koalition-ende", () =>
+			{
+				var w = u();
+				if (w.WelleM is { } wm) wm.Coalition = null;
+				w.Rules.CoalitionBreakShare = _wmBreak; w.Rules.CoalitionDeclareDelayTicks = _wmDelay;
+				_m.TestCloseCommand();
+			}, 6);
 			// Runde 37b (A4): Fraktionsdetail (schmal: Detail statt Liste)
 			Add("kz-fraktionsdetail", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Factions); var fr = _m.HudRef.CcFactions; fr.Selected = fr.TestRows.FirstOrDefault()?.Id; fr.TestDetailOpen = true; }, 12);
 			// Ausbau Punkt 1/1b: Flotte mit gewähltem Kampfschiff und offener Zielwahl „Angreifen“ (Befehlsraster mit sechs Spalten, Karte nach Inhalt)

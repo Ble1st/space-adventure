@@ -103,6 +103,7 @@ public static class Wars
         if (vsPlayer && !r.AiWarOnPlayer) return "Krieg gegen den Spieler ist (noch) abgeschaltet.";
         if (a == b || !CanWage(u, a) || !(CanWage(u, b) || vsPlayer)) return "Keine kriegsfähigen Fraktionen.";
         if (AtWar(u, a, b)) return "Schon im Krieg.";
+        if (CoalitionRules.HoldsPair(u, a, b)) return "Koalitionspartner.";   // Welle M (2): Mitglieder bekriegen sich nicht
         if (u.PeaceSince.TryGetValue(Key(a, b), out var peace) && u.Tick - peace < r.PeaceCooldownTicks) return "Frieden ist zu frisch.";
         float rel = Relations.Effective(u, a, b);
         if (rel > DeclareThreshold(u, a)) return "Kein Kriegsgrund.";
@@ -221,6 +222,7 @@ public static class Wars
         if (Between(u, me, f) is not { } w) return "Kein Krieg mit dieser Fraktion.";
         if (CeasefireActive(u, w)) return $"Waffenstillstand läuft schon (noch {(w.CeasefireUntil - u.Tick) / 240} min).";
         if (RevengeK.EndIssue(u, w, f) is { } rv) return rv;   // Welle K (1): Revanchekrieg erst nach Mindestdauer verhandelbar
+        if (CoalitionRules.EndIssue(u, w, f) is { } coal) return coal;   // Welle M (2): Koalitionskrieg ebenso
         if (OfferCooldownLeft(u, w) is > 0 and var left) return $"Angebot erst wieder in {left / 240} min möglich.";
         if (!CeasefireFree(u, w, f))
         {
@@ -263,6 +265,7 @@ public static class Wars
         if (Between(u, me, f) is not { } w) return "Kein Krieg mit dieser Fraktion.";
         if (OfferCooldownLeft(u, w) is > 0 and var left) return $"Angebot erst wieder in {left / 240} min möglich.";
         if (RevengeK.EndIssue(u, w, f) is { } rv) return rv;   // Welle K (1)
+        if (CoalitionRules.EndIssue(u, w, f) is { } coal) return coal;   // Welle M (2)
         if (!PeaceFree(u, w, f))
         {
             float t = TributeFor(u, w, f);
@@ -444,6 +447,7 @@ public static class Wars
     {
         if (!u.Wars.Remove(w)) return;
         RevengeK.OnPeace(u, w);   // Welle K
+        CoalitionRules.OnPeace(u, w);   // Welle M
         // Runde 41 (A2): Kriegswarnungen gegen den Spieler sind mit dem Krieg aufgehoben — Ursache abgelaufen, Meldung entfällt sofort
         DropWarWarnings(u, w, "Frieden — der Angriff unterbleibt.");
         // Runde 38: Spielerbeziehungen driften nicht zurück — nach einem Spielerkrieg mindestens PlayerPeaceRelation (über der ersten Sperrschwelle, kein Dauerzoll)
@@ -684,7 +688,8 @@ public sealed class NavySystem : ISimSystem
                 u.Events.Publish(new TreasuryUpkeep(actor.Id, "navy", paid, upkeep - paid));
             }
             int wars = Wars.CountOf(u, f);
-            int desired = wars > 0 ? Math.Min(r.MaxWarshipsPerFaction, r.WarshipsPerWar * wars) : 0;
+            int extra = wars > 0 ? AiFleetScale.ExtraWarships(u, f) : 0;   // Welle M (3): wächst im Krieg gegen den Spieler/in der Koalition mit der Spielerstärke
+            int desired = wars > 0 ? Math.Min(r.MaxWarshipsPerFaction + extra, r.WarshipsPerWar * wars + extra) : 0;
             bool belowReserve = !FactionViability.ReserveBuilding(u, actor) && actor.Treasury.Credits < FactionViability.Reserve(u, f);
             // Welle E: Großkampfschiffe kommen zum Soll hinzu (eigene Obergrenze), das Soll zählt nur die übrigen Kriegsschiffe
             int regular = r.CapitalOrders ? ships.Count(s => !CapitalOrders.IsCapital(u, s)) : ships.Count;

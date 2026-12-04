@@ -111,6 +111,7 @@ public static class Alliances
             "betrayal_ally" => "Angriff auf einen Verbündeten des Partners",
             "no_aid" => "kein Beistand geleistet",
             "left" => "ausgetreten",
+            "coalition_end" => "Koalition aufgelöst",
             _ => "aufgelöst",
         };
         u.Events.Publish(new AllianceDissolved(al.A, al.B, reason, $"Bündnis zwischen {Name(u, al.A)} und {Name(u, al.B)} beendet ({why})."));
@@ -138,7 +139,8 @@ public static class Alliances
         {
             if (c == attacker || u.IsPlayerFaction(c) || !Wars.CanWage(u, c) || Wars.AtWar(u, c, attacker)) continue;
             if (u.PeaceSince.TryGetValue(Key(c, attacker), out var peace) && u.Tick - peace < u.Rules.PeaceCooldownTicks) continue;
-            Wars.Declare(u, c, attacker, alliedJoin: true);
+            var jw = Wars.Declare(u, c, attacker, alliedJoin: true);
+            CoalitionRules.NoteAllianceJoin(u, c, attacker, jw);   // Welle M: Beistand eines Koalitionsmitglieds gegen den Spieler zählt als Koalitionskrieg (Mindestdauer)
             u.Events.Publish(new AllyJoinedWar(c, defender, attacker, $"{Name(u, c)} steht {Name(u, defender)} bei und erklärt {Name(u, attacker)} den Krieg."));
         }
     }
@@ -186,6 +188,7 @@ public static class Alliances
     {
         if (u.PlayerFaction is not { } me) return "Du bist keine eigene Fraktion.";
         if (!u.IsNpcFaction(f)) return "Mit dieser Fraktion ist kein Bündnis möglich.";
+        if (CoalitionRules.IsMember(u, f)) return "Mitglied der Koalition gegen dich.";   // Welle M (2)
         return FormIssue(u, me, f);
     }
 
@@ -225,7 +228,7 @@ public sealed class AllianceSystem : ISimSystem
         {
             if (!Wars.IsParty(u, al.A) || !Wars.IsParty(u, al.B)) { Alliances.Dissolve(u, al, "gone"); continue; }
             float rel = MathF.Min(Relations.Effective(u, al.A, al.B), Relations.Effective(u, al.B, al.A));
-            if (rel < r.AllianceBreakRelation) Alliances.Dissolve(u, al, "relation");
+            if (rel < r.AllianceBreakRelation && !CoalitionRules.HoldsPair(u, al.A, al.B)) Alliances.Dissolve(u, al, "relation");   // Welle M: Koalitionsbündnisse ohne Beziehungsschwelle
         }
         if (u.PlayerFaction is { } me)
             foreach (var ally in Alliances.AlliesOf(u, me))

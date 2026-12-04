@@ -181,6 +181,11 @@ public sealed partial class FactionsScreen : CommandScreen, ISessionScreen
 		// Welle J (3): Groll wegen an dich verlorener Sektoren (Revanchekrieg möglich) — in der Fehdenzeile
 		TestRevenge = isFaction && !isMe ? RevengeWar.Line(u, new FactionId(sel.Value)) ?? "" : "";
 		if (TestRevenge.Length > 0) TestFeud = TestFeud.Length > 0 ? $"{TestFeud} · {TestRevenge}" : TestRevenge;
+		// Welle M: Koalition gegen dich, Eingliederung durch/als KI — in derselben Zeile
+		TestCoalition = isFaction && !isMe ? CoalitionRules.MemberLine(u, new FactionId(sel.Value)) ?? "" : "";
+		string annexLine = isFaction && !isMe ? AiAnnexRules.Line(u, new FactionId(sel.Value)) ?? "" : "";
+		foreach (var extra in new[] { TestCoalition, annexLine })
+			if (extra.Length > 0) TestFeud = TestFeud.Length > 0 ? $"{TestFeud} · {extra}" : extra;
 		float shift = 0f;
 		if (TestFeud.Length > 0)
 		{
@@ -315,6 +320,8 @@ public sealed partial class FactionsScreen : CommandScreen, ISessionScreen
 	public string TestAlliance { get; private set; } = "";
 	/// <summary>Ausbau Punkt 6: Fehde-/Krisenzeile der gewählten Fraktion (leer = keine).</summary>
 	public string TestRevenge { get; private set; } = "";
+	/// <summary>Welle M: Koalitionszeile im Fraktionsdetail.</summary>
+	public string TestCoalition { get; private set; } = "";
 	public string TestFeud { get; private set; } = "";
 	/// <summary>Eigenes Hauptquartier, Selbsttest: HQ-Zeile im Detail der eigenen Fraktion.</summary>
 	public string TestHq { get; private set; } = "";

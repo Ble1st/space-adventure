@@ -130,8 +130,8 @@ public static class CapitalOrders
         if (u.Tick < a.LastForceTick) return null;   // Startszenario-Sperre wie bei der Marine
         var state = u.CapitalOrders;
         if (state is not null && state.Orders.Any(o => o.Faction == f)) return null;
-        if (state is not null && state.LastOrder.TryGetValue(f.Value, out var last) && u.Tick - last < r.CapitalOrderCooldownTicks) return null;
-        if (CountOf(u, f) >= r.MaxCapitalShipsPerFaction) return null;
+        if (state is not null && state.LastOrder.TryGetValue(f.Value, out var last) && u.Tick - last < AiFleetScale.CapitalCooldown(u, f)) return null;   // Welle M (3)
+        if (CountOf(u, f) >= AiFleetScale.MaxCapital(u, f)) return null;   // Welle M (3): wächst mit der Spielerstärke
         if (SecuritySystem.HomeBaseFor(u, f, null) is not { } home) return null;
         float spend = FactionViability.Spendable(u, a);
         // stärkstes Modell zuerst (Kampfstärke des Werks-Fits), dann Liste

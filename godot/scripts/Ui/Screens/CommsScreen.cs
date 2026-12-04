@@ -62,6 +62,8 @@ public sealed partial class CommsScreen : CommandScreen, ISessionScreen
 	public readonly System.Collections.Generic.List<string> TestIntelKeys = new();
 	/// <summary>Ausbau Punkt 6: Fehde-/Krisenzeile des Details und die Vermittlungs-Schlüssel (Selbsttest).</summary>
 	public string TestFeudRow { get; private set; } = "";
+	/// <summary>Welle M: Zeile „Koalition“ im Diplomatie-Detail.</summary>
+	public string TestCoalitionRow { get; private set; } = "";
 	public string TestProtectionRow { get; private set; } = "";
 	public readonly System.Collections.Generic.List<string> TestMediateKeys = new();
 	/// <summary>Selbsttest Welle B: Spendenschlüssel der Diplomatie-Detailansicht.</summary>
@@ -362,6 +364,9 @@ public sealed partial class CommsScreen : CommandScreen, ISessionScreen
 		string feudText = Feuds.FactionLine(u, f);
 		TestFeudRow = feudText;
 		if (feudText.Length > 0) { Row(det, 18, y, dw - 36, "Fehde/Krise", feudText, 14); y += 22; }
+		// Welle M: Mitglied der Koalition gegen dich
+		TestCoalitionRow = CoalitionRules.MemberLine(u, f) ?? "";
+		if (TestCoalitionRow.Length > 0) { Row(det, 18, y, dw - 36, "Koalition", TestCoalitionRow, 14); y += 22; }
 		// Ausbau Punkt 3: laufender Schutzvertrag
 		if (Protection.Of(u, f) is { } pc)
 		{
@@ -548,7 +553,7 @@ public sealed partial class CommsScreen : CommandScreen, ISessionScreen
 			int wanted = Wanted.LevelOf(u, u.PlayerActor, _f);
 			string state = war is null ? "Frieden" : Wars.CeasefireActive(u, war) ? "Waffenstillstand" : "KRIEG";
 			Color stCol = war is null ? Dim : Red;
-			string line2 = (war is null ? state : state) + (u.PlayerFaction is { } m3 && Alliances.Allied(u, m3, _f) ? " · Bündnis" : "") + (wanted > 0 ? $" · Fahndung {SecurityNames.WantedLevel(wanted)}" : "");
+			string line2 = (war is null ? state : state) + (u.PlayerFaction is { } m3 && Alliances.Allied(u, m3, _f) ? " · Bündnis" : "") + (CoalitionRules.IsMember(u, _f) ? " · Koalition gegen dich" : "") + (wanted > 0 ? $" · Fahndung {SecurityNames.WantedLevel(wanted)}" : "");
 			UiKit.DrawFit(this, 2, font, new Vector2(14, 68), line2, 12, Size.X - 30f, stCol);
 			if (_sel) UiKit.DrawText(this, 3, font, new Vector2(Size.X - 20f, 26), "▶", 14, Cyan);
 		}

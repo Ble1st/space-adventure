@@ -133,8 +133,10 @@ public sealed class Actor
     public List<ShipBlueprint> Blueprints = new();
     /// <summary>Ist der Akteur eine Fraktion (hat Politik)?</summary>
     public bool IsFaction(Universe u) => u.Factions.ContainsKey(new FactionId(Id.Value));
-    /// <summary>Runde 38: ist der Akteur eine KI-Fraktion (Fraktion, aber nicht der Spieler)? Die KI-Fraktionsregeln (Rücklage, Mindestbestand, Kleinstationen) fragen dies.</summary>
-    public bool IsNpcFaction(Universe u) => IsFaction(u) && !u.IsPlayerFaction(new FactionId(Id.Value));
+    /// <summary>Runde 38: ist der Akteur eine KI-Fraktion (Fraktion, aber nicht der Spieler)? Die KI-Fraktionsregeln (Rücklage, Mindestbestand, Kleinstationen) fragen dies.
+    /// Welle M: eine eingegliederte (aufgelöste) Fraktion ist keine KI-Fraktion mehr — wie <see cref="Universe.IsNpcFaction"/> (vorher prüften Söldner,
+    /// Kleinstationen und die Handlungsfähigkeit eine aufgelöste Fraktion weiter).</summary>
+    public bool IsNpcFaction(Universe u) => IsFaction(u) && !u.IsPlayerFaction(new FactionId(Id.Value)) && !Simulation.WelleIState.IsDissolved(u, new FactionId(Id.Value));
 }
 
 /// <summary>

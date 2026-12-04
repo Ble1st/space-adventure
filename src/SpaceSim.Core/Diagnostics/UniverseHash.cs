@@ -252,6 +252,7 @@ public static class UniverseHash
         Persistence.BlueprintMercCodec.Mix(u, includePlayerPolitics, Mix, MixF, MixString);   // Baupläne (Spielerpolitik), Söldner — nur wenn vorhanden
         if (includePlayerPolitics) Bars.BarCodec.Mix(u, Mix, MixF);   // Bars: Rubbellos und Losverkauf (Spieleraktion; nur wenn vorhanden)
         Simulation.WelleKCodec.Mix(u, includePlayerPolitics, Mix);   // Welle K: Revanchekriege (nur Spielerpolitik)
+        Simulation.WelleMCodec.Mix(u, includePlayerPolitics, Mix);   // Welle M: Besiegte/Eingliederungen immer, Koalition nur Spielerpolitik (nur wenn vorhanden)
         Simulation.WelleLCodec.Mix(u, Mix);   // Welle L: Händlerfonds, Büro-Sperren (nur wenn gesetzt)
         Simulation.WelleJCodec.Mix(u, includePlayerPolitics, Mix);   // Welle J: Groll, Revanche, Sektorwechsel (nur Spielerpolitik)
         Simulation.WelleICodec.Mix(u, includePlayerPolitics, Mix);   // Welle I: Not-Sitze, Auflösungen (Welt), Supermacht (Spielerpolitik)

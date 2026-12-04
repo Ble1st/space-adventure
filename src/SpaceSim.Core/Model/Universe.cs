@@ -249,6 +249,8 @@ public sealed class Universe
     public Simulation.WelleKState? WelleK { get; set; }
     /// <summary>Welle L: Händlerfonds und Büro-Sperren nach dem Ausweisen (null = nie gesetzt).</summary>
     public Simulation.WelleLState? WelleL { get; set; }
+    /// <summary>Welle M: KI-Eingliederung, Koalition gegen den Spieler (additiv gespeichert, nur wenn vorhanden).</summary>
+    public Simulation.WelleMState? WelleM { get; set; }
     public int NextWormholeId { get; set; } = 1;
     /// <summary>Phase 28: laufende Kriege zwischen Fraktionen (Reihenfolge der Erklärung; gespeichert und gehasht, wenn welche laufen). Regeln in <see cref="Simulation.Wars"/>.</summary>
     public List<War> Wars { get; } = new();

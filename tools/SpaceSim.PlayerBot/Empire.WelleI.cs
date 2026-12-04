@@ -13,7 +13,7 @@ public sealed partial class Empire
     /// <summary>Rücklage, die der Stationskauf nie unterschreitet.</summary>
     public static float BuyReserve = 400_000f;
     long _wiNext;
-    public int Annexed, StationsBought; public float AnnexSpent, BuySpent;
+    public int Annexed, StationsBought, AnnexRaces; public float AnnexSpent, BuySpent;
     public readonly List<string> WelleILog = new();
 
     public string WelleIText
@@ -41,10 +41,12 @@ public sealed partial class Empire
         if (U.Rules.SuperpowerGoal && U.WelleI is { SuperpowerTick: > 0 }) Mark("Supermacht");
         foreach (var o in C.Offers(U).Where(o => o.Key.StartsWith("annex:") && o.Possible).ToList())
         {
-            if (Wallet + o.Cost < 100_000f) continue;
+            // Welle M: will eine KI-Fraktion dieselbe Restfraktion eingliedern (Frist läuft), reicht eine kleinere Rücklage — sonst ist sie weg
+            bool race = int.TryParse(o.Key["annex:".Length..], out var af) && AiAnnexRules.RivalText(U, new FactionId(af)) is not null;
+            if (Wallet + o.Cost < (race ? 20_000f : 100_000f)) continue;
             var r = C.Execute(U, o.Key);
             if (!r.Success) continue;
-            Annexed++; AnnexSpent += -o.Cost;
+            Annexed++; AnnexSpent += -o.Cost; if (race) AnnexRaces++;
             WelleILog.Add($"[{U.Tick}] {r.Message}"); Note(r.Message); Mark("Fraktion eingegliedert");
         }
         if (CampaignActive) return;

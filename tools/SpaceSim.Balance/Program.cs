@@ -131,6 +131,9 @@ if (opts.TryGetValue("wellek", out var wkOpt) && wkOpt == "off")
 // Welle L: --wellel off = Händlerfonds, relative Fiskalbremse, Revanche nur mit Flotte (Verhältnis 0,15) und Büros in Spielersektoren aus
 if (opts.TryGetValue("wellel", out var wlOpt) && wlOpt == "off")
 { u.Rules.TraderFund = u.Rules.PlayerFiscalRelative = u.Rules.RevengeNeedsFleet = u.Rules.OfficesInPlayerSectors = false; u.Rules.OfficeRentPerDay = 0f; if (u.Rules.RevengeWarStrengthRatio == 0.35f) u.Rules.RevengeWarStrengthRatio = 0.15f; }
+// Welle M: --wellem off = KI-Eingliederung, Koalition gegen den Spieler und mitwachsende KI-Flotte aus
+if (opts.TryGetValue("wellem", out var wmOpt) && wmOpt == "off")
+{ u.Rules.AiAnnex = u.Rules.Coalition = u.Rules.AiFleetScaling = false; }
 // Ausbau Punkt 8: --wear off = kein Stationsverschleiß (alte Regel); Nachtrag 2b: --navycool off = keine Abkühlzeit, Rücklage ohne kämpfende Schiffe
 if (opts.TryGetValue("wear", out var wearOpt)) u.Rules.StationWear = wearOpt == "on";
 // Liegezeit an Stationen: --dwell N = KI-Schiffe liegen N Ticks nach der Ankunft, bevor sie weiterfliegen (0 = sofort)
@@ -189,6 +192,11 @@ if (opts.TryGetValue("aiwar", out var awOpt)) aiWarDrivers = awOpt.Split(',').Se
 if (opts.TryGetValue("alliance", out var alOpt)) allianceDriver = ParsePairAt(alOpt);
 // --treasury F:Betrag@tick,F:Betrag@tick — Kasse einer Fraktion setzen (Kriegskasse für die Tribut-Vorführung)
 var treasuryDriver = opts.TryGetValue("treasury", out var trOpt) ? trOpt.Split(',').Select(ParsePairAt).ToList() : new List<(int, int, long)>();
+// Welle M: --conquer A:B@tick (alle Stationen von B in B-Sektoren gehen an A — wie ein gewonnener Krieg; B ist danach besiegt) und
+// --playersectors N@tick (die Spielerfraktion bekommt N Sektoren über Sektor-Behörden, Kasse 5 Mio. — Auslöser der Koalition)
+var conquerDrivers = opts.TryGetValue("conquer", out var cqOpt) ? cqOpt.Split(',').Select(ParsePairAt).ToList() : new List<(int, int, long)>();
+(int N, long Tick)? playerSectorsDriver = null;
+if (opts.TryGetValue("playersectors", out var psecOpt)) { var pat = psecOpt.Split('@'); playerSectorsDriver = (int.Parse(pat[0], CultureInfo.InvariantCulture), long.Parse(pat[1], CultureInfo.InvariantCulture) / 20 * 20); }
 var allianceLog = new List<string>();
 // Ausbau Punkt 6: --feud A:B@tick (Beziehung beider auf −0,5, Fehde ohne umkämpften Sektor) und --crisis F@tick (Regierungskrise wie nach HQ-Verlust)
 (int A, int B, long Tick)? feudDriver = opts.TryGetValue("feud", out var fdOpt) ? ParsePairAt(fdOpt) : null;
@@ -219,6 +227,8 @@ var capStats = new CapitalStats();   // Welle E: Großkampfschiff-Aufträge
 u.Events.Raised += e => capStats.On(u, e);
 // Welle J: Revanchekriege, Groll, Besitzwechsel von Stationen (mit Grund), aufgegebenes Gefolge
 int wlFundBuys = 0; float wlFundIn = 0f, wlRent = 0f;   // Welle L
+int wmAnnex = 0, wmRival = 0, wmCoalition = 0, wmCoalitionEnd = 0, wmCoalitionWars = 0, wmJoins = 0; var wmLog = new List<string>();   // Welle M
+var wmShipsMax = new SortedDictionary<int, int>(); var wmShipsBought = new SortedDictionary<int, int>();
 int wjRevenge = 0, wjGrievance = 0, wjFollowGaveUp = 0; var wjOwner = new SortedDictionary<string, int>(StringComparer.Ordinal);
 u.Events.Raised += e =>
 {
@@ -226,6 +236,16 @@ u.Events.Raised += e =>
     {
         case RevengeWarDeclared: wjRevenge++; break;
         case TraderFundBought: wlFundBuys++; break;
+        case FactionAnnexedByAi fab: wmAnnex++; wmLog.Add($"{u.Tick}: {fab.Message}"); break;
+        case AnnexRivalNoted: wmRival++; break;
+        case CoalitionFormed cf: wmCoalition++; wmLog.Add($"{u.Tick}: {cf.Message}"); break;
+        case CoalitionWarDeclared cwd: wmCoalitionWars++; wmLog.Add($"{u.Tick}: {cwd.Message}"); break;
+        case CoalitionJoinedWar: wmJoins++; break;
+        case CoalitionDissolved cdi: wmCoalitionEnd++; wmLog.Add($"{u.Tick}: {cdi.Message}"); break;
+        case WarshipCommissioned wsc:
+            wmShipsBought[wsc.Faction.Value] = wmShipsBought.GetValueOrDefault(wsc.Faction.Value) + 1;
+            wmShipsMax[wsc.Faction.Value] = Math.Max(wmShipsMax.GetValueOrDefault(wsc.Faction.Value), Wars.WarshipsOf(u, wsc.Faction).Count);
+            break;
         case TraderFundDeposited tfd: wlFundIn += tfd.Amount; break;
         case OfficeRentPaid orp: wlRent += orp.Amount; break;
         case GrievanceNoted: wjGrievance++; break;
@@ -460,6 +480,8 @@ u.Events.Raised += e =>
 };
 // Phase 24: Rundengefecht — Gefechte, Dauer, Schüsse/Treffer, Ausgänge, Munition, bewaffnete Händler
 int fights = 0, fightRaids = 0, fightIntercepts = 0, fightShots = 0, fightHits = 0, fightsMax = 0;
+var fightCauses = new SortedDictionary<string, int>(StringComparer.Ordinal);   // Welle M: Gefechte je Anlass (Abfangen zählte alle Nicht-Überfälle)
+var siegeTargets = new Dictionary<string, (int N, long First, long Last)>(StringComparer.Ordinal);   // Welle M: Belagerungen je Ziel (Häufung erkennen)
 long fightTicks = 0;
 var fightOutcomes = new SortedDictionary<string, int>(StringComparer.Ordinal);
 var exitsByRole = new SortedDictionary<string, int>(StringComparer.Ordinal);
@@ -470,7 +492,14 @@ u.Events.Raised += e =>
 {
     switch (e)
     {
-        case EncounterStarted es: fights++; if (es.Cause == EncounterCause.Raid) fightRaids++; else fightIntercepts++; break;
+        case EncounterStarted es: fights++; if (es.Cause == EncounterCause.Raid) fightRaids++; else fightIntercepts++; fightCauses[es.Cause.ToString()] = fightCauses.GetValueOrDefault(es.Cause.ToString()) + 1;
+            if (es.Cause == EncounterCause.Siege && u.Fights.Encounters.FirstOrDefault(x => x.Id == es.Encounter) is { } sen)
+            {
+                string key = sen.Station.Value != 0 && u.Stations.TryGetValue(sen.Station, out var sst) ? $"{sst.Name} ({u.ActorName(sst.Owner)}) von {(u.Ships.TryGetValue(es.Attacker, out var sa) ? $"#{sa.Id.Value} {sa.ModelKey} {u.ActorName(sa.Owner)}" : "?")}" : $"Tor {sen.Gate.Value}";
+                var cur = siegeTargets.TryGetValue(key, out var sv) ? sv : (0, u.Tick, u.Tick);
+                siegeTargets[key] = (cur.Item1 + 1, cur.Item2, u.Tick);
+            }
+            break;
         case EncounterEnded ee:
             fightShots += ee.Shots; fightHits += ee.Hits; fightTicks += ee.Ticks;
             fightOutcomes[ee.Outcome] = fightOutcomes.GetValueOrDefault(ee.Outcome) + 1;
@@ -918,6 +947,11 @@ for (int t = 0, chunk = 0; t <= ticks; chunk = Math.Min(every, ticks - t), t += 
                 if (issue is null) Alliances.Form(u, fa, fb);
                 Console.WriteLine($"   Testtreiber: Bündnis {ald.Item1}–{ald.Item2} bei Tick {u.Tick}: {issue ?? "geschlossen"}");
             }
+            foreach (var cq in conquerDrivers)
+                if (u.Tick == cq.Item3)
+                    Console.WriteLine($"   Testtreiber: {WelleMDrivers.Conquer(u, new FactionId(cq.Item1), new FactionId(cq.Item2))}");
+            if (playerSectorsDriver is { } psd && u.Tick == psd.Tick)
+                Console.WriteLine($"   Testtreiber: {WelleMDrivers.PlayerSectors(u, psd.N)}");
             foreach (var td in treasuryDriver)
                 if (u.Tick == td.Item3 && u.Actors.TryGetValue(new ActorId(td.Item1), out var tda))
                 {
@@ -1311,7 +1345,8 @@ if (u.Modules.Count > 0)
     Console.WriteLine("Lagekarte: " + string.Join(", ", u.Sectors.Values.OrderBy(x => x.Id.Value)
         .Select(x => $"{x.Name} Bedrohung {x.Threat:0.00} Sicherheit {x.Security:0.0} Verkehr {x.Traffic:0}")) + $"; Verbrechen gemeldet {crimes}");
     // Phase 24: Rundengefecht
-    Console.WriteLine($"Gefechte: {fights} ({fightRaids} Überfälle, {fightIntercepts} Abfangen), laufend jetzt {u.Fights.Count} (max gleichzeitig {fightsMax}); "
+    if (siegeTargets.Count > 0) Console.WriteLine("Belagerungen je Ziel und Angreifer (Top 3): " + string.Join("; ", siegeTargets.OrderByDescending(k => k.Value.N).Take(3).Select(k => $"{k.Key}: {k.Value.N}× (Tick {k.Value.First}–{k.Value.Last})")));
+    Console.WriteLine($"Gefechte: {fights} ({fightRaids} Überfälle, {fightIntercepts} Abfangen; je Anlass {string.Join(", ", fightCauses.Select(k => $"{k.Key} {k.Value}"))}), laufend jetzt {u.Fights.Count} (max gleichzeitig {fightsMax}); "
         + $"Dauer Ø {(fights > 0 ? (double)fightTicks / Math.Max(1, fightOutcomes.Values.Sum()) : 0):0} Ticks; Schüsse {fightShots}, Treffer {fightHits} "
         + $"({(fightShots > 0 ? 100.0 * fightHits / fightShots : 0):0}%); Schaden Schild {shieldDmg:0}, Hülle {hullDmg:0}");
     Console.WriteLine("  Ausgänge: " + (fightOutcomes.Count == 0 ? "keine" : string.Join(", ", fightOutcomes.Select(kv => $"{kv.Key} {kv.Value}")))
@@ -1355,6 +1390,10 @@ if (u.Modules.Count > 0)
         Console.WriteLine(ueStats.Line(u));
         Console.WriteLine(whStats.Line(u));
         Console.WriteLine(capStats.Line(u));
+        var (wmP, wmT, wmShare) = CoalitionRules.Share(u);
+        Console.WriteLine($"Welle M: KI-Eingliederungen {wmAnnex} (Konkurrenz gemeldet {wmRival}), Koalitionen {wmCoalition} (aufgelöst {wmCoalitionEnd}, jetzt {(CoalitionRules.Current(u) is { } wmc ? string.Join("+", wmc.Members) : "keine")}), "
+            + $"Spieler-Sektoranteil {wmShare:P0} ({wmP}/{wmT}), gemeinsame Kriegserklärungen {wmCoalitionWars}, Beitritte {wmJoins}; Kriegsschiffe gekauft/höchstens/jetzt "
+            + $"{string.Join(", ", u.NpcFactionIds().Select(f => $"{f.Value}:{wmShipsBought.GetValueOrDefault(f.Value)}/{wmShipsMax.GetValueOrDefault(f.Value)}/{Wars.WarshipsOf(u, f).Count}"))}{(wmLog.Count == 0 ? "" : " | " + string.Join(" | ", wmLog.TakeLast(8)))}");
         Console.WriteLine($"Welle L: Händlerfonds {TraderFund.Balance(u):0} Cr (eingezahlt {wlFundIn:0}, Käufe {wlFundBuys}), fremde Büros in Spielersektoren {PlayerHostOffices.Foreign(u).Count}, Platzmiete {wlRent:0} Cr");
         Console.WriteLine($"Welle J: Revanchekriege {wjRevenge}, Groll-Einträge {wjGrievance}, Gefolge aufgegeben {wjFollowGaveUp}, Besitzwechsel von Stationen {(wjOwner.Count == 0 ? "keine" : string.Join(", ", wjOwner.Select(kv => $"{kv.Key} {kv.Value}")))}");
         Console.WriteLine($"Gasernte (Nebel {(u.Rules.NebulaEffects ? "an" : "aus")}, Nebelsektoren {u.Sectors.Values.Count(s => s.Nebula)}, Gasfelder {u.Sectors.Values.Sum(s => s.GasFields.Count)}): "

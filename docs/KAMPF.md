@@ -443,3 +443,10 @@ Revanchekriege (docs/POLITIK.md „Welle K“): Zweifrontenkrieg statt Sperre, V
 Sammelbefehl für Belagerungen (`SiegeMuster.Order`) meldet ohne Schiff nie mehr leer. Bot: das Sammeln bricht nicht mehr ab, wenn das Flaggschiff bei
 der Kriegserklärung schon im Zielsektor gewarnt wird (es zieht sich an den Sammelpunkt zurück); die Banditenkampagne endet nicht, solange der
 Banditensitz steht.
+
+## Welle M
+
+Gegendruck gegen einen übermächtigen Spieler (docs/POLITIK.md „Welle M“): im Krieg gegen den Spieler oder als Mitglied der Koalition gegen ihn steigen die
+Obergrenzen der KI-Kriegsschiffe (`WarshipsPerWar`, `MaxWarshipsPerFaction`) um 1 je 150 Spielerstärke bis höchstens 8 und die der Großkampfschiffe um 1 je
+500 Spielerstärke bis höchstens 3 (Abklingzeit zwischen Aufträgen dann 20 000 statt 60 000 Ticks; `AiFleetScale` in `Simulation/WelleM.cs`). Gekauft wird
+weiter nur aus dem verfügbaren Geld über der Rücklage, KI-KI-Kriege bleiben unverändert. Koalitionskriege lassen sich erst nach 4 800 Ticks verhandeln.

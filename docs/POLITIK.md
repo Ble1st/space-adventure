@@ -724,3 +724,98 @@ NPC-Welt nicht (Release-Bilanz 20 000 Ticks 468C12C868FC081D, 60 000 Ticks 232DA
 
 Selbsttest-Stufe 184 (`SelfTest.WelleL.cs`): Gildenbüro im Spielersektor ohne Einfluss, zwei echte Tipps „Ausweisen“ → „Wirklich?“ in Comms → Diplomatie
 (Büro weg, Beziehung sinkt, Sperre), echter Tipp auf den Reiter „Politik“ öffnet „Deine Fraktion“ mit Fonds-Zeile und Fiskalbremse samt Vergleichswert.
+
+## Welle M: KI gliedert KI ein, Koalition gegen einen übermächtigen Spieler, KI-Flotte wächst mit der Spielerstärke
+
+Nutzerfrage: KI-Fraktionen können den Spieler kaum je übertreffen — nur der Spieler gliedert ein, KI-Kassen sind durch die Fiskalbremse gedeckelt, die
+Kriegsflotten fest begrenzt (2 je Krieg, höchstens 3, ein Großkampfschiff). Auftrag „1, 2 und 3 einbauen und nachher testen“. Regeln in
+`Model/EconomyRules.WelleM.cs` (Code-Vorgabe aus, Standardwelt an), Logik in `Simulation/WelleM.cs`, Rücksetzer `WelleMTests.RevertWelleM` (zuerst in
+`SchutzKonvoiTests.RevertSchutz`), Migrationsbasis entfernt die Schlüssel. Speichern additiv (`SaveGame.WelleM`, v17 bleibt); Hash: KI-Teil (besiegt seit,
+Konkurrenz gemeldet, wer wen eingegliedert hat) immer, wenn vorhanden — Koalition nur mit Spielerpolitik. Ohne Spielerreich, Spielerkrieg und besiegte
+KI-Fraktion ändert sich nichts: Release-Bilanz 20 000 Ticks 468C12C868FC081D, 60 000 Ticks 232DAC9B9C7156A6 (beide wie Welle L).
+
+- **M1 KI gliedert KI ein** (`aiAnnex`, `aiAnnexGraceTicks` 2 400, `aiAnnexWarMemoryTicks` 60 000, `aiAnnexPriceFactor` 1). Eine KI-Fraktion (Staat/Gilde,
+  keine Banditen, hält selbst einen Sektor) gliedert eine besiegte KI-Fraktion ein (gleiche Regel wie beim Spieler: kein eigener Sektor, Sitz im fremden
+  Sektor erlaubt), wenn sie mit ihr im Krieg ist oder vor weniger als 60 000 Ticks war **oder** die Besiegte Stationen in ihren Sektoren hat, und die Ablöse
+  (gleiche Formel wie beim Spieler: 20 000 + 0,5 × Baukosten der Wirtschaftsstationen) aus dem verfügbaren Geld zahlen kann (nie die Rücklage; Ereignis
+  „annex“). Eine gemeinsame Eingliederung (`Annexation.AnnexInto`) für Spieler und KI: Wirtschaftsstationen wechseln über `StationOwnership.Transfer`
+  (Ereignis), Behörden/Baustellen/Schiffe verlassen die Welt, Kriege, Bündnisse, Fehden, Schutzverträge, Großkampfaufträge und Aufträge der Fraktion enden.
+  **Abweichungen für die KI (begründet):** die Stationskassen bleiben bei den Stationen (ihr Betriebskonto — es ist kein neues Geld, und auf null gesetzt
+  gingen die Stationen sofort pleite; beim Spieler bleibt die Senke, weil dort die Spielerkasse einspringt), die Restkasse der Aufgelösten geht an die
+  Eingliedernde (Ereignis „annex_treasury“ statt zu verschwinden), Firmen als Mitglieder treten ihr bei (beim Spieler werden sie frei), und es gibt keinen
+  Groll (`RevengeK.OnAnnexed` nur für Spieler-Eingliederungen).
+  **Konkurrenz Spieler/KI:** die KI gliedert erst nach 2 400 Ticks Besiegtsein ein; beim Beginn der Frist meldet `AnnexRivalNoted` „… gliedert sie in m:ss
+  ein, wenn du nicht zuvorkommst“, dieselbe Zeile steht in der Vorschau der Comms-Aktion „Eingliedern“. Wer zuerst eingliedert, löst die Fraktion auf —
+  danach ist sie für beide keine KI-Fraktion mehr, eine zweite Eingliederung ist unmöglich (keine Doppelbuchung). Unter mehreren Bewerbern gewinnt die KI im
+  Krieg mit der Besiegten, dann die mit den meisten Stationen der Besiegten in eigenen Sektoren, dann das meiste verfügbare Geld, dann die kleinste Id; höchstens
+  eine Eingliederung je Schritt, kein Zufall. Anzeige: Meldung `FactionAnnexedByAi` (große Meldung, wenn die Eingliedernde dich bekriegt oder zur Koalition
+  gehört, sonst Hinweis), Fraktionsdetail „eingegliedert von …“ / „hat eingegliedert: …“ / „besiegt · Achtung …“.
+  **Nebenbefund behoben:** `Actor.IsNpcFaction` zählte eine aufgelöste Fraktion weiter als KI-Fraktion (Söldneranbieter, Kleinstationen,
+  Handlungsfähigkeitsprüfung — seit Welle I); jetzt wie `Universe.IsNpcFaction`.
+- **M2 Koalition gegen einen übermächtigen Spieler** (`coalition`, `coalitionFormShare` 0,4, `coalitionBreakShare` 0,3, `coalitionMinSectors` 3,
+  `coalitionMinMembers` 2, `coalitionCooldownTicks` 24 000, `coalitionRelationLoss` 0,1, `coalitionDeclareDelayTicks` 2 400,
+  `coalitionWarCooldownTicks` 40 000, `coalitionStrengthRatio` 0,6, `coalitionMinWarTicks` 4 800, `coalitionMaxPlayerWars` 3).
+  **Maß (Entscheidung):** Anteil der Spielerfraktion an den Sektoren, die Fraktionen gehören (Spieler + KI-Staaten/-Gilden; herrenlose und Banditensektoren
+  zählen nicht). Begründung: Sektoren sind genau das, was die KI an den Spieler verliert und was Steuern, Einfluss und Sperren trägt; die Kriegsstärke
+  schwankt mit Kasse und Verlusten (Welle A deckelt das Kriegsgeld), Reichtum bremst schon die Fiskalbremse. **Hysterese:** ab 40 % (in der Standardwelt
+  4 von 10 gezählten Sektoren) und mindestens 3 eigenen Sektoren entsteht die Koalition, unter 30 % zerfällt sie; danach 24 000 Ticks Pause.
+  Mitglieder: kriegsfähige KI-Staaten/-Gilden, keine Banditen, nicht mit dem Spieler verbündet, nicht im Krieg mit einem früheren Mitglied (Id-Reihenfolge;
+  wer später frei wird, tritt bei). Die Koalition schließt echte Bündnisse zwischen allen Mitgliedern **ohne Beziehungs- und Anzahlschwelle**; das
+  Bündnissystem löst sie nicht wegen schlechter Beziehung auf, Mitglieder bekriegen sich nicht („Koalitionspartner.“), der Spieler kann einem Mitglied kein
+  Bündnis vorschlagen. Beim Beitritt sinkt die Beziehung jedes Mitglieds zum Spieler einmalig um 0,1, nie unter die Ansehens-Untergrenze (−0,45).
+  **Folgen:** frühestens 2 400 Ticks nach der Gründung (danach höchstens alle 40 000 Ticks) erklärt das stärkste Mitglied mit Kriegskasse und kampffähiger
+  Flotte (`RevengeFleet`) gemeinsam den Krieg, wenn die summierte Kriegsstärke aller Mitglieder mindestens 0,6 × die Spielerstärke ist; kämpft ein
+  Mitglied gegen den Spieler (gemeinsame Erklärung, Revanche, Erklärung des Spielers), treten die übrigen sofort bei (Beitritt ohne Kriegskasse, aber nur
+  über der Rücklage, Friedens-Abklingzeit mit dem Spieler beachtet, höchstens 3 Spielerkriege zugleich). Erklärt der Spieler einem Mitglied den Krieg,
+  greift zusätzlich der Beistandspakt der Bündnisse (Runde 45). Koalitionskriege lassen sich erst nach 4 800 Ticks verhandeln („Koalitionskrieg —
+  Verhandlungen erst in m:ss möglich.“) — auch der Beitritt eines Mitglieds über den Beistandspakt, wenn der Spieler ein anderes Mitglied angreift
+  (Befund Bot-Kontrolllauf: der Bot schloss mit dem beigetretenen Mitglied im selben Tick Frieden; `CoalitionRules.NoteAllianceJoin`); der Angegriffene selbst
+  bleibt verhandelbar (der Spieler hat angefangen). **Kein Dauerkrieg:** Abklingzeit der gemeinsamen Erklärung, Friedens-Abklingzeit je Paar, Kriegsmüdigkeit und
+  -pleite beenden Kriege wie bisher, unter 30 % zerfällt die Koalition (laufende Kriege enden dann nach den üblichen Regeln, neue Beitritte gibt es nicht).
+  **Anzeige:** große Meldung beim Entstehen („Koalition gegen dich: … verbünden sich — du hältst 50 % der Sektoren (unter 30 % zerfällt sie).“), bei der
+  gemeinsamen Erklärung und jedem Beitritt; Comms → Diplomatie: Zeile „Koalition“ im Detail, „· Koalition gegen dich“ in der Fraktionszeile;
+  Fraktionsdetail: Koalitionszeile; „Deine Fraktion“: Sektoranteil mit beiden Schwellen bzw. die Koalition.
+- **M3 KI-Flotte wächst mit der Spielerstärke** (`aiFleetScaling`, `aiFleetStrengthPerWarship` 150, `aiFleetMaxWarships` 8,
+  `aiFleetStrengthPerCapital` 500, `aiFleetMaxCapital` 3, `aiFleetCapitalCooldownTicks` 20 000). Nur für KI-Fraktionen im Krieg mit dem Spieler oder in der
+  Koalition: zusätzliche Kriegsschiffe = ⌊Spielerstärke ÷ 150⌋ (Soll = min(3 + extra, 2 × Kriege + extra), höchstens 8), Großkampfschiffe 1 + ⌊Stärke ÷ 500⌋
+  (höchstens 3, Abklingzeit zwischen Aufträgen 20 000 statt 60 000). Spielerstärke = `Wars.Strength` (Kampfstärke der bewaffneten Spielerschiffe +
+  gedeckeltes Kriegsgeld). Gekauft wird weiter nur aus dem verfügbaren Geld über der Rücklage; KI-KI-Kriege bleiben unverändert.
+- **Befund und Fehlerbehebung (Koalitionslauf):** ein KI-Kriegsschiff knapp unter der Rückzugsschwelle (Bomber 37/110 Hülle, Raketen leer) begann im
+  Belagerungsbefehl (`AssaultExecutor`) jeden Tick eine neue Belagerung, aus der die Belagerungstaktik es sofort fliehen ließ — 25 070 Belagerungen in
+  25 000 Ticks; die Marine sah das Schiff wegen der Reihenfolge der Systeme (Befehle → Sicherheit → Gefecht) nie ungebunden und schickte es nie heim. Jetzt
+  endet der Belagerungsbefehl eines Kriegsschiffs, das zur Versorgung muss (`NavySystem.NeedsBase`), die Marine gibt den Heimweg. Der Fehler bestand schon
+  vor Welle M (jeder lange Krieg); er ändert KI-KI-Kriegsläufe (Kriegslauf 200 000 Ticks: Hash 9651417260BACBDD → 54403B73824A1E79), nicht die Standardwelt.
+- **Gemessen** (Release-Bilanz, Testtreiber `--conquer A:B@tick` = alle Stationen von B in B-Sektoren gehen an A, `--playersectors N@tick` = Spielerfraktion
+  bekommt N Sektoren über Sektor-Behörden und 5 Mio. Cr; neue Zeilen „Welle M“ und „Belagerungen je Ziel“, Gefechte je Anlass):
+  - Standardwelt 20 000 / 60 000 Ticks: Hashes unverändert (468C12C868FC081D / 232DAC9B9C7156A6), keine Eingliederung, keine Koalition.
+  - KI-Krieg Gilde→Union (`--treasury 1:2000000@3980,2:2000000@3980 --aiwar 2:1@4000`, 200 000 Ticks): mit und ohne Welle M bitgleich (54403B73824A1E79) —
+    niemand verliert alle Sektoren; alle Fraktionen handlungsfähig, Preise im Zielbereich.
+  - KI-Eingliederung (`--treasury 1:2000000@3980,3:600000@3980 --aiwar 1:3@4000 --conquer 1:3@8000`, 200 000 Ticks): Handelsbund Pyrrha ist ab Tick 8 000
+    besiegt, Tributfrieden bei 10 000, Föderation Nyxar gliedert bei 10 400 ein (24 000 Cr, 1 Wirtschaftsstation, 9 Schiffe verlassen die Welt; Konkurrenz
+    1× gemeldet). Ohne Welle M bleibt Pyrrha bis zum Ende als nicht handlungsfähiger Rumpf stehen („kein Hauptquartier/Sitz“ 100 % der Messpunkte); mit
+    Welle M sind alle verbliebenen Fraktionen 100 % handlungsfähig, Preise im Zielbereich (Hash F9E4643048AA3153 statt 56E929AF14239595).
+  - Koalition (`--playersectors 5@4000 --playerwarmoney off`, Spielerstärke ≈ 250, 200 000 Ticks): Koalition aus allen drei KI-Fraktionen bei Tick 4 000
+    (Anteil 50 %), gemeinsame Erklärungen bei 6 400, 47 400 und 85 900 (Stärke 174 bzw. 161 gegen 252/224; dazwischen Abklingzeit), 2 Beitritte; 7
+    Spielerbehörden kapitulieren, der Spieler hält am Ende trotzdem 5 von 10 (die Koalition bleibt). Kriegsschiffe höchstens 3/4/3 je Fraktion (ohne Welle M
+    wäre bei einem Krieg das Soll 2); Belagerungen 126 (vor der Fehlerbehebung 25 512). Rücklage unterschritten (Anteil der Messpunkte) Nyxar 22,2 %,
+    Quillon 1,8 %, Pyrrha 15,9 % — ohne Welle M (gleiches Spielerreich, kein Krieg) 21,6 / 0 / 5 %, ein Spielerkrieg ohne Koalition
+    (`--playerwar 2@6400 --wellem off`, 60 000 Ticks) 4,4 / 0 / 39,1 %: Kriegskosten im üblichen Rahmen, alle Fraktionen am Ende handlungsfähig, Preise im
+    Zielbereich.
+  - Flottenwachstum (`--treasury 1001:20000000@4100 --playerwar 2@8000`, Spielerstärke ≈ 1 000, 60 000 Ticks, gemessen vor der Fehlerbehebung): Kriegsschiffe höchstens 4 (Nyxar) bzw. 6
+    (Quillon) statt 3 ohne Welle M; der Krieg endet früher (Müdigkeit bei 22 700 statt 34 400 — mehr Verluste beiderseits). Ein so reicher Spieler wird von
+    der Koalition nicht angegriffen (Stärke 180 gegen 1 000 < 0,6): die Koalition entsteht, erklärt aber erst, wenn sie stark genug ist; greift der Spieler
+    an, treten die Mitglieder über den Beistandspakt bei.
+- **Bot-Kontrolllauf** (Händlerstart, Seed 71, Welle-L-Spielstand 400 000 mit `--wellem`, +120 000 Ticks, `--s4 --supply --evlog --richgate 1000000
+  --austerity 4 --nostop`): der Spieler hält 8 von 11 gezählten Sektoren (73 %) — die Koalition (Hegemonie Jessar + Gilde Delmor) entsteht beim Laden;
+  gemeinsame Erklärungen bei 442 400 (Stärke 490 gegen 430) und 482 400 (494 gegen 711), dazwischen Kriege des Bots gegen Jessar mit Beistand Delmors
+  (10 211 Ticks statt des Sofortfriedens vor der Korrektur); Kriegsschiffe der KI höchstens 6 (Jessar) bzw. 8 (Delmor, mit Großkampfschiff) statt 3; der
+  Spieler hält am Ende weiter 8 Sektoren; keine Ausnahme, Kassenabgleich bis auf 1 400 Cr erklärt; keine KI-Eingliederung (keine Restfraktion im Lauf).
+- **Offen:** die Koalition greift einen Spieler, dessen Stärke vor allem aus Geld besteht, kaum an (Welle A deckelt das Kriegsgeld auf 200 000 Cr = 10
+  Stärke — in der Standardwelt zählt also vor allem die Flotte); KI-Eingliederung braucht eine vollständig besiegte Fraktion, was in KI-KI-Kriegen ohne
+  Testtreiber selten geschieht (Kriege enden meist mit Tribut). Bot-Kontrolllauf siehe unten; die großen Bot-Läufe macht eine eigene Testrunde.
+
+Selbsttest-Stufe 185 (`SelfTest.WelleM.cs`): KI gliedert eine besiegte Fraktion ein (Meldung), Spielerreich mit echten Sektor-Behörden → Koalition (große
+Meldung), echte Tipps Comms → „Diplomatie“ (Zeile „Koalition“ im Detail eines Mitglieds) und „Politik“ (Koalitionszeile in „Deine Fraktion“). ui-check:
+Zustände `kz-comms-koalition`, `kz-meinefraktion-koalition`, `kz-fraktionsdetail-koalition`. Bot: `--wellem` setzt die Welle-M-Regeln auf ältere
+Spielstände, Ausgabe `koalition.csv` (alle 2 000 Ticks: Anteil, Mitglieder, Spieler- und Koalitionskriege, Stärken, Kriegs-/Großkampfschiffe je Fraktion mit
+Obergrenze) und `koalition.txt`; bei einer Konkurrenz um eine Restfraktion gliedert der Bot schon ab 20 000 Cr Rücklage ein.

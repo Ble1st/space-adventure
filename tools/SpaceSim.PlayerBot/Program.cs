@@ -63,7 +63,7 @@ for (int i = 0; i < args.Length; i++)
         "--supply", "--needbig", "--noflood", "--refinery", "--haulerfb", "--flagswaps", "--stripcap", "--cleanup", "--cleanupauto", "--hqpolicy", "--cleanupat",
         "--warcap", "--peaceextras", "--nostop", "--nowellei", "--nomuster", "--capfleet", "--hunter", "--mix", "--wellec", "--welled", "--wellef", "--welleg",
         "--welleh2", "--wellej", "--nowellej", "--noh12", "--probe3", "--sites", "--run", "--fuelreport", "--fightreport", "--shelfreport", "--sectorreport",
-        "--atkprobe", "--yardprobe", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
+        "--wellem", "--atkprobe", "--yardprobe", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
     var bad = args.Where(a => a.StartsWith("--", StringComparison.Ordinal) && !known.Contains(a)).ToList();
     if (bad.Count > 0) { Console.Error.WriteLine($"Unbekannte Schalter: {string.Join(", ", bad)}"); Environment.Exit(64); }
 }
@@ -114,6 +114,18 @@ if (args.Contains("--wellej") && def.Rules is { } wjr)
     u.Rules.RevengeWars = wjr.RevengeWars; u.Rules.RevengeWarWarWeight = wjr.RevengeWarWarWeight; u.Rules.RevengeWarInfluenceWeight = wjr.RevengeWarInfluenceWeight;
     u.Rules.RevengeWarMinGrievance = wjr.RevengeWarMinGrievance; u.Rules.RevengeWarStrengthRatio = wjr.RevengeWarStrengthRatio; u.Rules.RevengeWarCooldownTicks = wjr.RevengeWarCooldownTicks;
     u.Rules.FollowGiveUp = wjr.FollowGiveUp; u.Rules.FollowGiveUpTries = wjr.FollowGiveUpTries; u.Rules.SeatStableTicks = wjr.SeatStableTicks;
+}
+// Welle M: ein älterer Spielstand trägt seine gespeicherten Regeln — mit --wellem gelten die Welle-M-Regeln der Welt-Datei
+if (args.Contains("--wellem") && def.Rules is { } wmr)
+{
+    var ur = u.Rules;
+    ur.AiAnnex = wmr.AiAnnex; ur.AiAnnexGraceTicks = wmr.AiAnnexGraceTicks; ur.AiAnnexWarMemoryTicks = wmr.AiAnnexWarMemoryTicks; ur.AiAnnexPriceFactor = wmr.AiAnnexPriceFactor;
+    ur.Coalition = wmr.Coalition; ur.CoalitionFormShare = wmr.CoalitionFormShare; ur.CoalitionBreakShare = wmr.CoalitionBreakShare; ur.CoalitionMinSectors = wmr.CoalitionMinSectors;
+    ur.CoalitionMinMembers = wmr.CoalitionMinMembers; ur.CoalitionCooldownTicks = wmr.CoalitionCooldownTicks; ur.CoalitionRelationLoss = wmr.CoalitionRelationLoss;
+    ur.CoalitionDeclareDelayTicks = wmr.CoalitionDeclareDelayTicks; ur.CoalitionWarCooldownTicks = wmr.CoalitionWarCooldownTicks; ur.CoalitionStrengthRatio = wmr.CoalitionStrengthRatio;
+    ur.CoalitionMinWarTicks = wmr.CoalitionMinWarTicks; ur.CoalitionMaxPlayerWars = wmr.CoalitionMaxPlayerWars;
+    ur.AiFleetScaling = wmr.AiFleetScaling; ur.AiFleetStrengthPerWarship = wmr.AiFleetStrengthPerWarship; ur.AiFleetMaxWarships = wmr.AiFleetMaxWarships;
+    ur.AiFleetStrengthPerCapital = wmr.AiFleetStrengthPerCapital; ur.AiFleetMaxCapital = wmr.AiFleetMaxCapital; ur.AiFleetCapitalCooldownTicks = wmr.AiFleetCapitalCooldownTicks;
 }
 if (Array.IndexOf(args, "--probe3") is var p3 && p3 >= 0) { Probe3.Run(u, args[p3 + 1], seed, outDir); return; }
 if (args.Contains("--sites"))
@@ -245,7 +257,7 @@ u.Events.Raised += e =>
     { var h = u.Tick / 14400; var oh = fuelHour.GetValueOrDefault(h); fuelHour[h] = (oh.cost, oh.units, oh.emerg + er2.Cost); }
 };
 var log = new Log(Path.Combine(outDir, "ereignisse.log"), () => u.Tick);
-if (args.Contains("--evlog")) { var evNames = new HashSet<string> { "StationFell", "StationDeparted", "WarDeclared", "PeaceConcluded", "SectorOwnerChanged", "PlayerGovernmentUnpaidChanged", "AllianceFormed", "TributePaid", "SupplyPanicRaised", "SectorControlChanged", "SectorAccessChanged", "StationCapitulationRolled", "CapitalOrderPlaced", "CapitalShipCompleted", "CapitalOrderEnded", "StationOwnerChanged", "StationBought", "FactionAnnexed", "RevengeWarDeclared", "GrievanceNoted", "FollowGaveUp" }; u.Events.Raised += e => { if (evNames.Contains(e.GetType().Name)) log.Event("KERN " + e.GetType().Name + " " + e); };
+if (args.Contains("--evlog")) { var evNames = new HashSet<string> { "StationFell", "StationDeparted", "WarDeclared", "PeaceConcluded", "SectorOwnerChanged", "PlayerGovernmentUnpaidChanged", "AllianceFormed", "TributePaid", "SupplyPanicRaised", "SectorControlChanged", "SectorAccessChanged", "StationCapitulationRolled", "CapitalOrderPlaced", "CapitalShipCompleted", "CapitalOrderEnded", "StationOwnerChanged", "StationBought", "FactionAnnexed", "RevengeWarDeclared", "FactionAnnexedByAi", "AnnexRivalNoted", "CoalitionFormed", "CoalitionDissolved", "CoalitionWarDeclared", "CoalitionJoinedWar", "GrievanceNoted", "FollowGaveUp" }; u.Events.Raised += e => { if (evNames.Contains(e.GetType().Name)) log.Event("KERN " + e.GetType().Name + " " + e); };
     // Welle F: bei Frieden „broke“ beide Kassen gegen ihre Rücklage (welche Seite ist pleite?)
     u.Events.Raised += e => { if (e is SpaceSim.Core.Events.PeaceConcluded pc && pc.Reason == "broke") foreach (var f in new[] { pc.A, pc.B }) if (u.Actors.TryGetValue(f, out var a)) log.Event($"KERN broke-Seite {f.Value} {a.Name}: Kasse {a.Treasury.Credits:0} Rücklage {FactionViability.Reserve(u, f):0} Spieler {u.IsPlayerFaction(f)}"); }; }
 var pilot = new Pilot(u, log, seed);
@@ -256,7 +268,8 @@ long nextLev = 0;
 var cm = new CleanupMeasure(u, outDir, metrics);
 var audit = new StationAudit(u, Path.Combine(outDir, "stationsabgleich.csv"));
 var revp = new RevengeProbe(u, Path.Combine(outDir, "revanche.csv"));
-pilot.OnTick = uu => { metrics.OnTick(uu); h2.OnTick(); cm.OnTick(); audit.OnTick(); revp.OnTick(); if (u.Tick >= nextLev) { nextLev = u.Tick + 10000; var all = u.Ships.Values.Where(s => s.ModelKey == "battlecruiser" || s.ModelKey == "carrier"); levOut.WriteLine($"{u.Tick};{all.Count(s => s.Owner == u.PlayerActor && s.ModelKey == "battlecruiser")};{string.Join(" ", all.Where(s => s.Owner != u.PlayerActor && s.ModelKey == "battlecruiser").GroupBy(s => s.Owner.Value).Select(g => g.Key + ":" + g.Count()))};{all.Count(s => s.Owner == u.PlayerActor)};{string.Join(" ", u.Wars.Select(w => w.A.Value + "-" + w.B.Value))};{u.Sectors.Values.Count(x => x.Owner == u.PlayerFaction)};{u.Sectors.Values.Count(x => x.Access.EntryLevel > 0)}"); } };
+var coal = new CoalitionProbe(u, Path.Combine(outDir, "koalition.csv"));   // Welle M
+pilot.OnTick = uu => { metrics.OnTick(uu); h2.OnTick(); cm.OnTick(); audit.OnTick(); revp.OnTick(); coal.OnTick(); if (u.Tick >= nextLev) { nextLev = u.Tick + 10000; var all = u.Ships.Values.Where(s => s.ModelKey == "battlecruiser" || s.ModelKey == "carrier"); levOut.WriteLine($"{u.Tick};{all.Count(s => s.Owner == u.PlayerActor && s.ModelKey == "battlecruiser")};{string.Join(" ", all.Where(s => s.Owner != u.PlayerActor && s.ModelKey == "battlecruiser").GroupBy(s => s.Owner.Value).Select(g => g.Key + ":" + g.Count()))};{all.Count(s => s.Owner == u.PlayerActor)};{string.Join(" ", u.Wars.Select(w => w.A.Value + "-" + w.B.Value))};{u.Sectors.Values.Count(x => x.Owner == u.PlayerFaction)};{u.Sectors.Values.Count(x => x.Access.EntryLevel > 0)}"); } };
 var bot = new Bot(pilot, log, metrics);
 pilot.Runner.Run(u, 200);   // Preise stehen erst nach dem ersten Takt
 pilot.Led = new Ledger(u);
@@ -289,6 +302,8 @@ var summary = metrics.Summary(sw.Elapsed.TotalMilliseconds)
     + $"\nWelle I: HQ umgewidmet {bot.Emp.HqConverted}, eingegliedert {bot.Emp.Annexed} ({bot.Emp.AnnexSpent:0} Cr), Stationen gekauft {bot.Emp.StationsBought} ({bot.Emp.BuySpent:0} Cr), {bot.Emp.WelleIText}"
     + $"\nÜberzählige verkauft (capfleet): {bot.SoldIdle}" + $"\nSammeln vor Belagerung (Welle G): {bot.Emp.MusterOrders} Befehle, {bot.Emp.MusterShips} Schiffe, gewartet {bot.Emp.MusterWait} Ticks";
 summary += "\n" + audit.Summary();
+summary += "\n" + coal.Summary() + $", vor der KI eingegliedert (Bot) {bot.Emp.AnnexRaces}";
+File.WriteAllText(Path.Combine(outDir, "koalition.txt"), coal.Summary() + "\n" + string.Join("\n", coal.Log));
 Console.WriteLine(summary);
 { var h2s = h2.Summary() + $"Sammeln: abgewiesen mangels Einzelbefehl {bot.Emp.MusterCapRefused} Schiffe\n"; File.WriteAllText(Path.Combine(outDir, "durchgang.txt"), h2s); Console.WriteLine(h2s); }
 if (pilot.Led is { } led2)

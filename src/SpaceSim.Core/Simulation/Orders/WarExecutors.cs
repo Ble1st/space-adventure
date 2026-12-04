@@ -52,6 +52,10 @@ public sealed class AssaultExecutor : IOrderExecutor
     {
         var a = (AssaultCommand)command;
         if (TargetOf(u, a) is not { } t || !StillTarget(u, ship, t)) return CommandStatus.Done;
+        // Welle M (Befund Koalitionslauf): ein Kriegsschiff, das zur Versorgung heim muss (Hülle unter der Rückzugsschwelle, Raketen leer, Modulschaden), startet
+        // keine Belagerung mehr — sonst begann es jeden Tick eine neue, aus der es sofort floh (25 070 Belagerungen in 25 000 Ticks), und die Marine sah es nie
+        // ungebunden, um es heimzuschicken. Der Befehl endet; die Marine gibt den Heimweg.
+        if (Wars.IsWarship(ship) && NavySystem.NeedsBase(u, ship)) return CommandStatus.Done;
         // Welle I: hinter einer Sperre ist das Ziel unerreichbar — Befehl endet (kein Geisterauftrag)
         if (u.Rules.WarshipsRespectLocks && ship.Transit is null && ship.Sector != t.Sector && !OrderMove.Reachable(u, ship, t.Sector)) return CommandStatus.Done;
         var spot = Standoff(u, t.Sector, t.Position, ship);
