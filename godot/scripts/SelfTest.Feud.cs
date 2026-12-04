@@ -21,18 +21,35 @@ public partial class SelfTest
 	Ui.Kit.KitButton? FdButton(Ui.Hud hud, string prefix) =>
 		Buttons(hud.CcComms).FirstOrDefault(b => b.Text.StartsWith(prefix, System.StringComparison.Ordinal) && b.IsVisibleInTree() && b.State != Ui.Kit.KitButtonState.Disabled);
 
+	static string OwnScrollInfo(Ui.Kit.KitButton? b)
+	{
+		if (b is null) return "-";
+		Node? n = b.GetParent(); int depth = 0;
+		var parts = new System.Collections.Generic.List<string>();
+		while (n is not null) { if (n is ScrollContainer sc) parts.Add($"{sc.GetType().Name}@{depth} {sc.GetGlobalRect()} {sc.ScrollVertical}/{sc.GetVScrollBar().MaxValue}"); if (n is Control c && !c.ClipContents && n is not ScrollContainer) { } n = n.GetParent(); depth++; }
+		return string.Join(" > ", parts);
+	}
+
+	bool _fdPressed;
 	bool FdTap(Ui.Hud hud, int k, string prefix, string what)
 	{
-		// k: 0..2 vorrollen, 4 drücken, 6 loslassen
-		if (k is 0 or 2) { if (FdButton(hud, prefix) is { } b0) R45Visible(hud, b0); return false; }
-		if (k == 4)
+		// k: 0..3 vorrollen, 4 (spätestens 5) drücken, 6 loslassen — Welle K: ein zweiter Versuch, falls ein Neuaufbau die Taste zwischen Rollen und Tipp
+		// zurückgesetzt hat (im vollen Lauf mit Zeitraffer gelegentlich, auch auf dem alten Stand)
+		if (k <= 3) { _fdPressed = false; if (FdButton(hud, prefix) is { } b0) R45Visible(hud, b0); return false; }
+		if (k is 4 or 5 && !_fdPressed)
 		{
 			var b = FdButton(hud, prefix);
-			if (b is null || R45Visible(hud, b) is not { } at) { Fail($"FD: „{prefix}“ fehlt oder nicht sichtbar ({what}; Taste {(b is null ? "fehlt" : b.GetGlobalRect().ToString())}, Ansicht {hud.CcComms.TestDetailScroll?.GetGlobalRect()} roll {hud.CcComms.TestDetailScroll?.ScrollVertical}/{hud.CcComms.TestDetailScroll?.GetVScrollBar().MaxValue}, Tasten {string.Join(",", Buttons(hud.CcComms).Where(x => x.IsVisibleInTree()).Select(x => x.Text))})"); return false; }
+			if (b is null || R45Visible(hud, b) is not { } at)
+			{
+				if (k == 5) Fail($"FD: „{prefix}“ fehlt oder nicht sichtbar ({what}; eigene Liste {OwnScrollInfo(b)}; Taste {(b is null ? "fehlt" : b.GetGlobalRect().ToString())}, Tasten {string.Join(",", Buttons(hud.CcComms).Where(x => x.IsVisibleInTree()).Select(x => x.Text))})");
+				return false;
+			}
 			_fdAt = at;
 			Tap(_fdAt, true);
+			_fdPressed = true;
+			return false;
 		}
-		if (k == 6) Tap(_fdAt, false);
+		if (k == 6 && _fdPressed) Tap(_fdAt, false);
 		return false;
 	}
 

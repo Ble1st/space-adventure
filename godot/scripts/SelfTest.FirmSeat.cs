@@ -18,34 +18,41 @@ public partial class SelfTest
 	ActorSizeClass _fsClass;
 	StationId _fsOffice;
 
+	bool _ttPressed, _ttConfirmed;
 	bool TapTwice(int f, int start, string label, ref Vector2 at)
 	{
 		var hud = _m.HudRef;
 		int k = f - start;
-		if (k is 0 or 2 or 4)
+		// Welle K: Vorrollen bis k = 7, drücken bei 8 oder (zweiter Versuch nach einem Neuaufbau) 9; bestätigen bei 14 oder 15
+		if (k <= 7)
 		{
+			_ttPressed = _ttConfirmed = false;
 			var b = R45Button(hud.CcMyFaction, label);
 			if (b is not null) HqVisible(b);
 			return false;
 		}
-		if (k == 8)
+		if (k is 8 or 9 && !_ttPressed)
 		{
 			var b = R45Button(hud.CcMyFaction, label);
-			if (b is null || HqVisible(b) is not { } p) { Fail($"FS: „{label}“ fehlt oder nicht sichtbar ({hud.CcMyFaction.TestFirmSeatLine} | {hud.CcMyFaction.TestOfficeLine})"); return false; }
+			if (b is null || HqVisible(b) is not { } p) { if (k == 9) Fail($"FS: „{label}“ fehlt oder nicht sichtbar ({hud.CcMyFaction.TestFirmSeatLine} | {hud.CcMyFaction.TestOfficeLine})"); return false; }
 			at = p;
 			Tap(at, true);
+			_ttPressed = true;
+			return false;
 		}
-		if (k == 10) Tap(at, false);
+		if (k == 10 && _ttPressed) Tap(at, false);
 		// bestätigende Taste vorrollen (ein Neuaufbau nach dem ersten Tipp kann die Rollposition verschieben)
 		if (k is 11 or 12 or 13 && R45Button(hud.CcMyFaction, "Wirklich?") is { } w) HqVisible(w);
-		if (k == 14)
+		if (k is 14 or 15 && !_ttConfirmed)
 		{
 			var b = R45Button(hud.CcMyFaction, "Wirklich?");
-			if (b is null || HqVisible(b) is not { } p) { Fail($"FS: bestätigende Taste für „{label}“ nicht sichtbar (Taste {(b is null ? "fehlt" : b.GetGlobalRect().ToString())}, Tasten {string.Join(",", Buttons(hud.CcMyFaction).Where(x => x.IsVisibleInTree()).Select(x => x.Text + (x.State == Ui.Kit.KitButtonState.Disabled ? "(aus)" : "")))} | {hud.CcMyFaction.TestPolicyMessage})"); return false; }
+			if (b is null || HqVisible(b) is not { } p) { if (k == 15) Fail($"FS: bestätigende Taste für „{label}“ nicht sichtbar (Taste {(b is null ? "fehlt" : b.GetGlobalRect().ToString())}, Tasten {string.Join(",", Buttons(hud.CcMyFaction).Where(x => x.IsVisibleInTree()).Select(x => x.Text + (x.State == Ui.Kit.KitButtonState.Disabled ? "(aus)" : "")))} | {hud.CcMyFaction.TestPolicyMessage})"); return false; }
 			at = p;
 			Tap(at, true);
+			_ttConfirmed = true;
+			return false;
 		}
-		if (k == 16) Tap(at, false);
+		if (k == 16 && _ttConfirmed) Tap(at, false);
 		return false;
 	}
 

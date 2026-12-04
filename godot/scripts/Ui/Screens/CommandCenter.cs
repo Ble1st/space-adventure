@@ -162,6 +162,7 @@ public abstract partial class CommandScreen : Control, IScreen, IMessageStrip
 	{
 		if ((KitScroll.Dragging || KitButton.AnyHeld > 0) && GetChildCount() > 0) { _dirty = true; return; }
 		if (GetViewport()?.GuiGetFocusOwner() is LineEdit le && IsAncestorOf(le)) { _dirty = true; return; }   // Lücken IP2: nicht unter dem Tippen neu aufbauen   // zweiter Gerätetest Phase 28: auch nicht bei gedrückter Taste
+		if (TestHoldRebuild && GetChildCount() > 0) { _dirty = true; return; }   // Selbsttest: zwischen Vorrollen und Tipp nicht neu aufbauen (Zeitraffer = Neuaufbau fast je Bild)
 		if (HoldRebuild && GetChildCount() > 0) { _dirty = true; return; }   // Mehrpunkt-Route: Kartenmenü offen oder Finger auf der Karte
 		var keep = KitScroll.Capture(this);
 		Rebuild();
@@ -170,6 +171,9 @@ public abstract partial class CommandScreen : Control, IScreen, IMessageStrip
 
 	/// <summary>Mehrpunkt-Route: solange true, baut der Bereich nicht neu (offenes Kartenmenü, langes Drücken läuft).</summary>
 	protected virtual bool HoldRebuild => false;
+
+	/// <summary>Selbsttest (Welle K): solange true, bauen die Bereiche nicht neu — eine vorgerollte Taste bleibt bis zum Tipp an ihrer Stelle.</summary>
+	public static bool TestHoldRebuild;
 
 	/// <summary>Setzt die Anzeige nach einer Aktion (z. B. Sektorauswahl) sofort neu auf.</summary>
 	protected void Invalidate() { _dirty = true; SafeRebuild(); }

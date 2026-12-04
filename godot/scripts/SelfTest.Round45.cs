@@ -23,7 +23,10 @@ public partial class SelfTest
 	/// <summary>Diplomatie-Detail so weit rollen, dass die Taste sichtbar ist; liefert ihre Mitte (null = nicht sichtbar).</summary>
 	Vector2? R45Visible(Ui.Hud hud, Ui.Kit.KitButton b)
 	{
-		var sc = hud.CcComms.TestDetailScroll;
+		// Welle K: die Rollliste der Taste selbst nehmen — TestDetailScroll zeigte nach einem Neuaufbau gelegentlich auf eine alte Liste (roll 0/0, Taste nie sichtbar)
+		Node? n = b.GetParent();
+		while (n is not null && n is not ScrollContainer) n = n.GetParent();
+		var sc = n as ScrollContainer ?? hud.CcComms.TestDetailScroll;
 		if (sc is null) return b.GetGlobalRect().GetCenter();
 		var view = sc.GetGlobalRect();
 		var r = b.GetGlobalRect();
@@ -31,7 +34,12 @@ public partial class SelfTest
 		// UI-Umbau (Mittelteil niedriger): ganz unten gerollt reicht es, wenn die Mitte der Taste sichtbar ist
 		if (sc.ScrollVertical >= (int)(sc.GetVScrollBar().MaxValue - sc.GetVScrollBar().Page) - 1 && view.HasPoint(r.GetCenter())) return r.GetCenter();
 		float dy = r.Position.Y - view.Position.Y - 40f;
-		sc.ScrollVertical = (int)Mathf.Clamp(sc.ScrollVertical + dy / Mathf.Max(0.01f, sc.GetGlobalTransform().Scale.Y), 0f, (float)sc.GetVScrollBar().MaxValue);
+		EnsureScrollRange(sc);
+		Ui.Screens.CommandScreen.TestHoldRebuild = true;   // bis zum Loslassen des Tipps (Tap) bzw. Stufenende
+		int want = (int)Mathf.Clamp(sc.ScrollVertical + dy / Mathf.Max(0.01f, sc.GetGlobalTransform().Scale.Y), 0f, (float)sc.GetVScrollBar().MaxValue);
+		// Welle K: über ScrollTo — eine noch offene Wiederherstellung (KitScroll._pending nach einem Neuaufbau) setzte sonst im nächsten Bild zurück
+		if (sc is Ui.Kit.KitScroll ks) ks.ScrollTo(want); else sc.ScrollVertical = want;
+		sc.Notification((int)Container.NotificationSortChildren);   // Welle K: sofort auslegen (sonst blieb die Taste bis zum nächsten Neuaufbau an der alten Stelle)
 		return null;
 	}
 

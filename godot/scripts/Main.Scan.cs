@@ -17,6 +17,8 @@ namespace SpaceAdventure;
 public partial class Main
 {
 	List<ScanContact> _scan = new();
+	/// <summary>Selbsttest: Scanliste im nächsten Bild neu messen (die Messung ist an die Wanduhr gebunden, 0,25 s — im Kopflos-Lauf vergehen Bilder schneller).</summary>
+	public void TestRefreshScan() => _scanAt = -1;
 	double _scanAt = -1;
 
 	void WireScanAndBar()

@@ -2870,7 +2870,7 @@ public partial class SelfTest : Node
 		}
 	}
 
-	void Next() { _stage++; _stageStart = _frame; }
+	void Next() { _stage++; _stageStart = _frame; Ui.Screens.CommandScreen.TestHoldRebuild = false; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
 	const int LastStage = 183;
 	string _p25RaiderEnd = "";
@@ -2917,6 +2917,7 @@ public partial class SelfTest : Node
 	/// <summary>Zweiter Gerätetest Phase 28: simulierter Tipp (Finger auf Touch-Geräten, sonst linke Maustaste) an einer Bildschirmposition.</summary>
 	void Tap(Vector2 at, bool down)
 	{
+		if (!down) Ui.Screens.CommandScreen.TestHoldRebuild = false;   // Welle K: nach dem Loslassen darf der Bereich wieder neu aufbauen
 		if (Ui.Pointer.TouchMode) Push(new InputEventScreenTouch { Index = 0, Position = at, Pressed = down });
 		else Push(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = at, GlobalPosition = at, Pressed = down, ButtonMask = down ? MouseButtonMask.Left : 0 });
 	}

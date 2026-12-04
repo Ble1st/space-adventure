@@ -69,8 +69,10 @@ public partial class SelfTest
 					raider.Position = me.Position + new Vec2(45f, 0f);
 				}
 				hud.Flight.SetScanOpen(true);
+				_m.TestRefreshScan();
 				return false;
 			}
+			case 15: _m.TestRefreshScan(); return false;   // Welle K: die Scanliste misst nach Wanduhr — sonst fehlte der versetzte Kaperer gelegentlich
 			case 16:
 			{
 				var row = hud.Flight.Scan.TestRow($"#{_hlRaider.Value}");

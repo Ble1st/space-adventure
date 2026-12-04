@@ -31,8 +31,26 @@ public partial class SelfTest
 		bool atEnd = sc.ScrollVertical >= (int)(bar.MaxValue - bar.Page) - 1;
 		if ((atEnd || sc.ScrollVertical == 0) && view.HasPoint(r.GetCenter())) return r.GetCenter();
 		float dy = r.Position.Y - view.Position.Y - 40f;
-		sc.ScrollVertical = (int)Mathf.Clamp(sc.ScrollVertical + dy / Mathf.Max(0.01f, sc.GetGlobalTransform().Scale.Y), 0f, (float)sc.GetVScrollBar().MaxValue);
+		EnsureScrollRange(sc);
+		Ui.Screens.CommandScreen.TestHoldRebuild = true;   // bis zum Loslassen des Tipps (Tap) bzw. Stufenende
+		int want = (int)Mathf.Clamp(sc.ScrollVertical + dy / Mathf.Max(0.01f, sc.GetGlobalTransform().Scale.Y), 0f, (float)sc.GetVScrollBar().MaxValue);
+		// Welle K: über ScrollTo — eine noch offene Wiederherstellung (KitScroll._pending nach einem Neuaufbau) setzte sonst im nächsten Bild zurück
+		if (sc is Ui.Kit.KitScroll ks) ks.ScrollTo(want); else sc.ScrollVertical = want;
+		sc.Notification((int)Container.NotificationSortChildren);   // Welle K: sofort auslegen (sonst blieb die Taste bis zum nächsten Neuaufbau an der alten Stelle)
 		return null;
+	}
+
+	/// <summary>
+	/// Welle K: nach einem Neuaufbau kennt die Rollliste ihre Inhaltshöhe erst nach dem nächsten Auslegen (Rollbereich 0/0) — die Bildschirme bauen bei
+	/// laufenden Ticks häufig neu, und im vollen Lauf traf der Test genau diese Lücke (Tasten unter der Kante nie erreichbar; auch auf dem alten Stand).
+	/// Hier wird der Bereich aus der Mindesthöhe des Inhalts gesetzt, wie ihn das Auslegen setzen würde.
+	/// </summary>
+	static void EnsureScrollRange(ScrollContainer sc)
+	{
+		float content = 0f;
+		foreach (var c in sc.GetChildren()) if (c is Control ctl && c is not ScrollBar) content = Mathf.Max(content, ctl.GetCombinedMinimumSize().Y);
+		var bar = sc.GetVScrollBar();
+		if (content > bar.MaxValue) { bar.MaxValue = content; bar.Page = sc.Size.Y; }
 	}
 
 	bool PlayerHqStage(int f)
