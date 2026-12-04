@@ -124,6 +124,10 @@ if (opts.TryGetValue("followgiveup", out var fguOpt)) u.Rules.FollowGiveUp = fgu
 if (opts.TryGetValue("seatstable", out var sstOpt)) u.Rules.SeatStableTicks = int.Parse(sstOpt, CultureInfo.InvariantCulture);
 if (opts.TryGetValue("wellej", out var wjOpt) && wjOpt == "off")
 { u.Rules.AnnexWithForeignSeat = u.Rules.PlayerBuildBanditSectors = u.Rules.RevengeWars = u.Rules.FollowGiveUp = false; u.Rules.SeatStableTicks = 0; }
+// Welle K: --unprofitable on|off = Bausperre für dauerhaft unrentable Typen; --wellek off = alle Welle-K-Regeln aus
+if (opts.TryGetValue("unprofitable", out var upOpt)) u.Rules.BuildSkipUnprofitableType = upOpt == "on";
+if (opts.TryGetValue("wellek", out var wkOpt) && wkOpt == "off")
+{ u.Rules.RevengeDuringPlayerWar = u.Rules.RevengeCountsAllies = u.Rules.PlayerFiscalBrake = u.Rules.BuildSkipUnprofitableType = u.Rules.PlayerStationsNoInvest = false; u.Rules.RevengeAnnexGrievance = 0f; u.Rules.RevengeMinTicks = 0; u.Rules.RevengeTributeFactor = 1f; u.Rules.RevengeTributeWalletShare = 0f; u.Rules.RevengeWarStrengthRatio = 1f; }
 // Ausbau Punkt 8: --wear off = kein Stationsverschleiß (alte Regel); Nachtrag 2b: --navycool off = keine Abkühlzeit, Rücklage ohne kämpfende Schiffe
 if (opts.TryGetValue("wear", out var wearOpt)) u.Rules.StationWear = wearOpt == "on";
 // Liegezeit an Stationen: --dwell N = KI-Schiffe liegen N Ticks nach der Ankunft, bevor sie weiterfliegen (0 = sofort)

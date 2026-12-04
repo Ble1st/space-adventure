@@ -436,3 +436,10 @@ Tests `WelleHTests`, Selbsttest-Stufe 179.
   Liefer-Schätzung; `FindRoute` ohne Speicheranforderungen; Auftrags-Vorabprüfung des Mindestlohns. Echter Spielstand mit 867 Spielerstationen: 6,3–8,3 →
   3,1–4,0 ms/Tick (Händler 4,2–4,5 → 0,65–0,9 ms, Schürfer 1,3–1,5 → 0,6–0,8 ms). Ziel „deutlich unter 2 ms“ nicht erreicht: Markt, Produktion und offener
   Bedarf wachsen linear mit den Stationen.
+
+## Welle K
+
+Revanchekriege (docs/POLITIK.md „Welle K“): Zweifrontenkrieg statt Sperre, Verbündete treten bei, Mindestdauer 4 800 Ticks und teurer Tribut. Der
+Sammelbefehl für Belagerungen (`SiegeMuster.Order`) meldet ohne Schiff nie mehr leer. Bot: das Sammeln bricht nicht mehr ab, wenn das Flaggschiff bei
+der Kriegserklärung schon im Zielsektor gewarnt wird (es zieht sich an den Sammelpunkt zurück); die Banditenkampagne endet nicht, solange der
+Banditensitz steht.

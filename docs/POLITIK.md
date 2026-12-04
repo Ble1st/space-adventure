@@ -605,3 +605,48 @@ Release 468C12C868FC081D, 60 000 Ticks 23733792714435FC vorher und nachher).
   nimmt den Sektor.
 - **J10 Überschuss**: Spielerproduzenten von Nahrung/Wasser/Wasserstoff lagen (Spielstand Test 19 B2) bei 0,6 × Lagerziel, höchstens eine über 2,4 × —
   die Bedarfsregel greift, keine Änderung. Flottenabgabe = 49–51 % des Flotten-Marktsaldos (Regel 0,5), 21–25 % des Umsatzes; keine Änderung.
+
+## Welle K: Revanche mit Wirkung, Endspiel-Bremse, Farm-Schleife, Meldungen
+
+Zweite Testrunde nach Welle J (fünf Spielerbot-Läufe, Tests 20–24). Regeln in `Model/EconomyRules.WelleK.cs` (Code-Vorgabe aus, Standardwelt an), Logik in
+`Simulation/WelleK.cs`, Rücksetzer `WelleKTests.RevertWelleK` (zuerst in `SchutzKonvoiTests.RevertSchutz`). Punkt 1 (Banditensitz/Werke und
+Piratenverstecke bleiben in Spielersektoren stehen) bleibt laut Nutzerentscheidung unverändert.
+
+- **K1 Revanche mit Wirkung.** Befund (Test 21, Revanche-Probe alle 2 000 Ticks, 265 Proben): nie erklärt — „Frieden zu frisch“ 84, „Zu schwach“ 50
+  (KI 50…300 gegen Spieler 870…1 270), „Spieler führt schon Krieg“ 47; im friedlichen Flut-Lauf kamen zwei Revanchekriege, die der Bot sofort für
+  9 950/8 475 Cr Tribut beendete; der Groll einer eingegliederten Fraktion ging spurlos verloren. Neu:
+  `revengeDuringPlayerWar` (ein laufender Spielerkrieg sperrt nicht mehr — Zweifrontenkrieg bis `revengeMaxPlayerWars` 2 Kriege),
+  `revengeCountsAllies` (Stärke der Verbündeten zählt mit, sie treten dem Revanchekrieg bei — Beitritt ohne Kriegskasse, ruft niemanden weiter,
+  Meldung `RevengeAllyJoined`), `revengeWarStrengthRatio` 1 → 0,15 (die KI erklärt auch als deutlich Schwächere — Gegendruck, kein Untergang des
+  Spielers: er ist stärker), `revengeAnnexGrievance` 0,5 (jede Eingliederung gibt allen übrigen kriegsfähigen KI-Fraktionen Groll — „Angst vor der
+  Supermacht“, Meldung `AnnexFearNoted`), `revengeMinTicks` 4 800 (Waffenstillstand/Frieden frühestens nach 20 Spielminuten, auch nicht mit Tribut),
+  `revengeTributeFactor` 3 und `revengeTributeWalletShare` 0,02 (Tribut im Revanchekrieg dreifach, mindestens 2 % der Spielerkasse — bei 5 Mio. Cr also
+  100 000 Cr statt ≈ 9 950). Gegen Dauerkriege bleiben: Groll wird mit der Erklärung verbraucht, Abklingzeit 60 000 je Fraktion, Friedens-Abklingzeit,
+  höchstens eine Erklärung je Schritt. Merker „ist Revanchekrieg“ in `WelleKState` (gespeichert, gehasht nur mit Spielerpolitik). Anzeige: Grund unter
+  „Frieden“/„Waffenstillstand“ in Comms, Kriegszeile in „Deine Fraktion“.
+- **K2 Endspiel — Fiskalbremse der Spielerkasse** (`playerFiscalBrake`, ab 3 Mio. Cr linear bis 0 bei 10 Mio. Cr). Gemessen (Test 21, Spielstände ohne Bot
+  weitergerechnet): nach dem Eingliedern aller Fraktionen wächst die Spielerkasse um ≈ 170 000–220 000 Cr/h allein aus der Vermögensabgabe der eigenen
+  Stationen und den Sektorsteuern. Wie die KI-Steuerbremse: fremde Zahler zahlen gleich, der gebremste Teil verlässt die Welt; die Vermögensabgabe eigener
+  Stationen wird im selben Maß gar nicht erhoben (das Geld bleibt in der Stationskasse). Zeile „Fiskalbremse …“ in „Deine Fraktion“, `EmpireBalance` und
+  `PlayerStationSales` rechnen den Faktor mit. Dazu `playerStationsNoInvest`: Kassen eigener Spielerstationen sind keine Investoren des Lebenszyklus mehr —
+  vorher legte die KI mit ihrem Geld Spieler-Farmbaustellen an, die kein KI-Bauschiff übernimmt und die nie verfallen (Test 24, Spielstand 800 000: vier
+  hängende Baustellen in Nebelmark in 75 000 Ticks).
+- **Endspiel, nicht gelöst (Empfehlung):** die KI-Händler verarmen nach dem Eingliedern (Test 21: Geld der KI-Schiffe 287 000 → 66 000 → 37 000 Cr,
+  Median-Kasse 3 231 → 800 → 670 Cr, kein Händler mehr über der Kaufschwelle 4 000, Händler 61 → 41). Ursache ist nicht das Stationsgeld: ein
+  Gegenversuch ohne Vermögensabgabe der Spielerstationen (Stationsgeld 0,55 → 1,8 Mio.) änderte Händlerumsatz und Pleiten nicht (80 000 Ticks: 8 vs 9
+  Pleiten). Der Umsatz je Fahrt fiel von ≈ 1 000 auf ≈ 400 Cr — dünne Spannen in einer vom Spieler geschwemmten Wirtschaft (370 Spielerstationen). Ein
+  Ersatz-Kauf wie `FleetSystem.BuyFromTreasury` greift nicht, weil es keine KI-Fraktionskasse mehr gibt. Offene Designfrage: Handelslizenzen/Kapital für
+  freie Händler aus der Spielerkasse, Spielerpolizei-Druck oder Aufstände.
+- **K4 Farm-Schleife** (`buildSkipUnprofitableType`, mindestens 2 fertige Stationen eines Typs, mehr als die Hälfte länger unrentabel → kein Neubau durch
+  Lebenszyklus oder Umwidmung). Ursache (Test 24, Spielstand 800 000 weitergerechnet): die Nahrungsknappheit sprang kurz über 1,6 (Exportsenken des
+  Spielers erhöhen den Nahrungs-Wunschbestand), der Lebenszyklus baute eine Farm, alle Farmen (auch die 7 des Spielers) liefen mit Verlust, nach
+  40 000 Ticks folgte die Stilllegung — 200 000 Ticks: 6 KI-Farmbauten und 5 Stilllegungen vorher, 0 und 0 nachher.
+- **K4 Meldungen:** Sektorwechsel mit dem Spieler (`SectorChangeText`: „… verloren an X (durch Einfluss — …)“ als große Meldung, Gewinn als Hinweis);
+  Firmensitz/Büro einer KI-Firma im eigenen Gebiet aufgegeben als Hinweis; der Sammelbefehl meldet nie mehr leer („Kein Schiff greift … an: Grund“).
+  Ursachen: `seat_unpaid` — die Firmenkassen laufen knapp an null (Abschöpfung ≈ Regierungsunterhalt + Aufstocken, gemessen 250 000 Ticks Test 23 ohne
+  Bot), fällt der Händlerumsatz (Endspiel, s. o.), reicht es nicht mehr; `office_unwelcome` — gewollt: wird der Sektor des Gastgebers Spielergebiet, fehlt
+  die Zustimmung eines fremden KI-Gastgebers (offene Frage: soll der Spieler Gastgeber sein dürfen?).
+- **Kassenabgleich Test 24 (−227 000 Cr):** keine Lücke im Spiel — `ProtectionPaid` (200 Cr/Tag) fehlte im Bot-Abgleich (1 376 Takte ≈ 275 000 Cr).
+
+Ohne Spielerhandlung bleibt die NPC-Welt bei 20 000 Ticks bitgleich (Release 468C12C868FC081D); bei 60 000 Ticks ändert die Bausperre den Lauf
+(siehe CLAUDE.md „Wave K“).

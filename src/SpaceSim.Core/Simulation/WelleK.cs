@@ -183,9 +183,9 @@ public static class SectorChangeText
         string Name(FactionId f) => f.Value == 0 ? "niemanden" : u.Factions.TryGetValue(f, out var fa) ? fa.Name : u.ActorName(f);
         bool war = e.To.Value != 0 && e.From.Value != 0 && Wars.AtWar(u, e.From, e.To);
         if (e.From == me)
-            return $"Sektor {sec.Name} verloren an {Name(e.To)} ({(war ? "im Krieg" : "durch Einfluss — mehr eigene Stationen oder eine Behörde halten ihn")}).";
+            return $"{sec.Name} verloren an {Name(e.To)} ({(war ? "im Krieg" : "durch Einfluss — mehr eigene Stationen oder eine Behörde halten ihn")}).";
         if (e.To == me)
-            return $"Sektor {sec.Name} gehört jetzt dir (vorher {Name(e.From)}).";
+            return $"{sec.Name} gehört jetzt dir (vorher {Name(e.From)}).";
         return null;
     }
 }
