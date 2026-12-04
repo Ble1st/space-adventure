@@ -249,6 +249,30 @@ public partial class UiCheck : Node
 				if (gov.Count > 1 && !gov.Any(g => g.Dormant)) gov[^1].Dormant = true;
 				_m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.MyFaction);
 			}, 20);
+			// Welle L: fremdes Büro im eigenen Sektor (Nebelmark aus dem Zustand „sitz“) — „Deine Fraktion“ mit Fonds-, Bremse- und Bürozeile, Comms-Diplomatie
+			// der Gründerfraktion mit „Ausweisen – …“ samt Vorschau; der Gründungshinweis gehört nicht zu den Zuständen (Hinweis gelöscht)
+			Add("kz-meinefraktion-fonds", () =>
+			{
+				var w = u();
+				var neb = w.Sectors.Values.First(s => s.Name.Contains("Nebelmark"));
+				var host = w.NpcFactionIds().FirstOrDefault(f => !SpaceSim.Core.Simulation.Bandits.IsEstablished(w, f));
+				var ot = SpaceSim.Core.Simulation.Offices.OfficeType(w);
+				if (ot is not null && host.Value != 0 && SpaceSim.Core.Simulation.PlayerHostOffices.Foreign(w).Count == 0
+					&& SpaceSim.Core.Simulation.Offices.HostIssue(w, neb, (SpaceSim.Core.Model.ActorId)host) is null
+					&& SpaceSim.Core.Simulation.FirmSeats.Spot(w, neb, ot, (SpaceSim.Core.Model.ActorId)host) is { } spot)
+					SpaceSim.Core.Simulation.Offices.Build(w, (SpaceSim.Core.Model.ActorId)host, ot, neb, spot, 0f);
+				SpaceSim.Core.Simulation.WelleLState.Of(w).Fund = 123_456f;
+				_m.HudRef.Toast("", 0.01f);
+				_m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.MyFaction);
+			}, 20);
+			Add("kz-comms-ausweisen", () =>
+			{
+				var w = u();
+				_m.HudRef.Toast("", 0.01f);
+				_m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Comms);
+				_m.HudRef.CcComms.TestSetTab("diplomacy");
+				if (SpaceSim.Core.Simulation.PlayerHostOffices.Foreign(w).FirstOrDefault() is { } of && w.FactionOf(of.Owner) is { } hf) _m.HudRef.CcComms.TestSelectFaction(hf);
+			}, 12);
 			// Runde 37b (A4): Fraktionsdetail (schmal: Detail statt Liste)
 			Add("kz-fraktionsdetail", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Factions); var fr = _m.HudRef.CcFactions; fr.Selected = fr.TestRows.FirstOrDefault()?.Id; fr.TestDetailOpen = true; }, 12);
 			// Ausbau Punkt 1/1b: Flotte mit gewähltem Kampfschiff und offener Zielwahl „Angreifen“ (Befehlsraster mit sechs Spalten, Karte nach Inhalt)

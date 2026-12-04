@@ -115,6 +115,7 @@ public sealed class CommsActions
         r.Register(new AnnexAction());             // Welle I: besiegte Fraktion eingliedern
         r.Register(new HqConvertAction());         // Welle I: erobertes HQ in Sektor-Behörde umwidmen
         r.Register(new StationBuyAction());        // Welle I: NPC-Station im eigenen Sektor kaufen
+        r.Register(new OfficeExpelAction());       // Welle L (4): fremdes Büro im eigenen Sektor ausweisen
         return r;
     }
 

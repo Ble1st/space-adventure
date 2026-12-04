@@ -66,9 +66,11 @@ public static class SectorControl
         // Welle B (2a): abnehmender Einfluss je Besitzer und Stationstyp — die ersten InfluenceFullStations zählen voll, jede weitere InfluenceExtraFactor
         int full = u.Rules.InfluenceFullStations;
         Dictionary<(int, string), int>? seen = full > 0 ? new() : null;
+        bool hostOffices = PlayerHostOffices.HostSector(u, sector);   // Welle L (4): fremde Büros im Spielersektor zählen keinen Einfluss
         foreach (var id in sector.Stations.OrderBy(i => i.Value))
         {
             if (!u.Stations.TryGetValue(id, out var st) || st.IsBuildSite || PlayerUpkeep.Unpaid(u, st)) continue;   // Ausgleich: unbezahlt = kein Einfluss
+            if (hostOffices && st.Owner != u.PlayerActor && Offices.IsOffice(u, st)) continue;
             // Ausbau Punkt 17: ein ausgeschalteter Sitz zählt keinen Einfluss — nur so können Banditen einen Sektor verlieren
             // (Verstecke werden bei Hülle 0 ausgeschaltet statt zerstört) und nach der Reparatur zurückgewinnen
             if (st.Condition is { Disabled: true } && Bandits.IsEstablished(u, st.Owner)) continue;

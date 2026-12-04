@@ -87,6 +87,7 @@ public static class RevengeWar
         if (u.PeaceSince.TryGetValue(Wars.Key(f, me), out var peace) && u.Tick - peace < r.PeaceCooldownTicks) return "Frieden ist zu frisch.";
         if (u.WelleJ is { } s && s.LastRevenge.TryGetValue(f.Value, out var last) && u.Tick - last < r.RevengeWarCooldownTicks) return "Abklingzeit.";
         if (FactionViability.Spendable(u, u.Actors[f]) < r.WarChest) return "Keine Kriegskasse.";
+        if (RevengeFleet.Issue(u, f) is { } fleet) return fleet;   // Welle L (3): nur mit kampffähiger Flotte (oder Geld für ein Schiff)
         float own = RevengeK.Strength(u, f), enemy = Wars.Strength(u, me);   // Welle K (1): mit Regel samt Verbündeten
         if (own < r.RevengeWarStrengthRatio * enemy) return $"Zu schwach ({own:0} gegen {enemy:0}).";
         return null;

@@ -128,6 +128,9 @@ if (opts.TryGetValue("wellej", out var wjOpt) && wjOpt == "off")
 if (opts.TryGetValue("unprofitable", out var upOpt)) u.Rules.BuildSkipUnprofitableType = upOpt == "on";
 if (opts.TryGetValue("wellek", out var wkOpt) && wkOpt == "off")
 { u.Rules.RevengeDuringPlayerWar = u.Rules.RevengeCountsAllies = u.Rules.PlayerFiscalBrake = u.Rules.BuildSkipUnprofitableType = u.Rules.PlayerStationsNoInvest = false; u.Rules.RevengeAnnexGrievance = 0f; u.Rules.RevengeMinTicks = 0; u.Rules.RevengeTributeFactor = 1f; u.Rules.RevengeTributeWalletShare = 0f; u.Rules.RevengeWarStrengthRatio = 1f; }
+// Welle L: --wellel off = Händlerfonds, relative Fiskalbremse, Revanche nur mit Flotte (Verhältnis 0,15) und Büros in Spielersektoren aus
+if (opts.TryGetValue("wellel", out var wlOpt) && wlOpt == "off")
+{ u.Rules.TraderFund = u.Rules.PlayerFiscalRelative = u.Rules.RevengeNeedsFleet = u.Rules.OfficesInPlayerSectors = false; u.Rules.OfficeRentPerDay = 0f; if (u.Rules.RevengeWarStrengthRatio == 0.35f) u.Rules.RevengeWarStrengthRatio = 0.15f; }
 // Ausbau Punkt 8: --wear off = kein Stationsverschleiß (alte Regel); Nachtrag 2b: --navycool off = keine Abkühlzeit, Rücklage ohne kämpfende Schiffe
 if (opts.TryGetValue("wear", out var wearOpt)) u.Rules.StationWear = wearOpt == "on";
 // Liegezeit an Stationen: --dwell N = KI-Schiffe liegen N Ticks nach der Ankunft, bevor sie weiterfliegen (0 = sofort)
@@ -215,12 +218,16 @@ u.Events.Raised += whStats.On;
 var capStats = new CapitalStats();   // Welle E: Großkampfschiff-Aufträge
 u.Events.Raised += e => capStats.On(u, e);
 // Welle J: Revanchekriege, Groll, Besitzwechsel von Stationen (mit Grund), aufgegebenes Gefolge
+int wlFundBuys = 0; float wlFundIn = 0f, wlRent = 0f;   // Welle L
 int wjRevenge = 0, wjGrievance = 0, wjFollowGaveUp = 0; var wjOwner = new SortedDictionary<string, int>(StringComparer.Ordinal);
 u.Events.Raised += e =>
 {
     switch (e)
     {
         case RevengeWarDeclared: wjRevenge++; break;
+        case TraderFundBought: wlFundBuys++; break;
+        case TraderFundDeposited tfd: wlFundIn += tfd.Amount; break;
+        case OfficeRentPaid orp: wlRent += orp.Amount; break;
         case GrievanceNoted: wjGrievance++; break;
         case FollowGaveUp: wjFollowGaveUp++; break;
         case StationOwnerChanged oc: wjOwner[oc.Reason] = wjOwner.GetValueOrDefault(oc.Reason) + 1; break;
@@ -1348,6 +1355,7 @@ if (u.Modules.Count > 0)
         Console.WriteLine(ueStats.Line(u));
         Console.WriteLine(whStats.Line(u));
         Console.WriteLine(capStats.Line(u));
+        Console.WriteLine($"Welle L: Händlerfonds {TraderFund.Balance(u):0} Cr (eingezahlt {wlFundIn:0}, Käufe {wlFundBuys}), fremde Büros in Spielersektoren {PlayerHostOffices.Foreign(u).Count}, Platzmiete {wlRent:0} Cr");
         Console.WriteLine($"Welle J: Revanchekriege {wjRevenge}, Groll-Einträge {wjGrievance}, Gefolge aufgegeben {wjFollowGaveUp}, Besitzwechsel von Stationen {(wjOwner.Count == 0 ? "keine" : string.Join(", ", wjOwner.Select(kv => $"{kv.Key} {kv.Value}")))}");
         Console.WriteLine($"Gasernte (Nebel {(u.Rules.NebulaEffects ? "an" : "aus")}, Nebelsektoren {u.Sectors.Values.Count(s => s.Nebula)}, Gasfelder {u.Sectors.Values.Sum(s => s.GasFields.Count)}): "
             + $"KI geschöpft {gasCollected:0} E., ausgeliefert {gasDelivered:0} E. in {gasTrips} Lieferungen ({gasDeliveredCr:0} Cr); Sammler jetzt {collectors}; "

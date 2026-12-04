@@ -276,6 +276,9 @@ public static class Offices
     public static string? HostIssue(Universe u, Sector sec, ActorId founder)
     {
         var host = sec.Owner;
+        // Welle L (4): Büros von KI-Fraktionen und Firmen auch in Sektoren des Spielers (eigene Zustimmungsregel)
+        if (PlayerHostOffices.Active(u) && u.IsPlayerFaction(host) && founder != u.PlayerActor && u.FactionOf(founder) != host)
+            return PlayerHostOffices.HostIssue(u, sec, founder);
         if (!u.IsNpcFaction(host)) return $"{sec.Name} gehört keiner fremden Fraktion — Büros nur in fremden Sektoren.";
         if (FactionFor(u, founder) is { } ff && ff == host) return $"{sec.Name} gehört deiner eigenen Fraktion.";
         string name = u.Factions[host].Name;
@@ -334,7 +337,9 @@ public static class Offices
     {
         var sec = u.Sectors.GetValueOrDefault(st.Sector);
         u.Events.Publish(new OfficeClosed(st.Owner, st.Id, st.Sector, reason));
-        Departures.RemoveStation(u, st, reason == "closed" ? DepartureReason.Sold : DepartureReason.Unprofitable, "office_" + reason);
+        // Welle L (4): ausgewiesen = Verkauf ohne Erlös (wie schließen), Platzmiete nicht zahlbar = pleite
+        var why = reason is "closed" or "expelled" ? DepartureReason.Sold : reason == "rent" ? DepartureReason.Bankrupt : DepartureReason.Unprofitable;
+        Departures.RemoveStation(u, st, why, "office_" + reason);
         if (sec is not null && SectorControl.Update(u, sec)) u.TouchAccess();
     }
 
@@ -367,6 +372,7 @@ public sealed class OfficeSystem : ISimSystem
         foreach (var st in u.StationsById().ToList())
         {
             if (!Offices.IsOffice(u, st) || !u.Sectors.TryGetValue(st.Sector, out var sec)) continue;
+            if (PlayerHostOffices.HostSector(u, sec)) continue;   // Welle L (4): Spielersektor — WelleLSystem prüft die Zustimmung des Spielers
             if (!u.IsNpcFaction(sec.Owner)) continue;   // herrenlos oder eigener Sektor geworden: bleibt
             if (u.FactionOf(st.Owner) is { } own && own == sec.Owner) continue;
             if (Offices.HostIssue(u, sec, st.Owner) is not null && SpaceSim.Core.Combat.Siege.Of(u, st.Id) is null) Offices.Close(u, st, "unwelcome");

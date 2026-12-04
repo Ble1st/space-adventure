@@ -98,7 +98,8 @@ public class WelleKTests
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         var r = def.Rules!;
         Assert.True(r.RevengeDuringPlayerWar); Assert.True(r.RevengeCountsAllies); Assert.Equal(0.5f, r.RevengeAnnexGrievance); Assert.Equal(4800, r.RevengeMinTicks);
-        Assert.Equal(3f, r.RevengeTributeFactor); Assert.Equal(0.15f, r.RevengeWarStrengthRatio); Assert.True(r.PlayerFiscalBrake); Assert.True(r.BuildSkipUnprofitableType);
+        Assert.Equal(3f, r.RevengeTributeFactor); Assert.Equal(0.35f, r.RevengeWarStrengthRatio); Assert.True(r.PlayerFiscalBrake);   // Welle L: 0,35 statt 0,15
+        Assert.True(r.BuildSkipUnprofitableType);
         RevertWelleK(def);
         Assert.False(r.RevengeDuringPlayerWar); Assert.False(r.PlayerFiscalBrake); Assert.False(r.BuildSkipUnprofitableType); Assert.Equal(1f, r.RevengeWarStrengthRatio);
     }
@@ -222,6 +223,7 @@ public class WelleKTests
     public void Fiskalbremse_FaktorUndWirkung()
     {
         var u = World();
+        u.Rules.PlayerFiscalRelative = false;   // Welle L: hier die festen Schwellen (relativ: WelleLTests)
         u.Rules.PlayerFiscalBrakeFrom = 1000f; u.Rules.PlayerFiscalBrakeTo = 3000f;
         u.PlayerWallet.Credits = 500f; Assert.Equal(1f, PlayerFiscal.Factor(u));
         u.PlayerWallet.Credits = 2000f; Assert.Equal(0.5f, PlayerFiscal.Factor(u), 3);

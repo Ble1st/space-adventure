@@ -22,6 +22,7 @@ public class SchutzKonvoiTests
     internal static void RevertSchutz(WorldDef def)
     {
         var r = def.Rules ??= new EconomyRules();
+        WelleLTests.RevertWelleL(def);   // Welle L (danach): Händlerfonds, relative Fiskalbremse, Revanche nur mit Flotte, Büros in Spielersektoren aus
         WelleKTests.RevertWelleK(def);   // Welle K (danach): Revanche mit Wirkung, Fiskalbremse der Spielerkasse, Bausperre für unrentable Typen aus
         WelleJTests.RevertWelleJ(def);   // Welle J (danach): Eingliedern mit Fremdsitz, Banditenbau, Revanche, Gefolgsaufgabe, Not-Sitz-Sperre aus
         WelleITests.RevertWelleI(def);   // Welle I (danach): Not-Sitz, Eingliedern, Umwidmen, Sammeln, Kriegsfortschritt, Endspiel aus

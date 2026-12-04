@@ -175,10 +175,21 @@ public sealed class FleetSystem : ISimSystem
             int key = FleetCapacity.Divided(u) ? part[0].Value : 0;
             if (!grows(key)) continue;
             float used = FleetCapacity.Used(u, job, key), limit = FleetCapacity.Limit(u, job, key);
-            if (used >= limit * rules.FleetTreasuryFloorShare) continue;
+            bool below = used < limit * rules.FleetTreasuryFloorShare;
+            bool fund = TraderFund.Active(u);   // Welle L (1): Händlerfonds
+            bool belowFund = fund && used < limit * TraderFund.FloorShare(u);
+            if (!below && !belowFund) continue;
             // Besitzerfraktion mit den meisten Sektoren im Teil (Gleichstand: kleinste Id)
             var faction = part.Select(id => u.Sectors[id].Owner).Where(f => u.Factions.ContainsKey(f) && u.Actors.ContainsKey(f))
                 .GroupBy(f => f.Value).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).Select(g => new FactionId(g.Key)).FirstOrDefault();
+            // Welle L (1): führt die Spielerfraktion den Teil oder kann keine KI-Fraktion zahlen, kauft der Fonds — nie mehr die Spielerkasse (vorher
+            // kaufte die Spielerfraktion als „Fraktion mit den meisten Sektoren“ KI-Händler in ihrem eigenen Besitz)
+            if (fund && ((faction.Value != 0 && u.IsPlayerFaction(faction)) || !TraderFund.NpcCanPay(u, part)))
+            {
+                if (belowFund && BuyFromFund(u, job, part, used, limit)) return;
+                continue;
+            }
+            if (!below) continue;
             if (faction.Value == 0 || !u.Actors.TryGetValue(faction, out var actor) || actor.Kind == ActorKind.Outlaw) continue;
             var home = u.Sectors[part.FirstOrDefault(id => u.Sectors[id].Owner == faction)];
             // Phase 22: freiwillige Ausgabe — die Betriebsreserve der Fraktion bleibt (FactionViability)
@@ -200,6 +211,72 @@ public sealed class FleetSystem : ISimSystem
             u.Events.Publish(new ShipQualityRolled(bought.Id, q.Rolled, q.Grade));
             return;   // höchstens ein Kauf je Schritt
         }
+    }
+
+    /// <summary>
+    /// Welle L (1): Kauf aus dem Händlerfonds — gleiche Kaufwahl wie der Fraktionsnotkauf, das Schiff gehört den Freien Kapitänen und bekommt
+    /// <see cref="EconomyRules.NewShipStartCredits"/> Startkapital aus dem Fonds. true = gekauft.
+    /// </summary>
+    static bool BuyFromFund(Universe u, IShipJob job, IReadOnlyList<SectorId> part, float used, float limit)
+    {
+        var rules = u.Rules;
+        float budget = TraderFund.Balance(u);
+        if (budget <= rules.NewShipStartCredits) return false;
+        var home = TraderFund.Home(u, part);
+        if (ChooseModel(u, job, home, default, budget, null, MobilityProfile.For(u.FreeActor), used, limit) is not { } choice)
+            return BuyFromFundKitOnly(u, job, home, budget, used, limit);
+        var q = ShipQualityRoll.Roll(u, choice.Class, choice.Class.Slots, choice.Model.Fit, choice.Yard, choice.Materials, Fits(u, job, choice.Class, used, limit));
+        ShipPurchase.Consume(choice.Yard, q.Materials ?? choice.Materials);
+        choice.Yard.Credits += choice.Price;
+        float cost = choice.Price + rules.NewShipStartCredits;
+        var s = WelleLState.Of(u);
+        s.Fund -= cost;
+        var bought = ShipPurchase.Create(u, u.NewShipId(), choice.Model.Key, q.Slots, q.Fit, job.Role, Controller.Ai, u.FreeActor, choice.Yard, rules.NewShipStartCredits, q.Grade);
+        bought.JobSince = u.Tick;
+        u.AddShip(bought);
+        u.Events.Publish(new FleetShipBuilt(bought.Id, choice.Yard.Id, true, choice.Price));
+        u.Events.Publish(new FleetModelChosen(bought.Id, choice.Model.Key, job.Role, choice.Price));
+        u.Events.Publish(new ShipQualityRolled(bought.Id, q.Rolled, q.Grade));
+        u.Events.Publish(new TraderFundBought(bought.Id, job.Key, cost, s.Fund));
+        return true;
+    }
+
+    /// <summary>
+    /// Welle L (1): Rückfall des Fondskaufs, wenn keine Werft ein vollständiges Modell liefern kann (gemessen im Endspiel: je Werft fehlte ein Modul): wie die
+    /// Bausatz-Kopie vor Phase 6 — Einheitsmodell der Aufgabe (Ladung 100), ein Bausatz seiner Klasse an der nächsten erreichbaren Werft, Pauschale
+    /// <see cref="EconomyRules.NewShipCost"/> an die Werft. true = gekauft.
+    /// </summary>
+    static bool BuyFromFundKitOnly(Universe u, IShipJob job, SectorId home, float budget, float used, float limit)
+    {
+        var rules = u.Rules;
+        string key = Content.WorldBuilder.UnitModelFor(job.Role, 100f);
+        if (key.Length == 0 || !u.ShipModels.TryGetValue(key, out var model) || !ShipJobs.Of(model).Contains(job)
+            || !u.ShipClasses.TryGetValue(model.ClassKey, out var cls)) return false;
+        var stats = ShipStats.Compute(cls, model.Fit.Select(k => k is not null && u.Modules.TryGetValue(k, out var m) ? m : null).ToList());
+        if (used + job.Units(stats, stats.Cargo, rules) > limit + rules.FleetCapacityOvershoot) return false;
+        if (u.FindGood(ShipPurchase.KitKeyOf(u, cls)) is not { } kit) return false;
+        float price = rules.NewShipCost;
+        if (price + rules.NewShipStartCredits > budget) return false;
+        bool dealers = u.StationTypes.Values.Any(t => t.ShipDealer is not null);
+        IReadOnlyList<MaterialNeed> kitOnly = new[] { new MaterialNeed(kit.Id, 1f) };
+        var profile = MobilityProfile.For(u.FreeActor);
+        var yard = u.StationsById().Where(s => !s.IsBuildSite && ShipPurchase.Missing(s, kitOnly).Count == 0 && (!dealers || ShipPurchase.Sells(u, s, cls))
+                && Research.Available(u, s, UnlockKind.Model, model.Key) && u.IsReachable(home, s.Sector, profile))
+            .OrderBy(s => u.CachedRoute(home, s.Sector, profile)?.Count ?? int.MaxValue).ThenBy(s => s.Id.Value).FirstOrDefault();
+        if (yard is null) return false;
+        var q = ShipQualityRoll.Roll(u, cls, cls.Slots, model.Fit, yard, kitOnly, Fits(u, job, cls, used, limit));
+        ShipPurchase.Consume(yard, q.Materials ?? kitOnly);
+        yard.Credits += price;
+        float cost = price + rules.NewShipStartCredits;
+        var st = WelleLState.Of(u);
+        st.Fund -= cost;
+        var bought = ShipPurchase.Create(u, u.NewShipId(), model.Key, q.Slots, q.Fit, job.Role, Controller.Ai, u.FreeActor, yard, rules.NewShipStartCredits, q.Grade);
+        bought.JobSince = u.Tick;
+        u.AddShip(bought);
+        u.Events.Publish(new FleetShipBuilt(bought.Id, yard.Id, false, price));
+        u.Events.Publish(new ShipQualityRolled(bought.Id, q.Rolled, q.Grade));
+        u.Events.Publish(new TraderFundBought(bought.Id, job.Key, cost, st.Fund));
+        return true;
     }
 
     /// <summary>

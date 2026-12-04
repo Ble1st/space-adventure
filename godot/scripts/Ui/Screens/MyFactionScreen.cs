@@ -169,6 +169,9 @@ public sealed partial class MyFactionScreen : CommandScreen
 	public string TestUpkeepLine { get; private set; } = "";
 	/// <summary>Welle K: Fiskalbremse der Spielerkasse (leer = greift nicht).</summary>
 	public string TestFiscalLine { get; private set; } = "";
+	/// <summary>Welle L, Selbsttest: Zeile des Händlerfonds und der fremden Büros in eigenen Sektoren.</summary>
+	public string TestFundLine { get; private set; } = "";
+	public string TestForeignOfficeLine { get; private set; } = "";
 	/// <summary>Eigenes Hauptquartier, Selbsttest: Zeile des Hauptquartiers (Name und Unterhalt, oder Vorschau bzw. Grund).</summary>
 	public string TestHqLine { get; private set; } = "";
 	/// <summary>Welle I: Schlüssel des Knopfs „In Sektor-Behörde umwidmen“ (Selbsttest).</summary>
@@ -362,7 +365,15 @@ public sealed partial class MyFactionScreen : CommandScreen
 		}
 		// Welle K (2): Fiskalbremse der Spielerkasse; (1) Revanchekrieg erst nach Mindestdauer verhandelbar
 		TestFiscalLine = PlayerFiscal.Line(u) ?? "";
-		if (TestFiscalLine.Length > 0) y = WrappedText(card, TestFiscalLine, 20, y, width - 40, 13, Orange, 18) + 6;
+		if (TestFiscalLine.Length > 0) y = WrappedText(card, TestFiscalLine, 20, y, width - 40, 13, PlayerFiscal.Factor(u) < 1f ? Orange : new Color(Dim, 0.95f), 18) + 6;
+		// Welle L (1): Händlerfonds aus versickerten Sektorsteuern; (4) fremde Büros in eigenen Sektoren
+		TestFundLine = TraderFund.Line(u);
+		if (TestFundLine.Length > 0) y = WrappedText(card, TestFundLine, 20, y, width - 40, 13, new Color(Dim, 0.95f), 18) + 6;
+		var foreignOffices = PlayerHostOffices.Foreign(u);
+		TestForeignOfficeLine = foreignOffices.Count == 0 ? "" :
+			$"Fremde Büros in deinen Sektoren: {foreignOffices.Count} ({string.Join(", ", foreignOffices.Take(4).Select(o => $"{ActorNames.Tagged(u, o.Owner)} in {u.Sectors[o.Sector].Name}"))}{(foreignOffices.Count > 4 ? " …" : "")})"
+			+ (u.Rules.OfficeRentPerDay > 0f ? $" · Platzmiete {foreignOffices.Count * u.Rules.OfficeRentPerDay:0} Cr/Tag" : "") + " — ausweisen über Comms → Diplomatie.";
+		if (TestForeignOfficeLine.Length > 0) y = WrappedText(card, TestForeignOfficeLine, 20, y, width - 40, 13, new Color(Dim, 0.95f), 18) + 6;
 		if (u.PlayerFaction is { } kf)
 			foreach (var w in u.Wars.Where(x => x.Involves(kf)))
 				if (RevengeK.EndIssue(u, w, w.Other(kf)) is { } rv) y = WrappedText(card, $"Krieg mit {u.ActorName(w.Other(kf))}: {rv}", 20, y, width - 40, 13, Orange, 18) + 6;

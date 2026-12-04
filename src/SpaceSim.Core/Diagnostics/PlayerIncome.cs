@@ -32,6 +32,7 @@ public sealed class PlayerIncome
             case TradeCompleted tc when _u.Ships.TryGetValue(tc.Ship, out var s) && s.Owner == _u.PlayerActor: Add(tc.Revenue, "Flottenhandel"); break;
             case BountyPaid bp when bp.Hunter == _u.PlayerActor: Add(bp.Amount, "Kopfgeld"); break;
             case TreasuryIncome { Purpose: "tribute" } ti when ti.Actor == _u.PlayerActor: Add(ti.Amount, "Tribut"); break;   // Runde 45: geforderter Tribut
+            case TreasuryIncome { Purpose: "office_rent" } rent when rent.Actor == _u.PlayerActor: Add(rent.Amount, "Büromiete"); break;   // Welle L (4)
             case ShipSold sold: Add(sold.Price, "Schiffsverkauf"); break;
             case Simulation.PlayerSectorTaxCollected tax: Add(tax.Amount, "Steuern"); break;   // Welle C (1): Abgaben aus eigenem Gebiet
             // Welle D (1): Treibstoffkosten der eigenen Flotte (Kauf an Stationen und Notkauf) — eigene Reihe, keine Einnahme

@@ -656,3 +656,71 @@ Bot-Kontrolllauf (Händler-Start, Seed 71, `--s4 --supply --evlog --richgate 100
 Revanchekriege 0 → 4 (bei 115 600, 130 000, 305 400, 309 100 Ticks; der Bot konnte sie nicht sofort freikaufen — „Verhandlungen erst in …“), alle elf Sektoren
 bei 396 600 Ticks (Test 20: 472 800), Kassenzuwachs zwischen 600 000 und 700 000 Ticks 2,45 → 1,67 Mio. Cr (Bremse), im Kassenabgleich unerklärt nur noch
 −3 569 Cr. Die Revanche-Probe zeigt jetzt vor allem „Kein Groll (0,5)“ (ein friedlich übernommener Sektor) und „Frieden zu frisch“; „Zu schwach“ nur noch 11-mal.
+
+## Welle L: Händlerfonds, Fiskalbremse nach dem Reichtum der KI, Revanche nur mit Flotte, Büros in Spielersektoren
+
+Entscheidungen des Nutzers zu den offenen Fragen aus Welle K. Regeln in `Model/EconomyRules.WelleL.cs` (Code-Vorgabe aus, Standardwelt an), Logik in
+`Simulation/WelleL.cs`, Comms-Aktion `Comms/OfficeExpelAction.cs`, Rücksetzer `WelleLTests.RevertWelleL` (zuerst in `SchutzKonvoiTests.RevertSchutz`).
+Speichern additiv (`SaveGame.WelleL`: Fondsstand, Sperren nach dem Ausweisen; v17 bleibt), Hash nur, wenn gesetzt. Ohne Spielerreich ändert sich die
+NPC-Welt nicht (Release-Bilanz 20 000 Ticks 468C12C868FC081D, 60 000 Ticks 232DAC9B9C7156A6 — beide wie Welle K).
+
+- **L1 Händlerfonds** (`traderFund`, `traderFundMax` 500 000, `traderFundFloorShare` 0,85). Was von den Sektorsteuern fremder Zahler im Spielergebiet wegen
+  des Sektorsteuer-Anteils (0,75) und der Spieler-Fiskalbremse bisher versickerte, fließt in einen Fonds (kein neues Geld: nur, was sonst die Welt
+  verlassen hätte; über dem Deckel versickert es weiter). Liegt die Handels- oder Bergbaukapazität eines Kartenteils unter 85 % der Grenze, kann dort
+  kein Schiff der Aufgabe kaufen und führt die Spielerfraktion den Teil (meiste Sektoren) oder kann keine KI-Fraktion zahlen, kauft der Fonds ein freies
+  Ersatzschiff (gleiche Kaufwahl wie der Fraktionsnotkauf von Phase 20, Besitzer Freie Kapitäne, `NewShipStartCredits` Startkapital aus dem Fonds, Ereignis
+  `TraderFundBought`); höchstens ein Kauf je Schritt, und nicht, solange ein Schiff der Aufgabe mit Startkapital untätig liegt (`CanGrow`).
+  **Fehler gefunden:** ohne Fonds bezahlte den Notkauf von Phase 20 die Fraktion mit den meisten Sektoren — im Endspiel die Spielerfraktion, also die
+  Spielerkasse; der gekaufte „KI-Händler“ gehörte dem Spieler und handelte auf dessen Kasse (Bot-Lauf Welle K: „Kosten fleet −81 624 Cr“, Händler 48 → 62
+  bei Tick 680 000 im Weiterrechnen). Mit Fonds kauft die Spielerkasse nie mehr KI-Händler. Anzeige: Zeile „Händlerfonds: … Cr“ mit Handels- und
+  Bergbaukapazität in „Deine Fraktion“.
+  **Rückfall Bausatz (Abweichung):** kann keine Werft ein vollständiges Modell liefern, kauft der Fonds wie die alte Bausatz-Kopie (Phase 5c/6) das
+  Einheitsmodell der Aufgabe aus einem Bausatz zur Pauschale `newShipCost` (1 500 Cr an die Werft). Grund (gemessen): im Endspiel stehen die Modulregale der
+  inzwischen dem Spieler gehörenden Werften nach der Leerlauf-Regel ungenutzter Modulregale (Punkt 12) auf Sollwert 1, und je Werft fehlt ein Modul
+  (Test 21 bei 1 000 000 Ticks: Reaktor Mk1 0/1 überall, Elektronik 0/10; Welle-K-Bot bei 600 000: Delta ohne Frachtmodul 100, Vesta ohne Antrieb,
+  Hephaistos ohne Laser) — ohne Rückfall kaufte der volle Fonds (500 000 Cr) im Endspiel ein einziges Schiff in 200 000 Ticks.
+  Gemessen (nur Kern, Spielstände weitergerechnet, ohne → mit Fonds 0,85 samt Rückfall):
+  Test 21 (Spielstand 600 000, +400 000 Ticks, eine KI-Fraktion): belegte Handelskapazität bei 700 000/800 000/900 000/1 000 000 Ticks 50/41/32/40 →
+  68/64/60/42 (62 Fondskäufe), KI-Handelsfahrten 25 854 → 28 514 (+10 %), Händlerumsatz 13,2 → 13,8 Mio. Cr (+4 %), Umsatz je Fahrt 512 → 483 Cr, Geld der
+  KI-Schiffe am Ende 41 800 → 31 700 Cr, Händlerpleiten 41 → 71. Welle-K-Bot (Spielstand 800 000, alle Fraktionen eingegliedert, +200 000 Ticks): Händler
+  am Anfang 30 → 48…53, danach wieder 33 (Fondskäufe enden, wenn die Bausätze der Werften aufgebraucht sind und ein untätiger Händler mit Startkapital den
+  Zukauf sperrt), Pleiten 21 → 20. Boden 0,6 wie vorgeschlagen griff kaum (Test 21: 9 Käufe, die Kapazität fiel erst spät unter 48 Einheiten), 1,0 kaufte
+  wegen der Untätigkeitssperre nicht mehr als 0,85 — darum 0,85 mit eigenem Wert. **Bewertung:** der Fonds hält die Zahl der freien Händler lange hoch,
+  die zusätzlichen Schiffe finden in der vom Spieler geschwemmten Wirtschaft aber nur dünne Spannen (mehr Pleiten, Geld je Schiff sinkt) — das Endspiel-
+  Spannenproblem aus Welle K löst er nicht, er verwandelt versickerndes Steuergeld in Handelsverkehr. Offen: Modulversorgung der Werften im Endspiel.
+- **L2 Fiskalbremse relativ zum Reichtum der KI** (`playerFiscalRelative`, `playerFiscalRelFrom` 8, `playerFiscalRelTo` 25). Bezugswert = max(reichste
+  KI-Fraktionskasse, Zielkasse der KI-Steuerbremse = Geldmenge ohne Spieler × `treasuryTargetShare` 0,4 ÷ Anzahl KI-Fraktionen); die Bremse beginnt bei
+  8 × Bezug und ist voll bei 25 ×. Etablierte Banditen zählen nicht (wie bei der KI-Bremse); ohne KI-Fraktion gelten die festen Schwellen 3/10 Mio. Cr.
+  Begründung der Werte (Bot-Spielstände der Tests 13/16/22/24 und Welle K, 32 Stände): reichste Kasse 4…480 000 Cr, Zielkasse 240 000…740 000 Cr —
+  die Zielkasse war in allen Ständen der größere Wert (die KI-Bremse hält die Kassen darunter); 8 × ergibt Schwellen von 1,9 bis 5,9 Mio. Cr statt fest
+  3 Mio.: eine reiche Wirtschaft (Test 22, Spielstand 600 000) bremst eine Spielerkasse von 6,6 Mio. nur noch auf 0,93 (fest 0,49), eine arme (Test 13,
+  Spielstand 600 000) eine von 5,2 Mio. auf 0,24 (fest 0,69); bei Welle K/Test 24 (Zielkasse ≈ 500 000) liegen die Schwellen mit 4,0/12,5 Mio. nahe bei
+  den festen. Die reichste Kasse dient als Kurzweg (liegt die Spielerkasse unter 8 × ihr, greift die Bremse sicher nicht — die NPC-Welt rechnet so nichts
+  zusätzlich). Anzeige in „Deine Fraktion“ immer, mit Vergleichswert: „Fiskalbremse ab 4,0 Mio. Cr (8× die Zielkasse der KI (500 Tsd. Cr; reichste:
+  … ), voll bei 12,5 Mio. Cr; deine Kasse … — greift nicht / n % der Abgaben …“. Was die Bremse von fremden Zahlern nicht durchlässt, nimmt jetzt der
+  Händlerfonds (L1).
+- **L3 Revanche nur mit Flotte** (`revengeWarStrengthRatio` 0,15 → 0,35, `revengeNeedsFleet`). Verbündete zählen weiter mit (Welle K). Neu: eine Fraktion
+  erklärt nur, wenn sie mindestens ein kampffähiges Kriegs- oder Polizeischiff hat (Kampffähigkeit, Hülle ab `retreatHull` 50 %) oder an einer
+  erreichbaren Werft eines aus dem verfügbaren Geld über der Kriegskasse kaufen kann (`RevengeFleet`); Grund „Keine kampffähige Flotte.“
+  Bot-Läufe (Händler-Start, Seed 71, `--s4 --supply --evlog --richgate 1000000 --austerity 4 --nostop`, je 1 000 000 Ticks; Welle K gegen Welle L — L
+  einmal mit Fondsboden 0,6, einmal mit der endgültigen Welt, beide ohne den Bausatz-Rückfall): Revanchekriege 4 → 3 → 3 (Welle K: 115 600, 130 000,
+  305 400, 309 100; Welle L: 131 200, 211 900, 399 600), Revanche-Probe „Zu schwach“ 13 → 29 → 29, „Keine kampffähige Flotte“ 0 → 0 → 1 (die Fraktionen
+  hatten bis kurz vor der Eingliederung Polizei); alle elf Sektoren bei 396 600 → 647 800 → 838 000 Ticks, eingegliedert 3 → 3 → 3, Stationen gekauft
+  6 → 1 → 16. Der Weg zur Supermacht wird deutlich langsamer, weil Schwächere keine aussichtslosen Kriege mehr erklären, die der Bot gewann und mit dem
+  Eingliedern beendete — gewollt laut Befund. Der Spielerbot-Pfad schwankt stark (eine einzelne Regel verschiebt Kriegszeitpunkte), die Zahlen sind
+  Richtwerte.
+- **L4 Büros in Spielersektoren** (`officesInPlayerSectors`, `officeExpelRelationLoss` 0,03, `officeExpelBanTicks` 48 000, `officeRentPerDay` 200).
+  KI-Fraktionen und ihre Firmen gründen Büros auch in Sektoren des Spielers (gleicher Auslöser wie Punkt 9: eigene Handelsaufträge dorthin), wenn die
+  Beziehung beider Richtungen mindestens `officeMinRelation` (0) ist, kein Krieg und keine Fehde mit dem Spieler läuft und keine durchgesetzte Sperre gegen
+  den Gründer gilt (Stufe ≥ 4 oder ≥ 1 gegen ihn) — sonst schließt `WelleLSystem` (Politik, Intervall 100) ein bestehendes Büro („player_host“).
+  **Entscheidung Einfluss:** ein fremdes Büro zählt im Spielersektor gar keinen Einfluss (nicht gedeckelt) — es soll den Besitz nie kippen; schon drei Büros
+  (3 × 1,5) überträfen eine Sektorbehörde (4), und ein Deckel hätte die Lücke nur verschoben. Geht der Sektor auf anderem Weg verloren, zählt das Büro wieder.
+  **Nutzen:** Platzmiete 200 Cr je Spieltag aus der Kasse des Gründers an die Spielerkasse (`OfficeRentPaid`, Einnahme „Büromiete“); kann der Gründer nicht
+  zahlen, schließt das Büro („rent“, Abgang pleite). Kein Geldkreislauf: es fließt nur KI-Geld zum Spieler, nichts entsteht neu. **Ausweisen** per Comms
+  (`officeexpel:<Station>`, Diplomatie-Detail der Gründerfraktion „Ausweisen – …“, zwei Tipps): Büro schließt ohne Erlös (Abgang „Verkauf“), Beziehung des
+  Gründers −0,03, kein neues Büro desselben Gründers in diesem Sektor für 48 000 Ticks (sonst gründete er im nächsten Schritt neu). Meldungen bei Gründung
+  und Schließung im eigenen Gebiet, Zeile „Fremde Büros in deinen Sektoren“ in „Deine Fraktion“. Bot-Läufe: Platzmiete 6 600 bzw. 11 000 Cr (33 bzw. 55
+  Büro-Tage) über 1 000 000 Ticks.
+
+Selbsttest-Stufe 184 (`SelfTest.WelleL.cs`): Gildenbüro im Spielersektor ohne Einfluss, zwei echte Tipps „Ausweisen“ → „Wirklich?“ in Comms → Diplomatie
+(Büro weg, Beziehung sinkt, Sperre), echter Tipp auf den Reiter „Politik“ öffnet „Deine Fraktion“ mit Fonds-Zeile und Fiskalbremse samt Vergleichswert.

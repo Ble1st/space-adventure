@@ -141,6 +141,7 @@ public static class PlayerFiscal
     {
         var r = u.Rules;
         if (!r.PlayerFiscalBrake || u.PlayerFaction is null) return 1f;
+        if (r.PlayerFiscalRelative) return PlayerFiscalReference.Factor(u, u.PlayerWallet.Credits);   // Welle L (2): relativ zum Reichtum der KI
         float w = u.PlayerWallet.Credits, from = r.PlayerFiscalBrakeFrom, to = MathF.Max(r.PlayerFiscalBrakeFrom + 1f, r.PlayerFiscalBrakeTo);
         if (w <= from) return 1f;
         return Math.Clamp(1f - (w - from) / (to - from), 0f, 1f);
@@ -149,6 +150,7 @@ public static class PlayerFiscal
     /// <summary>Anzeigezeile für „Meine Fraktion“ (null = Bremse greift nicht).</summary>
     public static string? Line(Universe u)
     {
+        if (u.Rules.PlayerFiscalBrake && u.Rules.PlayerFiscalRelative && u.PlayerFaction is not null) return PlayerFiscalReference.Line(u);   // Welle L (2): immer mit Vergleichswert
         float f = Factor(u);
         if (f >= 1f) return null;
         return $"Fiskalbremse: {f:P0} der Abgaben erreichen deine Kasse (ab {u.Rules.PlayerFiscalBrakeFrom / 1e6f:0.#} Mio. Cr gebremst, bei {u.Rules.PlayerFiscalBrakeTo / 1e6f:0.#} Mio. nichts mehr); eigene Stationen behalten den Rest";

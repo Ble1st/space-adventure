@@ -68,6 +68,8 @@ public sealed partial class CommsScreen : CommandScreen, ISessionScreen
 	public readonly System.Collections.Generic.List<string> TestDonationKeys = new();
 	/// <summary>Welle I: Schlüssel der Knöpfe „Eingliedern“ und „Kaufen – Station“ im gewählten Detail (Selbsttest).</summary>
 	public readonly System.Collections.Generic.List<string> TestWelleIKeys = new();
+	/// <summary>Welle L (4), Selbsttest: Schlüssel der Knöpfe „Ausweisen – …“ im Diplomatie-Detail.</summary>
+	public readonly System.Collections.Generic.List<string> TestExpelKeys = new();
 	/// <summary>Ausbau Punkt 16 (Selbsttest): Diplomatie-Auswahl auf eine Fraktion setzen.</summary>
 	public void TestSelectFaction(FactionId f) { int i = KnownFactions(Ctx.U).IndexOf(f); if (i >= 0) { _diplSel = i; _detailOpen = true; Invalidate(); } }
 	/// <summary>Ausbau Punkt 16: nur bekannte KI-Fraktionen stehen in der Diplomatie.</summary>
@@ -446,6 +448,14 @@ public sealed partial class CommsScreen : CommandScreen, ISessionScreen
 			TestWelleIKeys.Add(bk);
 			string sname = SpaceSim.Core.Comms.CommsActions.TryId(bk, "stationbuy", out var bid) && u.Stations.TryGetValue(new StationId(bid), out var bst) ? StationNames.WithoutOwner(u, bst) : "Station";
 			ActionButton(bk, $"Kaufen – {sname}", confirm: true);
+		}
+		// Welle L (4): Büros dieser Fraktion (und ihrer Firmen) in deinen Sektoren ausweisen (zwei Tipps)
+		TestExpelKeys.Clear();
+		foreach (var ek in SpaceSim.Core.Comms.OfficeExpelAction.KeysFor(u, f))
+		{
+			TestExpelKeys.Add(ek);
+			string oname = SpaceSim.Core.Comms.CommsActions.TryId(ek, "officeexpel", out var oid) && u.Stations.TryGetValue(new StationId(oid), out var ost) ? StationNames.WithoutOwner(u, ost) : "Büro";
+			ActionButton(ek, $"Ausweisen – {oname}", confirm: true);
 		}
 		TestMediateKeys.Clear();
 		if (u.Rules.PlayerMediation)

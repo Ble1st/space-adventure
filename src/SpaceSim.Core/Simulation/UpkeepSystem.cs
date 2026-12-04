@@ -18,6 +18,7 @@ public sealed class UpkeepSystem : ISimSystem
         var collected = new SortedDictionary<int, float>();
         float sunk = 0f;
         float playerForeign = 0f;   // Welle C (1): Abgaben fremder Zahler an die Spielerfraktion
+        float fundIn = 0f;          // Welle L (1): Einzahlung in den Händlerfonds
         // Phase 15: Steuerbremse — je größer der Anteil einer Fraktionskasse an der Geldmenge, desto weniger der Abgabe behält sie (FiscalFactors)
         var factors = FiscalFactors(u);
         float playerBrake = PlayerFiscal.Factor(u);   // Welle K (2): Fiskalbremse der Spielerkasse (1 = keine)
@@ -29,16 +30,23 @@ public sealed class UpkeepSystem : ISimSystem
             float share = Math.Clamp(u.Rules.TaxToTreasuryShare, 0f, 1f) * FactorOf(authority);
             if (u.Crises.Count > 0 && authority is { } ca) share *= GovernmentCrisis.TaxFactor(u, ca);   // Ausbau Punkt 6: Regierungskrise — halbe Steuern
             // Welle C (1): fremde Zahler im Spielergebiet — die Spielerfraktion behält ihren Anteil (statt der Steuerbremse der KI), der Rest versinkt
-            if (foreign && authority is { } pa && u.IsPlayerFaction(pa)) share *= Math.Clamp(u.Rules.PlayerSectorTaxShare, 0f, 1f) * playerBrake;
+            float toFund = 0f;
+            if (foreign && authority is { } pa && u.IsPlayerFaction(pa))
+            {
+                float before = share;
+                share *= Math.Clamp(u.Rules.PlayerSectorTaxShare, 0f, 1f) * playerBrake;
+                // Welle L (1): was Sektorsteuer-Anteil und Fiskalbremse nicht durchlassen, geht in den Händlerfonds statt zu versickern (Deckel)
+                if (u.Rules.TraderFund) { toFund = TraderFund.Deposit(u, tax * MathF.Max(0f, before - share)); fundIn += toFund; }
+            }
             if (authority is { } f && share > 0f && u.Actors.TryGetValue(f, out var actor))
             {
                 float paid = tax * share;
                 actor.Treasury.Credits += paid;
                 collected[f.Value] = collected.GetValueOrDefault(f.Value) + paid;
-                sunk += tax - paid;
+                sunk += tax - paid - toFund;
                 if (foreign && u.IsPlayerFaction(f)) playerForeign += paid;
             }
-            else sunk += tax;
+            else sunk += tax - toFund;
         }
 
         // Phase 8: Baustellen (Treuhandgeld des Investors) zahlen weder Unterhalt noch Vermögensabgabe
@@ -131,6 +139,7 @@ public sealed class UpkeepSystem : ISimSystem
         foreach (var (f, amount) in collected) u.Events.Publish(new TaxCollected(new ActorId(f), amount));
         if (sunk > 0f) u.Events.Publish(new TaxSunk(sunk));
         if (playerForeign > 0f) u.Events.Publish(new PlayerSectorTaxCollected(playerForeign));
+        if (fundIn > 0f) u.Events.Publish(new TraderFundDeposited(fundIn, TraderFund.Balance(u)));
     }
 
     /// <summary>
