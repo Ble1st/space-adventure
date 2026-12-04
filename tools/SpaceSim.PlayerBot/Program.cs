@@ -269,7 +269,8 @@ var cm = new CleanupMeasure(u, outDir, metrics);
 var audit = new StationAudit(u, Path.Combine(outDir, "stationsabgleich.csv"));
 var revp = new RevengeProbe(u, Path.Combine(outDir, "revanche.csv"));
 var coal = new CoalitionProbe(u, Path.Combine(outDir, "koalition.csv"));   // Welle M
-pilot.OnTick = uu => { metrics.OnTick(uu); h2.OnTick(); cm.OnTick(); audit.OnTick(); revp.OnTick(); coal.OnTick(); if (u.Tick >= nextLev) { nextLev = u.Tick + 10000; var all = u.Ships.Values.Where(s => s.ModelKey == "battlecruiser" || s.ModelKey == "carrier"); levOut.WriteLine($"{u.Tick};{all.Count(s => s.Owner == u.PlayerActor && s.ModelKey == "battlecruiser")};{string.Join(" ", all.Where(s => s.Owner != u.PlayerActor && s.ModelKey == "battlecruiser").GroupBy(s => s.Owner.Value).Select(g => g.Key + ":" + g.Count()))};{all.Count(s => s.Owner == u.PlayerActor)};{string.Join(" ", u.Wars.Select(w => w.A.Value + "-" + w.B.Value))};{u.Sectors.Values.Count(x => x.Owner == u.PlayerFaction)};{u.Sectors.Values.Count(x => x.Access.EntryLevel > 0)}"); } };
+var endg = new EndgameProbe(u, Path.Combine(outDir, "endspiel.csv"));   // Test 31
+pilot.OnTick = uu => { metrics.OnTick(uu); h2.OnTick(); cm.OnTick(); audit.OnTick(); revp.OnTick(); coal.OnTick(); endg.OnTick(); if (u.Tick >= nextLev) { nextLev = u.Tick + 10000; var all = u.Ships.Values.Where(s => s.ModelKey == "battlecruiser" || s.ModelKey == "carrier"); levOut.WriteLine($"{u.Tick};{all.Count(s => s.Owner == u.PlayerActor && s.ModelKey == "battlecruiser")};{string.Join(" ", all.Where(s => s.Owner != u.PlayerActor && s.ModelKey == "battlecruiser").GroupBy(s => s.Owner.Value).Select(g => g.Key + ":" + g.Count()))};{all.Count(s => s.Owner == u.PlayerActor)};{string.Join(" ", u.Wars.Select(w => w.A.Value + "-" + w.B.Value))};{u.Sectors.Values.Count(x => x.Owner == u.PlayerFaction)};{u.Sectors.Values.Count(x => x.Access.EntryLevel > 0)}"); } };
 var bot = new Bot(pilot, log, metrics);
 pilot.Runner.Run(u, 200);   // Preise stehen erst nach dem ersten Takt
 pilot.Led = new Ledger(u);
@@ -303,6 +304,7 @@ var summary = metrics.Summary(sw.Elapsed.TotalMilliseconds)
     + $"\nÜberzählige verkauft (capfleet): {bot.SoldIdle}" + $"\nSammeln vor Belagerung (Welle G): {bot.Emp.MusterOrders} Befehle, {bot.Emp.MusterShips} Schiffe, gewartet {bot.Emp.MusterWait} Ticks";
 summary += "\n" + audit.Summary();
 summary += "\n" + coal.Summary() + $", vor der KI eingegliedert (Bot) {bot.Emp.AnnexRaces}";
+File.WriteAllText(Path.Combine(outDir, "endspiel.txt"), endg.Summary());
 File.WriteAllText(Path.Combine(outDir, "koalition.txt"), coal.Summary() + "\n" + string.Join("\n", coal.Log));
 Console.WriteLine(summary);
 { var h2s = h2.Summary() + $"Sammeln: abgewiesen mangels Einzelbefehl {bot.Emp.MusterCapRefused} Schiffe\n"; File.WriteAllText(Path.Combine(outDir, "durchgang.txt"), h2s); Console.WriteLine(h2s); }
