@@ -63,7 +63,7 @@ for (int i = 0; i < args.Length; i++)
         "--supply", "--needbig", "--noflood", "--refinery", "--haulerfb", "--flagswaps", "--stripcap", "--cleanup", "--cleanupauto", "--hqpolicy", "--cleanupat",
         "--warcap", "--persector", "--peaceextras", "--nostop", "--nowellei", "--nomuster", "--capfleet", "--hunter", "--mix", "--wellec", "--welled", "--wellef", "--welleg",
         "--welleh2", "--wellej", "--nowellej", "--noh12", "--probe3", "--sites", "--run", "--fuelreport", "--fightreport", "--shelfreport", "--sectorreport",
-        "--wellem", "--expel", "--atkprobe", "--yardprobe", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
+        "--wellem", "--expel", "--wlreport", "--wellen", "--atkprobe", "--yardprobe", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
     var bad = args.Where(a => a.StartsWith("--", StringComparison.Ordinal) && !known.Contains(a)).ToList();
     if (bad.Count > 0) { Console.Error.WriteLine($"Unbekannte Schalter: {string.Join(", ", bad)}"); Environment.Exit(64); }
 }
@@ -128,6 +128,19 @@ if (args.Contains("--wellem") && def.Rules is { } wmr)
     ur.AiFleetStrengthPerCapital = wmr.AiFleetStrengthPerCapital; ur.AiFleetMaxCapital = wmr.AiFleetMaxCapital; ur.AiFleetCapitalCooldownTicks = wmr.AiFleetCapitalCooldownTicks;
 }
 if (Array.IndexOf(args, "--probe3") is var p3 && p3 >= 0) { Probe3.Run(u, args[p3 + 1], seed, outDir); return; }
+if (args.Contains("--wlreport"))   // Test 34: Welle-K/L/M-Zeilen eines Spielstands (Händlerfonds, Fiskalbremse, Büros, Koalition)
+{
+    Console.WriteLine($"Tick {u.Tick} Kasse {u.PlayerWallet.Credits:0}");
+    Console.WriteLine(TraderFund.Line(u));
+    Console.WriteLine(PlayerFiscalReference.Line(u));
+    Console.WriteLine($"PlayerFiscal.Factor {PlayerFiscal.Factor(u):0.000}");
+    var offs = PlayerHostOffices.Foreign(u);
+    Console.WriteLine($"Fremde Büros in Spielersektoren: {offs.Count} — " + string.Join(", ", offs.Select(o => $"{o.Name} ({u.ActorName(o.Owner)})")));
+    var freeTr = u.Ships.Values.Where(sh => sh.IsEconomyAi && sh.Role == ShipRole.Trader).ToList();
+    Console.WriteLine($"KI-Händler {freeTr.Count}, Geld Summe {freeTr.Sum(x => x.Credits):0}, Median {(freeTr.Count > 0 ? freeTr.Select(x => x.Credits).OrderBy(x => x).ElementAt(freeTr.Count / 2) : 0):0}");
+    foreach (var f in u.NpcFactionIds()) Console.WriteLine($"  Fraktion {f.Value} {u.ActorName((ActorId)f)}: Kasse {u.Actors[(ActorId)f].Treasury.Credits:0}");
+    return;
+}
 if (args.Contains("--sites"))
 {
     if (args.Contains("--run")) new SimulationRunner().Run(u, 60);
