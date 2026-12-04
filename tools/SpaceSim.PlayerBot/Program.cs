@@ -61,7 +61,7 @@ for (int i = 0; i < args.Length; i++)
     var known = new HashSet<string> { "--world", "--start", "--seed", "--ticks", "--out", "--every", "--load", "--save-at", "--save-every", "--richgate", "--only",
         "--dominion", "--domwar", "--banditonly", "--austerity", "--ausinfl", "--nodonate", "--banditfirst", "--domshare", "--domforemen", "--mixed", "--s4",
         "--supply", "--needbig", "--noflood", "--refinery", "--haulerfb", "--flagswaps", "--stripcap", "--cleanup", "--cleanupauto", "--hqpolicy", "--cleanupat",
-        "--warcap", "--peaceextras", "--nostop", "--nowellei", "--nomuster", "--capfleet", "--hunter", "--mix", "--wellec", "--welled", "--wellef", "--welleg",
+        "--warcap", "--persector", "--peaceextras", "--nostop", "--nowellei", "--nomuster", "--capfleet", "--hunter", "--mix", "--wellec", "--welled", "--wellef", "--welleg",
         "--welleh2", "--wellej", "--nowellej", "--noh12", "--probe3", "--sites", "--run", "--fuelreport", "--fightreport", "--shelfreport", "--sectorreport",
         "--wellem", "--expel", "--atkprobe", "--yardprobe", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
     var bad = args.Where(a => a.StartsWith("--", StringComparison.Ordinal) && !known.Contains(a)).ToList();
