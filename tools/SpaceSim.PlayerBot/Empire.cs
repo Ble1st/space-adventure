@@ -60,8 +60,10 @@ public sealed partial class Empire
 
     // ───────── Hauptquartier ─────────
 
+    long _hqWait; int _hqTry;
     bool Hq()
     {
+        if (U.Tick < _hqWait) return false;
         if (PlayerHq.Current(U) is { } have)
         {
             if (!Mile.ContainsKey("HQ-Wirkung")) Effects(have);
@@ -77,7 +79,20 @@ public sealed partial class Empire
         if (!P.GoToSector(tgt.Id, out var why)) { if (!P.Danger()) Note($"HQ: Weg nach {tgt.Name} verwehrt: {why}"); return true; }
         if (P.Me.DockedAt.Value != 0) P.Undock();
         var issue = PlayerHq.FoundIssue(U, tgt.Id);
-        if (issue is not null) { Note($"HQ in {tgt.Name} nicht möglich: {issue}"); P.Run(2000); return true; }
+        // Test 31: „Kein freier Platz“ hielt den Bot 1 Mio. Ticks fest (Hq() kam vor Krieg/Herrschaft) — andere Stellen im Sektor versuchen, sonst Pause
+        if (issue is not null && issue.StartsWith("Kein freier Platz"))
+        {
+            var sec = U.Sectors[tgt.Id];
+            float ext = MathF.Max(100f, sec.Extent * 0.5f);
+            for (int k = 0; k < 8 && issue is not null; k++)
+            {
+                float a = k * MathF.PI / 4f + (_hqTry++ % 3) * 0.3f;
+                P.FlyTo(new Vec2(MathF.Cos(a) * ext, MathF.Sin(a) * ext));
+                if (P.Danger()) return true;
+                issue = PlayerHq.FoundIssue(U, tgt.Id);
+            }
+        }
+        if (issue is not null) { Note($"HQ in {tgt.Name} nicht möglich: {issue}"); _hqWait = U.Tick + 20000; return false; }
         var r = P.Book("HQ gründen", () => C.Execute(U, $"hq:found:{tgt.Id.Value}"));
         Note($"HQ gründen {tgt.Name} (Kosten {cost:0}, Kasse vorher {Wallet + cost:0}, Klasse {Cls}): {r.Message}");
         if (r.Success) { Mark("HQ"); P.Run(40); }
