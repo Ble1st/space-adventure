@@ -62,10 +62,12 @@ public sealed partial class Empire
 
     // ───────── Hauptquartier ─────────
 
-    long _hqWait, _campDiag; int _hqTry;
+    long _campDiag; int _hqTry;
+    // Welle N (Bot, drei HQ-Korrekturen der Tests 31/32/34 zusammengeführt): Hq() blockiert nie den Imperiumsschritt; ein Sektor, in dem die Gründung
+    // scheiterte (Weg verwehrt, kein Platz, andere Ursache), wird 20 000 Ticks gemieden; vorher wird der Sektor nach einem freien Platz abgeflogen
+    readonly Dictionary<SectorId, long> _hqFail = new();
     bool Hq()
     {
-        if (U.Tick < _hqWait) return false;
         if (PlayerHq.Current(U) is { } have)
         {
             if (!Mile.ContainsKey("HQ-Wirkung")) Effects(have);
@@ -77,27 +79,27 @@ public sealed partial class Empire
         float cost = PlayerHq.Cost(U, t);
         if (Wallet < cost + 150000f) return false;
         var me = P.Me;
-        var tgt = own.OrderBy(s => U.Hops(me.Sector, s.Id) is var h && h < 0 ? 99 : h).First();
-        if (!P.GoToSector(tgt.Id, out var why)) { if (!P.Danger()) Note($"HQ: Weg nach {tgt.Name} verwehrt: {why}"); return true; }
+        var tgt = own.Where(s => !_hqFail.TryGetValue(s.Id, out var ft) || U.Tick - ft > 20000)
+            .OrderBy(s => U.Hops(me.Sector, s.Id) is var h && h < 0 ? 99 : h).FirstOrDefault();
+        if (tgt is null) return false;
+        if (!P.GoToSector(tgt.Id, out var why)) { if (!P.Danger()) { Note($"HQ: Weg nach {tgt.Name} verwehrt: {why}"); _hqFail[tgt.Id] = U.Tick; } return false; }
         if (P.Me.DockedAt.Value != 0) P.Undock();
         var issue = PlayerHq.FoundIssue(U, tgt.Id);
-        // Test 31: „Kein freier Platz“ hielt den Bot 1 Mio. Ticks fest (Hq() kam vor Krieg/Herrschaft) — andere Stellen im Sektor versuchen, sonst Pause
         if (issue is not null && issue.StartsWith("Kein freier Platz"))
         {
             var sec = U.Sectors[tgt.Id];
-            float ext = MathF.Max(100f, sec.Extent * 0.5f);
-            for (int k = 0; k < 8 && issue is not null; k++)
+            for (int k = 0; k < 24 && issue is not null && issue.StartsWith("Kein freier Platz"); k++)
             {
-                float a = k * MathF.PI / 4f + (_hqTry++ % 3) * 0.3f;
-                P.FlyTo(new Vec2(MathF.Cos(a) * ext, MathF.Sin(a) * ext));
-                if (P.Danger()) return true;
+                float ang = k * MathF.PI / 8f + (_hqTry++ % 3) * 0.3f, rad = MathF.Max(100f, sec.Extent * (k < 16 ? 0.55f : 0.85f));
+                if (!P.FlyTo(new Vec2(MathF.Cos(ang) * rad, MathF.Sin(ang) * rad))) break;
+                if (P.Danger()) return false;
                 issue = PlayerHq.FoundIssue(U, tgt.Id);
             }
         }
-        if (issue is not null) { Note($"HQ in {tgt.Name} nicht möglich: {issue}"); _hqWait = U.Tick + 20000; return false; }
+        if (issue is not null) { Note($"HQ in {tgt.Name} nicht möglich: {issue}"); _hqFail[tgt.Id] = U.Tick; return false; }
         var r = P.Book("HQ gründen", () => C.Execute(U, $"hq:found:{tgt.Id.Value}"));
         Note($"HQ gründen {tgt.Name} (Kosten {cost:0}, Kasse vorher {Wallet + cost:0}, Klasse {Cls}): {r.Message}");
-        if (r.Success) { Mark("HQ"); P.Run(40); }
+        if (r.Success) { Mark("HQ"); P.Run(40); } else _hqFail[tgt.Id] = U.Tick;
         return true;
     }
 

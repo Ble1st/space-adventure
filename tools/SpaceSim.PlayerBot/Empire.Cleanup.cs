@@ -17,6 +17,8 @@ public sealed partial class Empire
     void CleanupTick()
     {
         if (U.PlayerFaction is not { } me) return;
+        // Test 34: eigenes HQ verloren (erobert/zerstört) → Merker zurücksetzen; sonst galt jedes neu gegründete eigene HQ als „erobert“ und wurde sofort umgewidmet
+        if (_ownHq.Value != 0 && (!U.Stations.TryGetValue(_ownHq, out var oh) || oh.Owner != U.PlayerActor || oh.TypeKey != U.Rules.PlayerHqType)) _ownHq = default;
         if (_ownHq.Value == 0 && PlayerHq.Current(U) is { } h0 && U.Tick > 0) _ownHq = h0.Id;
         int secs = U.Sectors.Values.Count(s => s.Owner == me);
         if (secs >= U.Sectors.Count) { if (_elevenSince < 0) _elevenSince = U.Tick; } else _elevenSince = -1;
