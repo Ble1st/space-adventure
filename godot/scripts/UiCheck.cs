@@ -257,7 +257,7 @@ public partial class UiCheck : Node
 			foreach (var tab in System.Enum.GetValues<SpaceAdventure.Ui.Screens.ShipMenuScreen.Tab>())
 			{
 				var t = tab;
-				Add("schiffsmenue-" + t.ToString().ToLowerInvariant(), () => { _m.TestOpenShipMenu(_m.Session.U.PlayerShip, t); }, 12);
+				Add("schiffsmenue-" + t.ToString().ToLowerInvariant(), () => { _m.HudRef.Toast("", 0.01f); _m.TestOpenShipMenu(_m.Session.U.PlayerShip, t); }, 12);   // Welle K: ein Spielereignis-Hinweis (z. B. „Nebelmark gehört jetzt dir“ nach dem Sitz der Prüfung) gehört nicht zum Schiffsmenü
 			}
 			Add("kz-flotte-liefern", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Fleet); var fl = _m.HudRef.CcFleet; if (FleetCheckShip() is { } fid) { fl.Select(fid); fl.TestChoose(SpaceSim.Core.Model.CommandKinds.Deliver); } }, 12);   // Nachtrag 1c: Liefern mit Verlustschutz-Schalter
 			// Ausbau Punkt 16: beschränktes Wissen — Universum mit „?“ und gewähltem unbekanntem Sektor, Comms-Diplomatie mit „Intel kaufen“, Behörde mit Intel
