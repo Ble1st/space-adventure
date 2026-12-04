@@ -35,7 +35,7 @@ public sealed class ExportModule : ISimModule
 public sealed class OrderModule : ISimModule
 {
     public string Name => "Orders";
-    public void Register(SimulationBuilder b) => b.Add(new OrderSystem()).Add(new HangarSystem(), interval: 50).Add(new MercenarySystem(), MercenarySystem.Interval);   // Söldner: ohne Vertrag nichts
+    public void Register(SimulationBuilder b) => b.Add(new OrderSystem()).Add(new PlayerSectorFollowSystem()).Add(new HangarSystem(), interval: 50).Add(new MercenarySystem(), MercenarySystem.Interval);   // Söldner: ohne Vertrag nichts
 }
 
 /// <summary>
@@ -166,7 +166,8 @@ public sealed class ActorModule : ISimModule
     public string Name => "Actors";
     // Phase 15: Ausgaben der Fraktionskassen — Stationsinstandhaltung (Material über den Handel, Kasse erstattet) und Subvention notleidender Stationen
     public void Register(SimulationBuilder b) => b.Add(new ActorSystem(), interval: 20).Add(new MaintenanceSystem(), interval: 50).Add(new SubsidySystem(), interval: 50)
-        .Add(new PlayerStationFundingSystem(), PlayerStationFundingSystem.Interval);   // Welle D (4): eigene Stationen bezahlen Regalware aus der Spielerkasse
+        .Add(new PlayerStationFundingSystem(), PlayerStationFundingSystem.Interval)
+        .Add(new PlayerStationOperatingSystem(), PlayerStationOperatingSystem.Interval);   // Welle N (B3c): Betriebsgeld eigener Wirtschaftsstationen   // Welle D (4): eigene Stationen bezahlen Regalware aus der Spielerkasse
 }
 
 /// <summary>
@@ -204,6 +205,7 @@ public sealed class PoliticsModule : ISimModule
          .Add(new WelleISystem(), WelleISystem.Interval)                 // Welle I (7): Meilenstein Supermacht
          .Add(new WelleLSystem(), WelleLSystem.Interval)                 // Welle L (4): fremde Büros in Spielersektoren (Zustimmung, Platzmiete)
          .Add(new WelleMSystem(), WelleMSystem.Interval)                 // Welle M: KI gliedert KI ein, Koalition gegen den Spieler
+         .Add(new WelleNSystem(), WelleNSystem.Interval)                 // Welle N: Koalitionskriege, Fiskalschwellen, Werft-Rettung
          .Add(new SpaceSim.Core.Comms.CommsSystem(), SpaceSim.Core.Comms.CommsSystem.Interval);   // Runde 40: Posteingang aus Ereignissen
 }
 

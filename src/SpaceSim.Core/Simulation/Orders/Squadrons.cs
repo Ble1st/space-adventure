@@ -286,7 +286,7 @@ public static class FleetGuards
             bool guards = s.Command switch
             {
                 EscortCommand e => e.Target == victim.Id,
-                GuardCommand g => u.Stations.TryGetValue(g.Station, out var st) && st.Sector == sector,
+                GuardCommand g => u.Stations.TryGetValue(g.Station, out var st) && st.Sector == sector && GuardSides.Helps(u, s, victim),   // Welle N (A1)
                 _ => false,
             };
             if (guards && InSector(u, s, sector)) list.Add(s);

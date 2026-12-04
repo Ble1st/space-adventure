@@ -171,6 +171,8 @@ public sealed partial class MyFactionScreen : CommandScreen
 	public string TestFiscalLine { get; private set; } = "";
 	/// <summary>Welle L, Selbsttest: Zeile des Händlerfonds und der fremden Büros in eigenen Sektoren.</summary>
 	public string TestFundLine { get; private set; } = "";
+	/// <summary>Welle N (B3c): Betriebsgeld eigener Stationen (leer = keine).</summary>
+	public string TestOperatingLine { get; private set; } = "";
 	/// <summary>Welle M: Sektoranteil / Koalition gegen dich.</summary>
 	public string TestCoalitionLine { get; private set; } = "";
 	public string TestForeignOfficeLine { get; private set; } = "";
@@ -371,6 +373,9 @@ public sealed partial class MyFactionScreen : CommandScreen
 		// Welle L (1): Händlerfonds aus versickerten Sektorsteuern; (4) fremde Büros in eigenen Sektoren
 		TestFundLine = TraderFund.Line(u);
 		if (TestFundLine.Length > 0) y = WrappedText(card, TestFundLine, 20, y, width - 40, 13, new Color(Dim, 0.95f), 18) + 6;
+		// Welle N (B3c): Betriebsgeld eigener Wirtschaftsstationen aus der Spielerkasse
+		TestOperatingLine = PlayerStationOperating.Line(u);
+		if (TestOperatingLine.Length > 0) y = WrappedText(card, TestOperatingLine, 20, y, width - 40, 13, new Color(Dim, 0.95f), 18) + 6;
 		// Welle M (2): Sektoranteil und Koalition gegen dich
 		TestCoalitionLine = CoalitionRules.StatusLine(u);
 		if (TestCoalitionLine.Length > 0) y = WrappedText(card, TestCoalitionLine, 20, y, width - 40, 13, CoalitionRules.Current(u) is not null ? Orange : new Color(Dim, 0.95f), 18) + 6;

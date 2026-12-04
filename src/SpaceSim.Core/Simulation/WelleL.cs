@@ -124,6 +124,12 @@ public static class PlayerFiscalReference
     public static (float From, float To, Ref? Reference) Thresholds(Universe u)
     {
         var r = u.Rules;
+        if (r.PlayerFiscalRelative && FiscalSmooth.Has(u))   // Welle N (B4): geglättete, eingefrorene Schwellen
+        {
+            var (sf, st) = FiscalSmooth.Stored(u);
+            var cur = Compute(u);
+            return (sf, st, cur.Factions > 0 ? cur : null);
+        }
         if (r.PlayerFiscalRelative)
         {
             var re = Compute(u);
@@ -143,6 +149,12 @@ public static class PlayerFiscalReference
     public static float Factor(Universe u, float wallet)
     {
         var r = u.Rules;
+        if (r.PlayerFiscalRelative && FiscalSmooth.Has(u))
+        {
+            var (sf, st) = FiscalSmooth.Stored(u);
+            if (wallet <= sf) return 1f;
+            return Math.Clamp(1f - (wallet - sf) / (st - sf), 0f, 1f);
+        }
         if (r.PlayerFiscalRelative)
         {
             var (_, t, n) = Richest(u);
@@ -161,7 +173,9 @@ public static class PlayerFiscalReference
         var (from, to, re) = Thresholds(u);
         float f = Factor(u, w);
         static string M(float v) => v >= 1e6f ? $"{v / 1e6f:0.0} Mio." : $"{v / 1e3f:0} Tsd.";
-        string basis = re is { } x
+        string basis = FiscalSmooth.Has(u)
+            ? (re is { } y ? $"geglättet, folgt {r.PlayerFiscalRelFrom:0.#}× dem KI-Bezug {M(y.Value)} Cr langsam ({r.PlayerFiscalFollowPerDay:P0} je Tag)" : "eingefroren — keine KI-Fraktion mehr zum Vergleich")
+            : re is { } x
             ? (x.RichestTreasury >= x.Target && x.Richest is { } rf
                 ? $"{r.PlayerFiscalRelFrom:0.#}× die reichste Fraktion {u.ActorName((ActorId)rf)} ({M(x.RichestTreasury)} Cr)"
                 : $"{r.PlayerFiscalRelFrom:0.#}× die Zielkasse der KI ({M(x.Target)} Cr; reichste: {(x.Richest is { } rr ? u.ActorName((ActorId)rr) : "–")} {M(x.RichestTreasury)} Cr)")

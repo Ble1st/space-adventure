@@ -127,6 +127,17 @@ if (args.Contains("--wellem") && def.Rules is { } wmr)
     ur.AiFleetScaling = wmr.AiFleetScaling; ur.AiFleetStrengthPerWarship = wmr.AiFleetStrengthPerWarship; ur.AiFleetMaxWarships = wmr.AiFleetMaxWarships;
     ur.AiFleetStrengthPerCapital = wmr.AiFleetStrengthPerCapital; ur.AiFleetMaxCapital = wmr.AiFleetMaxCapital; ur.AiFleetCapitalCooldownTicks = wmr.AiFleetCapitalCooldownTicks;
 }
+// Welle N: mit --wellen gelten die Welle-N-Regeln der Welt-Datei auch für einen älteren Spielstand
+if (args.Contains("--wellen") && def.Rules is { } wnr)
+{
+    var ur = u.Rules;
+    ur.GuardsSideAware = wnr.GuardsSideAware; ur.RevengeChecksWar = wnr.RevengeChecksWar; ur.PlayerSectorHoldTicks = wnr.PlayerSectorHoldTicks; ur.PlayerSectorHoldMargin = wnr.PlayerSectorHoldMargin;
+    ur.PoliceNoCapital = wnr.PoliceNoCapital; ur.PlayerSectorFollowsShip = wnr.PlayerSectorFollowsShip; ur.PlayerContestLockMaxRelation = wnr.PlayerContestLockMaxRelation;
+    ur.CoalitionNeedsGrowth = wnr.CoalitionNeedsGrowth; ur.CoalitionStaleWars = wnr.CoalitionStaleWars; ur.PlayerAnnexPriority = wnr.PlayerAnnexPriority; ur.PlayerAnnexPriorityTicks = wnr.PlayerAnnexPriorityTicks;
+    ur.YardRescue = wnr.YardRescue; ur.YardRescueTicks = wnr.YardRescueTicks; ur.YardRescueCashShare = wnr.YardRescueCashShare; ur.TraderFundPlayerYards = wnr.TraderFundPlayerYards;
+    ur.PlayerStationOperating = wnr.PlayerStationOperating; ur.PlayerStationOperatingShare = wnr.PlayerStationOperatingShare; ur.PlayerStationOperatingPerDay = wnr.PlayerStationOperatingPerDay;
+    ur.PlayerFiscalSmooth = wnr.PlayerFiscalSmooth; ur.PlayerFiscalFollowPerDay = wnr.PlayerFiscalFollowPerDay;
+}
 if (Array.IndexOf(args, "--probe3") is var p3 && p3 >= 0) { Probe3.Run(u, args[p3 + 1], seed, outDir); return; }
 if (args.Contains("--wlreport"))   // Test 34: Welle-K/L/M-Zeilen eines Spielstands (Händlerfonds, Fiskalbremse, Büros, Koalition)
 {

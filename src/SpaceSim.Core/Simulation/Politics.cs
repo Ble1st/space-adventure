@@ -137,7 +137,7 @@ public static class SectorControl
             float cur = inf.Shares.GetValueOrDefault(sector.Owner);
             // Ausbau Punkt 6: in der Regierungskrise läuft ein Sektor schon mit kleinerem Vorsprung über
             float margin = u.Crises.Count > 0 && GovernmentCrisis.Active(u, sector.Owner) ? u.Rules.CrisisOwnerSwitchMargin : u.Rules.OwnerSwitchMargin;
-            if (leader.Key != sector.Owner && (cur <= 0f || leader.Value >= cur + margin))
+            if (leader.Key != sector.Owner && (cur <= 0f || leader.Value >= cur + margin) && !PlayerSectorHold.Blocks(u, sector, leader.Key, leader.Value, cur, margin))
             {
                 var old = sector.Owner;
                 sector.Owner = leader.Key;
@@ -259,7 +259,7 @@ public sealed class FactionPolicySystem : ISimSystem
         // Ausbau Punkt 6: Fehdeparteien sperren sich gegenseitig mindestens auf FeudLockLevel (gedeckelt wie jede Sperre durch die Kontrollstufe)
         if (u.Feuds.Count > 0 && Feuds.LockEnemy(u, sector.Owner) is { } fe && u.Rules.FeudLockLevel > raw) { raw = Math.Clamp(u.Rules.FeudLockLevel, 0, 5); against = fe; }
         // Welle B (2b): vom Spieler umkämpfter Sektor — mindestens PlayerContestLockLevel gegen ihn (gedeckelt wie jede Sperre)
-        if (PlayerContest.ContestedByPlayer(u, sector) && u.Rules.PlayerContestLockLevel > raw && u.PlayerFaction is { } pf)
+        if (PlayerContest.ContestedByPlayer(u, sector) && u.Rules.PlayerContestLockLevel > raw && u.PlayerFaction is { } pf && ContestLock.Allows(u, sector))   // Welle N (A6): nur unter der Beziehungsgrenze
         { raw = Math.Clamp(u.Rules.PlayerContestLockLevel, 0, 5); against = pf; }
         int target = raw >= cur ? raw : Math.Min(cur, LevelFor(u.Rules, worst, aggression, u.Rules.LockHysteresis));
         int cap = SectorControl.MaxLevel(u, sector);
@@ -308,7 +308,12 @@ public sealed class FactionPolicySystem : ISimSystem
             if (cur == 0 ? u.Tick < acc.CooldownUntil : !minOver) return false;
         }
         else if (!forced && !minOver) return false;
-        Apply(u, sector, target, against, forced ? "stage" : "relation");
+        string reason = forced ? "stage" : "relation";
+        // Welle N (A6): eine Sperre, die nur aus der Konkurrenzregel kommt, heißt so (vorher „relation“, obwohl die Beziehung gut war)
+        if (!forced && target > 0 && ContestLock.Active(u) && u.PlayerFaction is { } pfr && against == pfr && PlayerContest.ContestedByPlayer(u, sector)
+            && FactionPolicySystem.LevelFor(u.Rules, Relations.Effective(u, (ActorId)sector.Owner, u.PlayerActor), ActorRules.PersonalityOf(u, sector.Owner).Aggression) == 0)
+            reason = "player_contest";
+        Apply(u, sector, target, against, reason);
         return true;
     }
 

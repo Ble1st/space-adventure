@@ -107,7 +107,7 @@ public static class AiAnnexRules
     {
         if (!u.Rules.AiAnnex || u.WelleM is not { } s || !s.DefeatedSince.TryGetValue(target.Value, out var since)) return null;
         if (Rival(u, target) is not { } rival) return null;
-        long left = Math.Max(0, since + u.Rules.AiAnnexGraceTicks - u.Tick);
+        long left = Math.Max(0, PlayerAnnexClaim.Due(u, target, since) - u.Tick);
         return $"Achtung: {FactionName(u, rival)} gliedert sie in {MissionRules.Rest(left)} ein, wenn du nicht zuvorkommst.";
     }
 
@@ -123,22 +123,24 @@ public static class AiAnnexRules
         // Merker aktualisieren: nur besiegte Fraktionen behalten ihren Eintrag
         if (s is not null)
             foreach (var k in s.DefeatedSince.Keys.ToList())
-                if (!Annexation.Defeated(u, new FactionId(k))) { s.DefeatedSince.Remove(k); s.RivalNoted.Remove(k); }
+                if (!Annexation.Defeated(u, new FactionId(k))) { s.DefeatedSince.Remove(k); s.RivalNoted.Remove(k); PlayerAnnexClaim.Forget(u, k); }
         foreach (var f in u.NpcFactionIds())
         {
             if (!Annexation.Defeated(u, f)) continue;
             s ??= WelleMState.Of(u);
-            if (!s.DefeatedSince.TryGetValue(f.Value, out var since)) s.DefeatedSince[f.Value] = since = u.Tick;
+            if (!s.DefeatedSince.TryGetValue(f.Value, out var since)) { s.DefeatedSince[f.Value] = since = u.Tick; PlayerAnnexClaim.NoteDefeated(u, f, since); }   // Welle N (B2)
             var rival = Rival(u, f);
             if (rival is null) continue;
+            PlayerAnnexClaim.NoteRival(u, f);   // Welle N (B2): KI-Frist ab dem Auftreten der eingliedernden Fraktion
             if (!s.RivalNoted.Contains(f.Value))
             {
                 s.RivalNoted.Add(f.Value);
-                long due = since + r.AiAnnexGraceTicks;
+                long due = PlayerAnnexClaim.Due(u, f, since);
                 u.Events.Publish(new AnnexRivalNoted(f, rival.Value, due,
-                    $"{FactionName(u, f)} ist besiegt — {FactionName(u, rival.Value)} gliedert sie in {MissionRules.Rest(Math.Max(0, due - u.Tick))} ein, wenn du nicht zuvorkommst."));
+                    $"{FactionName(u, f)} ist besiegt — {FactionName(u, rival.Value)} gliedert sie in {MissionRules.Rest(Math.Max(0, due - u.Tick))} ein, wenn du nicht zuvorkommst"
+                    + (PlayerAnnexClaim.PlayerWon(u, f) ? " (Vorrang für dich als Sieger eingerechnet)." : ".")));
             }
-            if (u.Tick - since < r.AiAnnexGraceTicks) continue;
+            if (u.Tick < PlayerAnnexClaim.Due(u, f, since)) continue;   // Welle N (B2): Vorrang des Siegers
             Annex(u, rival.Value, f);
             return true;
         }
@@ -152,6 +154,7 @@ public static class AiAnnexRules
         var s = WelleMState.Of(u);
         s.DefeatedSince.Remove(target.Value);
         s.RivalNoted.Remove(target.Value);
+        PlayerAnnexClaim.Forget(u, target.Value);
         s.AnnexedBy[target.Value] = (annexer.Value, u.Tick);
         string msg = $"{FactionName(u, annexer)} gliedert {name} ein ({price:0} Cr): {moved} Station{(moved == 1 ? "" : "en")} wechseln, {gone} Schiffe verlassen die Welt.";
         u.Events.Publish(new FactionAnnexedByAi(annexer, target, name, price, moved, gone, msg));
@@ -317,7 +320,8 @@ public static class CoalitionRules
         s.CoalitionEnded = Math.Max(1, u.Tick);
         foreach (var p in c.Pairs)
             if (Alliances.Between(u, new FactionId(p.A), new FactionId(p.B)) is { } al) Alliances.Dissolve(u, al, "coalition_end");
-        string why = reason == "share" ? $"dein Sektoranteil fiel unter {u.Rules.CoalitionBreakShare:P0}" : "zu wenige Mitglieder";
+        string why = reason == "share" ? $"dein Sektoranteil fiel unter {u.Rules.CoalitionBreakShare:P0}"
+            : reason == "stale" ? $"du bist in {u.Rules.CoalitionStaleWars} Koalitionskriegen nicht gewachsen" : "zu wenige Mitglieder";   // Welle N (B1)
         u.Events.Publish(new CoalitionDissolved(reason, $"Die Koalition gegen dich zerfällt ({why})."));
     }
 
@@ -341,6 +345,7 @@ public static class CoalitionRules
         var s = WelleMState.Of(u);
         if (s.LastCoalitionWar > 0 && u.Tick - s.LastCoalitionWar < r.CoalitionWarCooldownTicks) return "Abklingzeit.";
         if (PlayerWars(u, me) >= MaxPlayerWars(u)) return "Du führst schon genug Kriege.";
+        if (CoalitionGrowth.Issue(u) is { } grow) return grow;   // Welle N (B1)
         float own = Strength(u, c), enemy = Wars.Strength(u, me);
         if (own < r.CoalitionStrengthRatio * enemy) return $"Zu schwach ({own:0} gegen {enemy:0}).";
         foreach (var m in c.Members.Select(x => new FactionId(x)).OrderByDescending(f => Wars.Strength(u, f)).ThenBy(f => f.Value))
@@ -360,6 +365,7 @@ public static class CoalitionRules
         var s = WelleMState.Of(u);
         s.LastCoalitionWar = Math.Max(1, u.Tick);
         s.CoalitionWarSince[leader.Value] = w.Since;
+        CoalitionGrowth.OnDeclared(u);   // Welle N (B1)
         u.Events.Publish(new CoalitionWarDeclared(leader, own, enemy,
             $"Die Koalition gegen dich erklärt den Krieg — angeführt von {AiAnnexRules.FactionName(u, leader)} (Stärke {own:0} gegen {enemy:0})."));
     }

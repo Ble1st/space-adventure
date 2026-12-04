@@ -25,6 +25,7 @@ public static class CombatModels
             if (!u.ShipClasses.TryGetValue(m.ClassKey, out var cls)) continue;
             var stats = ShipStats.Compute(cls, m.Fit.Select(k => k is not null && u.Modules.TryGetValue(k, out var mod) ? mod : null).ToList());
             if (stats.HangarBays > 0 && !carriers) continue;   // Träger: nur auf ausdrücklichen Wunsch
+            if (u.Rules.PoliceNoCapital && u.Rules.CapitalModels.Contains(m.Key)) continue;   // Welle N (A4): Großkampfschiffe nur über Bauaufträge
             if (IsCombat(stats)) yield return (m, cls, stats);
         }
     }

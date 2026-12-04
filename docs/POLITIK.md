@@ -819,3 +819,65 @@ Meldung), echte Tipps Comms → „Diplomatie“ (Zeile „Koalition“ im Detai
 Zustände `kz-comms-koalition`, `kz-meinefraktion-koalition`, `kz-fraktionsdetail-koalition`. Bot: `--wellem` setzt die Welle-M-Regeln auf ältere
 Spielstände, Ausgabe `koalition.csv` (alle 2 000 Ticks: Anteil, Mitglieder, Spieler- und Koalitionskriege, Stärken, Kriegs-/Großkampfschiffe je Fraktion mit
 Obergrenze) und `koalition.txt`; bei einer Konkurrenz um eine Restfraktion gliedert der Bot schon ab 20 000 Cr Rücklage ein.
+
+## Welle N: Fehlerbehebungen und Endspiel nach den Spieltests 30–34
+
+Auftrag nach fünf Spieltests (Ordner test30–test34); der Nutzer hat alle Punkte freigegeben. Regeln in `Model/EconomyRules.WelleN.cs` (Code-Vorgabe aus,
+Standardwelt an), Logik in `Simulation/WelleN.cs`, Rücksetzer `WelleNTests.RevertWelleN` (zuerst in `SchutzKonvoiTests.RevertSchutz`), Migrationsbasis
+entfernt die Schlüssel. Speichern additiv (`SaveGame.WelleN`, v17 bleibt); Hash: KI-Teil (seit wann eine eingliedernde KI auftrat, seit wann ein Kartenteil
+ohne Werft ist) immer, wenn vorhanden — Spieler-Teil (Sieg des Spielers, Koalitionsmerker, Fiskalschwellen) nur mit Spielerpolitik. Ohne Spielerreich,
+Spielerkrieg und eingegliederte Fraktionen ändert sich nichts: Release-Bilanz 20 000 Ticks 468C12C868FC081D, 60 000 Ticks 232DAC9B9C7156A6 (wie Welle M);
+der KI-KI-Kriegslauf (`--treasury 1:2000000@3980,2:2000000@3980 --aiwar 2:1@4000`, 60 000 Ticks) ist mit und ohne Welle N bitgleich (2EA6A3370A03B8D3).
+
+**Fehler (A):**
+- **A1 Belagerungsschleife durch Wachen** (`guardsSideAware`, Begründung in docs/KAMPF.md „Welle N“).
+- **A2 Revanche doppelt** (`revengeChecksWar`): `RevengeWar.Issue` prüfte nicht, ob die Fraktion schon mit dem Spieler im Krieg ist — `Wars.Declare` gab den
+  laufenden Krieg zurück, der Groll wurde verbraucht, die Meldung war falsch. Jetzt „Schon im Krieg mit dir.“, der Groll bleibt.
+- **A3 Sektor-Flackern** (`playerSectorHoldTicks` 4 800, `playerSectorHoldMargin` 0,1). Befund Test 30 (Borealis 4 Wechsel in 2 700 Ticks): Kapitulationen
+  im Krieg und das ruhende Sektor-HQ des Spielers (Sparkurs) gaben den Sektor hin und her. Nach einem Wechsel zwischen Spieler und KI wechselt der Sektor
+  4 800 Ticks lang über den Einfluss nur zurück, wenn der Besitzer gar keinen Einfluss mehr hat; danach braucht der Herausforderer zusätzlich 0,1 Vorsprung.
+  Nur Paare mit dem Spieler; KI-KI unverändert.
+- **A5 Spielersektor** (`playerSectorFollowsShip`): Test 31 (Seed 182) — das angedockte aktive Schiff flog mit Wachbefehl nach Sektor 5, `PlayerSector`
+  blieb 2. Ein System im Befehlsmodul setzt den Sektor der Person auf den des aktiven Schiffs, solange sie an Bord ist (im Befehlsstand mit laufender Reise
+  führt weiter die Ansicht nach).
+- **A6 Konkurrenzsperre bei guter Beziehung** (`playerContestLockMaxRelation` 0,25). Ursache (Test 34: Grenn sperrt Gamma Stufe 1 bei Beziehung 0,41,
+  Grund „relation“, 275 000 Ticks kein Bau): die Sperre stammte aus der Konkurrenzregel von Welle B (vom Spieler umkämpfter Sektor → mindestens Stufe 1),
+  nicht aus der Beziehung; `Decide` beschriftete jede Sperre ohne Deckelung als „relation“, und `PlayerBuilding.ForeignIssue` verbot jeden Bau. Jetzt: die
+  Konkurrenzsperre gilt nur bei einer Beziehung unter 0,25, heißt „player_contest“, und eine reine Konkurrenzsperre hält den Spieler nicht vom Bauen in einem
+  Sektor ab, in dem er schon eine Station oder Baustelle hat (das Durchgangsrecht von Welle H gilt dort ohnehin).
+
+**Entwurf (B):**
+- **B1 Koalition braucht Spielerwachstum** (`coalitionNeedsGrowth`, `coalitionStaleWars` 2). Befund Test 33a: 17 Erklärungen gegen einen Spieler, der bei
+  4–5 Sektoren stehen blieb. Die Koalition erklärt nur noch, wenn der Spieler seit der letzten gemeinsamen Erklärung mehr Sektoren oder einen höheren Anteil
+  hat; endet ein Koalitionskrieg (gemeinsam erklärt oder durch Beitritt) zweimal, ohne dass der Spieler größer ist als bei seinem Beginn, zerfällt sie
+  (Grund „stale“, danach die gewöhnliche Abklingzeit).
+- **B2 Vorrang des Siegers** (`playerAnnexPriority`, `playerAnnexPriorityTicks` 2 400). Befund Test 31: „gliedert sie in 8:45 ein“ — die KI-Frist zählte ab
+  dem Besiegtsein, eine erst später zahlungsfähige KI gliederte ohne volle Vorwarnung ein. Jetzt beginnt die KI-Frist, wenn eine eingliedernde KI-Fraktion
+  auftritt; hat der Spieler die Fraktion selbst besiegt (Krieg mit ihm beim Besiegtsein, oder er nahm ihr kurz zuvor einen Sektor), läuft zuerst sein Fenster
+  von 2 400 Ticks, dann die Frist (zusammen 20 min). Die Meldung `AnnexRivalNoted` ist jetzt eine große Meldung mit Restzeit („Vorrang für dich als Sieger
+  eingerechnet“).
+- **B3 Endspiel-Wirtschaft.** Befund Test 31 (Seed 182): nach der letzten Eingliederung KI-Händler 64 → 5, 72 Pleiten, Median-Kasse der Spielerstationen
+  9 Cr bei 8,7 Mio. in der Spielerkasse, eine Werft ohne Bausätze und Module. (a) **Werft-Rettung** (`yardRescue`, `yardRescueTicks` 2 400,
+  `yardRescueCashShare` 0,5): fehlt einem Kartenteil mit mindestens 3 Wirtschaftsstationen 2 400 Ticks lang eine funktionsfähige Werft (Schiffshändler mit
+  Bausatz-Rezept; Spielerwerften zählen), entsteht eine fertige Werft (wie der Direktbau, ohne Bauschiff), bezahlt vom Händlerfonds samt halbem
+  Betriebskapital als Startkasse (Besitzer Freie Kapitäne), sonst von einem Investor der Ziehung; kein neues Geld. (b) **Fondskauf an Spielerwerften**
+  (`traderFundPlayerYards`): der Rückfallkauf des Fonds aus einem Bausatz zahlt an einer Spielerwerft den Materialwert (Bausatz zum Marktpreis samt Montage)
+  statt der Pauschale. (c) **Betriebsgeld** (`playerStationOperating`, Anteil 0,5, höchstens 1 500 Cr je Station und Tag): eigene Wirtschaftsstationen mit
+  Rezept bekommen aus der Spielerkasse Geld bis zum halben Betriebskapital, nie unter den Vorrat der Behörden (Welle C); Umbuchung `StationCashMoved`,
+  Zeile in „Deine Fraktion“. Kein Kreislauf: eigene Stationen geben nur Geld **über** dem Betriebskapital an den Spieler ab (Welle F).
+  **Gemessen** (Bilanz, Testtreiber `--annexall 20000`: der Spieler gliedert bei Tick 20 000 alle drei KI-Fraktionen ein, 70 Stationen, 9 Sektoren; 300 000
+  Ticks danach; `--endgame off` = B3 aus): Handelsfahrten je 20 000 Ticks 2 700–3 600 (aus: 1 370–3 000), Händler-/Schürferpleiten 7/0 (aus: 23/4),
+  Median-Kasse der Spielerstationen 4 000–16 300 Cr (aus: 190–6 200), Betriebsgeld ≈ 50 000–100 000 Cr je 20 000 Ticks nach dem Anlauf (≈ 2,5–5 Cr/Tick).
+  Mit `--killyards 20000` (alle Werften weg): mit B3 entsteht nach 2 400 Ticks eine Werft aus dem Fonds, Handelskapazität 80,5/80 bis zum Ende; ohne B3
+  keine Werft, Kapazität 80,5 → 68,7, 8 Händlerpleiten. Preise überall im Zielbereich.
+- **B4 Fiskalbremse ohne KI-Gegner** (`playerFiscalSmooth`, `playerFiscalFollowPerDay` 0,1). Befund Test 34: die Schwelle sprang mit nur einer reichen
+  KI-Fraktion auf 17,6 Mio. (Zielkasse = Geld ÷ Zahl der Fraktionen), ohne KI fiel sie auf feste 3/10 Mio. zurück. Jetzt werden die relativen Schwellen
+  mitgeführt, sobald dem Spieler ein Sektor gehört: sie folgen dem Bezugswert höchstens 10 % je Spieltag in jede Richtung (eine Eingliederung lässt sie nicht
+  springen) und bleiben ohne KI-Fraktion stehen. Anzeige „geglättet …“ bzw. „eingefroren — keine KI-Fraktion mehr“. Entscheidung gegen einen reinen
+  Durchschnitt: der Durchschnitt fällt beim Eingliedern genauso sprunghaft.
+
+**Bot** (`tools/SpaceSim.PlayerBot`): Bot-Commits der Tests 31–34 übernommen; die drei HQ-Korrekturen zu einer Lösung zusammengeführt (Hq() blockiert nie,
+gescheiterte Sektoren 20 000 Ticks meiden, freien Platz im Sektor suchen, verlorenes eigenes HQ nicht als erobert umwidmen); `--noflood` baut im
+Herrschaftspfad höchstens eine Station je Bedarf (eine offene Baustelle, höchstens `--persector` eigene je Sektor, danach Behörde); `--wellen` übernimmt die
+Welle-N-Regeln der Welt-Datei in ältere Spielstände; `koalition.csv` zeigt die Großkampfschiffe ehrlich (`CapitalDisplay`). Bilanz-Werkzeug: `--wellen off`,
+`--endgame off`, Testtreiber `--annexall T`, `--killyards T`, Messreihe „Welle N Endspiel“.

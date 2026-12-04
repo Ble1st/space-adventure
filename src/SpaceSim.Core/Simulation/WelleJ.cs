@@ -48,7 +48,8 @@ public static class SectorFlips
     public static void Note(Universe u, Sector sector, FactionId from, FactionId to)
     {
         if (u.PlayerFaction is not { } me || (from != me && to != me)) return;
-        if (u.Rules.SeatStableTicks > 0) WelleJState.Of(u).SectorFlip[sector.Id.Value] = u.Tick;
+        if (u.Rules.SeatStableTicks > 0 || u.Rules.PlayerSectorHoldTicks > 0) WelleJState.Of(u).SectorFlip[sector.Id.Value] = u.Tick;   // Welle N (A3): auch für die Haltefrist
+        if (to == me) PlayerAnnexClaim.NoteTook(u, from);   // Welle N (B2)
         if (!u.Rules.RevengeWars || to != me || !u.IsNpcFaction(from) || !Wars.CanWage(u, from)) return;
         bool war = Wars.AtWar(u, from, me);
         float add = war ? u.Rules.RevengeWarWarWeight : u.Rules.RevengeWarInfluenceWeight;
@@ -83,6 +84,7 @@ public static class RevengeWar
         if (!u.IsNpcFaction(f) || !Wars.CanWage(u, f) || Bandits.IsEstablished(u, f)) return "Keine kriegsfähige Fraktion.";
         float g = GrievanceOf(u, f);
         if (g < r.RevengeWarMinGrievance) return $"Kein Groll ({g:0.0}).";
+        if (u.Rules.RevengeChecksWar && Wars.AtWar(u, f, me)) return "Schon im Krieg mit dir.";   // Welle N (A2)
         if (RevengeK.PlayerWarIssue(u, me) is { } busy) return busy;   // Welle K (1): Zweifrontenkrieg statt Sperre
         if (u.PeaceSince.TryGetValue(Wars.Key(f, me), out var peace) && u.Tick - peace < r.PeaceCooldownTicks) return "Frieden ist zu frisch.";
         if (u.WelleJ is { } s && s.LastRevenge.TryGetValue(f.Value, out var last) && u.Tick - last < r.RevengeWarCooldownTicks) return "Abklingzeit.";

@@ -41,7 +41,7 @@ public sealed class CoalitionProbe
         int pw = _u.Wars.Count(w => w.Involves(me));
         int cw = _u.Wars.Count(w => w.Involves(me) && CoalitionRules.IsCoalitionWar(_u, w, w.Other(me)));
         string ships = string.Join(" ", _u.NpcFactionIds().Select(f => $"{f.Value}:{Wars.WarshipsOf(_u, f).Count}/+{AiFleetScale.ExtraWarships(_u, f)}"));
-        string caps = string.Join(" ", _u.NpcFactionIds().Select(f => $"{f.Value}:{CapitalOrders.CountOf(_u, f)}/{AiFleetScale.MaxCapital(_u, f)}"));
+        string caps = string.Join(" ", _u.NpcFactionIds().Select(f => $"{f.Value}:{CapitalDisplay.Text(_u, f)}"));
         _w.WriteLine($"{_u.Tick};{share:0.000};{p};{t};{(c is null ? "-" : string.Join("+", c.Members))};{pw};{cw};{Wars.Strength(_u, me):0};{(c is null ? 0 : CoalitionRules.Strength(_u, c)):0};{ships};{caps}");
     }
 

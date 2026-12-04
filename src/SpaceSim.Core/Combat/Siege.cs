@@ -114,6 +114,7 @@ public static class Siege
     public static void Reinforce(Universe u, Encounter e)
     {
         PlayerStationAlarm.JoinDefenders(u, e);   // Welle H (3): eigene Wachschiffe verteidigen eine belagerte Spielerbehörde
+        GuardSides.JoinDefenders(u, e);           // Welle N (A1): Wachen der belagerten Station verteidigen sie (nie auf der Angreiferseite)
         if (SiegeTargets.Of(u, e) is not { } st || st.Defenders.Count == 0) return;
         // Phase 31: Fraktionen der Angreifer verteidigen nicht (ein Tor kann einer Angreiferfraktion gehören — ihr Ende verteidigt sie nicht gegen sich selbst)
         var attackers = new HashSet<int>();

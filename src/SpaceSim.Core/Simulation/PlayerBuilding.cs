@@ -74,6 +74,8 @@ public static class PlayerBuilding
         bool banditOk = u.Rules.PlayerBuildBanditSectors && Bandits.IsEstablished(u, owner);
         if (!banditOk && Relations.Effective(u, (ActorId)owner, u.PlayerActor) <= u.Rules.HostileRelation) return $"{name} ist dir feindlich gesinnt — kein Bau in {sec.Name}.";
         var acc = sec.Access;
+        // Welle N (A6): eine reine Konkurrenzsperre hält den Spieler nicht vom Bauen in einem Sektor ab, in dem er schon Stationen hat
+        if (acc.Enforced && ContestLock.OnlyContest(u, sec) && ContestLock.HasOwn(u, sec)) return null;
         if (acc.Enforced && (acc.EntryLevel >= 4 || (acc.EntryLevel >= 1 && u.PlayerFaction is { } pf && acc.Against == pf)))
             return $"{name} sperrt {sec.Name} gegen dich (Stufe {acc.EntryLevel}) — kein Bau.";
         return null;

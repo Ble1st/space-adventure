@@ -24,7 +24,7 @@ public static class Reinforcements
         {
             if (!p.Active || !u.Ships.TryGetValue(p.Ship, out var ship)) continue;
             foreach (var (helper, reason) in Helpers(u, e, ship))
-                if (helper.Id != u.PlayerShip && !u.Fights.IsEngaged(helper.Id) && u.Ships.ContainsKey(helper.Id)) JoinSide(u, e, helper, p.Side, reason, p);
+                if (GuardSides.MayJoin(u, e, helper, p.Side) && helper.Id != u.PlayerShip && !u.Fights.IsEngaged(helper.Id) && u.Ships.ContainsKey(helper.Id)) JoinSide(u, e, helper, p.Side, reason, p);
         }
     }
 

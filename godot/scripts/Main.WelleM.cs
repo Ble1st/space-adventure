@@ -16,7 +16,8 @@ public partial class Main
 		{
 			case AnnexRivalNoted ar:
 				TestWelleMText = MaskUnknownFactions(ar.Message);
-				_hud.Info(TestWelleMText);
+				// Welle N (B2): große Meldung mit Restzeit — wer eingliedern will, muss es sehen (vorher kleiner Hinweis, oft übersehen)
+				_hud.Alert(TestWelleMText, 10f);
 				return true;
 			case FactionAnnexedByAi fa:
 				TestWelleMText = MaskUnknownFactions(fa.Message);

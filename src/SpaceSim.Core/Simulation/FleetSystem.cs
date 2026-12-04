@@ -256,7 +256,7 @@ public sealed class FleetSystem : ISimSystem
         if (used + job.Units(stats, stats.Cargo, rules) > limit + rules.FleetCapacityOvershoot) return false;
         if (u.FindGood(ShipPurchase.KitKeyOf(u, cls)) is not { } kit) return false;
         float price = rules.NewShipCost;
-        if (price + rules.NewShipStartCredits > budget) return false;
+        if (price + rules.NewShipStartCredits > budget && !rules.TraderFundPlayerYards) return false;
         bool dealers = u.StationTypes.Values.Any(t => t.ShipDealer is not null);
         IReadOnlyList<MaterialNeed> kitOnly = new[] { new MaterialNeed(kit.Id, 1f) };
         var profile = MobilityProfile.For(u.FreeActor);
@@ -264,6 +264,9 @@ public sealed class FleetSystem : ISimSystem
                 && Research.Available(u, s, UnlockKind.Model, model.Key) && u.IsReachable(home, s.Sector, profile))
             .OrderBy(s => u.CachedRoute(home, s.Sector, profile)?.Count ?? int.MaxValue).ThenBy(s => s.Id.Value).FirstOrDefault();
         if (yard is null) return false;
+        // Welle N (B3b): an einer Spielerwerft zahlt der Fonds den Materialwert (Bausatz zum Marktpreis samt Montage) statt der Pauschale
+        if (rules.TraderFundPlayerYards && yard.Owner == u.PlayerActor) price = ShipPurchase.Price(u, yard, kitOnly, ShipPurchase.AssemblyOf(u, yard));
+        if (price + rules.NewShipStartCredits > budget) return false;
         var q = ShipQualityRoll.Roll(u, cls, cls.Slots, model.Fit, yard, kitOnly, Fits(u, job, cls, used, limit));
         ShipPurchase.Consume(yard, q.Materials ?? kitOnly);
         yard.Credits += price;

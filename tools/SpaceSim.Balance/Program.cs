@@ -134,6 +134,15 @@ if (opts.TryGetValue("wellel", out var wlOpt) && wlOpt == "off")
 // Welle M: --wellem off = KI-Eingliederung, Koalition gegen den Spieler und mitwachsende KI-Flotte aus
 if (opts.TryGetValue("wellem", out var wmOpt) && wmOpt == "off")
 { u.Rules.AiAnnex = u.Rules.Coalition = u.Rules.AiFleetScaling = false; }
+// Welle N: --wellen off = alle Welle-N-Regeln aus; --endgame off = nur B3 (Werft-Rettung, Fondskauf an Spielerwerften, Betriebsgeld) aus
+if (opts.TryGetValue("wellen", out var wnOpt) && wnOpt == "off")
+{
+    var nr = u.Rules;
+    nr.GuardsSideAware = nr.RevengeChecksWar = nr.PoliceNoCapital = nr.PlayerSectorFollowsShip = nr.CoalitionNeedsGrowth = nr.PlayerAnnexPriority = false;
+    nr.YardRescue = nr.TraderFundPlayerYards = nr.PlayerStationOperating = nr.PlayerFiscalSmooth = false;
+    nr.PlayerSectorHoldTicks = 0; nr.PlayerSectorHoldMargin = 0f; nr.PlayerContestLockMaxRelation = 1f;
+}
+if (opts.TryGetValue("endgame", out var egOpt) && egOpt == "off") { u.Rules.YardRescue = u.Rules.TraderFundPlayerYards = u.Rules.PlayerStationOperating = false; }
 // Ausbau Punkt 8: --wear off = kein Stationsverschleiß (alte Regel); Nachtrag 2b: --navycool off = keine Abkühlzeit, Rücklage ohne kämpfende Schiffe
 if (opts.TryGetValue("wear", out var wearOpt)) u.Rules.StationWear = wearOpt == "on";
 // Liegezeit an Stationen: --dwell N = KI-Schiffe liegen N Ticks nach der Ankunft, bevor sie weiterfliegen (0 = sofort)
@@ -196,6 +205,10 @@ var treasuryDriver = opts.TryGetValue("treasury", out var trOpt) ? trOpt.Split('
 // --playersectors N@tick (die Spielerfraktion bekommt N Sektoren über Sektor-Behörden, Kasse 5 Mio. — Auslöser der Koalition)
 var conquerDrivers = opts.TryGetValue("conquer", out var cqOpt) ? cqOpt.Split(',').Select(ParsePairAt).ToList() : new List<(int, int, long)>();
 (int N, long Tick)? playerSectorsDriver = null;
+// Welle N: --annexall T = bei Tick T gliedert der Spieler alle KI-Staaten und -Gilden ein (Endspiel wie Test 31; Messreihe „Welle N Endspiel“)
+long annexAllAt = opts.TryGetValue("annexall", out var aaOpt) ? long.Parse(aaOpt, CultureInfo.InvariantCulture) / 20 * 20 : -1;
+var wnStats = new WelleNStats();
+long killYardsAt = opts.TryGetValue("killyards", out var kyOpt) ? long.Parse(kyOpt, CultureInfo.InvariantCulture) / 20 * 20 : -1;   // Welle N: alle Werften weg (Test der Werft-Rettung)
 if (opts.TryGetValue("playersectors", out var psecOpt)) { var pat = psecOpt.Split('@'); playerSectorsDriver = (int.Parse(pat[0], CultureInfo.InvariantCulture), long.Parse(pat[1], CultureInfo.InvariantCulture) / 20 * 20); }
 var allianceLog = new List<string>();
 // Ausbau Punkt 6: --feud A:B@tick (Beziehung beider auf −0,5, Fehde ohne umkämpften Sektor) und --crisis F@tick (Regierungskrise wie nach HQ-Verlust)
@@ -225,6 +238,7 @@ var whStats = new WormholeStats();   // Wurmlöcher
 u.Events.Raised += whStats.On;
 var capStats = new CapitalStats();   // Welle E: Großkampfschiff-Aufträge
 u.Events.Raised += e => capStats.On(u, e);
+u.Events.Raised += e => wnStats.On(u, e);   // Welle N
 // Welle J: Revanchekriege, Groll, Besitzwechsel von Stationen (mit Grund), aufgegebenes Gefolge
 int wlFundBuys = 0; float wlFundIn = 0f, wlRent = 0f;   // Welle L
 int wmAnnex = 0, wmRival = 0, wmCoalition = 0, wmCoalitionEnd = 0, wmCoalitionWars = 0, wmJoins = 0; var wmLog = new List<string>();   // Welle M
@@ -950,6 +964,9 @@ for (int t = 0, chunk = 0; t <= ticks; chunk = Math.Min(every, ticks - t), t += 
             foreach (var cq in conquerDrivers)
                 if (u.Tick == cq.Item3)
                     Console.WriteLine($"   Testtreiber: {WelleMDrivers.Conquer(u, new FactionId(cq.Item1), new FactionId(cq.Item2))}");
+            if (annexAllAt >= 0 && u.Tick == annexAllAt) { Console.WriteLine($"   Testtreiber: {WelleNDrivers.AnnexAll(u)}"); wnStats.Start(u); }
+            if (killYardsAt >= 0 && u.Tick == killYardsAt) Console.WriteLine($"   Testtreiber: {WelleNYards.KillYards(u)}");
+            wnStats.Tick(u);
             if (playerSectorsDriver is { } psd && u.Tick == psd.Tick)
                 Console.WriteLine($"   Testtreiber: {WelleMDrivers.PlayerSectors(u, psd.N)}");
             foreach (var td in treasuryDriver)
@@ -1390,6 +1407,7 @@ if (u.Modules.Count > 0)
         Console.WriteLine(ueStats.Line(u));
         Console.WriteLine(whStats.Line(u));
         Console.WriteLine(capStats.Line(u));
+        Console.WriteLine(wnStats.Line());
         var (wmP, wmT, wmShare) = CoalitionRules.Share(u);
         Console.WriteLine($"Welle M: KI-Eingliederungen {wmAnnex} (Konkurrenz gemeldet {wmRival}), Koalitionen {wmCoalition} (aufgelöst {wmCoalitionEnd}, jetzt {(CoalitionRules.Current(u) is { } wmc ? string.Join("+", wmc.Members) : "keine")}), "
             + $"Spieler-Sektoranteil {wmShare:P0} ({wmP}/{wmT}), gemeinsame Kriegserklärungen {wmCoalitionWars}, Beitritte {wmJoins}; Kriegsschiffe gekauft/höchstens/jetzt "

@@ -105,6 +105,16 @@ public sealed partial class Empire
             else if (pend == 0 || tgt.Owner == me) { need = (int)Math.Ceiling(goal - pw - pend); phase = "Schub"; }
         }
         int maxSites = phase == "Schub" ? Foremen().Count + 12 : Foremen().Count + 2;
+        // Welle N (Bot): --noflood baut wirklich keine Flut — eine Station je Bedarf: höchstens eine offene Baustelle im Zielsektor, höchstens PerSector
+        // eigene Stationen dort; den Sektor gewinnen Behörden (Sitz/HQ) und die normale Bauweise
+        if (NoFlood)
+        {
+            int ownHere = PlayerBuilding.OwnEconomic(U).Count(s => s.Sector == tgt.Id);
+            need = Math.Min(need, Math.Max(0, PerSector - ownHere - sites.Count(s => s.Sector == tgt.Id)));
+            need = Math.Min(need, 1);
+            maxSites = Math.Min(maxSites, sites.Count(s => s.Sector != tgt.Id) + 1);
+            if (need <= 0) { if (DomSeats()) return true; _done.Add(tgt.Id); _cur = null; return false; }
+        }
         if (need <= 0 || sites.Count >= maxSites) return false;
         var t0 = U.StationTypes[Flood[_floodIdx % Flood.Length]];
         float cost = PlayerBuilding.Cost(U, t0);

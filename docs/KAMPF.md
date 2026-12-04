@@ -450,3 +450,17 @@ Gegendruck gegen einen übermächtigen Spieler (docs/POLITIK.md „Welle M“): 
 Obergrenzen der KI-Kriegsschiffe (`WarshipsPerWar`, `MaxWarshipsPerFaction`) um 1 je 150 Spielerstärke bis höchstens 8 und die der Großkampfschiffe um 1 je
 500 Spielerstärke bis höchstens 3 (Abklingzeit zwischen Aufträgen dann 20 000 statt 60 000 Ticks; `AiFleetScale` in `Simulation/WelleM.cs`). Gekauft wird
 weiter nur aus dem verfügbaren Geld über der Rücklage, KI-KI-Kriege bleiben unverändert. Koalitionskriege lassen sich erst nach 4 800 Ticks verhandeln.
+
+## Welle N
+
+- **A1 Belagerungsschleife durch Wachen** (`guardsSideAware`). Befund Test 32 (Probe siegeloop: bis 8 700 Starts eines Leviathans): `FleetGuards.Escorts`
+  zählte jedes Schiff mit Wachbefehl an irgendeiner Station des Sektors als Begleitschutz jedes Teilnehmers — auch des KI-Angreifers; `Reinforcements.Step`
+  setzte die Wach-Zerstörer des Spielers auf Seite 0, `StationCombat.Defends` sah ein Seite-0-Schiff des Stationsbesitzers und hielt die Station für erobert;
+  die Belagerung endete nach 0 Ticks und `AssaultExecutor` begann neu. Jetzt (`GuardSides`): eine Wache steht nur Schiffen bei, die ihr nicht feindlich sind
+  (gleicher Besitzer, sonst kein Krieg und keine feindliche Beziehung), tritt einer Belagerung nie auf der Angreiferseite bei und verteidigt die belagerte
+  Station ihres Besitzers (Seite 1, Begleittaktik, wie die Wachen der Spielerbehörden von Welle H). Regressionstest: Leviathan greift eine Spielerfarm mit drei
+  Wach-Zerstörern an — in 600 Ticks höchstens 3 Belagerungsstarts statt der Startschleife, Wachen auf der Verteidigerseite.
+- **A4 Großkampfschiffe nur über Bauaufträge** (`policeNoCapital`): Polizei, Marine (außerhalb der Aufträge) und Piraten wählen keine Modelle aus
+  `capitalModels` mehr (`CombatModels.All`) — Test 32/33 zeigte Polizei-Leviathane ohne Auftrag (Ondar 2, insgesamt 6). Anzeige ehrlich
+  (`CapitalDisplay.Text`): liegt der Bestand nach einem Krieg über der Friedensgrenze (`capitalKeepInPeace`), steht „3/1 (Bestand aus dem Krieg, kein
+  Neubau)“ statt des Widerspruchs „3/1“; ein Auftrag über der Grenze entsteht nicht.
