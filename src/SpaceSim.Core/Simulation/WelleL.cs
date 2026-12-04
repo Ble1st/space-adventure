@@ -174,7 +174,9 @@ public static class PlayerFiscalReference
         float f = Factor(u, w);
         static string M(float v) => v >= 1e6f ? $"{v / 1e6f:0.0} Mio." : $"{v / 1e3f:0} Tsd.";
         string basis = FiscalSmooth.Has(u)
-            ? (re is { } y ? $"geglättet, folgt {r.PlayerFiscalRelFrom:0.#}× dem KI-Bezug {M(y.Value)} Cr langsam ({r.PlayerFiscalFollowPerDay:P0} je Tag)" : "eingefroren — keine KI-Fraktion mehr zum Vergleich")
+            ? (re is { } y
+                ? $"geglättet, folgt {r.PlayerFiscalRelFrom:0.#}× dem KI-Bezug langsam ({r.PlayerFiscalFollowPerDay:P0} je Tag): Zielkasse der KI {M(y.Target)} Cr, reichste {(y.Richest is { } yr ? u.ActorName((ActorId)yr) : "–")} {M(y.RichestTreasury)} Cr"
+                : "eingefroren — keine KI-Fraktion mehr zum Vergleich")
             : re is { } x
             ? (x.RichestTreasury >= x.Target && x.Richest is { } rf
                 ? $"{r.PlayerFiscalRelFrom:0.#}× die reichste Fraktion {u.ActorName((ActorId)rf)} ({M(x.RichestTreasury)} Cr)"

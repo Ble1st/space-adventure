@@ -32,6 +32,7 @@ public partial class SelfTest
 				Wars.Declare(u, _wmA, _wmC);
 				foreach (var sec in u.Sectors.Values.Where(s => s.Owner == _wmC)) sec.Owner = _wmA;
 				WelleMState.Of(u).DefeatedSince[_wmC.Value] = u.Tick - r.AiAnnexGraceTicks;
+				WelleNState.Of(u).RivalSince[_wmC.Value] = u.Tick - r.AiAnnexGraceTicks;   // Welle N (B2): die KI-Frist zählt ab dem Auftreten der Konkurrenz
 				bool done = AiAnnexRules.Step(u);
 				Check(done && !u.IsNpcFaction(_wmC), $"WM: KI gliedert die besiegte Fraktion ein ({AiAnnexRules.Issue(u, _wmA, _wmC) ?? "ok"})");
 				return false;
