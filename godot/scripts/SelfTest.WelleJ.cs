@@ -14,6 +14,23 @@ namespace SpaceAdventure;
 public partial class SelfTest
 {
 	FactionId _wjRump, _wjRev;
+	int _wjPhase, _wjPressAt;
+	Vector2 _wjAt;
+
+	/// <summary>Zwei Tipps „Eingliedern“ → „Wirklich?“, jeweils vorrollen, bis die Taste sichtbar ist, dann drücken und zwei Bilder später loslassen.</summary>
+	void WjTaps(Ui.Hud hud, int f)
+	{
+		if (f == 15) _wjPhase = 0;
+		if (_wjPhase >= 4) return;
+		string prefix = _wjPhase < 2 ? "Eingliedern" : "Wirklich";
+		if (_wjPhase is 0 or 2)
+		{
+			if (FdButton(hud, prefix) is not { } b || R45Visible(hud, b) is not { } at || HqVisible(b) is not { } at2) { if (f == 120) Fail($"WJ: „{prefix}“ nie sichtbar"); return; }
+			_wjAt = at2; Tap(_wjAt, true); _wjPressAt = f; _wjPhase++;
+			return;
+		}
+		if (f >= _wjPressAt + 2) { Tap(_wjAt, false); _wjPhase++; }
+	}
 	StationId _wjSeat;
 	float _wjMargin;
 
@@ -52,12 +69,9 @@ public partial class SelfTest
 			case 10: PressButton(hud.CcComms, "Diplomatie", true); return false;
 			case 12: PressButton(hud.CcComms, "Diplomatie", false); hud.Screens.Current?.Refresh(); return false;
 			case 14: hud.CcComms.TestSelectFaction(_wjRump); hud.Screens.Current?.Refresh(); return false;
-			// Vorrollen in jedem Bild (je nach Weltverlauf stehen viele „Kaufen“-Tasten darunter; ein Neuaufbau kann die Rollposition zurücksetzen)
-			case >= 15 and <= 21: { if (FdButton(hud, "Eingliedern") is { } b0) { R45Visible(hud, b0); HqVisible(b0); } return f >= 18 && FdTap(hud, f - 18, "Eingliedern", "Eingliedern (Rumpf)"); }
-			case >= 22 and <= 24: return FdTap(hud, f - 18, "Eingliedern", "Eingliedern (Rumpf)");
-			case >= 25 and <= 31: { if (FdButton(hud, "Wirklich") is { } b1) { R45Visible(hud, b1); HqVisible(b1); } return f >= 28 && FdTap(hud, f - 28, "Wirklich", "Eingliedern bestätigen (Rumpf)"); }
-			case >= 32 and <= 34: return FdTap(hud, f - 28, "Wirklich", "Eingliedern bestätigen (Rumpf)");
-			case 40:
+			// Vorrollen und tippen mit Wiederholung (Welle K: im vollen Lauf war die Rollansicht im festen Bild noch nicht ausgelegt — roll 0/0)
+			case >= 15 and <= 120: WjTaps(hud, f); return false;
+			case 130:
 			{
 				u.Rules.OwnerSwitchMargin = _wjMargin;
 				u.Rules.StationBuyOffers = true;
@@ -71,9 +85,9 @@ public partial class SelfTest
 				_m.TestCloseCommand();
 				return false;
 			}
-			case 44: _m.TestOpenCcArea(Ui.Screens.CommandAreas.Factions); return false;
-			case 46: hud.CcFactions.TestSelect(new ActorId(_wjRev.Value)); hud.Screens.Current?.Refresh(); return false;
-			case 50:
+			case 134: _m.TestOpenCcArea(Ui.Screens.CommandAreas.Factions); return false;
+			case 136: hud.CcFactions.TestSelect(new ActorId(_wjRev.Value)); hud.Screens.Current?.Refresh(); return false;
+			case 140:
 			{
 				Check(hud.CcFactions.TestRevenge.Contains("Groll"), $"WJ: Fraktionsdetail zeigt den Groll ({hud.CcFactions.TestRevenge})");
 				_m.TestCloseCommand();
@@ -82,7 +96,7 @@ public partial class SelfTest
 				Check(ok && Wars.AtWar(u, _wjRev, u.PlayerFaction!.Value), $"WJ: Revanchekrieg erklärt ({RevengeWar.Issue(u, _wjRev) ?? "ok"})");
 				return false;
 			}
-			case 56:
+			case 146:
 			{
 				Check(_m.TestWelleJText.Contains("Revanche"), $"WJ: Meldung zum Revanchekrieg ({_m.TestWelleJText})");
 				var w = Wars.Between(u, _wjRev, u.PlayerFaction!.Value);

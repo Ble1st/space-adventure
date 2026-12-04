@@ -648,5 +648,11 @@ Piratenverstecke bleiben in Spielersektoren stehen) bleibt laut Nutzerentscheidu
   die Zustimmung eines fremden KI-Gastgebers (offene Frage: soll der Spieler Gastgeber sein dürfen?).
 - **Kassenabgleich Test 24 (−227 000 Cr):** keine Lücke im Spiel — `ProtectionPaid` (200 Cr/Tag) fehlte im Bot-Abgleich (1 376 Takte ≈ 275 000 Cr).
 
-Ohne Spielerhandlung bleibt die NPC-Welt bei 20 000 Ticks bitgleich (Release 468C12C868FC081D); bei 60 000 Ticks ändert die Bausperre den Lauf
-(siehe CLAUDE.md „Wave K“).
+Hashes (Release-Bilanz): 20 000 Ticks unverändert 468C12C868FC081D; die Bausperre ändert längere NPC-Läufe — 60 000 Ticks 23733792714435FC →
+232DAC9B9C7156A6, 300 000 Ticks A10A4E9769E53522 (mit `--unprofitable off`) → 8F29BCA547A472E4; Preise im Zielbereich, Exporte bei 60 000 ±4 %, bei 300 000
+Nahrung +12 %, Stilllegungen „Überzahl“ 2 → 0.
+
+Bot-Kontrolllauf (Händler-Start, Seed 71, `--s4 --supply --evlog --richgate 1000000 --austerity 4 --nostop`, 700 000 Ticks, gleich wie Test 20):
+Revanchekriege 0 → 4 (bei 115 600, 130 000, 305 400, 309 100 Ticks; der Bot konnte sie nicht sofort freikaufen — „Verhandlungen erst in …“), alle elf Sektoren
+bei 396 600 Ticks (Test 20: 472 800), Kassenzuwachs zwischen 600 000 und 700 000 Ticks 2,45 → 1,67 Mio. Cr (Bremse), im Kassenabgleich unerklärt nur noch
+−3 569 Cr. Die Revanche-Probe zeigt jetzt vor allem „Kein Groll (0,5)“ (ein friedlich übernommener Sektor) und „Frieden zu frisch“; „Zu schwach“ nur noch 11-mal.
