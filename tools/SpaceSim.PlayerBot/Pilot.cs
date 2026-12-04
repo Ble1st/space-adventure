@@ -111,6 +111,8 @@ public sealed class Pilot
         if (me.DockedAt.Value != 0) Undock();
         if (!FlyTo(st.DockPoint(me.Id))) { why = "Gefahr"; return false; }
         if (Docking.Issue(U, st, me) is { } iss) { why = iss; return false; }
+        // Test 31: ein Befehl des aktiven Schiffs läuft angedockt weiter (Befehlsstand) und flog das Flaggschiff weg, während der Bot es noch steuerte
+        if (me.Command is not null) Commands.Cancel(U, me, "Bot steuert selbst");
         PlayerFleet.Dock(U, me, st);
         Step();
         return true;
