@@ -76,7 +76,7 @@ public sealed class CleanupMeasure
             int govSt = st.Count(x => U.StationTypes[x.TypeKey].Government != GovernmentKind.None), eco = st.Count - govSt;
             int ships = U.Ships.Values.Count(x => x.Owner == new ActorId(f.Value));
             if (st.Count == 0 && !FirstGone.ContainsKey(f.Value)) FirstGone[f.Value] = U.Tick;
-            _csv.WriteLine(string.Join(";", U.Tick, f.Value, a.Name, eco, govSt, SeatRelocation.HasSeat(U, f) ? 1 : 0, U.Sectors.Values.Count(s => s.Owner == f), ships, (long)a.Treasury.Credits, npcSt, own.Count, U.Sectors.Values.Count(s => s.Owner == me), (long)M.Costs.GetValueOrDefault("government"), (long)U.PlayerWallet.Credits, gov, govRest));
+            _csv.WriteLine(string.Join(";", U.Tick, f.Value, a.Name, eco, govSt, (Bandits.IsEstablished(U, f) ? Bandits.Seat(U, f) is not null : SeatRelocation.HasSeat(U, f)) ? 1 : 0, U.Sectors.Values.Count(s => s.Owner == f), ships, (long)a.Treasury.Credits, npcSt, own.Count, U.Sectors.Values.Count(s => s.Owner == me), (long)M.Costs.GetValueOrDefault("government"), (long)U.PlayerWallet.Credits, gov, govRest));
         }
     }
 }

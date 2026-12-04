@@ -167,6 +167,8 @@ public sealed partial class MyFactionScreen : CommandScreen
 	public string TestUnpaidLine = "";
 	/// <summary>Welle C, Selbsttest: Zeile Regierungsunterhalt (Tage Reichweite, ruhende Behörden, Warnung).</summary>
 	public string TestUpkeepLine { get; private set; } = "";
+	/// <summary>Welle K: Fiskalbremse der Spielerkasse (leer = greift nicht).</summary>
+	public string TestFiscalLine { get; private set; } = "";
 	/// <summary>Eigenes Hauptquartier, Selbsttest: Zeile des Hauptquartiers (Name und Unterhalt, oder Vorschau bzw. Grund).</summary>
 	public string TestHqLine { get; private set; } = "";
 	/// <summary>Welle I: Schlüssel des Knopfs „In Sektor-Behörde umwidmen“ (Selbsttest).</summary>
@@ -358,6 +360,12 @@ public sealed partial class MyFactionScreen : CommandScreen
 			TestEmpireLines.Add(sum);
 			y = WrappedText(card, sum, 20, y, width - 40, 13, inc >= cost ? Green : Orange, 18) + 8;
 		}
+		// Welle K (2): Fiskalbremse der Spielerkasse; (1) Revanchekrieg erst nach Mindestdauer verhandelbar
+		TestFiscalLine = PlayerFiscal.Line(u) ?? "";
+		if (TestFiscalLine.Length > 0) y = WrappedText(card, TestFiscalLine, 20, y, width - 40, 13, Orange, 18) + 6;
+		if (u.PlayerFaction is { } kf)
+			foreach (var w in u.Wars.Where(x => x.Involves(kf)))
+				if (RevengeK.EndIssue(u, w, w.Other(kf)) is { } rv) y = WrappedText(card, $"Krieg mit {u.ActorName(w.Other(kf))}: {rv}", 20, y, width - 40, 13, Orange, 18) + 6;
 		if (u.PlayerFaction is { } wf)
 			foreach (var w in u.Wars.Where(x => x.Involves(wf)))
 				if (WarBroke.Text(u, w, wf) is { Length: > 0 } wt) y = WrappedText(card, $"Krieg mit {u.ActorName(w.Other(wf))}: {wt}", 20, y, width - 40, 13, Orange, 18) + 6;

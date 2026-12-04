@@ -176,7 +176,10 @@ public static class Investors
                 if (free < need) continue;
                 list.Add(Make(u, index, InvestorSource.Treasury, a.Id, free, need, null, null));
             }
-        foreach (var st in u.StationsById().Where(s => !s.IsBuildSite && s.Credits >= need).ToList())
+        // Welle K: Kassen eigener Spielerstationen investieren nicht — vorher legte der Lebenszyklus mit ihrem Geld Spieler-Baustellen an, die kein Bauschiff
+        // der KI übernimmt und die nie verfallen (Test 24: vier hängende Farm-Baustellen in Nebelmark in 75 000 Ticks)
+        bool skipPlayer = rules.PlayerStationsNoInvest;
+        foreach (var st in u.StationsById().Where(s => !s.IsBuildSite && s.Credits >= need && !(skipPlayer && s.Owner == u.PlayerActor)).ToList())
             list.Add(Make(u, index, InvestorSource.Station, st.Owner, st.Credits, need, st, null));
         foreach (var sh in u.ShipsById().Where(s => s.IsEconomyAi && s.Credits >= need).ToList())
             list.Add(Make(u, index, InvestorSource.Ship, sh.Owner, sh.Credits, need, null, sh));

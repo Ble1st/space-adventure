@@ -54,6 +54,7 @@ public sealed class Ledger
             case FleetLevyPaid fl: Add("Kosten Flottenabgabe (Welle B)", -fl.Levy); break;
             case FleetUpkeepPaid f when f.Actor == me: Add("Kosten Flottenunterhalt", -f.Amount); break;
             case BerthFeePaid f when f.Actor == me: Add("Kosten Liegegebühr", -f.Amount); break;
+            case ProtectionPaid pp: Add("Kosten Schutzvertrag", -pp.Fee); break;   // Welle K: fehlte im Abgleich (Test 24: −227 000 Cr „unerklärt“)
             case RentCharged r: Add("Kosten Miete", -(r.Amount - r.Debt)); break;
             case MissionPaid m when m.Client != me: Add("Aufträge", m.Amount); break;
             case TollPaid tp when Mine(tp.Ship) && !InBot: Add("Kosten Zoll", -tp.Amount); break;

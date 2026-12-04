@@ -182,7 +182,7 @@ public static class Wars
         if (u.Rules.PlayerTributeOnlyIfAiAhead && u.IsNpcFaction(ai) && u.IsPlayerFaction(w.Other(ai)) && !AiAhead(u, w, ai)) return 0f;
         float lossAi = w.A == ai ? w.LossA : w.LossB;
         float raw = MathF.Max(0f, u.Rules.TributeBase * (1f - MathF.Min(1f, w.Weariness))) + lossAi * u.Rules.TributeLossShare;
-        return MathF.Max(0f, raw - w.TributePaid);
+        return RevengeK.Tribute(u, w, ai, MathF.Max(0f, raw - w.TributePaid));   // Welle K (1): Revanche teurer
     }
 
     /// <summary>
@@ -220,6 +220,7 @@ public static class Wars
         if (u.PlayerFaction is not { } me) return "Du bist keine eigene Fraktion.";
         if (Between(u, me, f) is not { } w) return "Kein Krieg mit dieser Fraktion.";
         if (CeasefireActive(u, w)) return $"Waffenstillstand läuft schon (noch {(w.CeasefireUntil - u.Tick) / 240} min).";
+        if (RevengeK.EndIssue(u, w, f) is { } rv) return rv;   // Welle K (1): Revanchekrieg erst nach Mindestdauer verhandelbar
         if (OfferCooldownLeft(u, w) is > 0 and var left) return $"Angebot erst wieder in {left / 240} min möglich.";
         if (!CeasefireFree(u, w, f))
         {
@@ -261,6 +262,7 @@ public static class Wars
         if (u.PlayerFaction is not { } me) return "Du bist keine eigene Fraktion.";
         if (Between(u, me, f) is not { } w) return "Kein Krieg mit dieser Fraktion.";
         if (OfferCooldownLeft(u, w) is > 0 and var left) return $"Angebot erst wieder in {left / 240} min möglich.";
+        if (RevengeK.EndIssue(u, w, f) is { } rv) return rv;   // Welle K (1)
         if (!PeaceFree(u, w, f))
         {
             float t = TributeFor(u, w, f);
@@ -441,6 +443,7 @@ public static class Wars
     public static void MakePeace(Universe u, War w, string reason)
     {
         if (!u.Wars.Remove(w)) return;
+        RevengeK.OnPeace(u, w);   // Welle K
         // Runde 41 (A2): Kriegswarnungen gegen den Spieler sind mit dem Krieg aufgehoben — Ursache abgelaufen, Meldung entfällt sofort
         DropWarWarnings(u, w, "Frieden — der Angriff unterbleibt.");
         // Runde 38: Spielerbeziehungen driften nicht zurück — nach einem Spielerkrieg mindestens PlayerPeaceRelation (über der ersten Sperrschwelle, kein Dauerzoll)

@@ -96,7 +96,8 @@ public static class StationReview
         bool full = StationProtection.CountEconomic(u) >= rules.MaxStations;
         var active = ConstructionRules.ActiveSites(u).ToList();
         if (full && u.Tick - u.LastStationBuildTick >= rules.BuildCooldown && active.Count < rules.MaxActiveSites && PersistentScarcity(u, scan) is { } g
-            && StationLifecycleSystem.ProducerFor(u, g, scan.Ratios) is { } t && !active.Any(s => s.Site!.TypeKey == t.Key) && !StationLifecycleSystem.TypeStarved(u, t))
+            && StationLifecycleSystem.ProducerFor(u, g, scan.Ratios) is { } t && !active.Any(s => s.Site!.TypeKey == t.Key) && !StationLifecycleSystem.TypeStarved(u, t)
+            && !TypeProfit.Unprofitable(u, t))   // Welle K (4)
         { type = t; good = g; }
 
         Station? pick = null;

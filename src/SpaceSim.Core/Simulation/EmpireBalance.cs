@@ -36,7 +36,7 @@ public static class EmpireBalance
     {
         var r = u.Rules;
         float h = TicksPerHour;
-        float share = Math.Clamp(r.TaxToTreasuryShare, 0f, 1f) * Math.Clamp(r.PlayerSectorTaxShare, 0f, 1f);
+        float share = Math.Clamp(r.TaxToTreasuryShare, 0f, 1f) * Math.Clamp(r.PlayerSectorTaxShare, 0f, 1f) * PlayerFiscal.Factor(u);   // Welle K (2)
         float tax = 0f;
         var me = u.PlayerFaction;
         if (r.PlayerSectorTaxes && me is { } pf)

@@ -83,11 +83,11 @@ public static class RevengeWar
         if (!u.IsNpcFaction(f) || !Wars.CanWage(u, f) || Bandits.IsEstablished(u, f)) return "Keine kriegsfähige Fraktion.";
         float g = GrievanceOf(u, f);
         if (g < r.RevengeWarMinGrievance) return $"Kein Groll ({g:0.0}).";
-        foreach (var w in u.Wars) if (w.Involves(me)) return "Der Spieler führt schon Krieg.";
+        if (RevengeK.PlayerWarIssue(u, me) is { } busy) return busy;   // Welle K (1): Zweifrontenkrieg statt Sperre
         if (u.PeaceSince.TryGetValue(Wars.Key(f, me), out var peace) && u.Tick - peace < r.PeaceCooldownTicks) return "Frieden ist zu frisch.";
         if (u.WelleJ is { } s && s.LastRevenge.TryGetValue(f.Value, out var last) && u.Tick - last < r.RevengeWarCooldownTicks) return "Abklingzeit.";
         if (FactionViability.Spendable(u, u.Actors[f]) < r.WarChest) return "Keine Kriegskasse.";
-        float own = Wars.Strength(u, f), enemy = Wars.Strength(u, me);
+        float own = RevengeK.Strength(u, f), enemy = Wars.Strength(u, me);   // Welle K (1): mit Regel samt Verbündeten
         if (own < r.RevengeWarStrengthRatio * enemy) return $"Zu schwach ({own:0} gegen {enemy:0}).";
         return null;
     }
@@ -102,9 +102,10 @@ public static class RevengeWar
             float g = s.Grievance[f.Value];
             s.Grievance.Remove(f.Value);
             s.LastRevenge[f.Value] = u.Tick;
-            Wars.Declare(u, f, me);
+            var war = Wars.Declare(u, f, me);
             string name = u.Factions.TryGetValue(f, out var fa) ? fa.Name : "?";
             u.Events.Publish(new RevengeWarDeclared(f, g, $"{name} will verlorene Sektoren zurück und erklärt dir den Krieg (Revanche)."));
+            RevengeK.OnDeclared(u, f, war);   // Welle K (1): Merker, Verbündete treten bei
             return true;
         }
         return false;

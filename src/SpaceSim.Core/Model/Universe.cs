@@ -245,6 +245,8 @@ public sealed class Universe
     public Simulation.WelleIState? WelleI { get; set; }
     /// <summary>Welle J: Groll, Revanchekriege, Sektorwechsel mit dem Spieler (nur aus Spielerhandlungen).</summary>
     public Simulation.WelleJState? WelleJ { get; set; }
+    /// <summary>Welle K: Revanchekriege (nur aus Spielerhandlungen; gespeichert/gehasht nur mit Spielerpolitik und wenn gesetzt).</summary>
+    public Simulation.WelleKState? WelleK { get; set; }
     public int NextWormholeId { get; set; } = 1;
     /// <summary>Phase 28: laufende Kriege zwischen Fraktionen (Reihenfolge der Erklärung; gespeichert und gehasht, wenn welche laufen). Regeln in <see cref="Simulation.Wars"/>.</summary>
     public List<War> Wars { get; } = new();

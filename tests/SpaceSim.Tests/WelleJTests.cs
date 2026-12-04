@@ -242,7 +242,8 @@ public class WelleJTests
     [Fact]
     public void Revanche_Ablehnungen()
     {
-        var u = World(r => r.InfluenceFullStations = 0);
+        // Welle K schaltet den Zweifrontenkrieg an; hier gilt die Welle-J-Regel (ein laufender Spielerkrieg sperrt)
+        var u = World(r => { r.InfluenceFullStations = 0; r.RevengeDuringPlayerWar = false; });
         var secs = u.Sectors.Values.Where(s => s.Owner == Union).OrderBy(s => s.Id.Value).ToList();
         TakeSector(u, secs[0]); TakeSector(u, secs[1]);
         u.Actors[Union].Treasury.Credits = 5_000_000f;

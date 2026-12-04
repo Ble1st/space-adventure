@@ -23,6 +23,7 @@ for (int i = 0; i < args.Length; i++)
         case "--save-every": saveEvery = long.Parse(args[++i]); savePrefix = args[++i]; break;
         case "--richgate": Empire.RichGate = double.Parse(args[++i]); break;
         case "--only": Empire.Only = args[++i]; break;
+        case "--persector": Empire.PerSector = int.Parse(args[++i]); break;   // Welle K: Bot-Grenze eigener Stationen je Sektor (Vorgabe 4)
         case "--dominion": Empire.Dom = true; break;
         case "--domwar": Empire.DomWar = true; break;
         case "--banditonly": Empire.BanditOnly = true; Empire.BanditFirst = true; break;

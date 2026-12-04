@@ -20,6 +20,7 @@ public sealed class UpkeepSystem : ISimSystem
         float playerForeign = 0f;   // Welle C (1): Abgaben fremder Zahler an die Spielerfraktion
         // Phase 15: Steuerbremse — je größer der Anteil einer Fraktionskasse an der Geldmenge, desto weniger der Abgabe behält sie (FiscalFactors)
         var factors = FiscalFactors(u);
+        float playerBrake = PlayerFiscal.Factor(u);   // Welle K (2): Fiskalbremse der Spielerkasse (1 = keine)
         float FactorOf(FactionId? authority) => authority is { } fa && factors.TryGetValue(fa.Value, out var x) ? x : 1f;
         void Route(FactionId? authority, float tax, bool foreign = false)
         {
@@ -28,7 +29,7 @@ public sealed class UpkeepSystem : ISimSystem
             float share = Math.Clamp(u.Rules.TaxToTreasuryShare, 0f, 1f) * FactorOf(authority);
             if (u.Crises.Count > 0 && authority is { } ca) share *= GovernmentCrisis.TaxFactor(u, ca);   // Ausbau Punkt 6: Regierungskrise — halbe Steuern
             // Welle C (1): fremde Zahler im Spielergebiet — die Spielerfraktion behält ihren Anteil (statt der Steuerbremse der KI), der Rest versinkt
-            if (foreign && authority is { } pa && u.IsPlayerFaction(pa)) share *= Math.Clamp(u.Rules.PlayerSectorTaxShare, 0f, 1f);
+            if (foreign && authority is { } pa && u.IsPlayerFaction(pa)) share *= Math.Clamp(u.Rules.PlayerSectorTaxShare, 0f, 1f) * playerBrake;
             if (authority is { } f && share > 0f && u.Actors.TryGetValue(f, out var actor))
             {
                 float paid = tax * share;
@@ -106,6 +107,8 @@ public sealed class UpkeepSystem : ISimSystem
                 float taxable = st.Credits - WorkingCapital.Of(u, st);
                 if (taxable <= 0f) continue;
                 float tax = taxable * u.Rules.StationWealthTax * dt;
+                if (playerBrake < 1f && st.Owner == u.PlayerActor) tax *= playerBrake;   // Welle K (2): eigene Stationen behalten, was die Bremse nicht abführt
+                if (tax <= 0f) continue;
                 st.Credits -= tax;
                 Profitability.Transfer(st.Profit, -tax);   // Phase 22: Vermögensabgabe zählt nicht zum Geschäftsergebnis (sie trifft Reichtum, nicht Verlust)
                 Route(StationTaxAuthority(u, st), tax, st.Owner != u.PlayerActor);

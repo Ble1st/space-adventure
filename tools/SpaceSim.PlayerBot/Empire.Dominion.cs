@@ -81,7 +81,7 @@ public sealed partial class Empire
             {
                 if (sec.Owner == me || _done.Contains(sec.Id)) continue;
                 // Welle H (d): nach Totalverlust (kein eigener Sektor) darf S4 auch ohne eigene Station in einem KI-Sektor neu anfangen (nicht im Krieg mit dem Besitzer)
-                if ((NoFlood || S4) && U.IsNpcFaction(sec.Owner) && !BanditPeaceful(sec.Owner) && !(S4 && (PlayerOwnIn(sec) > 0 || PlayerSeats.OwnSectors(U).Count == 0) && Wars.PlayerWar(U, sec.Owner) is null)) continue;
+                if (S4 && U.IsNpcFaction(sec.Owner) && !BanditPeaceful(sec.Owner) && !(S4 && (PlayerOwnIn(sec) > 0 || PlayerSeats.OwnSectors(U).Count == 0) && Wars.PlayerWar(U, sec.Owner) is null)) continue;
                 if (_domFail.TryGetValue(sec.Id, out var ft) && U.Tick - ft < 15000) continue;
                 if (U.IsNpcFaction(sec.Owner) && !BanditPeaceful(sec.Owner) && (!Bandit(sec.Owner) || !_banditPeaceFail) && Math.Min(Relations.Effective(U, U.PlayerActor, new ActorId(sec.Owner.Value)), Relations.Effective(U, new ActorId(sec.Owner.Value), U.PlayerActor)) < 0.02f) { blocked[sec.Owner] = blocked.GetValueOrDefault(sec.Owner) + 1; continue; }
                 if (PlayerBuilding.SectorIssue(U, sec.Id) is { } why) { if (!_domWhy.TryGetValue(sec.Id, out var old) || old != why) { _domWhy[sec.Id] = why; DNote($"Bau in {sec.Name} gesperrt: {why}"); } continue; }
@@ -123,8 +123,6 @@ public sealed partial class Empire
             foreach (var (_, p) in pts.OrderBy(t => t.d)) if (PlayerBuilding.PlaceIssue(U, type, p) is null) { spot = p; break; }
             if (spot is null) { DNote($"Flut {type.Key}: kein freier Platz in {tgt.Name}"); _domFail[tgt.Id] = U.Tick; break; }
             P.Book("Baustelle", () => PlayerBuilding.Start(U, type, spot.Value, 0f)); placed++;
-            // das Schiff am Rand lassen: neuer Standpunkt neben dem Platz, damit die nächste Baustelle nicht am Schiff scheitert
-            me2.Position = spot.Value + new Vec2(type.Radius + 14f, 0f);
         }
         if (placed > 0) { var (pw, o, t) = Shares(tgt); DNote($"Flut {tgt.Name} (Besitzer {tgt.Owner.Value}): {placed} Baustellen gestartet ({phase}), Einfluss Spieler {pw:0} gegen {o:0}, Ziel {DomShare * o:0}, Bauschiffe {Foremen().Count}, Kasse {Wallet:0}, Beziehung {Relations.Effective(U, U.PlayerActor, new ActorId(tgt.Owner.Value)):0.00}"); }
         _domNext = U.Tick + (placed > 0 ? 200 : 600);
@@ -199,18 +197,19 @@ public sealed partial class Empire
         if (_banditDone || U.Tick < _nextBandit) return false;
         // Welle I: die Banditenkampagne darf beginnen, sobald höchstens drei Sektoren fehlen (vorher erst nach allen KI-Sektoren)
         if (S4 && !BanditOnly && U.Sectors.Values.Any(sc9 => U.IsNpcFaction(sc9.Owner) && !Bandits.IsEstablished(U, sc9.Owner)) && (!WelleIBot || PlayerSeats.OwnSectors(U).Count < U.Sectors.Count - 3 || CampaignActive)) return false;
-        if (U.PlayerFaction is { } mf0 && U.Sectors.Values.All(sc0 => sc0.Owner == mf0)) { _banditDone = true; return false; }
         var bf = U.NpcFactionIds().Where(f => Bandits.IsEstablished(U, f)).Select(f => (FactionId?)f).FirstOrDefault();
         if (bf is null) { _banditDone = true; return false; }
         var targets = U.StationsById().Where(s => !s.IsBuildSite && U.FactionOf(s) == bf && !StationCombat.IsDown(U, s) && U.StationTypes[s.TypeKey].Government != GovernmentKind.Outpost).ToList();
+        // Welle K: alle Sektoren zu besitzen (Abgrund über Einfluss) beendet die Kampagne nicht, solange der Banditensitz noch steht — er wird angegriffen
+        if (U.PlayerFaction is { } mf0 && U.Sectors.Values.All(sc0 => sc0.Owner == mf0) && !targets.Any(s => s.TypeKey == "bandit_seat")) { _banditDone = true; return false; }
         if (targets.Count == 0)
         {
             // Test 7: ausgeschaltet heißt nicht erledigt — der Sitz repariert sich (ab 25 % Hülle ohne Belagerung, ≈ 1800 Ticks), die Banditen bauen nach.
             // Fenster nutzen: solange alles aus ist, Baustellen im Sektor setzen (laufende Baustellen bleiben auch nach der Rückkehr der Banditen gültig).
             var abg = U.Sectors.Values.FirstOrDefault(sc => sc.Stations.Any(id => U.Stations.TryGetValue(id, out var hs) && U.FactionOf(hs) == bf && hs.TypeKey == "bandit_seat"));
             ++_banditEmpty;
-            var me0 = U.PlayerFaction;
-            if (abg is null || (me0 is { } mm && abg.Owner == mm) || _banditEmpty > 600) { _banditDone = true; DNote($"Banditen: erledigt (Prüfung {_banditEmpty}, Sektor {abg?.Name} Besitzer {abg?.Owner.Value})"); return false; }
+            // Welle K: ein ausgeschalteter Sitz steht noch — Besitz von Abgrund allein beendet die Kampagne nicht
+            if (abg is null || _banditEmpty > 600) { _banditDone = true; DNote($"Banditen: erledigt (Prüfung {_banditEmpty}, Sektor {abg?.Name} Besitzer {abg?.Owner.Value})"); return false; }
             int pend = PlayerBuilding.OwnSites(U).Count(s2 => s2.Sector == abg.Id), fin = PlayerBuilding.OwnEconomic(U).Count(s2 => s2.Sector == abg.Id);
             if (_banditEmpty % 10 == 1) DNote($"Banditenstationen aus (Prüfung {_banditEmpty}): Sektor {abg.Name} Besitzer {abg.Owner.Value}, Einfluss {string.Join(" ", abg.Influence.Select(kv => $"{kv.Key.Value}:{kv.Value:0.00}"))}, eigene Baustellen {pend}, eigene Stationen {fin}");
             if (PlayerBuilding.SectorIssue(U, abg.Id) is null && pend + fin < 14 && Wallet > 400000f)
@@ -338,7 +337,6 @@ public sealed partial class Empire
             foreach (var (_, p) in pts.OrderBy(t => t.d)) if (PlayerBuilding.PlaceIssue(U, type, p) is null) { spot = p; break; }
             if (spot is null) { DNote($"Flut {type.Key}: kein freier Platz in {tgt.Name}"); break; }
             P.Book("Baustelle", () => PlayerBuilding.Start(U, type, spot.Value, 0f)); placed++;
-            me2.Position = spot.Value + new Vec2(type.Radius + 14f, 0f);
         }
         return placed;
     }

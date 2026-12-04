@@ -125,6 +125,18 @@ public sealed partial class Empire
     int _planIdx; long _nextBuild; readonly HashSet<(SectorId, string)> _noSpot = new(); readonly HashSet<StationId> _funded = new();
     public readonly List<string> BuildLog = new();
 
+    /// <summary>Welle K: Geldbedarf einer eigenen Station = Wert der fehlenden Zutaten/Regalwaren (Wunsch − Bestand) zum Marktpreis, mindestens 1 500 Cr.</summary>
+    float StationNeed(Station st)
+    {
+        float need = 0f;
+        foreach (var (g, e) in st.Market)
+            if (!e.NoIntake && !st.Produces(g) && e.Amount < e.Target) need += (e.Target - e.Amount) * MathF.Max(e.Price, U.Goods[g].BasePrice * 0.5f);
+        return MathF.Max(1500f, MathF.Min(need, 20000f));
+    }
+
+    /// <summary>Welle K: höchstens so viele eigene Wirtschaftsstationen je Sektor (Kern ohne Grenze; Bot-Vorgabe 4, Schalter --persector).</summary>
+    public static int PerSector = 4;
+
     List<Ship> Foremen() => PlayerFleet.Owned(U).Where(s => s.ModelKey == "foreman").ToList();
 
     bool Build()
@@ -135,9 +147,12 @@ public sealed partial class Empire
         {
             if (st.IsBuildSite) continue;
             Book.Register(st);
-            if (st.Credits < 1500f && Wallet > 60000f)
+            // Welle K: gezielt statt blind (<1500 → 8000) — nur so viel, wie die Station für ihre fehlenden Zutaten/Regalwaren gerade braucht
+            float needCash = StationNeed(st);
+            if (st.Credits < 0.5f * needCash && Wallet > 60000f)
             {
-                float amt = MathF.Min(8000f, Wallet * 0.05f);
+                float amt = MathF.Min(MathF.Min(8000f, Wallet * 0.05f), needCash - st.Credits);
+                if (amt < 200f) continue;
                 if (PlayerBuilding.TransferIssue(U, st.Id, amt) is null)
                 {
                     P.Book("Umbuchung Station", () => { PlayerBuilding.Transfer(U, st.Id, amt); return 0; });
@@ -166,12 +181,12 @@ public sealed partial class Empire
         var own = PlayerSeats.OwnSectors(U);
         if (Foremen().Count == 0) { BuyForeman(); _nextBuild = U.Tick + 600; return true; }
         if (sites.Count >= Math.Min(Cap(U.Rules.PlayerMaxSites), Foremen().Count)) return false;
-        // Sektor mit Platz (höchstens 4 eigene je Sektor), bevorzugt wenig belegt
+        // Sektor mit Platz (höchstens PerSector eigene je Sektor), bevorzugt wenig belegt
         var perSec = PlayerBuilding.OwnEconomic(U).GroupBy(s => s.Sector).ToDictionary(g => g.Key, g => g.Count());
         // Kandidaten: alle Sektoren, in denen der Bau erlaubt ist (eigene, herrenlose, fremde, Piratensektor); jeder fünfte Bau bevorzugt Fremd-/Piratensektoren
         bool foreignTurn = _planIdx % 5 == 4;
         bool Foreign(Sector s) => U.IsNpcFaction(s.Owner) || s.Stations.Any(id => U.Stations.TryGetValue(id, out var hs) && StationProtection.IsHideout(U, hs));
-        var cands = U.Sectors.Values.Where(s => PlayerBuilding.SectorIssue(U, s.Id) is null && perSec.GetValueOrDefault(s.Id) < Math.Min(3, Cap(U.Rules.PlayerMaxStationsPerSector)) && (type.Export is null || s.Planet is not null))
+        var cands = U.Sectors.Values.Where(s => PlayerBuilding.SectorIssue(U, s.Id) is null && perSec.GetValueOrDefault(s.Id) < Math.Min(PerSector, Cap(U.Rules.PlayerMaxStationsPerSector)) && (type.Export is null || s.Planet is not null))
             .OrderBy(s => foreignTurn ? (Foreign(s) ? 0 : 1) : (own.Any(o => o.Id == s.Id) ? 0 : 1)).ThenBy(s => perSec.GetValueOrDefault(s.Id)).ThenBy(s => U.Hops(P.Me.Sector, s.Id)).ToList();
         if (cands.Count == 0) { Note($"Bau {type.Key}: kein eigener Sektor mit Platz (eigene Stationen {PlayerBuilding.OwnEconomic(U).Count})"); _nextBuild = U.Tick + 20000; return false; }
         var sec = cands.FirstOrDefault(c => !_noSpot.Contains((c.Id, type.Key)));

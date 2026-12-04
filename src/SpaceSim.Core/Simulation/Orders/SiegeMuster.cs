@@ -209,7 +209,9 @@ public static class SiegeMuster
             message = $"{n} Schiffe sammeln sich vor {name} (außer Geschützreichweite) — Angriff, sobald {need} da sind, spätestens in {MissionRules.Rest(u.Rules.SiegeMusterTicks)}.";
             u.Events.Publish(new SiegeMusterChanged(cmd.Group, name, 0, n, true, message));
         }
-        else message = n == 0 ? "" : $"{n} Schiff{(n == 1 ? "" : "e")} greift {name} an.";
+        // Welle K (4): nie eine leere Meldung — ohne Befehl nennt sie den ersten Ablehnungsgrund (oder dass kein Schiff fähig war)
+        else message = n == 0 ? (capacityRefused > 0 ? "" : $"Kein Schiff greift {name} an: {why?.TrimEnd('.') ?? (ships.Count == 0 ? "keine Schiffe ausgewählt" : "kein fähiges Schiff")}.")
+            : $"{n} Schiff{(n == 1 ? "" : "e")} greift {name} an.";
         if (capacityRefused > 0)
         {
             string r = HonestCapacity.RefusedText(capacityRefused) + ".";

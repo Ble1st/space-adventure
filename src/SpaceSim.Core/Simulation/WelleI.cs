@@ -195,6 +195,7 @@ public static class Annexation
         foreach (var a in u.Actors.Values) a.Wanted.Remove(f);
         actor.Treasury.Credits = 0f;
         if (u.WelleJ is { } wj) { wj.Grievance.Remove(f.Value); wj.LastRevenge.Remove(f.Value); }   // Welle J: kein Groll einer aufgelösten Fraktion
+        RevengeK.OnAnnexed(u, f);   // Welle K (1): die übrigen Fraktionen bekommen Groll
         WelleIState.Of(u).Dissolved.Add(f.Value);
         if (u.Factions.TryGetValue(f, out var ff)) ff.Territory.Clear();
         foreach (var sid in sectors.OrderBy(s => s.Value)) if (u.Sectors.TryGetValue(sid, out var sec)) SectorControl.Update(u, sec);

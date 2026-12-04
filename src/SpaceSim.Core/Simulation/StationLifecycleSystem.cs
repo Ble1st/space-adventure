@@ -158,6 +158,7 @@ public sealed class StationLifecycleSystem : ISimSystem
         if (type is null) return;
         if (active.Any(s => s.Site!.TypeKey == type.Key)) return;   // derselbe Typ ist schon im Bau
         if (TypeStarved(u, type)) return;   // Phase 22: mehr Hersteller helfen nicht, wenn die vorhandenen an Zutaten verhungern
+        if (TypeProfit.Unprofitable(u, type)) return;   // Welle K (4): … und auch nicht, wenn die vorhandenen überwiegend dauerhaft Geld verlieren
 
         float cost = type.BuildCost * rules.StationBuildCostFactor;
         // Phase 9: Zukauf mit Erst- und Zweitzugriff — gewichtete Ziehung unter allen, die Baukosten plus Reserve aufbringen

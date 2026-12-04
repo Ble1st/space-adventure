@@ -50,7 +50,10 @@ public sealed partial class Empire
             if (wing.Any(s => U.Ships.TryGetValue(s.Id, out var x) && x.Command is AttackCommand a && a.MusterUntil < 0)) { why = "Gruppe gesammelt"; break; }
             P.Step();
             if (!U.Ships.ContainsKey(P.Me.Id)) { why = "Flaggschiff verloren"; break; }
-            if (P.Danger()) { why = "Gefahr am Flaggschiff"; break; }
+            // Welle K: eine bloße Warnung (Flaggschiff steht bei der Kriegserklärung schon im Zielsektor) bricht das Sammeln nicht ab — es zieht sich an den
+            // Sammelpunkt außerhalb der Geschützreichweite zurück und wartet weiter; nur ein laufendes Gefecht beendet das Warten
+            if (U.Fights.Of(U.PlayerShip) is not null) { why = "Flaggschiff im Gefecht"; break; }
+            if (P.Danger() && Vec2.Distance(P.Me.Position, cmd.Muster) > 25f && P.Me.Sector == cmd.Sector) P.FlyTo(cmd.Muster + new Vec2(-10f, 6f));
         }
         // Welle J (9): ehrliche Meldung — am Platz (SiegeMuster.Status), greifen schon an, noch unterwegs, Befehl verloren; dazu der Grund des Endes
         int attacking = wing.Count(s => U.Ships.TryGetValue(s.Id, out var x) && x.Command is AttackCommand a && a.MusterUntil < 0);

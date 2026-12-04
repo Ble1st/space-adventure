@@ -13,7 +13,7 @@ public static class PlayerStationSales
     {
         if (st.Owner != u.PlayerActor || st.IsBuildSite || t.Government != GovernmentKind.None) return 0f;
         float above = st.Credits - WorkingCapital.Of(u, st);
-        return above > 0f ? above * u.Rules.StationWealthTax * Math.Clamp(u.Rules.TaxToTreasuryShare, 0f, 1f) : 0f;
+        return above > 0f ? above * u.Rules.StationWealthTax * Math.Clamp(u.Rules.TaxToTreasuryShare, 0f, 1f) * PlayerFiscal.Factor(u) : 0f;   // Welle K (2): Bremse
     }
 }
 
