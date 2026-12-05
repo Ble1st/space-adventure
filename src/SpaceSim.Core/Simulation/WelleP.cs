@@ -34,7 +34,7 @@ public static class TreatyP
     /// <summary>Erreicht die Beziehung die Schwelle? (Spenden enden genau auf der Grenze — kleine Rundungstoleranz.)</summary>
     public static bool RelationOk(Universe u, float rel) => rel >= MinRelation(u) - (u.Rules.TreatyAtDonationCap ? 1e-3f : 0f);
 
-    public static int MaxSectors(Universe u) => Math.Max(1, u.Rules.TreatyMaxSectorsP > 0 ? u.Rules.TreatyMaxSectorsP : u.Rules.TreatyMaxSectors);
+    public static int MaxSectors(Universe u) => Math.Max(1, u.Rules.TreatyMaxSectorsQ > 0 ? u.Rules.TreatyMaxSectorsQ : u.Rules.TreatyMaxSectorsP > 0 ? u.Rules.TreatyMaxSectorsP : u.Rules.TreatyMaxSectors);   // Welle Q (B4b)
 
     /// <summary>Aufschlag der Ablöse je Sektor über 2.</summary>
     public static float PriceFactor(Universe u, int sectors) =>

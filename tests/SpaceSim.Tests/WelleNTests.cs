@@ -319,7 +319,8 @@ public class WelleNTests
     [Fact]
     public void Koalition_ErklaertNurNachWachstum_UndZerfaelltNachZweiKriegen()
     {
-        var u = World();
+        // Welle Q (B5): der zweite Krieg hier erklärt der Spieler selbst — er zählt nur mit der Welle-N-Regel (ohne CoalitionGrowthTheirWars)
+        var u = World(r => r.CoalitionGrowthTheirWars = false);
         var me = Me(u);
         foreach (var f in new[] { Union, Guild, Montan }) u.Actors[f].Treasury.Credits = 5_000_000f;
         GivePlayer(u, 4);

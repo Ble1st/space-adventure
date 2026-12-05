@@ -113,12 +113,28 @@ public sealed partial class Empire
         if (NoFlood)
         {
             int ownHere = PlayerBuilding.OwnEconomic(U).Count(s => s.Sector == tgt.Id);
+            int sitesHere = sites.Count(s => s.Sector == tgt.Id);
+            if (WelleQ && tgt.Owner != me)
+            {
+                // Welle Q (A2): so viele, wie der Einfluss zum Kippen braucht (statt PerSector/3); Baustellen dort zählen schon
+                int tip = StationsToTip(tgt, (i, seen) => TipType(tgt, i, seen));
+                if (tip < 0) { DNote($"Wirtschaftsmodus {tgt.Name}: Kippen mit Wirtschaftsstationen nicht erreichbar ({TipWhy})"); _domFail[tgt.Id] = U.Tick; _cur = null; return false; }
+                int freshSites = sites.Count(s => s.Sector == tgt.Id && s.Site is { } bs && U.Tick - bs.StartedTick < 20000);   // hängende Baustellen zählen nicht
+                need = Math.Max(0, tip - freshSites);
+                if (U.Tick >= _dbgNext) { _dbgNext = U.Tick + 20000; DNote($"Wirtschaftsmodus {tgt.Name}: zum Kippen fehlen {tip} Stationen (Baustellen dort {sitesHere}, eigene {ownHere})"); }
+                need = Math.Min(need, Diverse ? 3 : 2);
+                maxSites = Math.Min(maxSites, sites.Count(s => s.Sector != tgt.Id) + Math.Max(need + sitesHere, Diverse ? 3 : 2));
+                if (need <= 0) return false;   // Baustellen laufen, Einfluss reicht nach ihrer Fertigstellung — warten, nicht als erledigt markieren
+            }
+            else
+            {
             if (Diverse && need <= 0) need = 3 - sites.Count(s => s.Sector == tgt.Id);   // Test 55: Bot-Fehler — ein offener Bauplatz machte need 0 und der Sektor galt als erledigt; mit --diverse weiterbauen bis PerSector
             need = Math.Min(need, Math.Max(0, PerSector - ownHere - sites.Count(s => s.Sector == tgt.Id)));
             need = Math.Min(need, Diverse ? 3 : 1);
             maxSites = Math.Min(maxSites, sites.Count(s => s.Sector != tgt.Id) + (Diverse ? 3 : 1));
             if (need <= 0 && Diverse) return false;   // Test 55: nicht als erledigt markieren, solange der Sektor nicht mir gehört (offene Baustellen/Grenze)
             if (need <= 0) { if (DomSeats()) return true; _done.Add(tgt.Id); _cur = null; return false; }
+            }
         }
         if (Diverse && U.Tick >= _dbgNext) { _dbgNext = U.Tick + 20000; DNote($"DBG Ziel {tgt.Name} need {need} phase '{phase}' Baustellen {sites.Count} max {maxSites} pw {Shares(tgt).pw:0} Kasse {Wallet:0} eigene dort {PlayerBuilding.OwnEconomic(U).Count(s => s.Sector == tgt.Id)}"); }
         if (need <= 0 || sites.Count >= maxSites) return false;
@@ -279,7 +295,7 @@ public sealed partial class Empire
             }
             _banditRounds++;
             bool down = !U.Stations.TryGetValue(st.Id, out var a2) || StationCombat.IsDown(U, a2) || U.FactionOf(a2) != bf;
-            string line = $"Banditenbelagerung Runde {_banditRounds}: {st.Name} ({st.TypeKey}) Schüsse {string.Join(" ", cnt.Select(k => $"{k.Key}={k.Value}"))}; Hülle {hull0:0}→{(U.Stations.TryGetValue(st.Id, out var a3) ? StationCombat.Hull(U, a3) : 0):0}; {(down ? "AUSGESCHALTET" : "steht noch")}; letzte Meldung: {lastMsg}; Schiff {P.Me.ModelKey} Hülle {P.Me.Hull:0}/{P.Me.MaxHull:0}; Beziehung zu Fraktion {bf.Value.Value}: {Relations.Effective(U, U.PlayerActor, new ActorId(bf.Value.Value)):0.00}";
+            string line = $"Banditenbelagerung Runde {_banditRounds}: {st.Name} ({st.TypeKey}) Schüsse {string.Join(" ", cnt.Select(k => $"{k.Key}={k.Value}"))}; Hülle {hull0:0}→{(U.Stations.TryGetValue(st.Id, out var a3) ? StationCombat.Hull(U, a3) : 0):0}; {(!down ? "steht noch" : !U.Stations.ContainsKey(st.Id) ? "ZERSTÖRT" : U.FactionOf(U.Stations[st.Id]) != bf ? "BESITZER GEWECHSELT" : "AUSGESCHALTET")}; letzte Meldung: {lastMsg}; Schiff {P.Me.ModelKey} Hülle {P.Me.Hull:0}/{P.Me.MaxHull:0}; Beziehung zu Fraktion {bf.Value.Value}: {Relations.Effective(U, U.PlayerActor, new ActorId(bf.Value.Value)):0.00}";
             BanditLog.Add(line); DNote(line);
             _nextBandit = U.Tick + (down ? 200 : 1500);
             if (_banditRounds > (BanditOnly ? 200 : 40)) { _banditDone = true; DNote("Banditenkampagne aufgegeben"); }

@@ -254,6 +254,7 @@ public sealed class Universe
     public Simulation.WelleNState? WelleN { get; set; }
     public Simulation.WelleOState? WelleO { get; set; }   // Welle O
     public Simulation.WellePState? WelleP { get; set; }   // Welle P
+    public Simulation.WelleQState? WelleQ { get; set; }   // Welle Q
     public int NextWormholeId { get; set; } = 1;
     /// <summary>Phase 28: laufende Kriege zwischen Fraktionen (Reihenfolge der Erklärung; gespeichert und gehasht, wenn welche laufen). Regeln in <see cref="Simulation.Wars"/>.</summary>
     public List<War> Wars { get; } = new();

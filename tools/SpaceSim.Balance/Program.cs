@@ -151,6 +151,13 @@ if (opts.TryGetValue("welleo", out var woOpt) && woOpt == "off")
     orr.PlayerEconomyInfluenceFactor = 1f; orr.YardKeepConstructionKeys = new(); orr.YardKeepConstructionTarget = 0f; orr.EndgameYardModuleTarget = 0f;
     orr.PrestigeCosts = new(); orr.ResearchBuyFactor = 0f; orr.StationUpgradeCosts = new();
 }
+// Welle Q: --welleq off = alle Welle-Q-Regeln aus (Händlerzuschuss nur freie Händler, alte Ausbaukosten, Vertrag bis 4, Koalitionszähler alt)
+if (opts.TryGetValue("welleq", out var wqOpt) && wqOpt == "off")
+{
+    var qr = u.Rules;
+    qr.TraderGrantFirms = qr.BanditPunitiveStations = qr.CoalitionGrowthTheirWars = qr.AnnexAuthorityAlways = qr.EconomyInfluenceKeepsOwned = false;
+    qr.StationUpgradeCostsQ = new(); qr.TreatyCoalitionGraceTicks = 0; qr.TreatyMaxSectorsQ = 0;
+}
 if (opts.TryGetValue("o4", out var o4Opt) && o4Opt == "off") { u.Rules.TraderFundGrants = false; u.Rules.EndgameYardModuleTarget = 0f; }
 if (opts.TryGetValue("o3b", out var o3Opt) && o3Opt == "off") { u.Rules.YardKeepConstructionKeys = new(); u.Rules.YardKeepConstructionTarget = 0f; }
 // Ausbau Punkt 8: --wear off = kein Stationsverschleiß (alte Regel); Nachtrag 2b: --navycool off = keine Abkühlzeit, Rücklage ohne kämpfende Schiffe

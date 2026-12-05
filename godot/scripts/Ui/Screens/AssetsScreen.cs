@@ -86,6 +86,15 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 	public System.Collections.Generic.List<string> TestStationRows { get; } = new();
 	/// <summary>Welle O (B5c), Selbsttest: Schlüssel der Knöpfe „Ausbau“ der Stationszeilen.</summary>
 	public System.Collections.Generic.List<string> TestUpgradeKeys { get; } = new();
+	public System.Collections.Generic.List<string> TestUpgradeLines { get; } = new();
+
+	/// <summary>Welle Q (B3): Kosten und geschätzter Mehrertrag des nächsten Ausbaus (Core: <see cref="SpaceSim.Core.Simulation.StationUpgradeCosts"/>).</summary>
+	static string UpgradeLine(Universe u, Station st)
+	{
+		int lv = SpaceSim.Core.Simulation.StationUpgrades.LevelOf(u, st.Id);
+		if (lv >= SpaceSim.Core.Simulation.StationUpgrades.MaxLevel(u)) return $"Ausbau Stufe {lv} (höchste) erreicht.";
+		return SpaceSim.Core.Simulation.StationUpgradeCosts.NextLine(u, st) ?? "";
+	}
 
 	/// <summary>
 	/// Eigene Stationen (docs/STATIONEN.md „Eigene Stationen bauen“): je Station Kasse, Auslastung der Produktion, Lager und Unterhalt; Umbuchung zwischen
@@ -95,6 +104,7 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 	{
 		TestStationRows.Clear();
 		TestUpgradeKeys.Clear();
+		TestUpgradeLines.Clear();
 		var own = u.StationsById().Where(s => s.Owner == u.PlayerActor && s.Site is not { Abandoned: true }).ToList();
 		if (own.Count == 0) { EmptyTab(inner, "Du besitzt noch keine Stationen. Bauen: Kommandozentrale → „Bauen“."); return; }
 		var list = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -105,7 +115,9 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 		float rw = lw - 20f;
 		foreach (var st in own)
 		{
-			var row = new Control { MouseFilter = MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(rw, 100) };
+			// Welle Q (B3): ausbaufähige Stationen bekommen eine vierte Zeile mit Kosten und geschätztem Mehrertrag des nächsten Ausbaus
+			string? upLine = !st.IsBuildSite && u.Rules.StationUpgradeCostsQ.Count > 0 && SpaceSim.Core.Simulation.StationUpgrades.Applies(u, st) ? UpgradeLine(u, st) : null;
+			var row = new Control { MouseFilter = MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(rw, upLine is null ? 100 : 122) };
 			var panel = new Panel { MouseFilter = MouseFilterEnum.Ignore };
 			panel.AddThemeStyleboxOverride("panel", Box(Card, Edge, 10, 2, 0));
 			row.AddChild(panel);
@@ -145,6 +157,12 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 			{
 				var l = Text(txt, size, col); l.ClipText = true; l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
 				At(row, l, 14, y, tw, 22);
+			}
+			if (upLine is not null)
+			{
+				TestUpgradeLines.Add(upLine);
+				var lu = Text(upLine, 13, Green); lu.ClipText = true; lu.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+				At(row, lu, 14, 94, rw - 28f, 20);
 			}
 			if (site) continue;
 			var id = st.Id;

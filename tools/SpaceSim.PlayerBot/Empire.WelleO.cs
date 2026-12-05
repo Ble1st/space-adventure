@@ -49,6 +49,7 @@ public sealed partial class Empire
             float w0 = Wallet; var r = C.Execute(U, pr.Key);
             if (r.Success) { PrestigeN++; PrestigeSpent += w0 - Wallet; SinkAdd($"[{U.Tick}] Prestige {r.Message} (Kasse {w0:0} -> {Wallet:0})"); Note(r.Message); }
         }
+        if (WelleQ) ResearchSinkNote();   // Welle Q (A3)
         foreach (var o in C.Offers(U).Where(o => o.Key.StartsWith("research:") && o.Possible).OrderBy(o => -o.Cost).Take(2).ToList())
         {
             if (Wallet + o.Cost < SinkReserve) continue;

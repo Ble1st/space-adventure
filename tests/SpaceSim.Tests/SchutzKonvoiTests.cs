@@ -22,6 +22,7 @@ public class SchutzKonvoiTests
     internal static void RevertSchutz(WorldDef def)
     {
         var r = def.Rules ??= new EconomyRules();
+        WelleQTests.RevertWelleQ(def);   // Welle Q (zuerst): Spieltests 57–62 — Händlerzuschuss Firmen, Strafexpedition, Ausbaukosten, Vertrag, Koalitionszähler
         WellePTests.RevertWelleP(def);   // Welle P (zuerst): Spieltests 51–56 — Vertrag erreichbar, Wirtschaftseinfluss, Händlerzuschuss, Behörden, Ausbau, Koalition aus
         WelleOTests.RevertWelleO(def);   // Welle O (zuerst): Spieltests 41–50 — Vertragsanschluss, Wirtschaftseinfluss, Strafexpedition, Endspiel, Geldsenken aus
         WelleNTests.RevertWelleN(def);   // Welle N (danach): Fehlerbehebungen und Endspiel-Regeln der Spieltests 30–34 aus

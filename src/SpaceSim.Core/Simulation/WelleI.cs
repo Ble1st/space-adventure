@@ -164,7 +164,7 @@ public static class Annexation
     public static string Annex(Universe u, FactionId f)
     {
         var (name, price, moved, gone) = AnnexInto(u, f, null, Price(u, f));
-        string msg = $"{name} eingegliedert ({price:0} Cr): {moved} Station{(moved == 1 ? "" : "en")} gehören jetzt dir, {gone} Schiffe verlassen die Welt." + AnnexAuthority.Suffix(u);
+        string msg = $"{name} eingegliedert ({price:0} Cr): {moved} Station{(moved == 1 ? "" : "en")} gehören jetzt dir, {gone} Schiffe verlassen die Welt." + AnnexAuthorityQ.Suffix(u);   // Welle Q (B6)
         u.Events.Publish(new FactionAnnexed(f, name, price, moved, gone, msg));
         return msg;
     }

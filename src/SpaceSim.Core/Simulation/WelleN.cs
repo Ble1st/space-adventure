@@ -184,7 +184,7 @@ public static class CoalitionGrowth
         if (!u.Rules.CoalitionNeedsGrowth || !CoalitionRules.Active(u)) return;
         var me = u.PlayerFaction!.Value;
         var c = CoalitionRules.Current(u);
-        bool running = c is not null && c.Members.Any(m => Wars.AtWar(u, new FactionId(m), me));
+        bool running = CoalitionGrowthQ.Running(u, c, me);   // Welle Q (B5): nur Kriege, die ein Mitglied erklärt hat
         var s = u.WelleN;
         if (running && s is not { CoalitionWarRunning: true })
         {

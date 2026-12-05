@@ -240,6 +240,7 @@ public static class CoalitionRules
             return;
         }
         if (share < r.CoalitionFormShare || pSec < r.CoalitionMinSectors) return;
+        if (TreatyGrace.Blocks(u)) return;   // Welle Q (B4a): Schonfrist nach einem Vertragsanschluss
         if (s is not null && s.CoalitionEnded > 0 && u.Tick - s.CoalitionEnded < r.CoalitionCooldownTicks) return;
         var members = Candidates(u, new List<int>());
         if (members.Count < Math.Max(2, r.CoalitionMinMembers)) return;
@@ -437,7 +438,8 @@ public static class CoalitionRules
         var (p, t, share) = Share(u);
         if (Current(u) is { } c)
             return $"Koalition gegen dich: {string.Join(", ", c.Members.Select(m => AiAnnexRules.FactionName(u, new FactionId(m))))} — dein Sektoranteil {share:P0} ({p} von {t}); sie zerfällt unter {r.CoalitionBreakShare:P0}.";
-        return $"Dein Sektoranteil {share:P0} ({p} von {t}) — ab {r.CoalitionFormShare:P0} (mindestens {r.CoalitionMinSectors} Sektoren) verbünden sich die KI-Fraktionen gegen dich.";
+        return $"Dein Sektoranteil {share:P0} ({p} von {t}) — ab {r.CoalitionFormShare:P0} (mindestens {r.CoalitionMinSectors} Sektoren) verbünden sich die KI-Fraktionen gegen dich."
+            + (TreatyGrace.Line(u) is { } g ? " " + g : "");   // Welle Q (B4a): Schonfrist nach einem Vertrag
     }
 }
 

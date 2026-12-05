@@ -59,7 +59,8 @@ for (int i = 0; i < args.Length; i++)
         case "--sinks": Empire.Sinks = true; break;
         case "--sinkreserve": Empire.SinkReserve = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
         case "--nowellei": Empire.WelleIBot = false; break;
-        case "--nowellep": Empire.WelleP = false; break;   // Welle P: alter Bot (Rückzug bei „NoAmmo > Fired“, Leihschiff als Flaggschiff)   // Welle I: alter Bot (kein Eingliedern/Stationskauf, Ende bei 10 Sektoren)
+        case "--nowellep": Empire.WelleP = false; break;
+        case "--nowelleq": Empire.WelleQ = false; break;   // Welle Q: alter Bot (feste Grenze im Wirtschaftsmodus)   // Welle P: alter Bot (Rückzug bei „NoAmmo > Fired“, Leihschiff als Flaggschiff)   // Welle I: alter Bot (kein Eingliedern/Stationskauf, Ende bei 10 Sektoren)
         case "--nomuster": Empire.Muster = false; break;   // Welle G: alter Weg (Angriff einzeln)
         case "--capfleet": Bot.CapFleet = true; break;
         case "--hunter": Hunter.On = true; break;
@@ -72,7 +73,7 @@ for (int i = 0; i < args.Length; i++)
         "--supply", "--needbig", "--noflood", "--refinery", "--haulerfb", "--flagswaps", "--stripcap", "--cleanup", "--cleanupauto", "--hqpolicy", "--cleanupat",
         "--warcap", "--seccap", "--persector", "--peaceextras", "--diverse", "--nofund", "--focus", "--defense", "--nostop", "--nowellei", "--nomuster", "--capfleet", "--hunter", "--mix", "--wellec", "--welled", "--wellef", "--welleg",
         "--welleh2", "--wellej", "--nowellej", "--noh12", "--probe3", "--sites", "--run", "--fuelreport", "--fightreport", "--shelfreport", "--sectorreport",
-        "--wellem", "--expel", "--wlreport", "--opexp", "--noop", "--wellen", "--welleo", "--wellep", "--welleq", "--nowellep", "--sinks", "--sinkreserve", "--upall", "--noup", "--atkprobe", "--yardprobe", "--flowprobe", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
+        "--wellem", "--expel", "--wlreport", "--opexp", "--noop", "--wellen", "--welleo", "--wellep", "--welleq", "--nowellep", "--nowelleq", "--sinks", "--sinkreserve", "--upall", "--upto", "--noup", "--atkprobe", "--yardprobe", "--flowprobe", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
     var bad = args.Where(a => a.StartsWith("--", StringComparison.Ordinal) && !known.Contains(a)).ToList();
     if (bad.Count > 0) { Console.Error.WriteLine($"Unbekannte Schalter: {string.Join(", ", bad)}"); Environment.Exit(64); }
 }
@@ -172,12 +173,35 @@ if (args.Contains("--wellep") && def.Rules is { } wpr)
     ur.AnnexKeepsAuthorities = wpr.AnnexKeepsAuthorities; ur.StationUpgradeProductionP = wpr.StationUpgradeProductionP;
     ur.StationUpgradeHullShare = wpr.StationUpgradeHullShare; ur.CoalitionBreakTicks = wpr.CoalitionBreakTicks;
 }
+// Welle Q: mit --welleq gelten die Welle-Q-Regeln der Welt-Datei auch für einen älteren Spielstand
+if (args.Contains("--welleq") && def.Rules is { } wqr)
+{
+    var ur = u.Rules;
+    ur.TraderGrantFirms = wqr.TraderGrantFirms; ur.BanditPunitiveStations = wqr.BanditPunitiveStations; ur.StationUpgradeCostsQ = new List<float>(wqr.StationUpgradeCostsQ);
+    ur.TreatyCoalitionGraceTicks = wqr.TreatyCoalitionGraceTicks; ur.TreatyMaxSectorsQ = wqr.TreatyMaxSectorsQ; ur.CoalitionGrowthTheirWars = wqr.CoalitionGrowthTheirWars;
+    ur.AnnexAuthorityAlways = wqr.AnnexAuthorityAlways; ur.EconomyInfluenceKeepsOwned = wqr.EconomyInfluenceKeepsOwned;
+}
 if (Array.IndexOf(args, "--probe3") is var p3 && p3 >= 0) { Probe3.Run(u, args[p3 + 1], seed, outDir); return; }
 if (Array.IndexOf(args, "--opexp") is var ope && ope >= 0)   // Test 49: Betriebsgeld-Missbrauchsprobe — reine Simulation ab Spielstand, kein Bot; Summen Spieler (Kasse + Stationskassen) und Welt
 {
     if (args.Contains("--noop")) u.Rules.PlayerStationOperating = false;
     if (args.Contains("--noup")) { WelleOState.Of(u).Upgrades.Clear(); Console.WriteLine("Ausbau auf 0 zurückgesetzt"); }
     if (args.Contains("--upall")) { int nu = 0; foreach (var st in u.StationsById().Where(s => StationUpgrades.Applies(u, s))) { int lv0 = StationUpgrades.LevelOf(u, st.Id); WelleOState.Of(u).Upgrades[st.Id.Value] = StationUpgrades.MaxLevel(u); nu++; } Console.WriteLine($"Ausbau Stufe {StationUpgrades.MaxLevel(u)} gesetzt an {nu} Stationen"); }
+    if (Array.IndexOf(args, "--upto") is var upi && upi >= 0)   // Welle Q (B3): alle eigenen Wirtschaftsstationen auf Stufe N (Ertrag je Stufe messen)
+    {
+        int lvq = Math.Min(int.Parse(args[upi + 1]), StationUpgrades.MaxLevel(u)); int nq = 0; double costq = 0;
+        foreach (var st in u.StationsById().Where(s => StationUpgrades.Applies(u, s)))
+        {
+            for (int l = StationUpgrades.LevelOf(u, st.Id); l < lvq; l++) { costq += StationUpgradeCosts.CostOf(u, st, l + 1); }
+            WelleOState.Of(u).Upgrades[st.Id.Value] = lvq; nq++;
+        }
+        Console.WriteLine($"Ausbau Stufe {lvq} gesetzt an {nq} Stationen, Kosten nach geltender Regel {costq:0} Cr");
+    }
+    {   // Welle Q (B3): Ertragsschätzung der nächsten Stufe (Obergrenze) gegen die Messung
+        double est = 0; int ne = 0; var mk = new StationUpgradeCosts.Market(u);
+        foreach (var st in u.StationsById().Where(s => StationUpgrades.Applies(u, s))) { est += StationUpgradeCosts.NextGainPerHour(u, st, mk); ne++; }
+        Console.WriteLine($"Schätzung Mehrertrag nächste Stufe: {est:0} Cr/h über {ne} Stationen ({est / (SimClock.TicksPerSecond * 3600.0):0.00} Cr/Tick)");
+    }
     long n = long.Parse(args[ope + 1]);
     (double w, double sc, double ai, double npcSt, double tot, double tre) Snap()
     {
@@ -302,15 +326,15 @@ if (Array.IndexOf(args, "--flowprobe") is var fpi && fpi >= 0)   // Test 60: War
 {
     int n = int.Parse(args[fpi + 1]);
     var trips = new Dictionary<string, (int n, float units)>(); var exp = new Dictionary<string, (float amt, float rev)>(); int bankrupt = 0, grants = 0; float grantSum = 0; var routes = new Dictionary<string, int>();
-    float tradeRev = 0;
+    float tradeRev = 0; var bankByKind = new SortedDictionary<string, int>(); var grantByKind = new SortedDictionary<string, float>();
     u.Events.Raised += e =>
     {
         switch (e)
         {
             case TradeCompleted t: { var k = u.Goods[t.Good].Name; var c = trips.GetValueOrDefault(k); trips[k] = (c.n + 1, c.units + t.Amount); tradeRev += t.Revenue; if (u.Stations.TryGetValue(t.From, out var fs) && u.Stations.TryGetValue(t.To, out var ts)) { var rk = $"{fs.Name}->{ts.Name}"; routes[rk] = routes.GetValueOrDefault(rk) + 1; } break; }
             case GoodsExported g: { var k = u.Goods[g.Good].Name; var c = exp.GetValueOrDefault(k); exp[k] = (c.amt + g.Amount, c.rev + g.Revenue); break; }
-            case ShipDeparted sd when sd.Role == ShipRole.Trader && sd.Reason == DepartureReason.Bankrupt: bankrupt++; break;
-            case TraderGrantPaid gp: grants++; grantSum += gp.Amount; break;
+            case ShipDeparted sd when sd.Role is ShipRole.Trader or ShipRole.Miner && sd.Reason == DepartureReason.Bankrupt: { if (sd.Role == ShipRole.Trader) bankrupt++; var bk = $"{sd.Role}/{(sd.Owner == u.FreeActor ? "frei" : u.Actors.TryGetValue(sd.Owner, out var bo) ? bo.Kind.ToString() : "weg")}"; bankByKind[bk] = bankByKind.GetValueOrDefault(bk) + 1; break; }
+            case TraderGrantPaid gp: { grants++; grantSum += gp.Amount; var gk = u.Ships.TryGetValue(gp.Ship, out var gs) ? $"{gs.Role}/{(gs.Owner == u.FreeActor ? "frei" : u.Actors.TryGetValue(gs.Owner, out var go) ? go.Kind.ToString() : "?")}" : "?"; grantByKind[gk] = grantByKind.GetValueOrDefault(gk) + gp.Amount; break; }
         }
     };
     var runner = new SimulationRunner(); runner.Run(u, n);
@@ -319,8 +343,9 @@ if (Array.IndexOf(args, "--flowprobe") is var fpi && fpi >= 0)   // Test 60: War
     foreach (var kv in exp.OrderByDescending(k => k.Value.rev)) Console.WriteLine($"  Export {kv.Key}: {kv.Value.amt:0} Einheiten, {kv.Value.rev:0} Cr");
     var own = u.Stations.Values.Where(st => !st.IsBuildSite && st.Owner == u.PlayerActor).ToList();
     Console.WriteLine($"  Spieler-Wirtschaftsstationen {own.Count}, Ø Kasse {(own.Count > 0 ? own.Average(x => x.Credits) : 0):0}; Routen {routes.Count} verschieden, top: {string.Join("; ", routes.OrderByDescending(k => k.Value).Take(5).Select(k => k.Key + " " + k.Value))}");
-    foreach (var grp in u.Ships.Values.Where(sh => sh.IsEconomyAi && sh.Role == ShipRole.Trader).GroupBy(sh => sh.Owner == u.FreeActor ? "frei" : (u.Actors.TryGetValue(sh.Owner, out var oa) ? oa.Kind.ToString() : "?")))
-    { var cs = grp.Select(x => x.Credits).OrderBy(x => x).ToList(); Console.WriteLine($"  Händler {grp.Key}: {cs.Count}, Median {cs[cs.Count / 2]:0}, unter 600: {cs.Count(x => x < 600)}, unter 2500: {cs.Count(x => x < 2500)}"); }
+    foreach (var grp in u.Ships.Values.Where(sh => sh.IsEconomyAi && sh.Role is ShipRole.Trader or ShipRole.Miner).GroupBy(sh => (sh.Role == ShipRole.Trader ? "Händler " : "Schürfer ") + (sh.Owner == u.FreeActor ? "frei" : (u.Actors.TryGetValue(sh.Owner, out var oa) ? oa.Kind.ToString() : "?"))).OrderBy(g => g.Key))
+    { var cs = grp.Select(x => x.Credits).OrderBy(x => x).ToList(); Console.WriteLine($"  {grp.Key}: {cs.Count}, Median {cs[cs.Count / 2]:0}, unter 600: {cs.Count(x => x < 600)}, unter 2500: {cs.Count(x => x < 2500)}"); }
+    Console.WriteLine($"  Pleiten je Art: {string.Join(", ", bankByKind.Select(k => $"{k.Key} {k.Value}"))}; Zuschuss je Art: {string.Join(", ", grantByKind.Select(k => $"{k.Key} {k.Value:0}"))}; {EndgameEconomy.Line(u)}");
     return;
 }
 if (args.Contains("--yardprobe"))
@@ -378,7 +403,7 @@ u.Events.Raised += e =>
     { var h = u.Tick / 14400; var oh = fuelHour.GetValueOrDefault(h); fuelHour[h] = (oh.cost, oh.units, oh.emerg + er2.Cost); }
 };
 var log = new Log(Path.Combine(outDir, "ereignisse.log"), () => u.Tick);
-if (args.Contains("--evlog")) { var evNames = new HashSet<string> { "StationFell", "StationDeparted", "WarDeclared", "PeaceConcluded", "SectorOwnerChanged", "PlayerGovernmentUnpaidChanged", "AllianceFormed", "TributePaid", "SupplyPanicRaised", "SectorControlChanged", "SectorAccessChanged", "StationCapitulationRolled", "CapitalOrderPlaced", "CapitalShipCompleted", "CapitalOrderEnded", "StationOwnerChanged", "StationBought", "FactionAnnexed", "RevengeWarDeclared", "FactionAnnexedByAi", "AnnexRivalNoted", "CoalitionFormed", "CoalitionDissolved", "CoalitionWarDeclared", "CoalitionJoinedWar", "GrievanceNoted", "FollowGaveUp", "TraderGrantPaid", "TraderFundBought" }; u.Events.Raised += e => { if (evNames.Contains(e.GetType().Name)) log.Event("KERN " + e.GetType().Name + " " + e); };
+if (args.Contains("--evlog")) { var evNames = new HashSet<string> { "StationFell", "StationDeparted", "WarDeclared", "PeaceConcluded", "SectorOwnerChanged", "PlayerGovernmentUnpaidChanged", "AllianceFormed", "TributePaid", "SupplyPanicRaised", "SectorControlChanged", "SectorAccessChanged", "StationCapitulationRolled", "CapitalOrderPlaced", "CapitalShipCompleted", "CapitalOrderEnded", "StationOwnerChanged", "StationBought", "FactionAnnexed", "RevengeWarDeclared", "FactionAnnexedByAi", "AnnexRivalNoted", "CoalitionFormed", "CoalitionDissolved", "CoalitionWarDeclared", "CoalitionJoinedWar", "GrievanceNoted", "BanditSeatLost", "BanditReseated", "FollowGaveUp", "TraderGrantPaid", "TraderFundBought" }; u.Events.Raised += e => { if (evNames.Contains(e.GetType().Name)) log.Event("KERN " + e.GetType().Name + " " + e); };
     // Welle F: bei Frieden „broke“ beide Kassen gegen ihre Rücklage (welche Seite ist pleite?)
     u.Events.Raised += e => { if (e is SpaceSim.Core.Events.PeaceConcluded pc && pc.Reason == "broke") foreach (var f in new[] { pc.A, pc.B }) if (u.Actors.TryGetValue(f, out var a)) log.Event($"KERN broke-Seite {f.Value} {a.Name}: Kasse {a.Treasury.Credits:0} Rücklage {FactionViability.Reserve(u, f):0} Spieler {u.IsPlayerFaction(f)}"); }; }
 var pilot = new Pilot(u, log, seed);

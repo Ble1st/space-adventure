@@ -125,7 +125,8 @@ public static class TreatyAnnex
         string sectors = string.Join(", ", own.Select(id => u.Sectors[id].Name));
         float pf = TreatyP.PriceFactor(u, own.Count);
         return $"Ablöse {Price(u, f):0} Cr (Senke, mit ihrer Kasse{(pf > 1f ? $", ×{pf:0.##} für {own.Count} Sektoren" : "")}). Sektoren {sectors} werden deine: {gov} Behörde{(gov == 1 ? "" : "n")} und {eco} Wirtschaftsstation{(eco == 1 ? "" : "en")} "
-            + $"gehören dann dir (Unterhalt nach Spielerregeln). Die übrigen Fraktionen nehmen es halb so übel wie eine Eingliederung (Groll × {u.Rules.TreatyGrievanceShare:0.##}).";
+            + $"gehören dann dir (Unterhalt nach Spielerregeln). Die übrigen Fraktionen nehmen es halb so übel wie eine Eingliederung (Groll × {u.Rules.TreatyGrievanceShare:0.##})."
+            + (u.Rules.TreatyCoalitionGraceTicks > 0 ? $" Danach {Missions.MissionRules.Rest(u.Rules.TreatyCoalitionGraceTicks)} min Schonfrist: keine Koalition aus deinem Anteil." : "");   // Welle Q (B4a)
     }
 
     /// <summary>Schließt den Vertrag (ohne Prüfung; vorher <see cref="Issue"/>). Liefert die Meldung.</summary>
@@ -133,7 +134,9 @@ public static class TreatyAnnex
     {
         float price = Price(u, f);
         var (name, _, moved, gone) = Annexation.AnnexInto(u, f, null, price, keepGovernment: true, grievanceShare: MathF.Max(0f, u.Rules.TreatyGrievanceShare));
-        string msg = $"{name} schließt sich per Vertrag an ({price:0} Cr): {moved} Station{(moved == 1 ? "" : "en")} gehören jetzt dir, {gone} Schiffe verlassen die Welt." + AnnexAuthority.Suffix(u);
+        string msg = $"{name} schließt sich per Vertrag an ({price:0} Cr): {moved} Station{(moved == 1 ? "" : "en")} gehören jetzt dir, {gone} Schiffe verlassen die Welt." + AnnexAuthorityQ.Suffix(u)   // Welle Q (B6)
+            + (u.Rules.TreatyCoalitionGraceTicks > 0 && CoalitionRules.Current(u) is null ? $" Schonfrist {Missions.MissionRules.Rest(u.Rules.TreatyCoalitionGraceTicks)} min: keine Koalition aus deinem Anteil." : "");
+        TreatyGrace.Note(u);   // Welle Q (B4a)
         u.Events.Publish(new FactionAnnexed(f, name, price, moved, gone, msg));
         return msg;
     }
@@ -176,13 +179,16 @@ public static class EconomyInfluence
     {
         bool graded = u.Rules.PlayerEconomyInfluenceGraded;   // Welle P (B2a)
         float k = graded ? EconomyInfluenceP.FullFactor(u) : u.Rules.PlayerEconomyInfluenceFactor;
-        if (k <= 1f || u.PlayerFaction is not { } me || sector.Owner == me || !u.IsNpcFaction(sector.Owner)) return 1f;
+        if (k <= 1f || u.PlayerFaction is not { } me) return 1f;
+        var rival = sector.Owner;
+        if (sector.Owner == me && u.Rules.EconomyInfluenceKeepsOwned) rival = EconomyInfluenceQ.Rival(u, sector);   // Welle Q: der Faktor hält den Sektor auch
+        if (rival == me || !u.IsNpcFaction(rival)) return 1f;
         int mine = 0, theirs = 0;
         foreach (var id in sector.Stations)
         {
             if (!u.Stations.TryGetValue(id, out var st) || !Economic(u, st)) continue;
             if (st.Owner == u.PlayerActor) mine++;
-            else if (u.FactionOf(st) == sector.Owner) theirs++;
+            else if (u.FactionOf(st) == rival) theirs++;
         }
         if (graded) return EconomyInfluenceP.Graded(k, mine, theirs);
         return mine > theirs ? k : 1f;
@@ -202,6 +208,7 @@ public static class BanditPunitive
     public static bool Allowed(Universe u, ActorId owner)
     {
         if (!u.Rules.BanditPunitiveExpedition || !Bandits.IsEstablished(u, owner)) return false;
+        if (u.Rules.BanditPunitiveStations && BanditPunitiveQ.OwnsStation(u, owner)) return true;   // Welle Q (B2): solange sie Stationen besitzt (auch in Spielersektoren)
         var f = new FactionId(owner.Value);
         foreach (var s in u.Sectors.Values)
             if (s.Owner == f && s.Access.EntryLevel >= 1 && (s.Access.Against is null || s.Access.Against == u.PlayerFaction)) return true;
@@ -241,7 +248,7 @@ public static class EndgameEconomy
     public static float Median(Universe u)
     {
         var cash = new List<float>();
-        foreach (var s in u.ShipsById()) if (IsFreeTrader(u, s)) cash.Add(s.Credits);
+        foreach (var s in u.ShipsById()) if (TraderGrantQ.Eligible(u, s)) cash.Add(s.Credits);   // Welle Q (B1): auch Firmenschiffe
         if (cash.Count == 0) return float.MaxValue;
         cash.Sort();
         return cash[cash.Count / 2];
@@ -258,7 +265,7 @@ public static class EndgameEconomy
         // Welle P (B3): über der Medianschwelle nur noch die Rettung knapp vor der Pleite (TraderGrantRescueBelow)
         float below = median < threshold ? MathF.Min(threshold, target) : r.TraderGrantRescueBelow;
         if (below <= 0f) return;
-        var poor = u.ShipsById().Where(s => IsFreeTrader(u, s) && s.Credits < below).OrderBy(s => s.Credits).ThenBy(s => s.Id.Value).ToList();
+        var poor = u.ShipsById().Where(s => TraderGrantQ.Eligible(u, s) && s.Credits < below).OrderBy(s => s.Credits).ThenBy(s => s.Id.Value).ToList();
         float spent = u.WelleO is { } st1 && st1.GrantDay == day ? st1.GrantSpent : 0f;
         foreach (var ship in poor)
         {
@@ -309,7 +316,7 @@ public static class EndgameEconomy
     public static string Line(Universe u)
     {
         float m = Median(u);
-        return $"freie KI-Händler Median-Kasse {(m == float.MaxValue ? 0 : m):0} Cr, Fonds {TraderFund.Balance(u):0} Cr";
+        return $"{TraderGrantQ.Label(u)} Median-Kasse {(m == float.MaxValue ? 0 : m):0} Cr, Fonds {TraderFund.Balance(u):0} Cr";
     }
 }
 
@@ -437,7 +444,7 @@ public static class ResearchPurchase
 /// </summary>
 public static class StationUpgrades
 {
-    public static int MaxLevel(Universe u) => u.Rules.StationUpgradeCosts.Count;
+    public static int MaxLevel(Universe u) => StationUpgradeCosts.Shares(u).Count;   // Welle Q (B3): eigene Kostenliste
 
     public static int LevelOf(Universe u, StationId id) => u.WelleO is { } s && s.Upgrades.TryGetValue(id.Value, out var l) ? l : 0;
 
@@ -454,9 +461,7 @@ public static class StationUpgrades
 
     public static float Cost(Universe u, Station st)
     {
-        int next = LevelOf(u, st.Id) + 1;
-        if (next > MaxLevel(u) || !u.StationTypes.TryGetValue(st.TypeKey, out var t)) return 0f;
-        return MathF.Ceiling(t.BuildCost * u.Rules.StationUpgradeCosts[next - 1]);
+        return StationUpgradeCosts.CostOf(u, st, LevelOf(u, st.Id) + 1);   // Welle Q (B3)
     }
 
     public static string? Issue(Universe u, StationId id)
@@ -474,7 +479,11 @@ public static class StationUpgrades
     public static string Preview(Universe u, Station st)
     {
         int next = LevelOf(u, st.Id) + 1;
-        return $"Ausbaustufe {next} ({Cost(u, st):0} Cr): {(1f + next * StationUpgradesP.ProductionPerLevel(u)):0.##}× Zutaten und Ausstoß je Zyklus{StationUpgradesP.Extra(u, next)}.";
+        string text = $"Ausbaustufe {next} ({Cost(u, st):0} Cr): {(1f + next * StationUpgradesP.ProductionPerLevel(u)):0.##}× Zutaten und Ausstoß je Zyklus{StationUpgradesP.Extra(u, next)}.";
+        if (u.Rules.StationUpgradeCostsQ.Count == 0) return text;
+        // Welle Q (B3): Ertragsschätzung (Obergrenze — ohne Absatz bringt mehr Ausstoß nichts)
+        float gain = StationUpgradeCosts.NextGainPerHour(u, st);
+        return text + (gain > 1f ? $" Mehrertrag ≈ +{gain:0} Cr/h (nach Auslastung und Abnahme geschätzt), amortisiert in ≈ {StationUpgradeCosts.Hours(Cost(u, st) / gain)} h." : " Derzeit kein Mehrertrag (keine Abnahme oder Station steht).");
     }
 
     public static string Upgrade(Universe u, StationId id)

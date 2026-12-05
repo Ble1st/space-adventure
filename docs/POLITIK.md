@@ -1008,3 +1008,55 @@ nur mit Spielerreich, Spieleraktion oder im Endspiel (Händlerfonds).
 die Vertragsstärke und die Schwelle. Selbsttest-Stufe 188 (`SelfTest.WelleP.cs`): echte Tipps auf „Ausbau“ (Produktion und Hülle), „Anschluss per Vertrag“
 → „Wirklich?“ mit einer Dreisektorfraktion an der Spendengrenze (Vorschau mit Aufschlag, Behörde im dritten Sektor bleibt), Hinweis „ohne Behörde“ in
 „Deine Fraktion“.
+
+## Welle Q: Händlerzuschuss für Firmen, Strafexpedition, Ausbaukosten, Vertrag mit Schonfrist, Koalitionszähler (Spieltests 57–62)
+
+Regeln in `Model/EconomyRules.WelleQ.cs` (Code aus = Welle P, Standardwelt an), Logik `Simulation/WelleQ.cs`. Ohne Spielerreich, Spieleraktion oder
+Endspielfonds ändert sich an der NPC-Welt nichts (Balance Release 20 000 Ticks 468C12C868FC081D, 60 000 B6421098D492136E, KI-KI-Kriegslauf
+9D7AEC30D68B312C — alle unverändert).
+
+- **B1 Händlerzuschuss auch für Firmenschiffe** (`traderGrantFirms`). Befund Test 60: im Endspiel waren ~70 KI-Händler Firmenschiffe (beförderte
+  Unabhängige), nur ~9 frei; Median und Zuschuss sahen nur die freien, der Fonds stand ungenutzt bei 500 000, die Pleiten stiegen. Jetzt zählen KI-Händler
+  und -Schürfer der Freien Kapitäne und der Firmen (Art „Independent“); nie Staats-/Gildenschiffe, Spielerschiffe, Banditen oder Schmuggler. Die Rettung
+  unter 600 Cr gilt ebenso. Geld nur aus dem Fonds. Die Firmenabschöpfung (Ausbau Punkt 9) nimmt nur einen Anteil des positiven Gewinns, und der Zuschuss
+  ist für den Gewinnmesser neutral — er wird nicht wieder abgeschöpft (Test). Messung ab Spielstand Test 60 (1 200 000, 200 000 Ticks NPC-Welt,
+  `--flowprobe`): Händlerpleiten 16 → 0; Handelsumsatz 33,6 → 35,9 Mio. (+7 %); Export Nahrung +1 %, Konsumgüter +18 %, Luxus +5 %; Median-Kasse
+  Firmenhändler 1150 → 2222 Cr (unter 600: 19 → 5), freie Schürfer Median 0 → 1986 (unter 600: 20 → 0); Zuschüsse 1,4 → 8,4 Mio. Cr (Tagesdeckel), Fonds
+  bleibt ≈ 470 000–500 000. Balance `--annexall 20000`, 300 000 Ticks: Händlerpleiten 3 → 0, Umsatz 64,2 → 67,2 Mio. (+5 %), Export Nahrung +9 %,
+  Konsumgüter +11 %, Luxus −6 %, Verlustquote 0,54 → 0,53 %, Preise im Zielbereich.
+- **B2 Strafexpedition** (`banditPunitiveStations`): siehe docs/KAMPF.md „Welle Q“.
+- **B3 Stationsausbau billiger** (`stationUpgradeCostsQ` 0,15/0,25/0,4 der Baukosten statt 0,5/1/2). Gemessen ab Spielstand Test 61 (412 eigene
+  Wirtschaftsstationen, `--opexp 120000 --noup` gegen `--upto N`): Stufe 1 überall +2,2 Cr/Tick, Stufe 3 überall +3,8 Cr/Tick. Mehr Ertrag ohne
+  Geldschöpfung gibt es nicht — der Absatz begrenzt (Welle P: größere Lager verworfen), die Grundeinnahme bleibt gedeckelt —, also billiger: alles auf
+  Stufe 3 kostet ≈ 1,4 statt 6,1 Mio. Cr, Amortisation ≈ 25 statt ≈ 110 Spielstunden (Stufe 1 allein ≈ 8 h, danach abnehmender Ertrag). Neu ist die
+  Ertragsschätzung je Station (`StationUpgradeCosts.NextGainPerHour`: Wertschöpfung × Auslastung × Zuwachs, je Ausstoßware gedeckelt durch ihren Anteil an
+  der offenen Fehlmenge der Welt; Summe 1,6 Cr/Tick gegen gemessene 2,2): „Besitz → Stationen“ zeigt je ausbaufähiger Station „Ausbau n: Kosten · ≈ +x Cr/h
+  · amortisiert in ≈ y h“, die Comms-Vorschau dasselbe. Missbrauch: ohne Zutaten kein Ausstoß, Grundeinnahme unverändert (Test).
+- **B4a Schonfrist nach Vertrag** (`treatyCoalitionGraceTicks` 12 000). Befund Test 57: ein Vertrag hob den Sektoranteil über die Koalitionsschwelle, im
+  selben Takt entstand die Koalition. Jetzt entsteht sie frühestens 12 000 Ticks (50 min) nach dem Vertrag — danach unverändert, wenn der Anteil noch reicht.
+  Der Beziehungsabfall der Mitglieder bei der Bildung (`coalitionRelationLoss` 0,1) bleibt: er ist ihre Antwort auf deine Übermacht, nicht auf den Vertrag
+  (der Vertrag selbst kostet nur den halben Groll einer Eingliederung). Vertragsvorschau, Vertragsmeldung und die Koalitionszeile in „Deine Fraktion“ nennen
+  die Schonfrist. **B4b** Verträge bis **5** Sektoren (`treatyMaxSectorsQ`), Ablöse weiter × (1 + 0,5 × (n − 2)), also × 2,5 bei fünf.
+- **B5 Koalitionszähler** (`coalitionGrowthTheirWars`): für den Zerfall „nicht gewachsen“ (Welle N) zählen nur Kriege, die ein Koalitionsmitglied dem
+  Spieler erklärt hat (`War.A` Mitglied, kein Beitrittskrieg). Befund Test 62: auch die Kriege, die der Spieler selbst einem Mitglied erklärte (und die
+  Beitrittskriege der Verbündeten darauf), zählten — die Koalition zerfiel durch seine eigenen Angriffe.
+- **B6 Hinweis „ohne Behörde“** — kein Fehler: in Test 61 hatten nach Delmor (Vertrag, 109 418) und Stellan (Eingliederung, 121 318) alle eigenen Sektoren
+  eine bezahlte Behörde (Spielstand 200 000 geprüft); der Hinweis fehlte zu Recht. Damit es nicht wie ein vergessener Hinweis aussieht, nennt jede
+  Eingliederung und jeder Vertrag jetzt den Stand (`annexAuthorityAlways`): „Alle eigenen Sektoren haben eine Behörde.“ oder den Hinweis.
+
+**Bot:** Tester-Commits Test 60/61 übernommen (`--flowprobe N`, `--noup`); `--welleq` (Regeln auf alte Spielstände), `--nowelleq` (alter Bot);
+`--flowprobe` zeigt Kassen, Pleiten und Zuschüsse je Besitzerart (Händler und Schürfer, frei/Firma); `--opexp … --upto N` setzt alle eigenen
+Wirtschaftsstationen auf Stufe N (Kosten nach geltender Regel, Ertragsschätzung). **A2** Wirtschaftsmodus (`--noflood`, auch mit `--diverse`): statt fester
+Grenze (`--persector 4`, je Runde höchstens 3) so viele Stationen, wie der Einfluss zum Kippen braucht (`Empire.StationsToTip`: Einflussrechnung mit
+Typdeckel, abgestuftem Wirtschaftsfaktor, Besitzerwechsel- und Haltevorsprung; hängende Baustellen über 20 000 Ticks zählen nicht). Botlauf ab Spielstand
+Test 58 (out2, 400 000 → 600 000, `--dominion --peaceextras --noflood --diverse`): alt blieb Abgrund bei Einfluss 12 gegen 15 der Bande, neu kippte er bei
+Tick 502 850 mit 4 zusätzlichen Stationen; danach ging der Bot zu Kalypso („fehlen 7“). Der Lauf deckte einen **Regelfehler** auf: im eigenen Sektor galt
+der Wirtschaftsfaktor nicht mehr (Welle O/P), der Einfluss fiel aufs Grundgewicht, die Bande holte Abgrund nach der Haltefrist zurück — Abgrund wechselte
+alle 4800 Ticks hin und her (mindestens 10 Wechsel zwischen Tick 522 000 und 566 000). Neu `economyInfluenceKeepsOwned`: der Faktor gilt im eigenen Sektor weiter, gemessen an der
+stärksten KI-Fraktion mit Stationen dort (`EconomyInfluenceQ.Rival`); danach blieb Abgrund beim Spieler. **A3** „Forschung für Geld“ kaufte in Test 61 nichts, weil alle drei Projekte
+der Spielerfraktion schon bei Tick ≈ 126 000 erforscht waren (eigene Forschungsstationen nach den Eingliederungen) — eine Inhaltsgrenze, kein Botfehler;
+der Bot vermerkt es jetzt einmal in senken.txt.
+
+Selbsttest-Stufe 189 (`SelfTest.WelleQ.cs`): echte Tipps — Besitz → Stationen zeigt die Ausbauzeile (Kosten, ≈ Cr/h, Amortisation), „Ausbau“ bucht die
+neuen Kosten; Comms → Diplomatie → „Anschluss per Vertrag“ → „Wirklich?“ hebt den Anteil auf 40 % ohne sofortige Koalition, Meldung und „Deine Fraktion“
+nennen die Schonfrist.

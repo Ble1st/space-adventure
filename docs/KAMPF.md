@@ -481,3 +481,14 @@ weiter nur aus dem verfügbaren Geld über der Rücklage, KI-KI-Kriege bleiben u
   Kampfschiff), und mit einem Leihschiff bleibt der Bot bei Gefahr angedockt. Die Landeregel selbst (Notmiete, wenn nichts Eigenes dort liegt) ist richtig.
 - **B5d Strafexpedition** (Welle O B3a) jetzt mit echtem Schuss geprüft: `WellePTests.Strafexpedition_SchussAufBanditenwerk_OhneVerbrechen` — der Schuss auf
   ein Banditenwerk eröffnet die Belagerung ohne Fahndung (Regel aus: Verbrechen).
+
+## Welle Q
+
+- **B2 Strafexpedition nach dem Einflussgewinn.** Befund Test 59: Welle O ließ den Angriff auf eine etablierte Bande nur straflos, solange sie einen Sektor
+  mit Zoll (Eingangsstufe ≥ 1) hielt. Nachdem der Spieler Abgrund über Einfluss gewonnen hatte, war der Angriff auf ihre Werke und ihren Sitz wieder
+  „assault_station“ (Beziehung −0,6 → −1,0). Jetzt (`banditPunitiveStations`): kein Verbrechen, solange die Bande eine Station besitzt (auch in einem
+  Spielersektor) oder Zoll/Sperre gegen dich erhebt.
+- **Bandensitz „nur ausgeschaltet“ — kein Regelfehler.** Im Spielstand von Test 59 steht `BanditSeatLostTick` 308416 für die Wilden Wölfe, der Sitz ging
+  über `StationDeparted` (zerstört, „siege“) — Welle G griff, auch im Spielersektor. Der Bot schrieb für jede Hülle 0 „AUSGESCHALTET“ und protokollierte
+  `BanditSeatLost` nicht. Botfix: die Belagerungszeile unterscheidet ZERSTÖRT / BESITZER GEWECHSELT / AUSGESCHALTET, `--evlog` schreibt `BanditSeatLost` und
+  `BanditReseated`. Test `WelleQTests.Bandensitz_FaelltAuchImSpielersektor`.
