@@ -33,10 +33,11 @@ public sealed class ProductionSystem : ISimSystem
             bool ran = false, starved = false;
             // Ausbau Punkt 8: Zustand der Station — Faktor auf Zutaten und Ausstoß je Takt (1 ohne Verschleiß; 0 = Stillstand, zählt als Pause)
             float wear = st.Integrity < 1f ? StationWear.ProductionFactor(u, st) : 1f;
+            wear *= StationUpgrades.Factor(u, st);   // Welle O (B5c): Ausbaustufe eigener Stationen (1 ohne Ausbau)
             if (wear <= 0f) _due.Clear();
             foreach (var (r, _, _, _) in _due)
             {
-                if (wear < 1f)
+                if (wear != 1f)
                 {
                     if (!HasInputs(st, r, wear)) { starved = true; continue; }
                     if (ProductionDemand.Saturated(u, st, r, demand)) continue;

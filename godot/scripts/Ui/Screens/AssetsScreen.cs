@@ -23,6 +23,8 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 	public void ResetSession() { _tab = "ships"; _detailShip = null; _message = ""; }
 
 	string _tab = "ships";
+	/// <summary>Welle O, ui-check: Reiter direkt setzen („ships“, „stations“ …).</summary>
+	public void TestSetTab(string tab) { _tab = tab; _detailShip = null; Invalidate(); }
 	ShipId? _detailShip;
 	string _message = "";
 	readonly KitConfirm _confirm = new();   // Phase 18: „Abwerfen“ erst beim zweiten Tipp
@@ -82,6 +84,8 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 
 	/// <summary>Selbsttest: Zeilen des Stationen-Tabs (Name · Kasse …).</summary>
 	public System.Collections.Generic.List<string> TestStationRows { get; } = new();
+	/// <summary>Welle O (B5c), Selbsttest: Schlüssel der Knöpfe „Ausbau“ der Stationszeilen.</summary>
+	public System.Collections.Generic.List<string> TestUpgradeKeys { get; } = new();
 
 	/// <summary>
 	/// Eigene Stationen (docs/STATIONEN.md „Eigene Stationen bauen“): je Station Kasse, Auslastung der Produktion, Lager und Unterhalt; Umbuchung zwischen
@@ -90,6 +94,7 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 	void BuildStations(Control inner, Universe u)
 	{
 		TestStationRows.Clear();
+		TestUpgradeKeys.Clear();
 		var own = u.StationsById().Where(s => s.Owner == u.PlayerActor && s.Site is not { Abandoned: true }).ToList();
 		if (own.Count == 0) { EmptyTab(inner, "Du besitzt noch keine Stationen. Bauen: Kommandozentrale → „Bauen“."); return; }
 		var list = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -107,7 +112,8 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 			panel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 			list.AddChild(row);
 			bool site = st.IsBuildSite;
-			float btnW = site ? 0f : 4 * 112f + 16f;   // Runde 45: + „Hingehen“
+			bool canUp = !site && SpaceSim.Core.Simulation.StationUpgrades.MaxLevel(u) > 0 && SpaceSim.Core.Simulation.StationUpgrades.Applies(u, st);   // Welle O (B5c)
+			float btnW = site ? 0f : (canUp ? 5 : 4) * 112f + (canUp ? 24f : 16f);   // Runde 45: + „Hingehen“; Welle O: + „Ausbau“
 			float tw = rw - 28f - btnW;
 			string head = $"{st.Name} · {SectorName(u, st.Sector)}";
 			var title = Text(head, 17, White); title.ClipText = true; title.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
@@ -122,7 +128,12 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 			{
 				var type = u.StationTypes.GetValueOrDefault(st.TypeKey);
 				float upkeep = type is null ? 0f : type.UpkeepPerTick * SpaceSim.Core.Simulation.SimClock.TicksPerSecond * 60f;
-				l2 = $"Kasse {st.Credits:0} Cr · Produktion {st.Activity * 100f:0} %{(st.Starved > 0.3f ? " (Zutaten fehlen)" : "")} · Unterhalt {upkeep:0.#} Cr/min";
+				// Welle O: Ausbaustufe dazu; schmal (fünf Knöpfe) eine kürzere Fassung statt „…“
+				int upLv = SpaceSim.Core.Simulation.StationUpgrades.LevelOf(u, st.Id);
+				string up = upLv > 0 ? $" · Ausbau {upLv}" : "";
+				l2 = $"Kasse {st.Credits:0} Cr · Produktion {st.Activity * 100f:0} %{(st.Starved > 0.3f ? " (Zutaten fehlen)" : "")} · Unterhalt {upkeep:0.#} Cr/min{up}";
+				if (ThemeDB.FallbackFont.GetStringSize(l2, HorizontalAlignment.Left, -1, 14).X > tw)
+					l2 = $"{st.Credits:0} Cr · Prod. {st.Activity * 100f:0} %{(st.Starved > 0.3f ? " (fehlt)" : "")} · −{upkeep:0.#}/min{up}";
 				var stock = st.Market.Where(kv => kv.Value.Amount >= 1f).OrderByDescending(kv => kv.Value.Amount).ThenBy(kv => kv.Key.Value).Take(5)
 					.Select(kv => $"{kv.Value.Amount:0} {GoodName(u, kv.Key)}").ToList();
 				l3 = stock.Count == 0 ? "Lager leer" : "Lager: " + string.Join(", ", stock);
@@ -143,6 +154,18 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 				// Runde 45: in die eigene Station wechseln (Kommandozentrale) — die Person steht dort zu Fuß (Core: PlayerFleet.SwitchToStation)
 				var bGo = At(row, new KitButton("Hingehen", new Vector2(112, 56)) { FontSize = 16, Sub = "zu Fuß dorthin" }, bx, 22);
 				bGo.Pressed += () => StationVisitRequested?.Invoke(id);
+				bx += 120f;
+			}
+			if (canUp)
+			{
+				// Welle O (B5c): Ausbaustufe gegen Geld — Vorschau und Ausführung über die Comms-Registry („stationup:<Station>“)
+				string key = $"stationup:{id.Value}";
+				int lv = SpaceSim.Core.Simulation.StationUpgrades.LevelOf(u, id);
+				var offer = Ctx.Comms.Preview(u, key);
+				var bUp = At(row, new KitButton("Ausbau", new Vector2(112, 56)) { FontSize = 16, Sub = lv >= SpaceSim.Core.Simulation.StationUpgrades.MaxLevel(u) ? $"Stufe {lv} (max)" : $"Stufe {lv}→{lv + 1}" }, bx, 22);
+				TestUpgradeKeys.Add(key);
+				if (!offer.Possible) bUp.State = KitButtonState.Disabled;
+				else bUp.Pressed += () => { var r = Ctx.Comms.Execute(Ctx.U, key); _message = r.Message; Invalidate(); };
 				bx += 120f;
 			}
 			foreach (var (label, sub, amount) in new[] { ("+1000", "einzahlen", 1000f), ("−1000", "auszahlen", -1000f), ("Alles", "auszahlen", -MathF.Floor(MathF.Max(0f, st.Credits))) })

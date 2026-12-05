@@ -67,6 +67,7 @@ public static class SectorControl
         int full = u.Rules.InfluenceFullStations;
         Dictionary<(int, string), int>? seen = full > 0 ? new() : null;
         bool hostOffices = PlayerHostOffices.HostSector(u, sector);   // Welle L (4): fremde Büros im Spielersektor zählen keinen Einfluss
+        float eco = EconomyInfluence.Factor(u, sector);   // Welle O (B2): Wirtschaftseinfluss des Spielers (1 = keiner)
         foreach (var id in sector.Stations.OrderBy(i => i.Value))
         {
             if (!u.Stations.TryGetValue(id, out var st) || st.IsBuildSite || PlayerUpkeep.Unpaid(u, st)) continue;   // Ausgleich: unbezahlt = kein Einfluss
@@ -76,6 +77,7 @@ public static class SectorControl
             if (st.Condition is { Disabled: true } && Bandits.IsEstablished(u, st.Owner)) continue;
             float w = u.StationTypes.TryGetValue(st.TypeKey, out var t) ? MathF.Max(0f, t.Influence) : 1f;
             if (w <= 0f) continue;
+            if (eco > 1f && EconomyInfluence.Applies(u, st)) w *= eco;
             if (seen is not null)
             {
                 var key = (st.Owner.Value, st.TypeKey);
@@ -87,6 +89,12 @@ public static class SectorControl
             total += w;
             if (u.FactionOf(st) is { } f && u.Factions.ContainsKey(f)) weights[f.Value] = weights.GetValueOrDefault(f.Value) + w;
             else none += w;
+        }
+        // Welle O (B5a): Prestigebau der eigenen Sektorbehörde
+        if (u.WelleO is { Prestige.Count: > 0 } && u.PlayerFaction is { } pf && Prestige.Influence(u, sector) is var pi and > 0f)
+        {
+            weights[pf.Value] = weights.GetValueOrDefault(pf.Value) + pi;
+            total += pi;
         }
         var shares = new Dictionary<FactionId, float>();
         if (total > 0f) foreach (var (f, w) in weights) shares[new FactionId(f)] = w / total;
@@ -137,6 +145,7 @@ public static class SectorControl
             float cur = inf.Shares.GetValueOrDefault(sector.Owner);
             // Ausbau Punkt 6: in der Regierungskrise läuft ein Sektor schon mit kleinerem Vorsprung über
             float margin = u.Crises.Count > 0 && GovernmentCrisis.Active(u, sector.Owner) ? u.Rules.CrisisOwnerSwitchMargin : u.Rules.OwnerSwitchMargin;
+            if (u.WelleO is { Prestige.Count: > 0 }) margin += Prestige.HoldMargin(u, sector);   // Welle O (B5a): Haltevorsprung des Prestigebaus
             if (leader.Key != sector.Owner && (cur <= 0f || leader.Value >= cur + margin) && !PlayerSectorHold.Blocks(u, sector, leader.Key, leader.Value, cur, margin))
             {
                 var old = sector.Owner;

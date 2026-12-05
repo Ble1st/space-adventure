@@ -110,7 +110,7 @@ public class WelleDTests
     [InlineData(false)]
     public void UngenutztesRegal_GrosseModuleUndSchattenteile_BleibenAmTypziel(bool on)
     {
-        var u = World(r => { if (!on) { r.IdleShelfKeepLargeYard = false; r.IdleShelfKeepKeys = new(); } });
+        var u = World(r => { if (!on) { r.IdleShelfKeepLargeYard = false; r.IdleShelfKeepKeys = new(); r.YardKeepConstructionKeys = new(); } });
         var yard = Yard(u);
         foreach (var k in new[] { "weapon_laser_m", "reactor_mk2", "chem_engine_m", "heat_sink_m" }) Idle(u, yard, k);
         float before = yard.Market[G(u, "weapon_laser_m")].Target;

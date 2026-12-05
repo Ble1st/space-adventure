@@ -53,13 +53,17 @@ public sealed class IdleShelfSystem : ISimSystem
     public static float Floor(Universe u, Station st, GoodId good)
     {
         var r = u.Rules;
-        if (!r.IdleShelfKeepLargeYard && r.IdleShelfKeepKeys.Count == 0) return 1f;
-        if (!u.StationTypes.TryGetValue(st.TypeKey, out var t) || t.ShipDealer is null || u.GoodOf(good) is not { } g) return 1f;
+        // Welle O (B3b, B4b): Bauschiff-Teile an Werften und Endspiel-Werften halten ihr Ziel
+        float extra = 1f;
+        if ((r.YardKeepConstructionKeys.Count > 0 || r.EndgameYardModuleTarget > 0f) && u.StationTypes.TryGetValue(st.TypeKey, out var ot) && ot.ShipDealer is not null && u.GoodOf(good) is { } og)
+            extra = MathF.Max(1f, MathF.Max(YardKeep.Floor(u, ot, og), EndgameEconomy.Floor(u, st)));
+        if (!r.IdleShelfKeepLargeYard && r.IdleShelfKeepKeys.Count == 0) return extra;
+        if (!u.StationTypes.TryGetValue(st.TypeKey, out var t) || t.ShipDealer is null || u.GoodOf(good) is not { } g) return extra;
         bool keep = r.IdleShelfKeepKeys.Contains(g.Key) || (r.IdleShelfKeepLargeYard && r.YardLargeModuleKeys.Contains(g.Key));
-        if (!keep) return 1f;
+        if (!keep) return extra;
         foreach (var s in t.Stocks)
-            if (s.Good == good) return MathF.Max(1f, s.Target);
-        return 1f;
+            if (s.Good == good) return MathF.Max(extra, MathF.Max(1f, s.Target));
+        return extra;
     }
 
     /// <summary>Wird dieser Eintrag als Modulregal verfolgt? (Schalter an, keine Baustelle, stock-only, Modulware.)</summary>

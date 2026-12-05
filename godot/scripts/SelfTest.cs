@@ -2851,6 +2851,7 @@ public partial class SelfTest : Node
 			case 184: if (WelleLStage(_frame - _stageStart)) Next(); break;   // Welle L: Büro ausweisen, Fonds-Zeile, Fiskalbremse mit Vergleichswert (SelfTest.WelleL.cs)
 			case 185: if (WelleMStage(_frame - _stageStart)) Next(); break;   // Welle M: KI gliedert KI ein, Koalition gegen dich (SelfTest.WelleM.cs)
 			case 186: if (WelleNStage(_frame - _stageStart)) Next(); break;   // Welle N: Vorrang des Siegers (große Meldung), Betriebsgeld, geglättete Fiskalbremse (SelfTest.WelleN.cs)
+			case 187: if (WelleOStage(_frame - _stageStart)) Next(); break;   // Welle O: Stationsausbau, Prestigebau, Anschluss per Vertrag mit echten Tipps (SelfTest.WelleO.cs)
 			case 172: if (WelleAStage(_frame - _stageStart)) Next(); break;   // Welle A: Angriffsbefehl per Tipp → ein Verbrechen je Angriff, Frieden beendet den Kriegsangriff (SelfTest.WelleA.cs)
 			case 171: if (ShieldSectorStage(_frame - _stageStart)) Next(); break;   // Richtungsschilde: „Schild“ per Tipp ausrichten, Treffer von hinten, Rauten (SelfTest.ShieldSectors.cs)
 			case 162: if (BlueprintMercStage(_frame - _stageStart)) Next(); break;   // Lücken IP2: Bauplan speichern/kaufen, Söldner anheuern (SelfTest.BlueprintMerc.cs)
@@ -2875,7 +2876,7 @@ public partial class SelfTest : Node
 
 	void Next() { _stage++; _stageStart = _frame; Ui.Screens.CommandScreen.TestHoldRebuild = false; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
-	const int LastStage = 186;
+	const int LastStage = 187;
 	string _p25RaiderEnd = "";
 	int _p25RaiderFight;
 	List<SectorId> _p8Sectors = new(); readonly HashSet<string> _p8Types = new(); int _p8Over;

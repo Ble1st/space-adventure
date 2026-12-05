@@ -206,6 +206,7 @@ public sealed class PoliticsModule : ISimModule
          .Add(new WelleLSystem(), WelleLSystem.Interval)                 // Welle L (4): fremde Büros in Spielersektoren (Zustimmung, Platzmiete)
          .Add(new WelleMSystem(), WelleMSystem.Interval)                 // Welle M: KI gliedert KI ein, Koalition gegen den Spieler
          .Add(new WelleNSystem(), WelleNSystem.Interval)                 // Welle N: Koalitionskriege, Fiskalschwellen, Werft-Rettung
+         .Add(new WelleOSystem(), WelleOSystem.Interval)                 // Welle O: Händlerzuschuss, Endspiel-Werften
          .Add(new SpaceSim.Core.Comms.CommsSystem(), SpaceSim.Core.Comms.CommsSystem.Interval);   // Runde 40: Posteingang aus Ereignissen
 }
 

@@ -195,6 +195,8 @@ public static class CoalitionGrowth
         else if (!running && s is { CoalitionWarRunning: true })
         {
             s.CoalitionWarRunning = false;
+            // Welle O (A1): ein Krieg, der erst nach dem Zerfall der Koalition endet, zählt für keine Koalition
+            if (c is null && CoalitionGrowthReset.Active(u)) { s.WarStartSectors = -1; s.StaleWars = 0; return; }
             int now = CoalitionRules.Share(u).Player;
             if (now > s.WarStartSectors) s.StaleWars = 0; else s.StaleWars++;
             s.WarStartSectors = -1;

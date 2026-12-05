@@ -416,6 +416,7 @@ public sealed partial class MyFactionScreen : CommandScreen
 		// Ausgleich (Punkt 2): Regierungsstationen, deren Unterhalt die Kasse nicht trägt, ruhen (kein Einfluss, keine Sperren, kein Gericht)
 		TestUnpaidLine = PlayerUpkeep.StatusText(u);
 		if (TestUnpaidLine.Length > 0) y = WrappedText(card, TestUnpaidLine, 20, y, width - 40, 13, Orange, 18) + 6;
+		y = BuildWelleO(card, u, y, width);   // Welle O (B5a/B5b): Prestigebauten und Forschung für Geld
 		if (_policyMsg.Length > 0) { y = WrappedText(card, _policyMsg, 20, y, width - 40, 13, Green, 18) + 6; }
 		h = MathF.Max(h, y + 12f);
 		card.CustomMinimumSize = new Vector2(width, h);

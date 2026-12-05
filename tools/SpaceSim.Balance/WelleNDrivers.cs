@@ -52,7 +52,8 @@ static class WelleNYards
 sealed class WelleNStats
 {
     long _from = -1, _next = -1;
-    int _trips, _bankrupt, _unprofit, _yards, _fundBuys;
+    int _trips, _bankrupt, _unprofit, _yards, _fundBuys, _grants;
+    float _grantSum;
     float _operating;
     readonly List<string> _rows = new();
     int _rescued;
@@ -70,6 +71,7 @@ sealed class WelleNStats
                 break;
             case YardRescued: _yards++; _rescued++; break;
             case TraderFundBought: _fundBuys++; break;
+            case TraderGrantPaid gp: _grants++; _grantSum += gp.Amount; break;   // Welle O (B4a)
             case StationCashMoved m when u.Stations.TryGetValue(m.Station, out var st) && st.Owner == u.PlayerActor: _operating += m.Amount; break;
         }
     }
@@ -85,8 +87,22 @@ sealed class WelleNStats
         float median = cash.Count == 0 ? 0f : cash[cash.Count / 2];
         var (yards, _) = YardRescue.Count(u);
         _rows.Add($"{u.Tick}: Händler {traders} ({ShipJobs.UsedUnits(u, trade):0.0} E.), Fahrten {_trips}, Pleiten {_bankrupt}, unrentabel {_unprofit}, "
-            + $"Werften {yards.Values.Sum()} (gerettet {_yards}), Fonds {TraderFund.Balance(u):0} (Käufe {_fundBuys}), Spielerstationen Median-Kasse {median:0} Cr, Betriebsgeld {_operating:0} Cr, Spielerkasse {u.PlayerWallet.Credits:0}");
-        _trips = _bankrupt = _unprofit = _yards = _fundBuys = 0; _operating = 0f;
+            + $"Werften {yards.Values.Sum()} (gerettet {_yards}), Fonds {TraderFund.Balance(u):0} (Käufe {_fundBuys}), Spielerstationen Median-Kasse {median:0} Cr, Betriebsgeld {_operating:0} Cr, Spielerkasse {u.PlayerWallet.Credits:0}"
+            + $" | Welle O: {EndgameEconomy.Line(u)}, Zuschüsse {_grants} ({_grantSum:0} Cr), Werft-Modulregale leer {ShelvesEmpty(u)}");
+        _trips = _bankrupt = _unprofit = _yards = _fundBuys = _grants = 0; _operating = _grantSum = 0f;
+    }
+
+    /// <summary>Welle O (B4b): leere Modulregale an Werften / alle Modulregale an Werften.</summary>
+    static string ShelvesEmpty(Universe u)
+    {
+        int n = 0, empty = 0;
+        foreach (var st in u.StationsById())
+        {
+            if (st.IsBuildSite || !u.StationTypes.TryGetValue(st.TypeKey, out var t) || t.ShipDealer is null) continue;
+            foreach (var (g, e) in st.Market)
+                if (st.IsStockOnly(g) && u.Goods[g].Category == "module") { n++; if (e.Amount < 1f) empty++; }
+        }
+        return $"{empty}/{n}";
     }
 
     public string Line() => (_from < 0 ? $"Welle N: Werften gerettet {_rescued}" : "Welle N Endspiel:\n   " + string.Join("\n   ", _rows));

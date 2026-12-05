@@ -3735,7 +3735,8 @@ public partial class Main : Node3D
 	{
 		var u = _session.U;
 		if (!u.Rules.StationCapitulation) return "";
-		if (SpaceSim.Core.Combat.Capitulation.IsPirate(u, st)) return "Piratenstation — kapituliert nie.";
+		if (SpaceSim.Core.Combat.Capitulation.IsPirate(u, st))
+			return SpaceSim.Core.Simulation.BanditPunitive.Allowed(u, st.Owner) ? "Strafexpedition gegen Zoll erhebende Banditen — kein Verbrechen; kapituliert nie." : "Piratenstation — kapituliert nie.";   // Welle O (B3a)
 		return SpaceSim.Core.Combat.Capitulation.Next(u, st, u.PlayerActor) is { } next
 			? $"Kapitulation möglich ab {next.Threshold * 100f:0} % Hülle (Chance ≈ {next.Chance * 100f:0} %), sonst bei 0 zerstört."
 			: "Bei Hülle 0 wird die Station zerstört.";

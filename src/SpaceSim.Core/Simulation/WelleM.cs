@@ -245,6 +245,7 @@ public static class CoalitionRules
         if (members.Count < Math.Max(2, r.CoalitionMinMembers)) return;
         var info = new CoalitionInfo { Since = u.Tick };
         WelleMState.Of(u).Coalition = info;
+        CoalitionGrowthReset.OnFormed(u);   // Welle O (A1): Wachstumszähler gehört zur neuen Koalition
         foreach (var f in members) Admit(u, info, f, me);
         var names = members.Select(f => AiAnnexRules.FactionName(u, f)).ToList();
         u.Events.Publish(new CoalitionFormed(members, share,

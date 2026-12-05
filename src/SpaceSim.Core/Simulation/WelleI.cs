@@ -176,7 +176,8 @@ public static class Annexation
     /// die Fraktionskasse geht an die Eingliedernde, Mitglieder (Firmen) treten ihr bei; kein Groll. Behörden, Baustellen, Schiffe, Kriege, Bündnisse, Fehden,
     /// Aufträge usw. enden in beiden Fällen gleich.
     /// </summary>
-    internal static (string Name, float Price, int Moved, int Gone) AnnexInto(Universe u, FactionId f, FactionId? annexer, float price)
+    internal static (string Name, float Price, int Moved, int Gone) AnnexInto(Universe u, FactionId f, FactionId? annexer, float price,
+        bool keepGovernment = false, float grievanceShare = 1f)
     {
         var actor = u.Actors[f];
         string name = u.Factions.TryGetValue(f, out var fac) ? fac.Name : actor.Name;
@@ -198,10 +199,17 @@ public static class Annexation
         if (u.CapitalOrders is { } co) foreach (var o in co.Orders.Where(o => o.Faction == f).ToList()) CapitalOrders.End(u, o, "annexed");
         int moved = 0;
         var sectors = new HashSet<SectorId>();
+        // Welle O (B1): beim Vertragsanschluss gehen die Behörden in ihren eigenen Sektoren an den Spieler (vor dem Leeren des Gebiets bestimmt)
+        var ownSectors = keepGovernment ? u.Sectors.Values.Where(sec => sec.Owner == f).Select(sec => sec.Id).ToHashSet() : null;
         foreach (var st in StationsOf(u, f))
         {
             sectors.Add(st.Sector);
-            if (Economic(u, st))
+            if (ownSectors is not null && aiActor is null && TreatyAnnex.KeepsGovernment(u, st, ownSectors))
+            {
+                TreatyAnnex.TakeGovernment(u, st);
+                moved++;
+            }
+            else if (Economic(u, st))
             {
                 StationOwnership.Transfer(u, st, to, "annexed");   // Welle J (5): Besitzwechsel mit Ereignis
                 if (aiActor is null) st.Credits = 0f;
@@ -223,7 +231,7 @@ public static class Annexation
         }
         actor.Treasury.Credits = 0f;
         if (u.WelleJ is { } wj) { wj.Grievance.Remove(f.Value); wj.LastRevenge.Remove(f.Value); }   // Welle J: kein Groll einer aufgelösten Fraktion
-        if (aiActor is null) RevengeK.OnAnnexed(u, f);   // Welle K (1): nur Spieler-Eingliederungen wecken Groll (Welle M)
+        if (aiActor is null) RevengeK.OnAnnexed(u, f, grievanceShare);   // Welle K (1): nur Spieler-Eingliederungen wecken Groll (Welle M)
         WelleIState.Of(u).Dissolved.Add(f.Value);
         if (u.Factions.TryGetValue(f, out var ff)) ff.Territory.Clear();
         foreach (var sid in sectors.OrderBy(s => s.Value)) if (u.Sectors.TryGetValue(sid, out var sec)) SectorControl.Update(u, sec);

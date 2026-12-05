@@ -64,7 +64,7 @@ for (int i = 0; i < args.Length; i++)
         "--supply", "--needbig", "--noflood", "--refinery", "--haulerfb", "--flagswaps", "--stripcap", "--cleanup", "--cleanupauto", "--hqpolicy", "--cleanupat",
         "--warcap", "--seccap", "--persector", "--peaceextras", "--nostop", "--nowellei", "--nomuster", "--capfleet", "--hunter", "--mix", "--wellec", "--welled", "--wellef", "--welleg",
         "--welleh2", "--wellej", "--nowellej", "--noh12", "--probe3", "--sites", "--run", "--fuelreport", "--fightreport", "--shelfreport", "--sectorreport",
-        "--wellem", "--expel", "--wlreport", "--opexp", "--noop", "--wellen", "--atkprobe", "--yardprobe", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
+        "--wellem", "--expel", "--wlreport", "--opexp", "--noop", "--wellen", "--welleo", "--atkprobe", "--yardprobe", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
     var bad = args.Where(a => a.StartsWith("--", StringComparison.Ordinal) && !known.Contains(a)).ToList();
     if (bad.Count > 0) { Console.Error.WriteLine($"Unbekannte Schalter: {string.Join(", ", bad)}"); Environment.Exit(64); }
 }
@@ -139,6 +139,19 @@ if (args.Contains("--wellen") && def.Rules is { } wnr)
     ur.PlayerStationOperating = wnr.PlayerStationOperating; ur.PlayerStationOperatingShare = wnr.PlayerStationOperatingShare; ur.PlayerStationOperatingPerDay = wnr.PlayerStationOperatingPerDay;
     ur.PlayerFiscalSmooth = wnr.PlayerFiscalSmooth; ur.PlayerFiscalFollowPerDay = wnr.PlayerFiscalFollowPerDay;
 }
+// Welle O: mit --welleo gelten die Welle-O-Regeln der Welt-Datei auch für einen älteren Spielstand
+if (args.Contains("--welleo") && def.Rules is { } wor)
+{
+    var ur = u.Rules;
+    ur.CoalitionGrowthPerCoalition = wor.CoalitionGrowthPerCoalition; ur.AnnexTreaty = wor.AnnexTreaty; ur.TreatyMaxSectors = wor.TreatyMaxSectors; ur.TreatyMinRelation = wor.TreatyMinRelation;
+    ur.TreatyStrengthRatio = wor.TreatyStrengthRatio; ur.TreatyGovernmentShare = wor.TreatyGovernmentShare; ur.TreatyGrievanceShare = wor.TreatyGrievanceShare;
+    ur.PlayerEconomyInfluenceFactor = wor.PlayerEconomyInfluenceFactor; ur.BanditPunitiveExpedition = wor.BanditPunitiveExpedition;
+    ur.YardKeepConstructionKeys = new List<string>(wor.YardKeepConstructionKeys); ur.YardKeepConstructionTarget = wor.YardKeepConstructionTarget;
+    ur.TraderFundGrants = wor.TraderFundGrants; ur.TraderGrantMedian = wor.TraderGrantMedian; ur.TraderGrantPerDay = wor.TraderGrantPerDay; ur.EndgameYardModuleTarget = wor.EndgameYardModuleTarget;
+    ur.PrestigeCosts = new List<float>(wor.PrestigeCosts); ur.PrestigeInfluence = wor.PrestigeInfluence; ur.PrestigeSecurity = wor.PrestigeSecurity; ur.PrestigeHoldMargin = wor.PrestigeHoldMargin;
+    ur.ResearchBuyFactor = wor.ResearchBuyFactor; ur.ResearchBuyPoints = wor.ResearchBuyPoints;
+    ur.StationUpgradeCosts = new List<float>(wor.StationUpgradeCosts); ur.StationUpgradeProduction = wor.StationUpgradeProduction;
+}
 if (Array.IndexOf(args, "--probe3") is var p3 && p3 >= 0) { Probe3.Run(u, args[p3 + 1], seed, outDir); return; }
 if (Array.IndexOf(args, "--opexp") is var ope && ope >= 0)   // Test 49: Betriebsgeld-Missbrauchsprobe — reine Simulation ab Spielstand, kein Bot; Summen Spieler (Kasse + Stationskassen) und Welt
 {
@@ -153,7 +166,7 @@ if (Array.IndexOf(args, "--opexp") is var ope && ope >= 0)   // Test 49: Betrieb
         double tr = u.Actors.Values.Where(a => a.Id != u.PlayerActor).Sum(a => (double)a.Treasury.Credits);
         return (w, sc, ai, ns, w + sc + ai + ns + tr, tr);
     }
-    double moved = 0, taxes = 0, sunk = 0;
+    double moved = 0;
     u.Events.Raised += e => { if (e is SpaceSim.Core.Events.StationCashMoved m && u.Stations.TryGetValue(m.Station, out var st) && st.Owner == u.PlayerActor) moved += m.Amount; };
     var a0 = Snap();
     var runner = new SimulationRunner();
@@ -265,12 +278,21 @@ if (args.Contains("--atkprobe"))
 }
 if (args.Contains("--yardprobe"))
 {
+    if (args.Contains("--run")) new SimulationRunner().Run(u, 20000);   // Welle O: Regale nach 20 000 Ticks ohne Bot
     var me2 = u.Ships[u.PlayerShip];
+    // Welle O (B4b): Modulregale der Werften — wie viele leer, mittleres Ziel, Besitzer; Median der Kassen freier KI-Händler
+    foreach (var yard in u.StationsById().Where(x => !x.IsBuildSite && u.StationTypes.TryGetValue(x.TypeKey, out var yt) && yt.ShipDealer is not null))
+    {
+        var mods = yard.Market.Where(kv => yard.IsStockOnly(kv.Key) && u.Goods[kv.Key].Category == "module").ToList();
+        Console.WriteLine($"Modulregale {yard.Name} ({u.ActorName(yard.Owner)}): {mods.Count} Regale, leer {mods.Count(kv => kv.Value.Amount < 1f)}, Ø Ziel {(mods.Count > 0 ? mods.Average(kv => kv.Value.Target) : 0):0.00}, Ø Bestand {(mods.Count > 0 ? mods.Average(kv => kv.Value.Amount) : 0):0.00}");
+    }
+    var trCash = u.Ships.Values.Where(sh => sh.IsEconomyAi && sh.Role == ShipRole.Trader && sh.Owner == u.FreeActor).Select(sh => sh.Credits).OrderBy(x => x).ToList();
+    Console.WriteLine($"Freie KI-Händler {trCash.Count}, Median-Kasse {(trCash.Count > 0 ? trCash[trCash.Count / 2] : 0):0}, NPC-Fraktionen {u.NpcFactionIds().Count(f => !Bandits.IsEstablished(u, f))}, Fonds {TraderFund.Balance(u):0}");
     foreach (var yard in u.StationsById().Where(x => x.TypeKey == "shipyard"))
-        foreach (var g in u.Goods.Values.Where(g => g.Category == "module" && new[] { "reactor_m", "shield_m", "weapon_laser_m", "fusion_drive_l", "weapon_massdriver_s", "armor_plating_m" }.Contains(g.Key)))
+        foreach (var g in u.Goods.Values.Where(g => g.Category == "module" && new[] { "reactor_m", "shield_m", "weapon_laser_m", "fusion_drive_l", "weapon_massdriver_s", "armor_plating_m", "cargo_universal_100", "cargo_universal_60", "construction_rig_s", "reactor_mk1", "chem_engine_m" }.Contains(g.Key)))
             Console.WriteLine($"  Regal {yard.Name} {g.Key}: {(yard.Market.TryGetValue(g.Id, out var me3) ? $"Bestand {me3.Amount:0.0} Ziel {me3.Target:0.0} akzeptiert {yard.AcceptableUnits(g.Id, u.Rules):0.0} Preis {me3.Price:0.0}" : "KEIN Marktplatz")}");
     foreach (var yard in u.StationsById().Where(x => x.TypeKey == "shipyard"))
-        foreach (var key in new[] { "battlecruiser", "destroyer", "bastion", "carrier", "gunboat" })
+        foreach (var key in new[] { "battlecruiser", "destroyer", "bastion", "carrier", "gunboat", "foreman" })
             if (SpaceSim.Core.Services.ShipDealerService.Quote(u, yard, me2, key) is { } q)
                 Console.WriteLine($"{yard.Name}: {key} Preis {q.Price:0} {(q.Buyable ? "LIEFERBAR" : "fehlt: " + string.Join(", ", q.Missing.Select(m => u.Goods[m.Good].Name + " " + m.Units.ToString("0.#"))))}");
     return;

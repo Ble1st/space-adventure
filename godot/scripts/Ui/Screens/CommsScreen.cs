@@ -72,6 +72,8 @@ public sealed partial class CommsScreen : CommandScreen, ISessionScreen
 	public readonly System.Collections.Generic.List<string> TestWelleIKeys = new();
 	/// <summary>Welle L (4), Selbsttest: Schlüssel der Knöpfe „Ausweisen – …“ im Diplomatie-Detail.</summary>
 	public readonly System.Collections.Generic.List<string> TestExpelKeys = new();
+	/// <summary>Welle O (B1), Selbsttest: Schlüssel des Knopfs „Anschluss per Vertrag“ im Diplomatie-Detail ("" = keiner).</summary>
+	public string TestTreatyKey { get; private set; } = "";
 	/// <summary>Ausbau Punkt 16 (Selbsttest): Diplomatie-Auswahl auf eine Fraktion setzen.</summary>
 	public void TestSelectFaction(FactionId f) { int i = KnownFactions(Ctx.U).IndexOf(f); if (i >= 0) { _diplSel = i; _detailOpen = true; Invalidate(); } }
 	/// <summary>Ausbau Punkt 16: nur bekannte KI-Fraktionen stehen in der Diplomatie.</summary>
@@ -447,6 +449,13 @@ public sealed partial class CommsScreen : CommandScreen, ISessionScreen
 			string ak = $"annex:{f.Value}";
 			TestWelleIKeys.Add(ak);
 			ActionButton(ak, "Eingliedern", confirm: true);
+		}
+		// Welle O (B1): friedlicher Anschluss per Vertrag (kleine, freundliche, deutlich schwächere Fraktion; zwei Tipps) — Vorschau nennt den Grund
+		TestTreatyKey = "";
+		if (me is not null && TreatyAnnex.Candidate(u, f))
+		{
+			TestTreatyKey = $"treaty:{f.Value}";
+			ActionButton(TestTreatyKey, "Anschluss per Vertrag", confirm: true);
 		}
 		foreach (var bk in SpaceSim.Core.Comms.StationBuyAction.KeysFor(u, f))
 		{

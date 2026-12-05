@@ -110,9 +110,9 @@ public static class RevengeK
     }
 
     /// <summary>Eingliederung: jede verbliebene kriegsfähige KI-Fraktion bekommt Groll (<see cref="EconomyRules.RevengeAnnexGrievance"/>).</summary>
-    public static void OnAnnexed(Universe u, FactionId annexed)
+    public static void OnAnnexed(Universe u, FactionId annexed, float share = 1f)
     {
-        float add = u.Rules.RevengeAnnexGrievance;
+        float add = u.Rules.RevengeAnnexGrievance * share;   // Welle O (B1): Vertragsanschluss mit kleinerem Anteil
         if (add <= 0f || !u.Rules.RevengeWars || u.PlayerFaction is not { } me) return;
         var s = WelleJState.Of(u);
         int n = 0;

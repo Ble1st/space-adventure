@@ -216,6 +216,21 @@ public partial class UiCheck : Node
 			Add("kz-hilfe-artikel", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Help); _m.HudRef.CcHelp.ShowTopic("raketen"); }, 12);   // Hilfe und Tutorial: Kodex-Artikel
 			Add("kz-hilfe-suche", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Help); _m.HudRef.CcHelp.ShowTopic("-"); _m.HudRef.CcHelp.TestSetQuery("hitze"); }, 12);
 			Add("kz-comms-diplomatie", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Comms); _m.HudRef.CcComms.TestSetTab("diplomacy"); _m.HudRef.CcComms.TestSelectFaction(0); }, 12);
+			// Welle O: Diplomatie-Detail einer vertragsfähigen Fraktion („Anschluss per Vertrag“ mit Vorschau bzw. Grund) und Besitz → Stationen mit „Ausbau“
+			Add("kz-comms-vertrag", () =>
+			{
+				var w = u();
+				var f = w.NpcFactionIds().FirstOrDefault(x => SpaceSim.Core.Simulation.TreatyAnnex.Candidate(w, x));
+				_m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Comms); _m.HudRef.CcComms.TestSetTab("diplomacy");
+				if (f.Value != 0) _m.HudRef.CcComms.TestSelectFaction(f);
+			}, 12);
+			Add("kz-besitz-stationen", () =>
+			{
+				var w = u();
+				var farm = w.StationsById().FirstOrDefault(s => s.TypeKey == "farm" && !s.IsBuildSite);
+				if (farm is not null && !w.StationsById().Any(s => s.Owner == w.PlayerActor && s.TypeKey == "farm")) farm.Owner = w.PlayerActor;
+				_m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Assets); _m.HudRef.CcAssets.TestSetTab("stations");
+			}, 12);
 			// Runde 42c (Handytest): Comms-Reiter „Aufträge“ mit aktiver Meldung — Meldungsfach oben, Liste beginnt darunter (nie über Listentext)
 			Add("kz-comms-auftraege-meldung", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Comms); var cs = _m.HudRef.CcComms; cs.TestSetTab("missions"); cs.TestShowMessage("Auftrag angenommen: Transport — versiegelte Fracht 20 m³ → Elektronikfabrik Kalypsо · noch 9:59 (zweite Zeile zum Messen des Umbruchs im Meldungsfach)"); }, 12);
 			// Ausbau Punkt 9: „Meine Fraktion“ mit eigenem Firmensitz und Büro (Karte „Sektorpolitik“ mit Sitz-, Büro- und Schließen-Zeilen)

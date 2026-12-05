@@ -881,3 +881,70 @@ gescheiterte Sektoren 20 000 Ticks meiden, freien Platz im Sektor suchen, verlor
 Herrschaftspfad höchstens eine Station je Bedarf (eine offene Baustelle, höchstens `--persector` eigene je Sektor, danach Behörde); `--wellen` übernimmt die
 Welle-N-Regeln der Welt-Datei in ältere Spielstände; `koalition.csv` zeigt die Großkampfschiffe ehrlich (`CapitalDisplay`). Bilanz-Werkzeug: `--wellen off`,
 `--endgame off`, Testtreiber `--annexall T`, `--killyards T`, Messreihe „Welle N Endspiel“.
+
+## Welle O: Anschluss per Vertrag, Wirtschaftseinfluss, Strafexpedition, Endspiel-Wirtschaft, Geldsenken (Spieltests 41–50)
+
+Auftrag nach zehn Spieltests (Ordner test41–test50; 11/11 dreimal erreicht); der Nutzer hat alle Punkte freigegeben. Regeln in
+`Model/EconomyRules.WelleO.cs` (Code-Vorgabe aus, Standardwelt an), Logik in `Simulation/WelleO.cs`, Comms-Aktionen in `Comms/WelleOActions.cs`
+(„treaty“, „prestige“, „research“, „stationup“, angehängt nach „officeexpel“), Rücksetzer `WelleOTests.RevertWelleO` (zuerst in
+`SchutzKonvoiTests.RevertSchutz`), Migrationsbasis entfernt die Schlüssel. Speichern additiv (`SaveGame.WelleO`: Prestigestufen je Sektor, Ausbaustufen je
+Station, Tageszähler des Händlerzuschusses; v17 bleibt), gehasht sobald gesetzt (alles wirkt auf die Welt) — ohne Spieleraktion bleibt der Zustand leer.
+
+**Hashes (Release-Bilanz):** 20 000 Ticks unverändert 468C12C868FC081D. 60 000 Ticks 232DAC9B9C7156A6 → B6421098D492136E, KI-KI-Kriegslauf
+2EA6A3370A03B8D3 → 9D7AEC30D68B312C — allein durch B3b (Untergrenze der Bauschiff-Regale; mit `--o3b off` beide Hashes wie vorher). Die Untergrenze wirkt
+auch in der NPC-Welt, sobald ein Regal 20 000 Ticks unbewegt war; Preise im Zielbereich, Verlustquote 0,28 → 0,30 %, Exporte Nahrung/Konsumgüter/Luxus
+71 001/11 373/3 024 → 70 818/11 529/3 016 (60 000 Ticks), Kriegslauf unverändert bis auf 1 Cr Erlös.
+
+**Fehler (A):**
+- **A1 Koalition: geerbter Wachstumszähler** (`coalitionGrowthPerCoalition`). Befund: „Die Koalition zerfällt (2 Koalitionskriege nicht gewachsen)“ nach dem
+  ersten Krieg einer neuen Koalition — `WelleNState.StaleWars` stammte aus einer früheren Koalition (ein Krieg, der erst nach dem Zerfall durch den
+  Sektoranteil endete, zählte noch weiter). Jetzt setzt die Bildung einer Koalition Zähler und Bezugsgrößen zurück, und ein Krieg, der nach dem Zerfall endet,
+  zählt für keine Koalition. Test mit Gegenprobe (Regel aus: Altfehler „stale“).
+- **A2 Bot**: Tester-Commits übernommen (Feldzug-Zustand ohne HQ nach 20 000 Ticks zurücksetzen, `--seccap N`, `--opexp/--noop`), Bot baut ohne Warnungen;
+  `--welleo` überträgt die Welle-O-Regeln auf alte Spielstände; Bauschiffkauf sucht die nächste Werft, die liefern kann, und nennt das fehlende Teil.
+
+**Entwurf (B):**
+- **B1 Anschluss per Vertrag** (`annexTreaty`, `treatyMaxSectors` 2, `treatyMinRelation` 0,5, `treatyStrengthRatio` 3, `treatyGovernmentShare` 1,
+  `treatyGrievanceShare` 0,5; `TreatyAnnex`, Comms „treaty:<F>“). Eine KI-Staats-/Gildenfraktion mit höchstens zwei Sektoren, Beziehung ≥ 0,5 in beide
+  Richtungen und Spielerstärke ≥ 3 × ihre (`Wars.Strength`) schließt sich an, auch wenn sie Sektoren hält. Nicht im Krieg, nicht in der Koalition, nicht mit
+  einer stärkeren Fraktion verbündet. Dieselbe Eingliederung wie bei Besiegten (`Annexation.AnnexInto`, neuer Schalter `keepGovernment`): ihre Behörden in
+  ihren eigenen Sektoren (Hauptquartier, Sektor-HQ, Polizeiwache, Forschung, Kleinstationen) bleiben stehen und gehören dem Spieler (Unterhalt nach
+  Spielerregeln), so werden ihre Sektoren seine; ein zweites Hauptquartier wird zur Sektor-Behörde. Büros und Firmensitze anderswo, Baustellen und Schiffe
+  verlassen die Welt wie bisher. Ablöse = Eingliederungsformel + Baukosten der Regierungsstationen × 1 + Fraktionskasse (Senke; Selbsttest: 174 061 Cr für
+  den Montanbund-Nachfolger mit 17 Stationen). Groll der übrigen Fraktionen halb so groß wie bei einer Eingliederung: der Anschluss ist freiwillig, verschiebt
+  aber Macht. Comms → Diplomatie: Knopf „Anschluss per Vertrag“ (zwei Tipps) mit Vorschau bzw. Grund.
+- **B2 Wirtschaftseinfluss** (`playerEconomyInfluenceFactor` 1,5; `EconomyInfluence`): hat der Spieler in einem KI-Sektor mehr fertige Wirtschaftsstationen
+  als der Besitzer, zählt jede seiner Wirtschaftsstationen 1,5-fach; die Welle-B-Flutbremse je Typ wirkt danach unverändert. NPC-Welt unberührt (nur
+  Spielerstationen). Messung mit dem Bot `--dominion --peaceextras --noflood` siehe unten.
+- **B3a Strafexpedition** (`banditPunitiveExpedition`; `BanditPunitive`). Befund: es blockierte keine harte Sperre — die Bot-Kampagne konnte schießen —,
+  aber jeder Angriff außerhalb eines Kriegs war „assault_station“ bei den Banditen (Fahndung, Ansehensverlust), und einen Krieg gegen Gesetzlose gibt es
+  nicht (Kriegsparteien sind nur Staaten und Gilden). Jetzt: erhebt die etablierte Banditenfraktion Zoll oder eine Sperre (in Abgrund stets Zoll Stufe 1),
+  ist ein Angriff auf ihre Stationen und Schiffe kein Verbrechen (`Wanted.ReportAssault` meldet nichts). Kapitulation weiter nie (Welle G: der Sitz fällt);
+  der Angriffshinweis nennt die Strafexpedition.
+- **B3b Bauschiff-Teile an Werften** (`yardKeepConstructionKeys` reactor_mk1, chem_engine_m, construction_rig_s, cargo_universal_100, cargo_universal_60;
+  `yardKeepConstructionTarget` 2; `YardKeep`). Befund in den Spielständen der Tests 41/44/50: „Universalfrachtraum 100“ an Werft Delta leer bei Ziel 1 —
+  der Leerlauf-Rabatt (Punkt 12) hatte die Ziele der Bauschiff-Teile von 6/2/5 auf 1 gesenkt, ein Kauf leerte das Regal. Jetzt bleibt das Ziel mindestens beim
+  Typziel (mindestens 2).
+- **B4a Händlerzuschuss** (`traderFundGrants`, `traderGrantMedian` 1 500, `traderGrantPerDay` 20 000; `EndgameEconomy.Grants`, Ereignis `TraderGrantPaid`):
+  liegt der Median der Kassen freier KI-Händler unter 1 500 Cr, füllt der Händlerfonds die ärmsten bis `NewShipStartCredits` auf — höchstens 20 000 Cr je
+  Spieltag, nur Fondsgeld (kein neues Geld). **B4b Endspiel-Werften** (`endgameYardModuleTarget` 2): gehört eine Werft dem Spieler oder gibt es keine
+  KI-Staats-/Gildenfraktion mehr, steigen ihre Modulregalziele auf mindestens 2 (Leerlauf-Untergrenze ebenso). Messung `--annexall 20000`, 300 000 Ticks
+  (`--o4 off` = B4 aus): Pleiten 5 → 4, Zuschüsse 338 (114 000 Cr), Median freier Händlerkassen 1 669–3 598 Cr (aus: 1 675–3 598), Werft-Modulregale leer
+  0–5/184 in beiden Läufen (der Treiber erzeugt die leeren Regale der Bot-Spiele nicht). Spielstände (20 000 Ticks ohne Bot, `--welleo`): Test 50
+  Spielerwerften leer 4 → 0 Regale, Ø Ziel 1,29 → 2,10, Median freier Händler 1 521 → 1 687 Cr; Test 41 Median 1 866 → 2 005 Cr.
+- **B5 Geldsenken fürs Endspiel** (Fiskalbremse unverändert):
+  - **a Prestigebauten** (`prestigeCosts` 250 000/750 000/2 000 000, `prestigeInfluence` 1, `prestigeSecurity` 0,3, `prestigeHoldMargin` 0,05; `Prestige`,
+    Comms „prestige:<Sektor>“): Denkmal → Kulturzentrum → Ruhmeshalle als Ausbau der eigenen Sektorbehörde — kein eigener Stationstyp, eine Stufe je Sektor
+    statt beliebig vieler Stationen, so wird die Flutbremse nicht umgangen. Je Stufe Einfluss +1 für den Spieler, Grundschutz +0,3 (Bedrohung sinkt über die
+    Lagekarte), Haltevorsprung +5 %; ohne bezahlte eigene Behörde ruht die Wirkung. „Deine Fraktion“ → Sektorpolitik: „Denkmal errichten“ (zwei Tipps).
+  - **b Forschung für Geld** (`researchBuyFactor` 3, `researchBuyPoints` 500; `ResearchPurchase`, Comms „research:<Projekt>“): die Spielerfraktion forscht
+    sonst nur mit eigenen Forschungsstationen (ihr Tech-Stand gilt an ihren Werften, Modulwerken und im Baukatalog). Gekauft werden 500 Punkte für ein
+    verfügbares Projekt zu 20 × 3 = 60 Cr je Punkt (30 000 Cr je Kauf; weniger, wenn das Projekt fertig wird). Nur die eigene Fraktion.
+  - **c Stationsausbau** (`stationUpgradeCosts` 0,5/1/2 × Baukosten, `stationUpgradeProduction` 0,25; `StationUpgrades`, Comms „stationup:<Station>“):
+    eigene Wirtschaftsstationen mit Produktion bekommen bis zu drei Stufen, je Stufe +25 % Zutaten und Ausstoß je Zyklus (wie der Verschleißfaktor). Keine
+    Gelderzeugung: die Grundeinnahme bleibt durch `PlayerBuilding.IncomePerTick` gedeckelt, mehr Ware heißt nur mehr Handel; wirkt nur, solange die Station
+    dem Spieler gehört. Besitz → Stationen: Knopf „Ausbau“ je Zeile.
+
+**Bilanz-Werkzeug:** `--welleo off`, `--o4 off`, `--o3b off`; die Messreihe „Welle N Endspiel“ nennt zusätzlich den Median freier Händlerkassen, Zuschüsse und
+leere Werft-Modulregale; `--probe werft` prüft auch das Bauschiff. Selbsttest-Stufe 187 (`SelfTest.WelleO.cs`): echte Tipps auf „Ausbau“, „Denkmal
+errichten“ → „Wirklich?“ und „Anschluss per Vertrag“ → „Wirklich?“ (Vorschau geprüft).

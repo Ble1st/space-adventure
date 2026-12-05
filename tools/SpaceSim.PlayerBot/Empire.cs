@@ -278,8 +278,12 @@ public sealed partial class Empire
 
     void BuyForeman()
     {
-        var yard = P.NearestWith("shipdealer", st => st.TypeKey == "shipyard");
+        // Welle O (B3b): die nächste Werft, die das Bauschiff jetzt liefern kann; sonst die nächste (Meldung nennt das fehlende Teil)
+        var yard = P.NearestWith("shipdealer", st => st.TypeKey == "shipyard" && ShipDealerService.Quote(U, st, P.Me, "foreman") is { Missing.Count: 0 })
+            ?? P.NearestWith("shipdealer", st => st.TypeKey == "shipyard");
         if (yard is null || P.Svc(yard, "shipdealer") is not { } svc) return;
+        if (ShipDealerService.Quote(U, yard, P.Me, "foreman") is { Missing.Count: > 0 } miss)
+        { Note($"Bauschiff: nicht kaufbar bei {yard.Name} (fehlt Material: {string.Join(", ", miss.Missing.Select(m => U.Goods[m.Good].Key))})"); return; }
         if (!P.GoToStation(yard, out _)) return;
         var q = ShipDealerService.Quote(U, yard, P.Me, "foreman");
         if (q is not { Buyable: true } || q.Price > Wallet - 30000f) { Note($"Bauschiff: nicht kaufbar bei {yard.Name} ({(q is null ? "kein Modell" : q.Locked ?? (q.Missing.Count > 0 ? "fehlt Material" : "zu teuer"))})"); return; }

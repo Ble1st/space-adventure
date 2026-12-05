@@ -116,6 +116,10 @@ public sealed class CommsActions
         r.Register(new HqConvertAction());         // Welle I: erobertes HQ in Sektor-Behörde umwidmen
         r.Register(new StationBuyAction());        // Welle I: NPC-Station im eigenen Sektor kaufen
         r.Register(new OfficeExpelAction());       // Welle L (4): fremdes Büro im eigenen Sektor ausweisen
+        r.Register(new TreatyAction());            // Welle O (B1): Anschluss per Vertrag
+        r.Register(new PrestigeAction());          // Welle O (B5a): Prestigebau
+        r.Register(new ResearchBuyAction());       // Welle O (B5b): Forschung für Geld
+        r.Register(new StationUpgradeAction());    // Welle O (B5c): Stationsausbau
         return r;
     }
 

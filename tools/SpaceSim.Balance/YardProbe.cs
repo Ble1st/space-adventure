@@ -12,7 +12,7 @@ using SpaceSim.Core.Simulation;
 sealed class YardProbe
 {
     public const int Every = 1000;
-    static readonly string[] Models = { "shadow", "battlecruiser" };
+    static readonly string[] Models = { "shadow", "battlecruiser", "foreman" };
     readonly SortedDictionary<string, (int n, int ok)> _acc = new(StringComparer.Ordinal);
     readonly SortedDictionary<string, int> _missing = new(StringComparer.Ordinal);
     readonly SortedDictionary<string, (int n, double sumTarget, double sumAmount)> _shelf = new(StringComparer.Ordinal);

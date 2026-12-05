@@ -68,6 +68,7 @@ public class IdleShelfTests
     public void UnberührtesRegal_WirdNachAblaufBilliger_ZielSinkt_EinmalJePeriode_Mindestens1()
     {
         var u = DemoUniverse.Create();
+        u.Rules.YardKeepConstructionKeys = new();   // Welle O (B3b): reactor_mk1 ist Bauschiff-Teil — hier die Leerlaufregel ohne Untergrenze
         Assert.True(u.Rules.IdleShelfActive);
         var (st, e, good) = Regal(u);
         Assert.Null(e.LastMove);   // nie bewegt
@@ -107,6 +108,7 @@ public class IdleShelfTests
     public void KaufVomRegal_SetztZurück_PreisNormal_ZielBleibt_SenktErstNachErneutemAblauf()
     {
         var u = DemoUniverse.Create();
+        u.Rules.YardKeepConstructionKeys = new();   // Welle O (B3b): reactor_mk1 ist Bauschiff-Teil — hier die Leerlaufregel ohne Untergrenze
         var (st, e, good) = Regal(u);
         e.Amount = e.Target;
         float basePrice = u.Goods[good].BasePrice;

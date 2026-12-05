@@ -464,3 +464,9 @@ weiter nur aus dem verfügbaren Geld über der Rücklage, KI-KI-Kriege bleiben u
   `capitalModels` mehr (`CombatModels.All`) — Test 32/33 zeigte Polizei-Leviathane ohne Auftrag (Ondar 2, insgesamt 6). Anzeige ehrlich
   (`CapitalDisplay.Text`): liegt der Bestand nach einem Krieg über der Friedensgrenze (`capitalKeepInPeace`), steht „3/1 (Bestand aus dem Krieg, kein
   Neubau)“ statt des Widerspruchs „3/1“; ein Auftrag über der Grenze entsteht nicht.
+
+## Welle O
+
+- **B3a Strafexpedition gegen Banditen** (`banditPunitiveExpedition`): Angriffe auf Sitz, Werke und Schiffe einer etablierten Banditenfraktion, die Zoll
+  oder eine Sperre erhebt (in ihrem Sektor stets Stufe 1), sind kein Verbrechen mehr — keine Kriegserklärung nötig (gegen Gesetzlose gibt es keine).
+  Banditenstationen kapitulieren weiter nie. Einzelheiten in docs/POLITIK.md „Welle O“.

@@ -45,6 +45,7 @@ public static class ThreatMap
         foreach (var id in sector.Stations)
             if (u.Stations.TryGetValue(id, out var st) && !st.IsBuildSite && u.FactionOf(st) == f && !PlayerUpkeep.Unpaid(u, st) && u.StationTypes.TryGetValue(st.TypeKey, out var t))
                 sum += MathF.Max(0f, t.Security);
+        if (u.WelleO is { Prestige.Count: > 0 }) sum += Prestige.Security(u, sector, f);   // Welle O (B5a)
         return sum;
     }
 

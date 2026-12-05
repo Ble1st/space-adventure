@@ -49,7 +49,22 @@ public sealed partial class Empire
             Annexed++; AnnexSpent += -o.Cost; if (race) AnnexRaces++;
             WelleILog.Add($"[{U.Tick}] {r.Message}"); Note(r.Message); Mark("Fraktion eingegliedert");
         }
+        // Welle O (B1): kleine, freundliche, schwache Fraktionen per Vertrag anschließen (Rücklage wie beim Eingliedern)
+        foreach (var o in C.Offers(U).Where(o => o.Key.StartsWith("treaty:") && o.Possible).ToList())
+        {
+            if (Wallet + o.Cost < 100_000f) continue;
+            var r = C.Execute(U, o.Key);
+            if (!r.Success) continue;
+            Annexed++; AnnexSpent += -o.Cost;
+            WelleILog.Add($"[{U.Tick}] {r.Message}"); Note(r.Message); Mark("Anschluss per Vertrag");
+        }
         if (CampaignActive) return;
+        // Welle O (B5c): überschüssiges Geld (über 5 Mio.) in Ausbaustufen eigener Stationen — höchstens einen je Takt
+        if (Wallet > 5_000_000f && C.Offers(U).Where(o => o.Key.StartsWith("stationup:") && o.Possible).OrderBy(o => -o.Cost).FirstOrDefault() is { Key: not null } up)
+        {
+            var r = C.Execute(U, up.Key);
+            if (r.Success) { WelleILog.Add($"[{U.Tick}] {r.Message}"); Note(r.Message); }
+        }
         // eine Station je Takt, die günstigste zuerst
         var buy = C.Offers(U).Where(o => o.Key.StartsWith("stationbuy:") && o.Possible).OrderBy(o => -o.Cost).FirstOrDefault();
         if (buy.Key is not null && Wallet + buy.Cost >= BuyReserve)

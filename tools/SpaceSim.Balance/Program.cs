@@ -143,6 +143,16 @@ if (opts.TryGetValue("wellen", out var wnOpt) && wnOpt == "off")
     nr.PlayerSectorHoldTicks = 0; nr.PlayerSectorHoldMargin = 0f; nr.PlayerContestLockMaxRelation = 1f;
 }
 if (opts.TryGetValue("endgame", out var egOpt) && egOpt == "off") { u.Rules.YardRescue = u.Rules.TraderFundPlayerYards = u.Rules.PlayerStationOperating = false; }
+// Welle O: --welleo off = alle Welle-O-Regeln aus; --o4 off = nur B4 (Händlerzuschuss, Endspiel-Werften) aus; --o3b off = nur die Bauschiff-Regaluntergrenze aus
+if (opts.TryGetValue("welleo", out var woOpt) && woOpt == "off")
+{
+    var orr = u.Rules;
+    orr.CoalitionGrowthPerCoalition = orr.AnnexTreaty = orr.BanditPunitiveExpedition = orr.TraderFundGrants = false;
+    orr.PlayerEconomyInfluenceFactor = 1f; orr.YardKeepConstructionKeys = new(); orr.YardKeepConstructionTarget = 0f; orr.EndgameYardModuleTarget = 0f;
+    orr.PrestigeCosts = new(); orr.ResearchBuyFactor = 0f; orr.StationUpgradeCosts = new();
+}
+if (opts.TryGetValue("o4", out var o4Opt) && o4Opt == "off") { u.Rules.TraderFundGrants = false; u.Rules.EndgameYardModuleTarget = 0f; }
+if (opts.TryGetValue("o3b", out var o3Opt) && o3Opt == "off") { u.Rules.YardKeepConstructionKeys = new(); u.Rules.YardKeepConstructionTarget = 0f; }
 // Ausbau Punkt 8: --wear off = kein Stationsverschleiß (alte Regel); Nachtrag 2b: --navycool off = keine Abkühlzeit, Rücklage ohne kämpfende Schiffe
 if (opts.TryGetValue("wear", out var wearOpt)) u.Rules.StationWear = wearOpt == "on";
 // Liegezeit an Stationen: --dwell N = KI-Schiffe liegen N Ticks nach der Ankunft, bevor sie weiterfliegen (0 = sofort)
