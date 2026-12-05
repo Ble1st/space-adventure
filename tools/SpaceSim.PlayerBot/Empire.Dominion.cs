@@ -61,6 +61,7 @@ public sealed partial class Empire
         AssignForemen(sites);
         if (Rescue(sites)) return true;
         if (U.Tick < _domNext) return false;
+        if (SecCap > 0 && _cur is null && PlayerSeats.OwnSectors(U).Count >= SecCap) return false;
         if (Foremen().Count < DomForemen && Wallet > 90000f) { BuyForeman(); _domNext = U.Tick + 300; return true; }
         if (Foremen().Count == 0) return false;
         var me = U.PlayerFaction!.Value;

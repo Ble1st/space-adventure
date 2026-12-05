@@ -497,9 +497,12 @@ public sealed partial class Empire
     WarState _ws; FactionId _enemy; StationId _target; long _wsSince; int _warTry; public readonly List<string> WarLog = new();
     long _diagNext; long _nextWar; int _wars, _chain; SectorId _targetSector;
 
+    public static int SecCap;   // Test 45: Sektorgrenze
     bool War()
     {
+        if (SecCap > 0 && _ws == WarState.Idle && PlayerSeats.OwnSectors(U).Count >= SecCap) return false;
         if (S4 && _ws != WarState.Done && U.Tick >= _nextWar && U.Tick >= _diagNext && !CampaignActive) { _diagNext = U.Tick + 30000; var m0 = PlayerFleet.Owned(U).Where(s => s.Has(Capability.Combat) && U.ShipModels.TryGetValue(s.ModelKey, out var mm) && mm.Jobs.Count == 0).ToList(); Note($"Kriegslage: Zustand {_ws}, Kampfschiffe {m0.Count}, groß {m0.Count(s => U.ShipClasses.TryGetValue(s.ClassKeyOf(U), out var c) && c.Size >= SlotSize.L)}, Kasse {Wallet:0}, HQ {(PlayerHq.Current(U) is null ? "nein" : "ja")}, nächster Krieg ab {_nextWar}"); }
+        if (CampaignActive && PlayerHq.Current(U) is null && !Restarting && U.Tick - _wsSince > 20000) { Note("Feldzug ohne eigenes Hauptquartier abgebrochen (Test 42: Zustand hing 250000 Ticks)"); _ws = WarState.Idle; _siegeStart = -1; _siegeRounds = 0; _retreats = 0; _warTry = 0; _gather = 0; _nextWar = U.Tick + 8000; return false; }
         if (_ws == WarState.Done || U.Tick < _nextWar || (PlayerHq.Current(U) is null && !Restarting)) return false;   // Welle H (d): nach Totalverlust ohne HQ neu beginnen
         var mil = PlayerFleet.Owned(U).Where(s => s.Has(Capability.Combat) && U.ShipModels.TryGetValue(s.ModelKey, out var m) && m.Jobs.Count == 0).ToList();
         int big = mil.Count(s => U.ShipClasses.TryGetValue(s.ClassKeyOf(U), out var c) && c.Size >= SlotSize.L);

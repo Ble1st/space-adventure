@@ -46,6 +46,7 @@ for (int i = 0; i < args.Length; i++)
         case "--cleanupauto": Empire.CleanupAuto = long.Parse(args[++i]); break;
         case "--hqpolicy": Empire.HqPolicy = args[++i]; break;
         case "--cleanupat": Empire.CleanupAt = long.Parse(args[++i]); break;
+        case "--seccap": Empire.SecCap = int.Parse(args[++i]); break;
         case "--warcap": Empire.WarCap = int.Parse(args[++i]); break;
         case "--peaceextras": Empire.PeaceExtras = true; break;
         case "--nostop": Empire.NoStop = true; break;
@@ -61,9 +62,9 @@ for (int i = 0; i < args.Length; i++)
     var known = new HashSet<string> { "--world", "--start", "--seed", "--ticks", "--out", "--every", "--load", "--save-at", "--save-every", "--richgate", "--only",
         "--dominion", "--domwar", "--banditonly", "--austerity", "--ausinfl", "--nodonate", "--banditfirst", "--domshare", "--domforemen", "--mixed", "--s4",
         "--supply", "--needbig", "--noflood", "--refinery", "--haulerfb", "--flagswaps", "--stripcap", "--cleanup", "--cleanupauto", "--hqpolicy", "--cleanupat",
-        "--warcap", "--persector", "--peaceextras", "--nostop", "--nowellei", "--nomuster", "--capfleet", "--hunter", "--mix", "--wellec", "--welled", "--wellef", "--welleg",
+        "--warcap", "--seccap", "--persector", "--peaceextras", "--nostop", "--nowellei", "--nomuster", "--capfleet", "--hunter", "--mix", "--wellec", "--welled", "--wellef", "--welleg",
         "--welleh2", "--wellej", "--nowellej", "--noh12", "--probe3", "--sites", "--run", "--fuelreport", "--fightreport", "--shelfreport", "--sectorreport",
-        "--wellem", "--expel", "--wlreport", "--wellen", "--atkprobe", "--yardprobe", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
+        "--wellem", "--expel", "--wlreport", "--opexp", "--noop", "--wellen", "--atkprobe", "--yardprobe", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
     var bad = args.Where(a => a.StartsWith("--", StringComparison.Ordinal) && !known.Contains(a)).ToList();
     if (bad.Count > 0) { Console.Error.WriteLine($"Unbekannte Schalter: {string.Join(", ", bad)}"); Environment.Exit(64); }
 }
@@ -139,6 +140,33 @@ if (args.Contains("--wellen") && def.Rules is { } wnr)
     ur.PlayerFiscalSmooth = wnr.PlayerFiscalSmooth; ur.PlayerFiscalFollowPerDay = wnr.PlayerFiscalFollowPerDay;
 }
 if (Array.IndexOf(args, "--probe3") is var p3 && p3 >= 0) { Probe3.Run(u, args[p3 + 1], seed, outDir); return; }
+if (Array.IndexOf(args, "--opexp") is var ope && ope >= 0)   // Test 49: Betriebsgeld-Missbrauchsprobe — reine Simulation ab Spielstand, kein Bot; Summen Spieler (Kasse + Stationskassen) und Welt
+{
+    if (args.Contains("--noop")) u.Rules.PlayerStationOperating = false;
+    long n = long.Parse(args[ope + 1]);
+    (double w, double sc, double ai, double npcSt, double tot, double tre) Snap()
+    {
+        double w = u.PlayerWallet.Credits;
+        double sc = u.Stations.Values.Where(st => st.Owner == u.PlayerActor).Sum(st => (double)st.Credits);
+        double ai = u.Ships.Values.Where(sh => sh.IsEconomyAi).Sum(sh => (double)sh.Credits);
+        double ns = u.Stations.Values.Where(st => st.Owner != u.PlayerActor).Sum(st => (double)st.Credits);
+        double tr = u.Actors.Values.Where(a => a.Id != u.PlayerActor).Sum(a => (double)a.Treasury.Credits);
+        return (w, sc, ai, ns, w + sc + ai + ns + tr, tr);
+    }
+    double moved = 0, taxes = 0, sunk = 0;
+    u.Events.Raised += e => { if (e is SpaceSim.Core.Events.StationCashMoved m && u.Stations.TryGetValue(m.Station, out var st) && st.Owner == u.PlayerActor) moved += m.Amount; };
+    var a0 = Snap();
+    var runner = new SimulationRunner();
+    for (long t = 0; t < n; t += 1000) runner.Run(u, (int)Math.Min(1000, n - t));
+    var a1 = Snap();
+    Console.WriteLine($"opexp tick {u.Tick} noop={args.Contains("--noop")}: Betriebsgeld bewegt {moved:0}");
+    Console.WriteLine($"  Spielerkasse {a0.w:0} -> {a1.w:0} ({a1.w - a0.w:+0;-0}); Spielerstationen-Kassen {a0.sc:0} -> {a1.sc:0} ({a1.sc - a0.sc:+0;-0}); Spieler gesamt {a0.w + a0.sc:0} -> {a1.w + a1.sc:0} ({a1.w + a1.sc - a0.w - a0.sc:+0;-0})");
+    Console.WriteLine($"  KI-Schiffe {a0.ai:0} -> {a1.ai:0}; NPC-Stationen {a0.npcSt:0} -> {a1.npcSt:0}; NPC-Kassen {a0.tre:0} -> {a1.tre:0}; Welt gesamt {a0.tot:0} -> {a1.tot:0} ({a1.tot - a0.tot:+0;-0})");
+    var wcs = u.Stations.Values.Where(st => PlayerStationOperating.Applies(u, st)).ToList();
+    var cashes = wcs.Select(st => st.Credits).OrderBy(x => x).ToList();
+    Console.WriteLine($"  Betriebsgeld-Stationen {wcs.Count}, Median-Kasse {(cashes.Count > 0 ? cashes[cashes.Count / 2] : 0):0}, unter halbem Ziel {wcs.Count(st => st.Credits < PlayerStationOperating.Target(u, st) * 0.5f)}, Ziel-Summe {wcs.Sum(st => (double)PlayerStationOperating.Target(u, st)):0}");
+    return;
+}
 if (args.Contains("--wlreport"))   // Test 34: Welle-K/L/M-Zeilen eines Spielstands (Händlerfonds, Fiskalbremse, Büros, Koalition)
 {
     Console.WriteLine($"Tick {u.Tick} Kasse {u.PlayerWallet.Credits:0}");
