@@ -76,7 +76,7 @@ public partial class SelfTest
 				u.Actors[_woMontan].Treasury.Credits = 1000f;
 				var yard = u.StationsById().First(s => !s.IsBuildSite);
 				var m = u.ShipModels["bastion"];
-				for (int i = 0; i < 8; i++)
+				for (int i = 0; i < 40 && (i < 8 || TreatyAnnex.Issue(u, _woMontan) is { } why && why.Contains("stark genug")); i++)   // Welle P: Gebiet und Stationen zählen zur Stärke
 				{
 					var s = ShipPurchase.Create(u, u.NewShipId(), m.Key, u.ShipClasses[m.ClassKey].Slots, m.Fit, ShipRole.Player, Controller.Player, u.PlayerActor, yard, 0f);
 					u.AddShip(s);

@@ -53,6 +53,7 @@ public static class PlayerContest
     static bool Counter(Universe u, Sector sector, FactionId f)
     {
         if (CounterType(u, sector, f) is not { } t) return false;
+        if (!PlayerContestP.Allows(u, sector, f)) return false;   // Welle P (B2b): Abklingzeit und Gesamtdeckel je Sektor
         if (!u.Actors.TryGetValue(new ActorId(f.Value), out var a)) return false;
         float cost = t.BuildCost * u.Rules.StationBuildCostFactor;
         if (FactionViability.Spendable(u, a) < cost) return false;

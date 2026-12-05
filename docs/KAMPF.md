@@ -470,3 +470,14 @@ weiter nur aus dem verfügbaren Geld über der Rücklage, KI-KI-Kriege bleiben u
 - **B3a Strafexpedition gegen Banditen** (`banditPunitiveExpedition`): Angriffe auf Sitz, Werke und Schiffe einer etablierten Banditenfraktion, die Zoll
   oder eine Sperre erhebt (in ihrem Sektor stets Stufe 1), sind kein Verbrechen mehr — keine Kriegserklärung nötig (gegen Gesetzlose gibt es keine).
   Banditenstationen kapitulieren weiter nie. Einzelheiten in docs/POLITIK.md „Welle O“.
+
+## Welle P
+
+- **B5b Belagerung „NoAmmo“** — kein Regelfehler: der Bot zählte bei jeder Belagerung jeden Takt jeden Waffenschacht; leere Raketenwerfer (Leviathan: 2 ×
+  6 Raketen) meldeten jeden Takt „NoAmmo“, die Laser feuerten weiter, und „NoAmmo > Fired“ (Fired zählt nur echte Schüsse) brach jede Runde zum Nachladen
+  ab. Botfix: Rückzug wegen Munition nur, wenn in mehr als der Hälfte der Takte alle Waffen trocken sind.
+- **B5c Leihschiff-Verlustschleife** (Test 51: vier Notfall-Leihschiffe „Kiebitz“ in 200 Ticks an derselben Station) — Botfehler: nach dem Verlust machte der
+  Bot das Notfall-Leihschiff zum Flaggschiff und flog es wieder ins Gefecht. Jetzt wird ein eigenes Schiff Flaggschiff (im Feldzug das stärkste
+  Kampfschiff), und mit einem Leihschiff bleibt der Bot bei Gefahr angedockt. Die Landeregel selbst (Notmiete, wenn nichts Eigenes dort liegt) ist richtig.
+- **B5d Strafexpedition** (Welle O B3a) jetzt mit echtem Schuss geprüft: `WellePTests.Strafexpedition_SchussAufBanditenwerk_OhneVerbrechen` — der Schuss auf
+  ein Banditenwerk eröffnet die Belagerung ohne Fahndung (Regel aus: Verbrechen).

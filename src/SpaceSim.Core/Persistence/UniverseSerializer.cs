@@ -197,6 +197,7 @@ public static class UniverseSerializer
         Simulation.WelleMCodec.Save(u, s);   // Welle M
         Simulation.WelleNCodec.Save(u, s);   // Welle N
         Simulation.WelleOCodec.Save(u, s);   // Welle O
+        Simulation.WellePCodec.Save(u, s);   // Welle P
         Simulation.WelleBCodec.Save(u, s);   // Welle B (Flottenabgabe, Spenden)
         Simulation.CapitalOrderCodec.Save(u, s);   // Welle E (Großkampfschiff-Aufträge)
         // Phase 28: Kriege und Friedensschlüsse
@@ -686,6 +687,7 @@ public static class UniverseSerializer
         Simulation.WelleMCodec.Load(s, u);   // Welle M
         Simulation.WelleNCodec.Load(s, u);   // Welle N
         Simulation.WelleOCodec.Load(s, u);   // Welle O
+        Simulation.WellePCodec.Load(s, u);   // Welle P
         Simulation.WelleBCodec.Load(s, u);   // Welle B
         Simulation.CapitalOrderCodec.Load(s, u);   // Welle E
         // Phase 24: laufende Gefechte (der Index Schiff → Gefecht ist abgeleitet)

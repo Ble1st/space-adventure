@@ -107,6 +107,7 @@ public class WelleJTests
     public void Eingliedern_RumpffraktionMitFremdsitz_Erfolg_NichtsBleibtHaengen()
     {
         var u = World();
+        u.Rules.AnnexKeepsAuthorities = false;   // Welle J für sich: Behörden verschwinden (Welle P B4a lässt sie in Spielersektoren beim Spieler — WellePTests)
         Rump(u, Montan);
         Assert.True(SeatRelocation.HasSeat(u, Montan));
         Assert.Null(Annexation.Issue(u, Montan));

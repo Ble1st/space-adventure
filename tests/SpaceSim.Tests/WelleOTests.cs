@@ -36,6 +36,7 @@ public class WelleOTests
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         def.Rules!.InfluenceFullStations = 0;
+        WellePTests.RevertWelleP(def);   // Welle O für sich prüfen (Welle P ändert Vertragsschwelle/-stärke, Zuschuss, Ausbau)
         tweak?.Invoke(def.Rules!);
         var u = WorldBuilder.Build(def);
         new SimulationRunner().Run(u, 1);

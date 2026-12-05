@@ -25,7 +25,7 @@ public sealed class Bot
     ShipId _flagship;
     readonly HashSet<ShipId> _commanded = new();
     readonly Dictionary<SectorId, long> _seatFail = new();
-    public int Purchases, SeatsFounded;
+    public int Purchases, SeatsFounded, RentalAvoided;
     long _lastEarnTick;
 
     readonly Extras _x;
@@ -46,9 +46,15 @@ public sealed class Bot
     {
         if (!U.Ships.ContainsKey(U.PlayerShip)) return;
         // Schiffsverlust: das aktive Schiff wechselt (Landung an einer Station)
-        if (!U.Ships.ContainsKey(_flagship)) { _flagship = U.PlayerShip; L.Event($"Flaggschiff verloren → neues Flaggschiff #{_flagship.Value}"); }
+        if (!U.Ships.ContainsKey(_flagship))
+        {
+            _flagship = U.PlayerShip; L.Event($"Flaggschiff verloren → neues Flaggschiff #{_flagship.Value}");
+            // Welle P (B5c): ein Notfall-Leihschiff ist kein Flaggschiff, solange ein eigenes Schiff existiert
+            if (Empire.WelleP && P.Me.IsRental() && Emp.OwnReplacementFlag() is { } own && own.Id != _flagship)
+            { _flagship = own.Id; RentalAvoided++; L.Event($"Leihschiff #{P.Me.Id.Value} bleibt angedockt → eigenes Schiff #{own.Id.Value} {own.ModelKey} wird Flaggschiff"); }
+        }
         if (U.PlayerShip != _flagship && U.Ships.ContainsKey(_flagship) && P.Me.Id != _flagship) SwitchToFlag();
-        if (P.Danger()) { P.Fight(); return; }
+        if (P.Danger()) { if (Empire.WelleP && P.Me.IsRental() && P.Me.DockedAt.Value != 0) return; P.Fight(); return; }   // Welle P (B5c): mit dem Leihschiff angedockt bleiben statt ins Gefecht
 
         if (Emp.CampaignActive) { P.Where = "Campaign"; if (!Hunter.On) ManageCommands(); Emp.Step(); return; }
         if (Hunter.On)

@@ -164,7 +164,7 @@ public static class Annexation
     public static string Annex(Universe u, FactionId f)
     {
         var (name, price, moved, gone) = AnnexInto(u, f, null, Price(u, f));
-        string msg = $"{name} eingegliedert ({price:0} Cr): {moved} Station{(moved == 1 ? "" : "en")} gehören jetzt dir, {gone} Schiffe verlassen die Welt.";
+        string msg = $"{name} eingegliedert ({price:0} Cr): {moved} Station{(moved == 1 ? "" : "en")} gehören jetzt dir, {gone} Schiffe verlassen die Welt." + AnnexAuthority.Suffix(u);
         u.Events.Publish(new FactionAnnexed(f, name, price, moved, gone, msg));
         return msg;
     }
@@ -200,7 +200,8 @@ public static class Annexation
         int moved = 0;
         var sectors = new HashSet<SectorId>();
         // Welle O (B1): beim Vertragsanschluss gehen die Behörden in ihren eigenen Sektoren an den Spieler (vor dem Leeren des Gebiets bestimmt)
-        var ownSectors = keepGovernment ? u.Sectors.Values.Where(sec => sec.Owner == f).Select(sec => sec.Id).ToHashSet() : null;
+        // Welle P (B4a): mit AnnexKeepsAuthorities auch bei der gewöhnlichen Eingliederung — Behörden in Spielersektoren bleiben beim Spieler
+        var ownSectors = AnnexAuthority.KeepSet(u, f, keepGovernment, aiActor is null);
         foreach (var st in StationsOf(u, f))
         {
             sectors.Add(st.Sector);

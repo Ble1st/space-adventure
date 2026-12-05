@@ -952,3 +952,59 @@ auch in der NPC-Welt, sobald ein Regal 20 000 Ticks unbewegt war; Preise im Ziel
 **Bilanz-Werkzeug:** `--welleo off`, `--o4 off`, `--o3b off`; die Messreihe „Welle N Endspiel“ nennt zusätzlich den Median freier Händlerkassen, Zuschüsse und
 leere Werft-Modulregale; `--probe werft` prüft auch das Bauschiff. Selbsttest-Stufe 187 (`SelfTest.WelleO.cs`): echte Tipps auf „Ausbau“, „Denkmal
 errichten“ → „Wirklich?“ und „Anschluss per Vertrag“ → „Wirklich?“ (Vorschau geprüft).
+
+## Welle P: Vertrag erreichbar, Wirtschaftseinfluss ohne Flut, Händlerzuschuss, Behörden bleiben, Ausbau, Koalitionszerfall (Spieltests 51–56)
+
+Auftrag nach sechs Spieltests (Ordner test51–test56; alle erreichten und hielten 11/11); der Nutzer hat alle Punkte freigegeben. Regeln in
+`Model/EconomyRules.WelleP.cs` (Code-Vorgabe aus = Welle O, Standardwelt an), Logik in `Simulation/WelleP.cs` (`TreatyP`, `EconomyInfluenceP`,
+`PlayerContestP`, `TraderGrantP`, `AnnexAuthority`, `StationUpgradesP`, `CoalitionBreak`), eingehängt in die Welle-O-/I-/M-Regeln und
+`PlayerContest`. Rücksetzer `WellePTests.RevertWelleP` (zuerst in `SchutzKonvoiTests.RevertSchutz`), Migrationsbasis entfernt die Schlüssel. Gespeichert
+(additiv, v17 bleibt) wird nur der Beginn der Koalitions-Haltezeit (`SaveGame.WelleP`), gehasht nur mit Spielerpolitik und nur, wenn gesetzt.
+
+**Hashes (Release-Bilanz):** unverändert — 20 000 Ticks 468C12C868FC081D, 60 000 Ticks B6421098D492136E, KI-KI-Kriegslauf 9D7AEC30D68B312C. Alles wirkt
+nur mit Spielerreich, Spieleraktion oder im Endspiel (Händlerfonds).
+
+- **B1 Vertragsanschluss erreichbar.** Befund: der Vertrag (Welle O) verlangte Beziehung 0,5, Spenden enden bei 0,45 (`donationMaxRelation`); nur bis 2
+  Sektoren; die Stärke der Fraktion zählte nur Polizei, Kriegsschiffe und freies Geld. Entscheidung: die **Vertragsschwelle sinkt auf die Spendengrenze**
+  (`treatyAtDonationCap`, `TreatyP.MinRelation` = min(0,5; 0,45), kleine Rundungstoleranz) — Spenden bleiben bei 0,45, denn höher gekauft wäre Geld auch der
+  Weg zu Bündnissen (`playerAllianceMinRelation` 0,5) und den Verbündeten-Rechten an Toren. Bis **4 Sektoren** (`treatyMaxSectorsP`), Ablöse × (1 + 0,5 ×
+  (Sektoren − 2)) (`treatyExtraSectorPrice`). **Stärke beidseitig mit Gebiet und Stationen** (`treatySectorStrength` 60 je Sektor,
+  `treatyStationStrength` 3 je Station; `TreatyP.Strength` für Fraktion und Spieler gleich), nötig das **Doppelte** (`treatyStrengthRatioP` 2 statt 3):
+  acht Kriegsschiffe allein genügen gegen eine Fraktion mit Gebiet nicht mehr, ein großes friedliches Wirtschaftsreich dagegen schon. Messung (Probe
+  „vertrag“ mit `--wellep` auf Spielständen der Tests 52–55): Fraktionen mit 1–2 Sektoren und 15–30 Stationen kommen auf 180–240 (vorher 23–60), 4 Sektoren
+  mit 46–56 Stationen auf 640–800; ein Spieler mit 3 Sektoren, 57 Stationen und Stärke 190 kommt auf 541 und schließt mit einer Zweisektorfraktion (Zunft
+  Aldric, 242 × 2 = 484). Comms-Vorschau nennt den Aufschlag („×1,5 für 3 Sektoren“).
+- **B2 Wirtschaftseinfluss ohne Flut.** (a) `playerEconomyInfluenceGraded`: der Faktor steigt linear ab der **Hälfte** der Wirtschaftsstationen des
+  Besitzers bis zum vollen Faktor bei Gleichstand (`EconomyInfluenceP.Graded`; hat der Besitzer keine, voll ab der ersten); voller Faktor
+  `playerEconomyInfluenceFactorP` **3** (Welle O 1,5, sprunghaft erst bei „mehr als der Besitzer“). Die Flutbremse je Typ (Welle B) wirkt danach
+  unverändert. (b) Gegenbehörden: je Sektor höchstens eine je **40 000 Ticks** (`playerContestCounterCooldown`, zustandslos über das Baudatum seiner
+  Stationen der Gegenbau-Typen) und höchstens **2** insgesamt (`playerContestCounterTotal`, vorhandene zählen mit). Botlauf (Spielstand Test 55 bei
+  400 000 Ticks, `--dominion --peaceextras --noflood --diverse --focus Vesta`): alt baute der Bot 32 Stationen in Vesta, die Union hielt mit Gegenbauten
+  dagegen (Einfluss 24 → 30), Vesta kippte bis 800 000 nie; neu kippte Vesta bei Tick ≈ 519 000 mit 12 Wirtschaftsstationen (+ Büro), etwa 5000 Ticks
+  nach dem ersten Bau. Grenze bleibt der Haltevorsprung von Welle N (Besitzwechsel braucht 0,1 + 0,1 Vorsprung).
+- **B3 Händlerzuschuss.** Befund: Welle O füllte nur bis `NewShipStartCredits` (800) auf, Median-Schwelle 1500 — gemittelt 241 Cr je Zuschuss, der Fonds
+  lag voll. Jetzt Schwelle Median < **2500** (`traderGrantMedianP`), Auffüllen bis **2500** (`traderGrantTarget`), Tagesdeckel **100 000**
+  (`traderGrantPerDayP`); dazu **Rettung**: liegt der Median darüber, bekommt ein freier Händler unter **600 Cr** trotzdem bis 2500
+  (`traderGrantRescueBelow`) — die Pleiten kamen in der Messung von einzelnen armen Händlern bei gutem Median. Nur Fondsgeld (versickerte Sektorsteuern),
+  kein neues Geld. Messung `--annexall 20000`, 300 000 Ticks: Median freier Händlerkassen 1670–3600 → 3300–5200 Cr, Zuschüsse je 20 000 Ticks 0–29 000 →
+  340 000–460 000 Cr (Fonds bleibt bei ≈ 500 000), Händlerpleiten 4 → 3, Preise im Zielbereich, Verlustquote 0,49 → 0,54 %.
+- **B4a Behörden bleiben bei der Eingliederung** (`annexKeepsAuthorities`): Befund Test 56 — Prestige verlangt eine bezahlte Behörde, die gewöhnliche
+  Eingliederung ließ Sektor-HQs der Fraktion in Spielersektoren (Gegenbehörden, Sitz im fremden Sektor) verschwinden, ohne Hinweis. Entscheidung: beides —
+  Behörden (Hauptquartier, Sektor-HQ, Polizei, Forschung, Kleinstationen) in Sektoren, die danach dem Spieler gehören (seine und beim Vertrag ihre), gehen an
+  ihn (ein zweites Hauptquartier wird Sektor-Behörde, wie beim Vertrag); zusätzlich nennt die Eingliederungsmeldung und die Prestige-Karte in „Deine
+  Fraktion“ eigene Sektoren ohne bezahlte Behörde („Sektor X ohne Behörde – Prestige erst nach Gründung“, `AnnexAuthority.Line`).
+- **B4b Stationsausbau mit mehr Wirkung.** Produktion je Stufe **+50 %** (`stationUpgradeProductionP`, vorher 25 %) und Hülle je Stufe **+50 %**
+  (`stationUpgradeHullShare`, `StationCombat.MaxHull`). Größere Lagerziele wurden gemessen und verworfen: der Marktpreis folgt Ziel ÷ Bestand, höhere Ziele
+  hoben Gebote und Betriebsgeld und kosteten den Spieler im Messlauf 1,5 Mio. Cr. Keine Gelderzeugung (Grundeinnahme bleibt durch
+  `PlayerBuilding.IncomePerTick` gedeckelt, Zutaten skalieren mit). Messung `--opexp 40000 --upall` (Spielstand Test 56, 1301 eigene Stationen auf Stufe 3):
+  Zuwachs Spieler gesamt +1,91 Mio. ohne Ausbau, +2,17 Mio. mit (+261 000; Welle O: +85 000) — der Ausbau bleibt vor allem Geldsenke und Verteidigung, die
+  Nachfrage begrenzt den Ertrag.
+- **B5a Koalitionszerfall** (`coalitionBreakTicks` 2400): Befund Test 51/53 — im Krieg fiel ein Spieler-Hauptquartier, der Anteil sank für wenige Ticks
+  auf 27 %, die Koalition zerfiel „unter 30 %“, die 2000-Tick-Auswertung sah 36 %. Jetzt zerfällt sie am Anteil erst nach 2400 Ticks ununterbrochen
+  darunter (`CoalitionBreak`), die Meldung nennt den Anteil („lag 10 min unter 30 %, jetzt 27 %“); „stale“ nennt weiter das ausbleibende Wachstum.
+- **B5b–d (Bot und Prüfung):** siehe docs/KAMPF.md „Welle P“.
+
+**Werkzeuge:** Spielerbot `--wellep` (Regeln auf alte Spielstände), `--nowellep` (alter Bot), Zeile „Welle P: …“ in der Zusammenfassung; Probe „vertrag“ zeigt
+die Vertragsstärke und die Schwelle. Selbsttest-Stufe 188 (`SelfTest.WelleP.cs`): echte Tipps auf „Ausbau“ (Produktion und Hülle), „Anschluss per Vertrag“
+→ „Wirklich?“ mit einer Dreisektorfraktion an der Spendengrenze (Vorschau mit Aufschlag, Behörde im dritten Sektor bleibt), Hinweis „ohne Behörde“ in
+„Deine Fraktion“.

@@ -44,7 +44,7 @@ public static class Probe3
                 break;
             case "vertrag":
                 foreach (var f in u.NpcFactionIds()) { var me = u.PlayerFaction!.Value; float ra = Relations.Effective(u, (ActorId)f, u.PlayerActor), rb = Relations.Effective(u, u.PlayerActor, (ActorId)f);
-                    P($"Fraktion {f.Value} {u.ActorName((ActorId)f)}: Sektoren {TreatyAnnex.SectorsOf(u, f)} Beziehung {ra:0.00}/{rb:0.00} Stärke Spieler {Wars.Strength(u, me):0.0} gegen {Wars.Strength(u, f):0.0} (nötig ×{u.Rules.TreatyStrengthRatio:0.#}) Wirtschaftsstationen {Annexation.StationsOf(u, f).Count} Ablöse {TreatyAnnex.Price(u, f):0} | Hindernis: {TreatyAnnex.Issue(u, f) ?? "keins"}"); }
+                    P($"Fraktion {f.Value} {u.ActorName((ActorId)f)}: Sektoren {TreatyAnnex.SectorsOf(u, f)} Beziehung {ra:0.00}/{rb:0.00} Stärke Spieler {Wars.Strength(u, me):0.0} gegen {Wars.Strength(u, f):0.0} (Vertrag {TreatyP.Strength(u, f):0.0}, nötig ×{u.Rules.TreatyStrengthRatio:0.#}, Schwelle {TreatyP.MinRelation(u):0.00}) Wirtschaftsstationen {Annexation.StationsOf(u, f).Count} Ablöse {TreatyAnnex.Price(u, f):0} | Hindernis: {TreatyAnnex.Issue(u, f) ?? "keins"}"); }
                 break;
             case "wing": Wing(u, pilot, P); break;
             case "shadow": Shadow(u, pilot, P); break;

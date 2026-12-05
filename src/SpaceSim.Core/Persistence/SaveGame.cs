@@ -95,6 +95,7 @@ public sealed class SaveGame
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleMSave? WelleM { get; set; }   // Welle M
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleNSave? WelleN { get; set; }   // Welle N
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleOSave? WelleO { get; set; }   // Welle O
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WellePSave? WelleP { get; set; }   // Welle P
     /// <summary>Phase 28 (additiv, v17 bleibt): laufende Kriege und Friedensschlüsse je Fraktionspaar; fehlt = keine.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<WarSave>? Wars { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<long[]>? PeaceSince { get; set; }

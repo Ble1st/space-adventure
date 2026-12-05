@@ -57,7 +57,8 @@ for (int i = 0; i < args.Length; i++)
         case "--nowellej": Empire.WelleJBot = false; break;   // Welle J: alter Bot (kein Rumpf-Feldzug, Banditen nur per Krieg, --noflood ohne Bauschiffe)
         case "--sinks": Empire.Sinks = true; break;
         case "--sinkreserve": Empire.SinkReserve = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
-        case "--nowellei": Empire.WelleIBot = false; break;   // Welle I: alter Bot (kein Eingliedern/Stationskauf, Ende bei 10 Sektoren)
+        case "--nowellei": Empire.WelleIBot = false; break;
+        case "--nowellep": Empire.WelleP = false; break;   // Welle P: alter Bot (Rückzug bei „NoAmmo > Fired“, Leihschiff als Flaggschiff)   // Welle I: alter Bot (kein Eingliedern/Stationskauf, Ende bei 10 Sektoren)
         case "--nomuster": Empire.Muster = false; break;   // Welle G: alter Weg (Angriff einzeln)
         case "--capfleet": Bot.CapFleet = true; break;
         case "--hunter": Hunter.On = true; break;
@@ -70,7 +71,7 @@ for (int i = 0; i < args.Length; i++)
         "--supply", "--needbig", "--noflood", "--refinery", "--haulerfb", "--flagswaps", "--stripcap", "--cleanup", "--cleanupauto", "--hqpolicy", "--cleanupat",
         "--warcap", "--seccap", "--persector", "--peaceextras", "--diverse", "--nofund", "--focus", "--defense", "--nostop", "--nowellei", "--nomuster", "--capfleet", "--hunter", "--mix", "--wellec", "--welled", "--wellef", "--welleg",
         "--welleh2", "--wellej", "--nowellej", "--noh12", "--probe3", "--sites", "--run", "--fuelreport", "--fightreport", "--shelfreport", "--sectorreport",
-        "--wellem", "--expel", "--wlreport", "--opexp", "--noop", "--wellen", "--welleo", "--sinks", "--sinkreserve", "--upall", "--atkprobe", "--yardprobe", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
+        "--wellem", "--expel", "--wlreport", "--opexp", "--noop", "--wellen", "--welleo", "--wellep", "--nowellep", "--sinks", "--sinkreserve", "--upall", "--atkprobe", "--yardprobe", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
     var bad = args.Where(a => a.StartsWith("--", StringComparison.Ordinal) && !known.Contains(a)).ToList();
     if (bad.Count > 0) { Console.Error.WriteLine($"Unbekannte Schalter: {string.Join(", ", bad)}"); Environment.Exit(64); }
 }
@@ -158,11 +159,23 @@ if (args.Contains("--welleo") && def.Rules is { } wor)
     ur.ResearchBuyFactor = wor.ResearchBuyFactor; ur.ResearchBuyPoints = wor.ResearchBuyPoints;
     ur.StationUpgradeCosts = new List<float>(wor.StationUpgradeCosts); ur.StationUpgradeProduction = wor.StationUpgradeProduction;
 }
+// Welle P: mit --wellep gelten die Welle-P-Regeln der Welt-Datei auch für einen älteren Spielstand
+if (args.Contains("--wellep") && def.Rules is { } wpr)
+{
+    var ur = u.Rules;
+    ur.TreatyAtDonationCap = wpr.TreatyAtDonationCap; ur.TreatyMaxSectorsP = wpr.TreatyMaxSectorsP; ur.TreatyExtraSectorPrice = wpr.TreatyExtraSectorPrice;
+    ur.TreatySectorStrength = wpr.TreatySectorStrength; ur.TreatyStationStrength = wpr.TreatyStationStrength; ur.TreatyStrengthRatioP = wpr.TreatyStrengthRatioP;
+    ur.PlayerEconomyInfluenceGraded = wpr.PlayerEconomyInfluenceGraded; ur.PlayerEconomyInfluenceFactorP = wpr.PlayerEconomyInfluenceFactorP;
+    ur.PlayerContestCounterCooldown = wpr.PlayerContestCounterCooldown; ur.PlayerContestCounterTotal = wpr.PlayerContestCounterTotal;
+    ur.TraderGrantMedianP = wpr.TraderGrantMedianP; ur.TraderGrantPerDayP = wpr.TraderGrantPerDayP; ur.TraderGrantTarget = wpr.TraderGrantTarget; ur.TraderGrantRescueBelow = wpr.TraderGrantRescueBelow;
+    ur.AnnexKeepsAuthorities = wpr.AnnexKeepsAuthorities; ur.StationUpgradeProductionP = wpr.StationUpgradeProductionP;
+    ur.StationUpgradeHullShare = wpr.StationUpgradeHullShare; ur.CoalitionBreakTicks = wpr.CoalitionBreakTicks;
+}
 if (Array.IndexOf(args, "--probe3") is var p3 && p3 >= 0) { Probe3.Run(u, args[p3 + 1], seed, outDir); return; }
 if (Array.IndexOf(args, "--opexp") is var ope && ope >= 0)   // Test 49: Betriebsgeld-Missbrauchsprobe — reine Simulation ab Spielstand, kein Bot; Summen Spieler (Kasse + Stationskassen) und Welt
 {
     if (args.Contains("--noop")) u.Rules.PlayerStationOperating = false;
-    if (args.Contains("--upall")) { int nu = 0; foreach (var st in u.StationsById().Where(s => StationUpgrades.Applies(u, s))) { WelleOState.Of(u).Upgrades[st.Id.Value] = StationUpgrades.MaxLevel(u); nu++; } Console.WriteLine($"Ausbau Stufe {StationUpgrades.MaxLevel(u)} gesetzt an {nu} Stationen"); }
+    if (args.Contains("--upall")) { int nu = 0; foreach (var st in u.StationsById().Where(s => StationUpgrades.Applies(u, s))) { int lv0 = StationUpgrades.LevelOf(u, st.Id); WelleOState.Of(u).Upgrades[st.Id.Value] = StationUpgrades.MaxLevel(u); nu++; } Console.WriteLine($"Ausbau Stufe {StationUpgrades.MaxLevel(u)} gesetzt an {nu} Stationen"); }
     long n = long.Parse(args[ope + 1]);
     (double w, double sc, double ai, double npcSt, double tot, double tre) Snap()
     {
@@ -386,7 +399,7 @@ metrics.Final(sw.Elapsed.TotalMilliseconds);
 var summary = metrics.Summary(sw.Elapsed.TotalMilliseconds)
     + $"\nTest14: Cleanup ab Tick {bot.Emp.CleanupStarted}, HQ-Politik {Empire.HqPolicy}, HQ geschlossen {bot.Emp.HqClosed}, geruht {bot.Emp.HqRested}; Stationsfaelle {cm.Falls}, Notsitze {cm.Reseats} (gezahlt {cm.SeatPaid:0}, erlassen {cm.SeatWaived:0}), je Fraktion {string.Join(" ", cm.SeatsPerFaction.Select(k => k.Key + ":" + k.Value))}, ganz ohne Stationen: {string.Join(" ", cm.FirstGone.Select(k => k.Key + "@" + k.Value))}"
     + $"\nWelle I: HQ umgewidmet {bot.Emp.HqConverted}, eingegliedert {bot.Emp.Annexed} ({bot.Emp.AnnexSpent:0} Cr), Stationen gekauft {bot.Emp.StationsBought} ({bot.Emp.BuySpent:0} Cr), {bot.Emp.WelleIText}"
-    + $"\nÜberzählige verkauft (capfleet): {bot.SoldIdle}" + $"\nSammeln vor Belagerung (Welle G): {bot.Emp.MusterOrders} Befehle, {bot.Emp.MusterShips} Schiffe, gewartet {bot.Emp.MusterWait} Ticks";
+    + $"\nÜberzählige verkauft (capfleet): {bot.SoldIdle}" + $"\nWelle P: Belagerungsrückzüge wegen trockener Waffen {bot.Emp.DryRetreats}, Leihschiff nicht als Flaggschiff {bot.RentalAvoided}×" + $"\nSammeln vor Belagerung (Welle G): {bot.Emp.MusterOrders} Befehle, {bot.Emp.MusterShips} Schiffe, gewartet {bot.Emp.MusterWait} Ticks";
 summary += "\n" + audit.Summary();
 summary += "\n" + navy.Summary();
 summary += "\n" + coal.Summary() + $", vor der KI eingegliedert (Bot) {bot.Emp.AnnexRaces}";

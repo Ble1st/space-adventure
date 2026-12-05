@@ -72,7 +72,7 @@ public static class TreatyAnnex
         if (!u.Rules.AnnexTreaty || u.PlayerFaction is null || !u.IsNpcFaction(f)) return false;
         if (!u.Actors.TryGetValue(f, out var a) || a.Kind is not (ActorKind.State or ActorKind.Guild) || Bandits.IsEstablished(u, f)) return false;
         int n = SectorsOf(u, f);
-        return n >= 1 && n <= Math.Max(1, u.Rules.TreatyMaxSectors);
+        return n >= 1 && n <= TreatyP.MaxSectors(u);   // Welle P (B1): bis TreatyMaxSectorsP
     }
 
     static bool IsGovernmentKind(GovernmentKind k) =>
@@ -89,7 +89,7 @@ public static class TreatyAnnex
         foreach (var st in Annexation.StationsOf(u, f))
             if (KeepsGovernment(u, st, own) && u.StationTypes.TryGetValue(st.TypeKey, out var t)) gov += t.BuildCost;
         float treasury = u.Actors.TryGetValue(f, out var a) ? MathF.Max(0f, a.Treasury.Credits) : 0f;
-        return MathF.Ceiling(Annexation.Price(u, f) + gov * MathF.Max(0f, u.Rules.TreatyGovernmentShare) + treasury);
+        return MathF.Ceiling((Annexation.Price(u, f) + gov * MathF.Max(0f, u.Rules.TreatyGovernmentShare) + treasury) * TreatyP.PriceFactor(u, SectorsOf(u, f)));   // Welle P (B1): teurer je Sektor über 2
     }
 
     public static string? Issue(Universe u, FactionId f)
@@ -101,14 +101,14 @@ public static class TreatyAnnex
         if (!u.Actors.TryGetValue(f, out var a) || a.Kind is not (ActorKind.State or ActorKind.Guild) || Bandits.IsEstablished(u, f)) return "Diese Fraktion schließt keine Verträge.";
         int n = SectorsOf(u, f);
         if (n == 0) return "Sie hält keinen Sektor — gewöhnliche Eingliederung.";
-        if (n > Math.Max(1, r.TreatyMaxSectors)) return $"Sie hält {n} Sektoren — ein Vertrag geht nur bis {r.TreatyMaxSectors}.";
+        if (n > TreatyP.MaxSectors(u)) return $"Sie hält {n} Sektoren — ein Vertrag geht nur bis {TreatyP.MaxSectors(u)}.";
         if (Wars.AtWar(u, f, me)) return "Ihr seid im Krieg.";
         if (CoalitionRules.IsMember(u, f)) return "Sie steht in der Koalition gegen dich.";
         float relA = Relations.Effective(u, (ActorId)f, u.PlayerActor), relB = Relations.Effective(u, u.PlayerActor, (ActorId)f);
         float rel = MathF.Min(relA, relB);
-        if (rel < r.TreatyMinRelation) return $"Beziehung {rel:0.00} — nötig sind {r.TreatyMinRelation:0.00} in beide Richtungen.";
-        float mine = Wars.Strength(u, me), theirs = Wars.Strength(u, f);
-        if (mine < theirs * MathF.Max(1f, r.TreatyStrengthRatio)) return $"Du bist nicht stark genug (Stärke {mine:0} gegen {theirs:0}, nötig das {r.TreatyStrengthRatio:0.#}-fache).";
+        if (!TreatyP.RelationOk(u, rel)) return $"Beziehung {rel:0.00} — nötig sind {TreatyP.MinRelation(u):0.00} in beide Richtungen.";   // Welle P (B1): Spendengrenze
+        float mine = TreatyP.Strength(u, me), theirs = TreatyP.Strength(u, f), ratio = TreatyP.Ratio(u);   // Welle P (B1): Gebiet und Stationen zählen beidseitig
+        if (mine < theirs * ratio) return $"Du bist nicht stark genug (Stärke {mine:0} gegen {theirs:0}, nötig das {ratio:0.#}-fache).";
         foreach (var ally in Alliances.AlliesOf(u, f))
             if (!u.IsPlayerFaction(ally) && Wars.Strength(u, ally) > theirs) return $"Sie ist mit der stärkeren {u.ActorName((ActorId)ally)} verbündet.";
         float price = Price(u, f);
@@ -123,7 +123,8 @@ public static class TreatyAnnex
         int gov = list.Count(st => KeepsGovernment(u, st, own));
         int eco = list.Count(st => !st.IsBuildSite && u.StationTypes.TryGetValue(st.TypeKey, out var t) && t.Government == GovernmentKind.None && !t.Hideout);
         string sectors = string.Join(", ", own.Select(id => u.Sectors[id].Name));
-        return $"Ablöse {Price(u, f):0} Cr (Senke, mit ihrer Kasse). Sektoren {sectors} werden deine: {gov} Behörde{(gov == 1 ? "" : "n")} und {eco} Wirtschaftsstation{(eco == 1 ? "" : "en")} "
+        float pf = TreatyP.PriceFactor(u, own.Count);
+        return $"Ablöse {Price(u, f):0} Cr (Senke, mit ihrer Kasse{(pf > 1f ? $", ×{pf:0.##} für {own.Count} Sektoren" : "")}). Sektoren {sectors} werden deine: {gov} Behörde{(gov == 1 ? "" : "n")} und {eco} Wirtschaftsstation{(eco == 1 ? "" : "en")} "
             + $"gehören dann dir (Unterhalt nach Spielerregeln). Die übrigen Fraktionen nehmen es halb so übel wie eine Eingliederung (Groll × {u.Rules.TreatyGrievanceShare:0.##}).";
     }
 
@@ -132,7 +133,7 @@ public static class TreatyAnnex
     {
         float price = Price(u, f);
         var (name, _, moved, gone) = Annexation.AnnexInto(u, f, null, price, keepGovernment: true, grievanceShare: MathF.Max(0f, u.Rules.TreatyGrievanceShare));
-        string msg = $"{name} schließt sich per Vertrag an ({price:0} Cr): {moved} Station{(moved == 1 ? "" : "en")} gehören jetzt dir, {gone} Schiffe verlassen die Welt.";
+        string msg = $"{name} schließt sich per Vertrag an ({price:0} Cr): {moved} Station{(moved == 1 ? "" : "en")} gehören jetzt dir, {gone} Schiffe verlassen die Welt." + AnnexAuthority.Suffix(u);
         u.Events.Publish(new FactionAnnexed(f, name, price, moved, gone, msg));
         return msg;
     }
@@ -173,7 +174,8 @@ public static class EconomyInfluence
     /// <summary>Faktor für die Wirtschaftsstationen des Spielers in diesem Sektor (1 = keiner).</summary>
     public static float Factor(Universe u, Sector sector)
     {
-        float k = u.Rules.PlayerEconomyInfluenceFactor;
+        bool graded = u.Rules.PlayerEconomyInfluenceGraded;   // Welle P (B2a)
+        float k = graded ? EconomyInfluenceP.FullFactor(u) : u.Rules.PlayerEconomyInfluenceFactor;
         if (k <= 1f || u.PlayerFaction is not { } me || sector.Owner == me || !u.IsNpcFaction(sector.Owner)) return 1f;
         int mine = 0, theirs = 0;
         foreach (var id in sector.Stations)
@@ -182,6 +184,7 @@ public static class EconomyInfluence
             if (st.Owner == u.PlayerActor) mine++;
             else if (u.FactionOf(st) == sector.Owner) theirs++;
         }
+        if (graded) return EconomyInfluenceP.Graded(k, mine, theirs);
         return mine > theirs ? k : 1f;
     }
 
@@ -249,16 +252,19 @@ public static class EndgameEconomy
         var r = u.Rules;
         if (!r.TraderFundGrants || !TraderFund.Active(u) || TraderFund.Balance(u) <= 1f) return;
         long day = u.Tick / Math.Max(1, r.DayTicks);
-        if (u.WelleO is { } st0 && st0.GrantDay == day && st0.GrantSpent >= r.TraderGrantPerDay) return;
+        float perDay = TraderGrantP.PerDay(u), threshold = TraderGrantP.Median(u), target = TraderGrantP.Target(u);   // Welle P (B3)
+        if (u.WelleO is { } st0 && st0.GrantDay == day && st0.GrantSpent >= perDay) return;
         float median = Median(u);
-        if (median >= r.TraderGrantMedian) return;
-        var poor = u.ShipsById().Where(s => IsFreeTrader(u, s) && s.Credits < r.TraderGrantMedian).OrderBy(s => s.Credits).ThenBy(s => s.Id.Value).ToList();
+        // Welle P (B3): über der Medianschwelle nur noch die Rettung knapp vor der Pleite (TraderGrantRescueBelow)
+        float below = median < threshold ? MathF.Min(threshold, target) : r.TraderGrantRescueBelow;
+        if (below <= 0f) return;
+        var poor = u.ShipsById().Where(s => IsFreeTrader(u, s) && s.Credits < below).OrderBy(s => s.Credits).ThenBy(s => s.Id.Value).ToList();
         float spent = u.WelleO is { } st1 && st1.GrantDay == day ? st1.GrantSpent : 0f;
         foreach (var ship in poor)
         {
-            float left = MathF.Min(r.TraderGrantPerDay - spent, TraderFund.Balance(u));
+            float left = MathF.Min(perDay - spent, TraderFund.Balance(u));
             if (left <= 1f) break;
-            float amount = MathF.Min(MathF.Max(0f, r.NewShipStartCredits - ship.Credits), left);
+            float amount = MathF.Min(MathF.Max(0f, target - ship.Credits), left);
             if (amount <= 1f) continue;
             var s = WelleOState.Of(u);   // Zustand erst mit der ersten Zahlung (sonst bliebe der Hash unberührter Welten gleich)
             if (s.GrantDay != day) { s.GrantDay = day; s.GrantSpent = 0f; }
@@ -439,7 +445,7 @@ public static class StationUpgrades
     public static float Factor(Universe u, Station st)
     {
         if (u.WelleO is not { Upgrades.Count: > 0 } s || !s.Upgrades.TryGetValue(st.Id.Value, out var lv) || lv <= 0 || st.Owner != u.PlayerActor) return 1f;
-        return 1f + Math.Min(lv, MaxLevel(u)) * MathF.Max(0f, u.Rules.StationUpgradeProduction);
+        return 1f + Math.Min(lv, MaxLevel(u)) * MathF.Max(0f, StationUpgradesP.ProductionPerLevel(u));   // Welle P (B4b)
     }
 
     public static bool Applies(Universe u, Station st) =>
@@ -468,7 +474,7 @@ public static class StationUpgrades
     public static string Preview(Universe u, Station st)
     {
         int next = LevelOf(u, st.Id) + 1;
-        return $"Ausbaustufe {next} ({Cost(u, st):0} Cr): {(1f + next * u.Rules.StationUpgradeProduction):0.##}× Zutaten und Ausstoß je Zyklus.";
+        return $"Ausbaustufe {next} ({Cost(u, st):0} Cr): {(1f + next * StationUpgradesP.ProductionPerLevel(u)):0.##}× Zutaten und Ausstoß je Zyklus{StationUpgradesP.Extra(u, next)}.";
     }
 
     public static string Upgrade(Universe u, StationId id)
@@ -478,7 +484,7 @@ public static class StationUpgrades
         int lv = LevelOf(u, id) + 1;
         WelleOState.Of(u).Upgrades[id.Value] = lv;
         u.PlayerWallet.Credits -= cost;
-        string msg = $"{st.Name} auf Ausbaustufe {lv} ({cost:0} Cr): {Factor(u, st):0.##}× Produktion je Zyklus.";
+        string msg = $"{st.Name} auf Ausbaustufe {lv} ({cost:0} Cr): {Factor(u, st):0.##}× Produktion je Zyklus{StationUpgradesP.Extra(u, lv)}.";
         u.Events.Publish(new StationUpgraded(id, lv, cost, msg));
         return msg;
     }

@@ -232,7 +232,7 @@ public static class CoalitionRules
         if (s?.Coalition is { } c)
         {
             Prune(u, c);
-            if (share < r.CoalitionBreakShare) { Dissolve(u, "share"); return; }
+            if (CoalitionBreak.Below(u, share)) { Dissolve(u, "share", share); return; }   // Welle P (B5a): Haltezeit, Anteil in der Meldung
             if (c.Members.Count < Math.Max(2, r.CoalitionMinMembers)) { Dissolve(u, "members"); return; }
             AddMembers(u, c, me);
             JointDeclaration(u, c, me);
@@ -245,6 +245,7 @@ public static class CoalitionRules
         if (members.Count < Math.Max(2, r.CoalitionMinMembers)) return;
         var info = new CoalitionInfo { Since = u.Tick };
         WelleMState.Of(u).Coalition = info;
+        CoalitionBreak.Reset(u);
         CoalitionGrowthReset.OnFormed(u);   // Welle O (A1): Wachstumszähler gehört zur neuen Koalition
         foreach (var f in members) Admit(u, info, f, me);
         var names = members.Select(f => AiAnnexRules.FactionName(u, f)).ToList();
@@ -313,15 +314,16 @@ public static class CoalitionRules
         }
     }
 
-    public static void Dissolve(Universe u, string reason)
+    public static void Dissolve(Universe u, string reason, float share = -1f)
     {
+        CoalitionBreak.Reset(u);
         var s = WelleMState.Of(u);
         if (s.Coalition is not { } c) return;
         s.Coalition = null;
         s.CoalitionEnded = Math.Max(1, u.Tick);
         foreach (var p in c.Pairs)
             if (Alliances.Between(u, new FactionId(p.A), new FactionId(p.B)) is { } al) Alliances.Dissolve(u, al, "coalition_end");
-        string why = reason == "share" ? $"dein Sektoranteil fiel unter {u.Rules.CoalitionBreakShare:P0}"
+        string why = reason == "share" ? CoalitionBreak.ShareText(u, share)
             : reason == "stale" ? $"du bist in {u.Rules.CoalitionStaleWars} Koalitionskriegen nicht gewachsen" : "zu wenige Mitglieder";   // Welle N (B1)
         u.Events.Publish(new CoalitionDissolved(reason, $"Die Koalition gegen dich zerfällt ({why})."));
     }

@@ -702,7 +702,7 @@ public sealed partial class Empire
         var slots = PlayerGunnery.WeaponSlots(U, me);
         if (slots.Count == 0) { Note("Flaggschiff ohne Waffen"); EndWar(); return true; }
         float reach = slots.Select(s => Gunnery.WeaponAt(U, me, s)).Where(m => m is not null).Select(m => WeaponProfile.Of(m!).Range).DefaultIfEmpty(40f).Min();
-        bool retreat = false, ammoRet = false; int ticks = 0; long start = U.Tick; var cnt = new Dictionary<string, int>(); string lastMsg = ""; float hull0 = StationCombat.Hull(U, st);
+        bool retreat = false, ammoRet = false; int ticks = 0, dryTicks = 0; long start = U.Tick; var cnt = new Dictionary<string, int>(); string lastMsg = ""; float hull0 = StationCombat.Hull(U, st);
         while (ticks++ < 800 && U.Stations.TryGetValue(st.Id, out var cur) && cur.Owner != U.PlayerActor && U.FactionOf(cur) == _enemy)
         {
             me = P.Me;
@@ -713,7 +713,9 @@ public sealed partial class Empire
             float want = reach * 0.7f + st.Radius;
             if (d > want) me.Position += dir.Normalized() * MathF.Min(d - want, 11f);
             float bearing = FiringArc.Bearing(dir.Length > 0.01f ? dir.Normalized() : new Vec2(0, -1));
-            foreach (var s in slots) { var gs = PlayerGunnery.TryFireAtStation(U, me, s, st.Id, bearing); cnt[gs.Result.ToString()] = cnt.GetValueOrDefault(gs.Result.ToString()) + 1; if (gs.Result != GunResult.Fired) lastMsg = gs.Message; }
+            int dryNow = 0;
+            foreach (var s in slots) { var gs = PlayerGunnery.TryFireAtStation(U, me, s, st.Id, bearing); cnt[gs.Result.ToString()] = cnt.GetValueOrDefault(gs.Result.ToString()) + 1; if (gs.Result != GunResult.Fired) lastMsg = gs.Message; if (gs.Result == GunResult.NoAmmo) dryNow++; }
+            if (dryNow == slots.Count) dryTicks++;   // Welle P (B5b): nur „alle Waffen trocken“ zählt — leere Raketenwerfer neben feuernden Lasern sind kein Rückzugsgrund
             P.Step(); P.TicksFighting++;
             if (!U.Ships.ContainsKey(me.Id)) break;
         }
@@ -727,7 +729,9 @@ public sealed partial class Empire
         if (retreat && PickLeader(PlayerFleet.Owned(U).Where(x => x.Sector == st.Sector && x.Has(Capability.Combat) && U.ShipModels.TryGetValue(x.ModelKey, out var lm) && lm.Jobs.Count == 0 && x.Hull >= x.MaxHull * 0.6f)) is { } fresh && fresh.Id != P.Me.Id)
         { Note($"Anführer wechselt: #{P.Me.Id.Value} {P.Me.ModelKey} zieht sich zurück, #{fresh.Id.Value} {fresh.ModelKey} übernimmt"); B.UseFlag(fresh.Id); return true; }
         if (S4 && ammoRet) { AmmoTrips++; Heal(); Rearm(); var m2 = P.Me; if (AmmoFrac(m2) < AmmoReturn) { _dry[m2.Id] = U.Tick + 8000; DryVisits++; S4Note($"Flaggschiff nach Nachschub weiter unter {AmmoReturn:0%} (Regal leer) — kämpft mit Energiewaffen weiter"); } return true; }
-        if (retreat || cnt.GetValueOrDefault("NoAmmo") > cnt.GetValueOrDefault("Fired")) { _retreats++; Heal(); Rearm(); if (_retreats > 8 && !progress && _siegeRounds > 12) { Note($"Belagerung ohne Erfolg nach {_retreats} Rückzügen (Stationshülle {hp:0}) — Frieden/Tribut"); EndWar(); } return true; }
+        bool dry = WelleP ? dryTicks * 2 > ticks : cnt.GetValueOrDefault("NoAmmo") > cnt.GetValueOrDefault("Fired");   // Welle P (B5b): der alte Vergleich zählte jeden Takt jedes leeren Raketenwerfers
+        if (dry) DryRetreats++;
+        if (retreat || dry) { _retreats++; Heal(); Rearm(); if (_retreats > 8 && !progress && _siegeRounds > 12) { Note($"Belagerung ohne Erfolg nach {_retreats} Rückzügen (Stationshülle {hp:0}) — Frieden/Tribut"); EndWar(); } return true; }
         if (_siegeRounds > 12 && (!progress || _siegeRounds > 40)) { Note($"Belagerung ohne Erfolg nach {_siegeRounds} Runden (Stationshülle {hp:0}) — Frieden/Tribut"); EndWar(); }
         return true;
     }

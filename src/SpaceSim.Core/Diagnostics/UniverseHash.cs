@@ -254,6 +254,7 @@ public static class UniverseHash
         Simulation.WelleKCodec.Mix(u, includePlayerPolitics, Mix);   // Welle K: Revanchekriege (nur Spielerpolitik)
         Simulation.WelleNCodec.Mix(u, includePlayerPolitics, Mix);   // Welle N
         Simulation.WelleOCodec.Mix(u, Mix);   // Welle O
+        Simulation.WellePCodec.Mix(u, includePlayerPolitics, Mix);   // Welle P: Koalitions-Haltezeit (nur Spielerpolitik, nur wenn gesetzt)
         Simulation.WelleMCodec.Mix(u, includePlayerPolitics, Mix);   // Welle M: Besiegte/Eingliederungen immer, Koalition nur Spielerpolitik (nur wenn vorhanden)
         Simulation.WelleLCodec.Mix(u, Mix);   // Welle L: Händlerfonds, Büro-Sperren (nur wenn gesetzt)
         Simulation.WelleJCodec.Mix(u, includePlayerPolitics, Mix);   // Welle J: Groll, Revanche, Sektorwechsel (nur Spielerpolitik)

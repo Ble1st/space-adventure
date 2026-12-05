@@ -149,8 +149,8 @@ public class WelleBTests
     [Fact]
     public void Einfluss_NimmtJeTypAb()
     {
-        var on = World();
-        var off = World(r => r.InfluenceFullStations = 0);
+        var on = World(r => r.PlayerEconomyInfluenceGraded = false);   // Welle B für sich: nur die Flutbremse (Welle P B2a stuft den Wirtschaftseinfluss ab — WellePTests)
+        var off = World(r => { r.InfluenceFullStations = 0; r.PlayerEconomyInfluenceGraded = false; });
         var so = NpcSector(on); var sf = off.Sectors[so.Id];
         PlayerStations(on, so, "solar_plant", 5);
         PlayerStations(off, sf, "solar_plant", 5);
@@ -177,7 +177,7 @@ public class WelleBTests
     [Fact]
     public void Stationsflut_KiBautGegen_SperrtUndFehdet()
     {
-        var u = World();
+        var u = World(r => r.PlayerEconomyInfluenceGraded = false);   // Welle B für sich: mit dem abgestuften Wirtschaftseinfluss (Welle P B2a) fiele der Besitzer unter Vorherrschaft (keine Sperrstufe)
         var sec = Flood(u);
         Assert.True(PlayerContest.ContestedByPlayer(u, sec), "Spieler umkämpft den Sektor");
         var f = sec.Owner;

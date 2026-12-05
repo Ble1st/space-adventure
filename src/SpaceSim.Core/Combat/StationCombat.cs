@@ -26,8 +26,9 @@ public static class StationCombat
         u.Rules.EconomicGunsSelfDefenseOnly && u.StationTypes.TryGetValue(st.TypeKey, out var t) && t.Defense is null && EconomicDefense.For(u, t) is not null;
 
     /// <summary>Phase 30: ohne <c>defense</c> die Grundhülle der Größenklasse (S 600, M 800 = <see cref="EconomyRules.StationBaseHull"/>, L 1400, XL 2500).</summary>
-    public static float MaxHull(Universe u, Station st) => DefenseOf(u, st)?.Hull
-        ?? (u.StationTypes.TryGetValue(st.TypeKey, out var t) && t.Size != StationSize.M ? StationSizes.BaseHull(t.Size) : u.Rules.StationBaseHull);
+    public static float MaxHull(Universe u, Station st) => (DefenseOf(u, st)?.Hull
+        ?? (u.StationTypes.TryGetValue(st.TypeKey, out var t) && t.Size != StationSize.M ? StationSizes.BaseHull(t.Size) : u.Rules.StationBaseHull))
+        * StationUpgradesP.HullFactor(u, st);   // Welle P (B4b): ausgebaute eigene Stationen (1 ohne Ausbau)
     public static float MaxShield(Universe u, Station st) => DefenseOf(u, st)?.Shield ?? 0f;
     public static float Hull(Universe u, Station st) => MathF.Max(0f, MaxHull(u, st) - (st.Condition?.HullMissing ?? 0f));
     public static float Shield(Universe u, Station st) => MathF.Max(0f, MaxShield(u, st) - (st.Condition?.ShieldMissing ?? 0f));

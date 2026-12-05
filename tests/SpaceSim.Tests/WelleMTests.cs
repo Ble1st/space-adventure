@@ -173,6 +173,7 @@ public class WelleMTests
     public void Koalition_EntstehtUndZerfaellt_MitHysterese()
     {
         var u = World();
+        u.Rules.CoalitionBreakTicks = 0;   // Welle M für sich: sofortiger Zerfall (Welle P B5a: Haltezeit — WellePTests)
         var me = Me(u);
         var (p0, t0, _) = CoalitionRules.Share(u);
         Assert.Equal(0, p0);
