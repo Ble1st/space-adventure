@@ -915,7 +915,11 @@ auch in der NPC-Welt, sobald ein Regal 20 000 Ticks unbewegt war; Preise im Ziel
   aber Macht. Comms → Diplomatie: Knopf „Anschluss per Vertrag“ (zwei Tipps) mit Vorschau bzw. Grund.
 - **B2 Wirtschaftseinfluss** (`playerEconomyInfluenceFactor` 1,5; `EconomyInfluence`): hat der Spieler in einem KI-Sektor mehr fertige Wirtschaftsstationen
   als der Besitzer, zählt jede seiner Wirtschaftsstationen 1,5-fach; die Welle-B-Flutbremse je Typ wirkt danach unverändert. NPC-Welt unberührt (nur
-  Spielerstationen). Messung mit dem Bot `--dominion --peaceextras --noflood` siehe unten.
+  Spielerstationen). Bot-Messung (Spielstand Test 47 bei 400 000 Ticks, `--dominion --peaceextras --noflood --persector 8`, bis 600 000 Ticks, mit/ohne
+  `--welleo`): in beiden Läufen bleibt es bei einem Sektor — mit acht eigenen Wirtschaftsstationen je KI-Sektor hat der Spieler nirgends mehr als der
+  Besitzer (12–16), und gegen Hauptquartier/Sektor-HQ reicht der Faktor allein nicht; einzig Abgrund wurde mit B2 umkämpft (Spieleranteil über 30 %). Der
+  Vertragsanschluss (B1) wäre bei den Beziehungen dieses Laufs (0,53–0,77) möglich, scheitert aber an der Stärke: der friedliche Bot hat keine Kampfschiffe.
+  Offen: der friedliche Weg braucht weiter eine Flotte oder viel mehr Stationen.
 - **B3a Strafexpedition** (`banditPunitiveExpedition`; `BanditPunitive`). Befund: es blockierte keine harte Sperre — die Bot-Kampagne konnte schießen —,
   aber jeder Angriff außerhalb eines Kriegs war „assault_station“ bei den Banditen (Fahndung, Ansehensverlust), und einen Krieg gegen Gesetzlose gibt es
   nicht (Kriegsparteien sind nur Staaten und Gilden). Jetzt: erhebt die etablierte Banditenfraktion Zoll oder eine Sperre (in Abgrund stets Zoll Stufe 1),
