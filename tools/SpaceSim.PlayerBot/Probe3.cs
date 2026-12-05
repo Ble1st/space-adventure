@@ -28,6 +28,24 @@ public static class Probe3
         switch (mode)
         {
             case "einfluss": ProbeInfluence.Run(u, P); break;
+            case "wirtschaft":
+                foreach (var sec in u.Sectors.Values.OrderBy(x => x.Id.Value))
+                {
+                    if (u.IsPlayerFaction(sec.Owner)) continue;
+                    int mine = 0, theirs = 0, gov = 0;
+                    foreach (var id in sec.Stations) { var st = u.Stations[id]; if (st.IsBuildSite) continue; var t = u.StationTypes[st.TypeKey]; bool eco = t.Government == GovernmentKind.None && !t.Hideout;
+                        if (st.Owner == u.PlayerActor) { if (eco) mine++; } else if (u.FactionOf(st) == sec.Owner) { if (eco) theirs++; else gov++; } }
+                    var inf = SectorControl.Compute(u, sec); float me = inf.Shares.GetValueOrDefault(u.PlayerFaction!.Value) * inf.Total, own = inf.Shares.GetValueOrDefault(sec.Owner) * inf.Total, rest = inf.Total - me - own;
+                    float k = EconomyInfluence.Factor(u, sec);
+                    // nötiges P: P/(P+own+rest) >= own/(P+own+rest) + margin  =>  P - own >= margin*(P+own+rest)
+                    float mg = u.Rules.OwnerSwitchMargin, need = (own + mg * (own + rest)) / (1 - mg);
+                    P($"{sec.Name,-12} Besitzer F{sec.Owner.Value}: Wirtschaft Besitzer {theirs} Behörden {gov} | Spieler Wirtschaft {mine} (Faktor {k:0.0}) Einfluss Spieler {me:0.0} Besitzer {own:0.0} Rest {rest:0.0} | nötig Spieler-Einfluss {need:0.0} (≈ {need / MathF.Max(1f, k):0.0} Stationen bei vollem Gewicht, ohne Typdeckel)");
+                }
+                break;
+            case "vertrag":
+                foreach (var f in u.NpcFactionIds()) { var me = u.PlayerFaction!.Value; float ra = Relations.Effective(u, (ActorId)f, u.PlayerActor), rb = Relations.Effective(u, u.PlayerActor, (ActorId)f);
+                    P($"Fraktion {f.Value} {u.ActorName((ActorId)f)}: Sektoren {TreatyAnnex.SectorsOf(u, f)} Beziehung {ra:0.00}/{rb:0.00} Stärke Spieler {Wars.Strength(u, me):0.0} gegen {Wars.Strength(u, f):0.0} (nötig ×{u.Rules.TreatyStrengthRatio:0.#}) Wirtschaftsstationen {Annexation.StationsOf(u, f).Count} Ablöse {TreatyAnnex.Price(u, f):0} | Hindernis: {TreatyAnnex.Issue(u, f) ?? "keins"}"); }
+                break;
             case "wing": Wing(u, pilot, P); break;
             case "shadow": Shadow(u, pilot, P); break;
             case "jumpfit": JumpFit(u, P); break;

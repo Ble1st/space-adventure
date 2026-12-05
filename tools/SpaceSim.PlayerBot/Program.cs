@@ -49,6 +49,10 @@ for (int i = 0; i < args.Length; i++)
         case "--seccap": Empire.SecCap = int.Parse(args[++i]); break;
         case "--warcap": Empire.WarCap = int.Parse(args[++i]); break;
         case "--peaceextras": Empire.PeaceExtras = true; break;
+        case "--nofund": Empire.NoFund = true; break;
+        case "--focus": Empire.FocusNames = args[++i].Split(',').ToList(); break;
+        case "--defense": Empire.Defense = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
+        case "--diverse": Empire.Diverse = true; break;
         case "--nostop": Empire.NoStop = true; break;
         case "--nowellej": Empire.WelleJBot = false; break;   // Welle J: alter Bot (kein Rumpf-Feldzug, Banditen nur per Krieg, --noflood ohne Bauschiffe)
         case "--nowellei": Empire.WelleIBot = false; break;   // Welle I: alter Bot (kein Eingliedern/Stationskauf, Ende bei 10 Sektoren)
@@ -62,7 +66,7 @@ for (int i = 0; i < args.Length; i++)
     var known = new HashSet<string> { "--world", "--start", "--seed", "--ticks", "--out", "--every", "--load", "--save-at", "--save-every", "--richgate", "--only",
         "--dominion", "--domwar", "--banditonly", "--austerity", "--ausinfl", "--nodonate", "--banditfirst", "--domshare", "--domforemen", "--mixed", "--s4",
         "--supply", "--needbig", "--noflood", "--refinery", "--haulerfb", "--flagswaps", "--stripcap", "--cleanup", "--cleanupauto", "--hqpolicy", "--cleanupat",
-        "--warcap", "--seccap", "--persector", "--peaceextras", "--nostop", "--nowellei", "--nomuster", "--capfleet", "--hunter", "--mix", "--wellec", "--welled", "--wellef", "--welleg",
+        "--warcap", "--seccap", "--persector", "--peaceextras", "--diverse", "--nofund", "--focus", "--defense", "--nostop", "--nowellei", "--nomuster", "--capfleet", "--hunter", "--mix", "--wellec", "--welled", "--wellef", "--welleg",
         "--welleh2", "--wellej", "--nowellej", "--noh12", "--probe3", "--sites", "--run", "--fuelreport", "--fightreport", "--shelfreport", "--sectorreport",
         "--wellem", "--expel", "--wlreport", "--opexp", "--noop", "--wellen", "--welleo", "--atkprobe", "--yardprobe", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
     var bad = args.Where(a => a.StartsWith("--", StringComparison.Ordinal) && !known.Contains(a)).ToList();

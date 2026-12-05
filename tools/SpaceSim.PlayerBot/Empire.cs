@@ -49,6 +49,7 @@ public sealed partial class Empire
         P.Where = "Empire:peace"; if (PeaceStep()) return true;
         P.Where = "Empire:hq"; if (Hq()) return true;
         P.Where = "Empire:supply"; if (SupplyStep()) return true;
+        P.Where = "Empire:defense"; if (DefenseStep()) return true;
         if (Only == "court") { P.Where = "Empire:court"; return Court(); }
         if (Only == "bounty") { P.Where = "Empire:bounty"; return HuntRaider() || Bounty(); }
         if (Dom) { P.Where = "Empire:diplo"; if (Diplo()) return true; P.Where = "Empire:dominion"; if (Dominion()) return true; if (NoFlood && WelleJBot) { P.Where = "Empire:build"; if (Build()) return true; } if (DomWar && !(BanditOnly && !_banditDone) && (P.Where = "Empire:war") != null && War()) return true; return false; }
@@ -168,7 +169,7 @@ public sealed partial class Empire
             Book.Register(st);
             // Welle K: gezielt statt blind (<1500 → 8000) — nur so viel, wie die Station für ihre fehlenden Zutaten/Regalwaren gerade braucht
             float needCash = StationNeed(st);
-            if (st.Credits < 0.5f * needCash && Wallet > 60000f)
+            if (!NoFund && st.Credits < 0.5f * needCash && Wallet > 60000f)
             {
                 float amt = MathF.Min(MathF.Min(8000f, Wallet * 0.05f), needCash - st.Credits);
                 if (amt < 200f) continue;

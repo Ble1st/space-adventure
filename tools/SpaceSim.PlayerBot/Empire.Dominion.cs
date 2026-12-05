@@ -59,11 +59,11 @@ public sealed partial class Empire
         MapLine();
         var sites = PlayerBuilding.OwnSites(U);
         AssignForemen(sites);
-        if (Rescue(sites)) return true;
-        if (U.Tick < _domNext) return false;
+        if (Rescue(sites)) { Dbg("Rescue"); return true; }
+        if (U.Tick < _domNext) { return false; }
         if (SecCap > 0 && _cur is null && PlayerSeats.OwnSectors(U).Count >= SecCap) return false;
         if (Foremen().Count < DomForemen && Wallet > 90000f) { BuyForeman(); _domNext = U.Tick + 300; return true; }
-        if (Foremen().Count == 0) return false;
+        if (Foremen().Count == 0) { Dbg("keine Bauschiffe"); return false; }
         var me = U.PlayerFaction!.Value;
         if (BanditFirst && !_banditDone) { if (BanditCampaign()) return true; if (!_banditDone && MilOn) return false; }
         // Ein Ziel nach dem anderen (sonst ärgern gleichzeitig umkämpfte Sektoren alle Fraktionen)
@@ -81,6 +81,7 @@ public sealed partial class Empire
             foreach (var sec in U.Sectors.Values.OrderBy(s => s.Id.Value))
             {
                 if (sec.Owner == me || _done.Contains(sec.Id)) continue;
+                if (FocusNames.Count > 0 && !FocusNames.Any(n => sec.Name.Contains(n, StringComparison.OrdinalIgnoreCase))) continue;   // Test 55 (--focus)
                 // Welle H (d): nach Totalverlust (kein eigener Sektor) darf S4 auch ohne eigene Station in einem KI-Sektor neu anfangen (nicht im Krieg mit dem Besitzer)
                 if (S4 && U.IsNpcFaction(sec.Owner) && !BanditPeaceful(sec.Owner) && !(S4 && (PlayerOwnIn(sec) > 0 || PlayerSeats.OwnSectors(U).Count == 0) && Wars.PlayerWar(U, sec.Owner) is null)) continue;
                 if (_domFail.TryGetValue(sec.Id, out var ft) && U.Tick - ft < 15000) continue;
@@ -95,7 +96,8 @@ public sealed partial class Empire
             if (_cur is { } nc) { _curSince = U.Tick; DNote($"Neues Ziel: {U.Sectors[nc].Name} (Besitzer {U.Sectors[nc].Owner.Value})"); }
         }
         if (_cur is null && (blocked.Count == 0 || _banditPeaceFail && blocked.Keys.All(k => Bandit(k)))) { if (BanditCampaign()) return true; }
-        if (_cur is null && blocked.Count == 0 && DomSeats()) return true;
+        if (_cur is null && blocked.Count == 0 && DomSeats()) { Dbg("DomSeats"); return true; }
+        if (_cur is null) Dbg($"kein Ziel, blockiert {blocked.Count}, done {_done.Count}");
         if (_cur is null) { if (blocked.Count > 0) return Repair(blocked.OrderByDescending(k => Relations.Effective(U, U.PlayerActor, new ActorId(k.Key.Value))).First().Key); return false; }
         tgt = U.Sectors[_cur.Value];
         {
@@ -111,11 +113,14 @@ public sealed partial class Empire
         if (NoFlood)
         {
             int ownHere = PlayerBuilding.OwnEconomic(U).Count(s => s.Sector == tgt.Id);
+            if (Diverse && need <= 0) need = 3 - sites.Count(s => s.Sector == tgt.Id);   // Test 55: Bot-Fehler — ein offener Bauplatz machte need 0 und der Sektor galt als erledigt; mit --diverse weiterbauen bis PerSector
             need = Math.Min(need, Math.Max(0, PerSector - ownHere - sites.Count(s => s.Sector == tgt.Id)));
-            need = Math.Min(need, 1);
-            maxSites = Math.Min(maxSites, sites.Count(s => s.Sector != tgt.Id) + 1);
+            need = Math.Min(need, Diverse ? 3 : 1);
+            maxSites = Math.Min(maxSites, sites.Count(s => s.Sector != tgt.Id) + (Diverse ? 3 : 1));
+            if (need <= 0 && Diverse) return false;   // Test 55: nicht als erledigt markieren, solange der Sektor nicht mir gehört (offene Baustellen/Grenze)
             if (need <= 0) { if (DomSeats()) return true; _done.Add(tgt.Id); _cur = null; return false; }
         }
+        if (Diverse && U.Tick >= _dbgNext) { _dbgNext = U.Tick + 20000; DNote($"DBG Ziel {tgt.Name} need {need} phase '{phase}' Baustellen {sites.Count} max {maxSites} pw {Shares(tgt).pw:0} Kasse {Wallet:0} eigene dort {PlayerBuilding.OwnEconomic(U).Count(s => s.Sector == tgt.Id)}"); }
         if (need <= 0 || sites.Count >= maxSites) return false;
         var t0 = U.StationTypes[Flood[_floodIdx % Flood.Length]];
         float cost = PlayerBuilding.Cost(U, t0);
@@ -125,7 +130,7 @@ public sealed partial class Empire
         int placed = 0;
         for (int k = 0; k < Math.Min(need, phase == "Schub" ? 40 : 8) && PlayerBuilding.OwnSites(U).Count < maxSites && Wallet > cost + 40000f; k++)
         {
-            var type = U.StationTypes[Flood[_floodIdx % Flood.Length]]; _floodIdx++;
+            var type = Diverse ? DiverseType(tgt) ?? U.StationTypes[Flood[_floodIdx % Flood.Length]] : U.StationTypes[Flood[_floodIdx % Flood.Length]]; _floodIdx++;
             if (PlayerBuilding.TypeIssue(U, type) is { } ti) { DNote($"Flut {type.Key} in {tgt.Name}: {ti}"); _domFail[tgt.Id] = U.Tick; break; }
             var me2 = P.Me; Vec2? spot = null;
             float half = StationPlacement.HalfArea(U.Sectors[tgt.Id]) - 20f, step = 20f;
@@ -353,4 +358,14 @@ public sealed partial class Empire
     }
 
     bool Bandit(FactionId f) => Bandits.IsEstablished(U, f);
+
+    // Test 55 (--diverse): Wirtschaftseinfluss gezielt — im Zielsektor verschiedene Wirtschaftstypen bauen (Welle-B-Flutbremse: je Typ zwei volle), billigste zuerst
+    public static bool Diverse, NoFund; long _dbgNext, _dbg2; void Dbg(string m) { if (Diverse && U.Tick >= _dbg2) { _dbg2 = U.Tick + 10000; DNote("DBG " + m); } } public static List<string> FocusNames = new(); public static double Defense;
+    StationType? DiverseType(Sector tgt)
+    {
+        var mine = tgt.Stations.Where(id => U.Stations.TryGetValue(id, out var s) && s.Owner == U.PlayerActor).Select(id => U.Stations[id]).ToList();
+        return PlayerBuilding.Catalog(U).Where(t => PlayerBuilding.TypeIssue(U, t) is null && t.Government == GovernmentKind.None && !t.Hideout)
+            .Select(t => (t, n: mine.Count(s => s.TypeKey == t.Key)))
+            .Where(x => x.n < 2).OrderBy(x => x.n).ThenBy(x => PlayerBuilding.Cost(U, x.t)).Select(x => x.t).FirstOrDefault();
+    }
 }
