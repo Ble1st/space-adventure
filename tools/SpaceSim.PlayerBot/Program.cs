@@ -1,3 +1,4 @@
+using SpaceSim.Core.Events;
 using SpaceSim.Core.Combat;
 using SpaceSim.Core.Persistence;
 using System.Diagnostics;
@@ -71,7 +72,7 @@ for (int i = 0; i < args.Length; i++)
         "--supply", "--needbig", "--noflood", "--refinery", "--haulerfb", "--flagswaps", "--stripcap", "--cleanup", "--cleanupauto", "--hqpolicy", "--cleanupat",
         "--warcap", "--seccap", "--persector", "--peaceextras", "--diverse", "--nofund", "--focus", "--defense", "--nostop", "--nowellei", "--nomuster", "--capfleet", "--hunter", "--mix", "--wellec", "--welled", "--wellef", "--welleg",
         "--welleh2", "--wellej", "--nowellej", "--noh12", "--probe3", "--sites", "--run", "--fuelreport", "--fightreport", "--shelfreport", "--sectorreport",
-        "--wellem", "--expel", "--wlreport", "--opexp", "--noop", "--wellen", "--welleo", "--wellep", "--nowellep", "--sinks", "--sinkreserve", "--upall", "--atkprobe", "--yardprobe", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
+        "--wellem", "--expel", "--wlreport", "--opexp", "--noop", "--wellen", "--welleo", "--wellep", "--welleq", "--nowellep", "--sinks", "--sinkreserve", "--upall", "--noup", "--atkprobe", "--yardprobe", "--flowprobe", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
     var bad = args.Where(a => a.StartsWith("--", StringComparison.Ordinal) && !known.Contains(a)).ToList();
     if (bad.Count > 0) { Console.Error.WriteLine($"Unbekannte Schalter: {string.Join(", ", bad)}"); Environment.Exit(64); }
 }
@@ -175,6 +176,7 @@ if (Array.IndexOf(args, "--probe3") is var p3 && p3 >= 0) { Probe3.Run(u, args[p
 if (Array.IndexOf(args, "--opexp") is var ope && ope >= 0)   // Test 49: Betriebsgeld-Missbrauchsprobe — reine Simulation ab Spielstand, kein Bot; Summen Spieler (Kasse + Stationskassen) und Welt
 {
     if (args.Contains("--noop")) u.Rules.PlayerStationOperating = false;
+    if (args.Contains("--noup")) { WelleOState.Of(u).Upgrades.Clear(); Console.WriteLine("Ausbau auf 0 zurückgesetzt"); }
     if (args.Contains("--upall")) { int nu = 0; foreach (var st in u.StationsById().Where(s => StationUpgrades.Applies(u, s))) { int lv0 = StationUpgrades.LevelOf(u, st.Id); WelleOState.Of(u).Upgrades[st.Id.Value] = StationUpgrades.MaxLevel(u); nu++; } Console.WriteLine($"Ausbau Stufe {StationUpgrades.MaxLevel(u)} gesetzt an {nu} Stationen"); }
     long n = long.Parse(args[ope + 1]);
     (double w, double sc, double ai, double npcSt, double tot, double tre) Snap()
@@ -294,6 +296,31 @@ if (args.Contains("--atkprobe"))
     int c1 = crimes.Count(x => !x.Contains("FleetAttackStarted"));
     for (int i = 0; i < 4000; i++) { runner.Step(u); if (i % 1000 == 999) Console.WriteLine($"[{u.Tick}] nach Frieden: Hülle Ziel {StationCombat.Hull(u, u.Stations[st.Id]):0}; Krieg {(SpaceSim.Core.Simulation.Wars.PlayerWar(u, f) is not null)}; Befehle {string.Join(" ", ships.Where(x => u.Ships.ContainsKey(x.Id)).Select(x => (x.Command?.GetType().Name ?? "-") + "@" + u.Sectors[x.Sector].Name))}; Verbrechen {crimes.Count(x => !x.Contains("FleetAttackStarted")) - c1}; Beziehung {SpaceSim.Core.Simulation.Relations.Effective(u, u.PlayerActor, new ActorId(3)):0.00}; Fahndung {u.Actors[u.PlayerActor].Wanted.GetValueOrDefault(new FactionId(3))?.Heat:0.0}"); }
     foreach (var c in crimes.Where(x => !x.Contains("FleetAttackStarted")).Take(20)) Console.WriteLine(c);
+    return;
+}
+if (Array.IndexOf(args, "--flowprobe") is var fpi && fpi >= 0)   // Test 60: Warenwege/Exporte/Händlerpleiten eines Spielstands ohne Bot (reine NPC-Welt weiterlaufen lassen)
+{
+    int n = int.Parse(args[fpi + 1]);
+    var trips = new Dictionary<string, (int n, float units)>(); var exp = new Dictionary<string, (float amt, float rev)>(); int bankrupt = 0, grants = 0; float grantSum = 0; var routes = new Dictionary<string, int>();
+    float tradeRev = 0;
+    u.Events.Raised += e =>
+    {
+        switch (e)
+        {
+            case TradeCompleted t: { var k = u.Goods[t.Good].Name; var c = trips.GetValueOrDefault(k); trips[k] = (c.n + 1, c.units + t.Amount); tradeRev += t.Revenue; if (u.Stations.TryGetValue(t.From, out var fs) && u.Stations.TryGetValue(t.To, out var ts)) { var rk = $"{fs.Name}->{ts.Name}"; routes[rk] = routes.GetValueOrDefault(rk) + 1; } break; }
+            case GoodsExported g: { var k = u.Goods[g.Good].Name; var c = exp.GetValueOrDefault(k); exp[k] = (c.amt + g.Amount, c.rev + g.Revenue); break; }
+            case ShipDeparted sd when sd.Role == ShipRole.Trader && sd.Reason == DepartureReason.Bankrupt: bankrupt++; break;
+            case TraderGrantPaid gp: grants++; grantSum += gp.Amount; break;
+        }
+    };
+    var runner = new SimulationRunner(); runner.Run(u, n);
+    Console.WriteLine($"flowprobe Tick {u.Tick} Ticks {n}: Handelsumsatz {tradeRev:0}, Händlerpleiten {bankrupt}, Zuschüsse {grants} ({grantSum:0} Cr), Fonds {SpaceSim.Core.Simulation.TraderFund.Balance(u):0}");
+    foreach (var kv in trips.OrderByDescending(k => k.Value.units).Take(14)) Console.WriteLine($"  Fahrt {kv.Key}: {kv.Value.n} Fahrten, {kv.Value.units:0} Einheiten");
+    foreach (var kv in exp.OrderByDescending(k => k.Value.rev)) Console.WriteLine($"  Export {kv.Key}: {kv.Value.amt:0} Einheiten, {kv.Value.rev:0} Cr");
+    var own = u.Stations.Values.Where(st => !st.IsBuildSite && st.Owner == u.PlayerActor).ToList();
+    Console.WriteLine($"  Spieler-Wirtschaftsstationen {own.Count}, Ø Kasse {(own.Count > 0 ? own.Average(x => x.Credits) : 0):0}; Routen {routes.Count} verschieden, top: {string.Join("; ", routes.OrderByDescending(k => k.Value).Take(5).Select(k => k.Key + " " + k.Value))}");
+    foreach (var grp in u.Ships.Values.Where(sh => sh.IsEconomyAi && sh.Role == ShipRole.Trader).GroupBy(sh => sh.Owner == u.FreeActor ? "frei" : (u.Actors.TryGetValue(sh.Owner, out var oa) ? oa.Kind.ToString() : "?")))
+    { var cs = grp.Select(x => x.Credits).OrderBy(x => x).ToList(); Console.WriteLine($"  Händler {grp.Key}: {cs.Count}, Median {cs[cs.Count / 2]:0}, unter 600: {cs.Count(x => x < 600)}, unter 2500: {cs.Count(x => x < 2500)}"); }
     return;
 }
 if (args.Contains("--yardprobe"))
