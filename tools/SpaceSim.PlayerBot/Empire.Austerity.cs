@@ -26,7 +26,7 @@ public sealed partial class Empire
     public readonly List<string> AusLog = new();
     void AusStep()
     {
-        if (!Aus || U.Tick < _ausNext || U.PlayerFaction is not { } me) return;
+        if (!Aus || Sinks || U.Tick < _ausNext || U.PlayerFaction is not { } me) return;   // Test 56: mit --sinks ruhen Behörden nicht (Prestige braucht sie)
         _ausNext = U.Tick + 1200;
         int own = U.Sectors.Values.Count(s => s.Owner == me);
         // Rückgängig: ein Sektor ging seit dem Ruhenlassen verloren

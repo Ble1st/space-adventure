@@ -39,7 +39,7 @@ public sealed partial class Empire
 
     public bool Step()
     {
-        S4Tick(); S4Csv(); AusStep(); CleanupTick(); WelleITick(); WelleJTick();
+        S4Tick(); S4Csv(); AusStep(); CleanupTick(); WelleITick(); WelleJTick(); SinkTick();
         if (U.Tick < 2000) return false;
         if (CampaignActive && U.Tick >= _campDiag) { _campDiag = U.Tick + 25000; Note($"Feldzug-Diagnose: Zustand {_ws} seit {_wsSince}, Ziel {_target.Value} ({(U.Stations.TryGetValue(_target, out var tdx) ? tdx.Name + " Besitzer " + tdx.Owner.Value + " Sektor " + tdx.Sector.Value : "weg")}), Feind {_enemy.Value}, nächster Krieg ab {_nextWar}, HQ {(PlayerHq.Current(U) is null ? "nein" : "ja")}, Schiff {P.Me.Id.Value} Sektor {P.Me.Sector.Value} PlayerSector {U.PlayerSector.Value} Transit {(P.Me.Transit is null ? "nein" : "ja")}, Gefahr {P.Danger()}"); }
         if (CampaignActive && P.Me.Command is not null) { Note($"Flaggschiff #{P.Me.Id.Value} trug Befehl {P.Me.Command.GetType().Name} — aufgehoben (Bot steuert selbst)"); Commands.Cancel(U, P.Me, "Bot steuert selbst"); }

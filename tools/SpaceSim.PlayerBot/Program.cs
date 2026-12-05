@@ -55,6 +55,8 @@ for (int i = 0; i < args.Length; i++)
         case "--diverse": Empire.Diverse = true; break;
         case "--nostop": Empire.NoStop = true; break;
         case "--nowellej": Empire.WelleJBot = false; break;   // Welle J: alter Bot (kein Rumpf-Feldzug, Banditen nur per Krieg, --noflood ohne Bauschiffe)
+        case "--sinks": Empire.Sinks = true; break;
+        case "--sinkreserve": Empire.SinkReserve = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
         case "--nowellei": Empire.WelleIBot = false; break;   // Welle I: alter Bot (kein Eingliedern/Stationskauf, Ende bei 10 Sektoren)
         case "--nomuster": Empire.Muster = false; break;   // Welle G: alter Weg (Angriff einzeln)
         case "--capfleet": Bot.CapFleet = true; break;
@@ -68,7 +70,7 @@ for (int i = 0; i < args.Length; i++)
         "--supply", "--needbig", "--noflood", "--refinery", "--haulerfb", "--flagswaps", "--stripcap", "--cleanup", "--cleanupauto", "--hqpolicy", "--cleanupat",
         "--warcap", "--seccap", "--persector", "--peaceextras", "--diverse", "--nofund", "--focus", "--defense", "--nostop", "--nowellei", "--nomuster", "--capfleet", "--hunter", "--mix", "--wellec", "--welled", "--wellef", "--welleg",
         "--welleh2", "--wellej", "--nowellej", "--noh12", "--probe3", "--sites", "--run", "--fuelreport", "--fightreport", "--shelfreport", "--sectorreport",
-        "--wellem", "--expel", "--wlreport", "--opexp", "--noop", "--wellen", "--welleo", "--atkprobe", "--yardprobe", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
+        "--wellem", "--expel", "--wlreport", "--opexp", "--noop", "--wellen", "--welleo", "--sinks", "--sinkreserve", "--upall", "--atkprobe", "--yardprobe", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
     var bad = args.Where(a => a.StartsWith("--", StringComparison.Ordinal) && !known.Contains(a)).ToList();
     if (bad.Count > 0) { Console.Error.WriteLine($"Unbekannte Schalter: {string.Join(", ", bad)}"); Environment.Exit(64); }
 }
@@ -160,6 +162,7 @@ if (Array.IndexOf(args, "--probe3") is var p3 && p3 >= 0) { Probe3.Run(u, args[p
 if (Array.IndexOf(args, "--opexp") is var ope && ope >= 0)   // Test 49: Betriebsgeld-Missbrauchsprobe — reine Simulation ab Spielstand, kein Bot; Summen Spieler (Kasse + Stationskassen) und Welt
 {
     if (args.Contains("--noop")) u.Rules.PlayerStationOperating = false;
+    if (args.Contains("--upall")) { int nu = 0; foreach (var st in u.StationsById().Where(s => StationUpgrades.Applies(u, s))) { WelleOState.Of(u).Upgrades[st.Id.Value] = StationUpgrades.MaxLevel(u); nu++; } Console.WriteLine($"Ausbau Stufe {StationUpgrades.MaxLevel(u)} gesetzt an {nu} Stationen"); }
     long n = long.Parse(args[ope + 1]);
     (double w, double sc, double ai, double npcSt, double tot, double tre) Snap()
     {
@@ -369,6 +372,7 @@ var wd = new Thread(() =>
 }) { IsBackground = true };
 wd.Start();
 long lastTick = -1; int stuck = 0;
+Empire.SinkOutDir = outDir; Directory.CreateDirectory(outDir);
 while (u.Tick < ticks && (Empire.NoStop || !metrics.AllGoals))
 {
     if (saveEvery > 0 && savePrefix is not null && u.Tick >= nextSave) { nextSave = (u.Tick / saveEvery + 1) * saveEvery; File.WriteAllText($"{savePrefix}{u.Tick / saveEvery * saveEvery}.json", SaveGameJson.Write(u, DateTimeOffset.UtcNow)); }
@@ -407,6 +411,7 @@ if (pilot.Led is { } led2)
     File.WriteAllText(Path.Combine(outDir, "baufenster.txt"), sbT.ToString());
 }
 File.WriteAllText(Path.Combine(outDir, "stationen.csv"), bot.Emp.Book.Report());
+File.WriteAllText(Path.Combine(outDir, "senken.txt"), $"Prestige {bot.Emp.PrestigeN}x {bot.Emp.PrestigeSpent:0} Cr, Forschung {bot.Emp.ResearchN}x {bot.Emp.ResearchSpent:0} Cr, Ausbau {bot.Emp.UpgradeN}x {bot.Emp.UpgradeSpent:0} Cr\n" + string.Join("\n", bot.Emp.SinkLog) + "\n");
 File.WriteAllText(Path.Combine(outDir, "empire.txt"), string.Join("\n", bot.Emp.Notes) + "\n--- Gericht ---\n" + string.Join("\n", bot.Emp.CourtLog) + "\n--- Krieg ---\n" + string.Join("\n", bot.Emp.WarLog) + "\n--- Nachschub (S5) ---\n" + string.Join("\n", bot.Emp.SupNotes) + "\n--- Bau ---\n" + string.Join("\n", bot.Emp.BuildLog) + $"\nKopfgeld abgeholt {bot.Emp.BountyClaimed:0} in {bot.Emp.BountyClaims} Abholungen\n");
 File.WriteAllText(Path.Combine(outDir, "zusammenfassung.txt"), summary);
 File.WriteAllText(Path.Combine(outDir, "treibstoff.txt"), string.Join("\n", fuelBuys.OrderByDescending(k => k.Value.cost).Select(k => $"{k.Key}: {k.Value.n}x {k.Value.units:0} E {k.Value.cost:0} Cr (Ø {k.Value.cost / Math.Max(1, k.Value.units):0.0} Cr/E)")) + "\n--- je Stunde ---\n" + string.Join("\n", fuelHour.OrderBy(k => k.Key).Select(k => $"Stunde {k.Key}: Treibstoff {k.Value.cost:0} Cr ({k.Value.units:0} E, Ø {k.Value.cost / Math.Max(1, k.Value.units):0.0}) Notbetankung {k.Value.emerg:0} Cr")));
