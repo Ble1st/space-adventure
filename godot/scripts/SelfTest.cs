@@ -2521,7 +2521,7 @@ public partial class SelfTest : Node
 					Check(_m.TestBayPlaces.Any(n => n.Contains(" Rak. · ") && n.Contains('/')), $"Raketenbucht zeigt den Vorrat ({string.Join(",", _m.TestBayPlaces)})");
 					// Runde 5: Bollwerk mit eigenem Verband — die Zielkarte zeigt das Kräfteverhältnis
 					Check(pl.ModelKey == "bastion" && SpaceSim.Core.Simulation.Squadrons.Get(uni, pl) is { Members.Count: 3 }, "Kriegstest: Bollwerk mit Verband aus zwei weiteren Bollwerken");
-					Check(_m.HudRef.Flight.TestStationOdds.StartsWith("Überlegen"), $"Zielkarte: Kräfteverhältnis mit Verband ({_m.HudRef.Flight.TestStationOdds})");
+					Check(_m.HudRef.Flight.TestStationOdds.Contains("Überlegen"), $"Zielkarte: Kräfteverhältnis mit Verband ({_m.HudRef.Flight.TestStationOdds})");   // Welle R (R4): vor dem Angriff steht Besitzer/Urteil vorn, das Kräfteverhältnis dahinter
 					_m.TestArmStation();
 					Check(_m.TestFight.AutoFire && _m.TestAimAssist, "Angriff schaltet Dauerfeuer und „Ziel folgen“ ein");
 					// Runde 7: Layout mit dem Bollwerk — keine Kampftaste/-zeile überlappt eine andere, auch mit sechs Schächten

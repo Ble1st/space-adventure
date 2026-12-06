@@ -1402,7 +1402,8 @@ public partial class FlightHud : Control, IScreen
 		_tName.Text = d.TargetNameOptions is { Count: > 0 } tno ? FitTargetName(d.TargetPrefix, tno) : FitTargetName(d.TargetName);
 		_tName.AddThemeColorOverride("font_color", d.TargetHasInfo ? UiKit.Green : UiKit.Dim);
 		_tInfo.Text = d.TargetInfo;
-		_tArc.Text = d.TargetArc;
+		// Welle R (ui-check: „Geschütze 70 m: draußen · Rak. ≤125“ an Wirtschaftsstationen gekürzt): kürzere Formen nach gemessener Breite
+		_tArc.Text = d.TargetArc.Length == 0 ? "" : FitTo(_tArc, new[] { d.TargetArc, d.TargetArc.Replace("Geschütze ", "Gesch. "), d.TargetArc.Replace("Geschütze ", "Gesch. ").Split(" · ")[0] }, 246f);
 		_radar.RelBearing = d.TargetRelBearing;
 		_radar.HasTarget = d.TargetHasInfo && d.TargetDistance >= 0f;
 		_radar.Distance = d.TargetDistance;
