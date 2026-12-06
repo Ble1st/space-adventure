@@ -3831,6 +3831,14 @@ public partial class Main : Node3D
 			AmbientLightColor = new Color(0.32f, 0.35f, 0.47f),
 			AmbientLightEnergy = 1.15f,
 			GlowEnabled = true,
+			// Schritt 2 (Grafik vorsichtig verbessern): nur Tonemapping, kein Glow angefasst — Filmic rollt helle Werte
+			// (Sonnenkorona, helle Nebel) weich ab statt hart abzuschneiden; Exposure 1 = unverändert hell.
+			TonemapMode = Godot.Environment.ToneMapper.Filmic,
+			TonemapExposure = 1f,
+			// Schritt 3a: nur GlowIntensity angehoben (Default 0.8) — etwas mehr Leuchtkraft an ohnehin hellen Flächen.
+			GlowIntensity = 0.9f,
+			// Schritt 3b: GlowHdrThreshold gesenkt (Default 1.0) — etwas mehr Flächen fangen an zu leuchten, nicht nur reine HDR-Spitzen.
+			GlowHdrThreshold = 0.85f,
 		};
 		AddChild(new WorldEnvironment { Environment = env });
 		AddChild(new World.SkyboxView(env, () => _session?.U, ChaseSkyForward));
