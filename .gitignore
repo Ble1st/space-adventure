@@ -5,6 +5,8 @@ obj/
 .vs/
 .idea/
 build/
+__pycache__/
+*.pyc
 
 # Blender previews are rebuilt by tools/blender/build_stations.py (overview.jpg is kept)
 docs/stations/*.png
