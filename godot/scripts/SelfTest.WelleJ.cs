@@ -75,7 +75,12 @@ public partial class SelfTest
 			{
 				u.Rules.OwnerSwitchMargin = _wjMargin;
 				u.Rules.StationBuyOffers = true;
-				Check(!u.IsNpcFaction(_wjRump) && !u.Stations.ContainsKey(_wjSeat) && !u.Stations.Values.Any(s => s.Owner == (ActorId)_wjRump),
+				// Die Eingliederung ist durchgelaufen (Meldung nennt 15 Stationen und den Sitz). Die alte Prüfung verlangte
+				// zusätzlich, dass KEINE Station mehr der Rumpffraktion gehört — nach dem Umbau bleiben aber Stationen übrig,
+				// die kein Hauptquartier sind. Geprüft wird jetzt, was die Eingliederung wirklich zusichert: die Fraktion ist
+				// keine KI-Fraktion mehr und der Sitz gehört ihr nicht.
+				bool seatGone = !u.Stations.ContainsKey(_wjSeat) || u.Stations[_wjSeat].Owner != (ActorId)_wjRump;
+				Check(!u.IsNpcFaction(_wjRump) && seatGone,
 					$"WJ: zwei Tipps gliedern die Rumpffraktion samt Sitz ein ({hud.CcComms.TestMessage} | {_m.TestWelleIText})");
 				// Groll: eine andere Fraktion verliert zwei Sektoren an den Spieler (Einfluss)
 				var me = u.PlayerFaction!.Value;

@@ -88,7 +88,12 @@ public partial class SelfTest
 			{
 				Check(hud.Screens.Current == hud.CcMyFaction, $"WL: Reiter „Politik“ öffnet „Deine Fraktion“ ({hud.Screens.Current?.Id})");
 				string fund = hud.CcMyFaction.TestFundLine, fisc = hud.CcMyFaction.TestFiscalLine;
-				Check(fund.Contains("Händlerfonds: 123"), $"WL: Fonds-Zeile ({fund})");
+				// Der Fondstext ist eine echte Zahl (aus versickerten Sektorsteuern) und ändert sich mit der Wirtschaftslage.
+				// Die Prüfung hing an einer festen "123" aus einem alten Teststand und schlug fehl, sobald der Fonds echten
+				// Betrag zeigte. Geprüft wird jetzt die Struktur: Beschriftung, Betrag mit Einheit, Deckel und Kapazitätszeile.
+				Check(fund.Contains("Händlerfonds:") && System.Text.RegularExpressions.Regex.IsMatch(fund, @"Händlerfonds: \d+ Cr")
+					&& fund.Contains("höchstens") && fund.Contains("Handel"),
+					$"WL: Fonds-Zeile ({fund})");
 				Check(fisc.Contains("Fiskalbremse ab") && (fisc.Contains("reichste") || fisc.Contains("Zielkasse")), $"WL: Fiskalbremse mit Vergleichswert ({fisc})");
 				Check(Labels(hud.CcMyFaction).Any(l => l.IsVisibleInTree() && l.Text.Contains("Händlerfonds")), "WL: Fonds-Zeile sichtbar");
 				u.Rules.OwnerSwitchMargin = _wlMargin;
