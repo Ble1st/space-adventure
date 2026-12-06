@@ -32,7 +32,7 @@ STATION_MERGE = (("Glass", "Light"), ("ShipArmor", "ShipPanel"), ("Window", "Lig
 DRESS = {"trade_station": (2, 5), "satellite_sensor": (1, 2), "platform_light": (2, 3),
          "platform_medium": (4, 5), "platform_heavy": (5, 6),
          "colony": (3, 4), "company_seat": (3, 4), "drive_works": (3, 4), "weapons_works": (3, 4),
-         "systems_works": (3, 4), "warehouse": (3, 4)}   # Stationen mit eigener, dichter Dachgestaltung brauchen weniger Automatik
+         "systems_works": (3, 4), "warehouse": (3, 4), "bandit_seat": (2, 3)}   # Stationen mit eigener, dichter Dachgestaltung brauchen weniger Automatik
 PIRATE_MERGE = (("Window", "LightRed"), ("Container", "Rust"), ("Armor", "Steel"), ("Glow", "Ember"),
                 ("Hazard", "Rust"))
 
@@ -392,6 +392,47 @@ def platinum_refinery(b):
     b.ring(1.6, 0.3, 0.5, M("Accent"), seg=12, loc=(0, 0, -3.5))
     b.nav_lights([(0, 0, 7.35), (0, 0, -8.1)], s=0.25)
     pass
+
+
+@model("enrichment_plant", "Hoher Nabenturm mit einer Zentrifugenkaskade aus vier Ringen abnehmenden Radius, umlaufendem Roehrenbuendel am Fuss, zwei Kuehlkraenzen, drei grossen Druckbehaeltern an Auslegern, Andockkragen oben und unten")
+def enrichment_plant(b):
+    b.cyl(1.1, 17.0, M("Hull"), seg=12)
+    b.armor_belt(1.25, 0, 0.6, 10, mat="Armor", tilt=0)
+    stages = ((2.1, 4.2, 5), (2.9, 2.0, 5), (3.5, -0.4, 6), (2.8, -2.6, 5))
+    prev = None
+    for R, z, n in stages:
+        b.torus(R, 0.4, M("Steel"), seg=14, minor=5, loc=(0, 0, z))
+        b.torus(R, 0.44, M("Accent"), seg=14, minor=3, loc=(0, 0, z), minor_scale=(1.0, 0.2))
+        for x, y, a in polar(n, R, 18 * z):
+            b.strut((x, y, z), (0, 0, z), 0.1, M("HullDark"), seg=5)
+        if prev is not None:
+            pR, pz = prev
+            for x, y, a in polar(4, (R + pR) / 2, 45):
+                d = V(math.cos(math.radians(a)), math.sin(math.radians(a)), 0)
+                b.beam(d * pR + V(0, 0, pz), d * R + V(0, 0, z), 0.14, M("Hazard"))
+        prev = (R, z)
+    for i, (x, y, a) in enumerate(polar(8, 1.65, 0)):
+        d = V(math.cos(math.radians(a)), math.sin(math.radians(a)), 0)
+        b.cyl(0.26, 5.0, M("Steel"), seg=8, loc=d * 1.8 + V(0, 0, -5.8))
+        if i % 2 == 0:
+            b.lathe([(0.27, -0.12), (0.27, 0.12)], M("Light"), seg=8, loc=d * 1.8 + V(0, 0, -5.8))
+    b.ring(2.05, 0.3, 0.6, M("Accent"), seg=14, loc=(0, 0, -5.8))
+    for z in (6.8, -7.4):
+        b.torus(4.6, 0.3, M("HullDark"), seg=16, minor=4, loc=(0, 0, z))
+        b.lathe([(4.9, z - 0.12), (4.9, z + 0.12)], M("Glow"), seg=16)
+        for x, y, a in polar(6, 4.6, 0):
+            d = V(math.cos(math.radians(a)), math.sin(math.radians(a)), 0)
+            b.beam(d * 1.3 + V(0, 0, z), d * 4.6 + V(0, 0, z), 0.16, M("HullDark"))
+    for x, y, a in polar(3, 6.4, 90):
+        d = V(math.cos(math.radians(a)), math.sin(math.radians(a)), 0)
+        b.beam(d * 1.3, d * 5.0, 0.4, M("HullDark"))
+        b.capsule(d * 6.8, d, 5.6, 1.5, M("Hull"), seg=10)
+        b.ring(1.52, 0.2, 0.3, M("Accent"), seg=10, loc=d * 6.8)
+        b.nav_lights([d * 9.5], mat="LightRed", s=0.26)
+    b.dock(V(0, 0, 8.9), (0, 0, 1), r=0.55, L=1.2)
+    b.dock(V(0, 0, -8.9), (0, 0, -1), r=0.6, L=1.3, mat="Armor")
+
+
 @model("powerplant", "Fusionsreaktor: grosser Tokamak-Torus mit Spulenringen und Plasmaband, Mittelsaeule, vier Kuehlfluegel")
 def powerplant(b):
     b.torus(4.6, 1.6, M("Hull"), seg=24, minor=10)
@@ -684,6 +725,33 @@ def fuel_refinery(b):
         d = V(math.cos(math.radians(a)), math.sin(math.radians(a)), 0)
         b.radiator(d * (R + 2.0), d, 5.0, 2.0, tilt=20)
     b.dock(V(0, 0, -8.6), (0, 0, -1), r=0.5, L=1.2)
+
+
+@model("gas_refinery", "Liegende geriffelte Destillationsachse quer durch die Station mit vier haengenden Gas-Druckkugeln ueber Ringstutzen, seitlichem Abfackelausleger mit Flamme, Kuehlrippen quer zur Achse, Andockstutzen an beiden Enden")
+def gas_refinery(b):
+    RX = (-3.6, -1.4, 0.8, 3.0)
+    prof = [(0, -6.4), (0.9, -6.0), (1.25, -5.0)]
+    for x in RX:
+        prof += [(1.25, x), (1.55, x + 0.16), (1.55, x + 0.46), (1.25, x + 0.62)]
+    prof += [(1.25, 4.9), (0.9, 5.7), (0, 6.2)]
+    b.lathe(prof, M("Hull"), seg=12, rot=(0, 90, 0))
+    for x in (-5.4, 5.0):
+        b.lathe([(1.3, -0.3), (1.3, 0.3)], M("Accent"), seg=12, loc=(x, 0, 0), rot=(0, 90, 0))
+    for i, x in enumerate(RX):
+        cx = x + 0.3
+        b.torus(1.35, 0.16, M("HullDark"), seg=10, minor=4, loc=(cx, 0, 0), rot=(0, 90, 0))
+        b.beam(V(cx, 0, 1.1), V(cx, 0, 2.3), 0.3, M("HullDark"))
+        b.sphere(1.3, M("Hull" if i % 2 else "Accent"), seg=10, rings=6, loc=(cx, 0, 3.3))
+        b.lathe([(1.29, -0.2), (1.29, 0.2)], M("Hazard" if i % 2 == 0 else "HullDark"), seg=10, loc=(cx, 0, 3.3))
+        b.nav_lights([V(cx, 0, 4.55)], mat="LightRed", s=0.15)
+    d = V(-0.5, -0.75, 0.43).normalized()
+    b.beam(d * 5.2, d * 8.2, 0.28, M("HullDark"))
+    b.lathe([(0, -0.3), (0.38, 0.0), (0.26, 0.9), (0.12, 1.6), (0, 2.6)], M("Glow"), seg=8, loc=d * 8.4, rot=qdir(d))
+    b.ring(0.46, 0.1, 0.26, M("Hazard"), seg=8, loc=d * 8.4, rot=qdir(d))
+    for s in (1, -1):
+        b.radiator(V(0, s * 1.3, -2.3), (0, s, 0), 4.6, 1.9, tilt=12 * s, mat="Steel", stripe="Glow")
+    b.dock(V(6.2, 0, 0), (1, 0, 0), r=0.55, L=1.1)
+    b.dock(V(-6.6, 0, 0), (-1, 0, 0), r=0.5, L=1.0, mat="Armor")
 
 
 # =============================================================== Handel und Lager
@@ -1054,6 +1122,63 @@ def pirate_hideout(b):
         b.box(0.5, 0.5, 0.35, M("HullDark"), loc=V(*p) + V(0.6, 0.3, 0.1), rot=r)
     d = V(-0.6, -0.8, 0.08).normalized()
     b.lathe([(3.0, 0), (0, 0)], M("Glow"), 7, loc=d * 5.75, rot=qdir(d))
+
+
+@model("bandit_seat", "Freistatt: zusammengeflickte, aber bewohnte Kleinstation aus einer gepanzerten Achtkanttrommel mit angeschweissten Beuterumpfteilen in Flickfarben, offener Marktanbau mit Containern und Leuchtschild, ein Hangartor, vier grobe Geschuetze auf Bastionen (zwei Laser-, zwei Massetreiberlafetten), dunkle Panzerplatten, schiefe Antennen, Trosse zu einem kleinen Brocken")
+def bandit_seat(b):
+    octa = [(math.cos(math.radians(22.5 + 45 * i)) * 5.2, math.sin(math.radians(22.5 + 45 * i)) * 5.2) for i in range(8)]
+    b.prism(octa, 3.0, M("Steel"), top_scale=0.88)
+    b.prism(octa, 1.8, M("HullDark"), loc=(0, 0, -2.2), top_scale=1.0, scale=(0.92, 0.92, 1))
+    b.prism([(x * 0.8, y * 0.8) for x, y in octa], 1.0, M("Steel"), loc=(0, 0, -3.5), top_scale=0.8)
+    b.window_band(5.25, 0.3, 0.4, n=6, seg=8, gap=0.4)
+    b.window_band(5.25, -1.0, 0.3, n=5, seg=8, gap=0.5, rot=(0, 0, 20))
+    # angeschweisste Beuterumpfteile (Flicken in ungleichen Farben, kein Felsenversteck)
+    b.capsule(V(6.0, -1.8, 2.9), V(0.65, -0.2, 0.6), 5.0, 1.2, M("Steel"), seg=8)
+    b.capsule(V(-5.0, 3.0, -2.8), V(-0.6, 0.35, -0.6), 4.2, 1.0, M("Armor"), seg=8)
+    b.prism([(-1.8, -0.9), (1.3, -0.5), (2.2, 0), (1.3, 0.5), (-1.8, 0.9)], 0.8, M("Hull"),
+            loc=(1.3, -4.6, 1.7), rot=(10, -25, -60), top_scale=0.6)
+    plates = [((4.0, 1.3, 1.4), (10, 30, 20), "Rust"), ((-3.5, -2.8, 1.3), (-15, 10, 50), "Armor"),
+              ((3.4, -3.6, -1.6), (20, -20, 70), "Steel"), ((-3.6, 3.4, -1.3), (-10, 25, -30), "HullDark"),
+              ((0.3, 4.2, 1.2), (30, 0, 10), "Rust"), ((-1.6, -5.0, -2.2), (5, -30, 40), "Armor")]
+    for p, r, m in plates:
+        b.box(2.2, 1.6, 0.22, M(m), loc=p, rot=r)
+    # Marktanbau mit Containern und Leuchtschild (blackmarket), per Gittersteg an die Trommel angebunden
+    mc = V(-5.1, -1.9, -0.8)
+    b.beam(V(-3.3, -1.25, -0.5), mc + V(1.2, 0.45, 0.2), 0.3, M("HullDark"))
+    b.box(3.4, 3.0, 2.0, M("Steel"), loc=mc, rot=(0, 0, 18), bevel=0.15)
+    b.box(3.5, 0.3, 0.5, M("Accent"), loc=mc + V(0.6, -1.5, 0.9), rot=(0, 0, 18))
+    for k, dxy in enumerate(((0.8, 0.9), (-0.6, 1.2), (0.3, -1.0))):
+        b.box(1.0, 0.9, 0.9, M("Container" if k % 2 else "Rust"), loc=mc + V(dxy[0], dxy[1], -1.3),
+              rot=(0, 0, 10 * k))
+    b.nav_lights([mc + V(0, -1.6, 1.0)], mat="LightRed", s=0.2)
+    # Hangartor
+    hd = V(0.3, -1, -0.1).normalized()
+    hc = hd * 5.3
+    b.hangar_slit(hc, hd, w=2.6, h=1.1)
+    b.box(2.9, 0.3, 0.3, M("Hazard"), loc=hc + V(0, 0, 0.75),
+          rot=(0, 0, math.degrees(math.atan2(hd.y, hd.x)) + 90))
+    # vier grobe Geschuetze auf Bastionen: Laser- und Massetreiberlafetten im Wechsel (defense.guns-Reihenfolge)
+    bastions = (V(4.6, 3.3, 0.9), V(-4.2, -4.0, 1.5), V(3.9, -4.2, -1.3), V(-4.8, 3.9, -0.7))
+    bastion_rot = (10, 160, -70, 250)
+    for i, (c, rot) in enumerate(zip(bastions, bastion_rot)):
+        b.box(1.8, 1.8, 1.6, M("HullDark"), loc=c, rot=(0, 0, rot))
+        b.box(0.3, 2.0, 0.3, M("Rust"), loc=c + V(0, 0, 0.9), rot=(0, 0, rot))
+        hp_turret(b, i, c + V(0, 0, 0.9), s=0.6 if i % 2 == 0 else 0.75, twin=(i % 2 == 0),
+                  length=1.7 if i % 2 == 0 else 1.3)
+    # schiefe Antennen auf dem Trommeldeckel (Huelle reicht nur bis z=+1.5)
+    for p, dv, h in (((1.6, 1.3, 1.5), (0.25, 0.15, 1), 2.0), ((-1.3, 1.8, 1.5), (-0.2, 0.25, 1), 1.6)):
+        dv = V(*dv).normalized()
+        b.strut(V(*p), V(*p) + dv * h, 0.08, M("HullDark"), seg=4)
+        b.sphere(0.18, M("LightRed"), seg=5, rings=3, loc=V(*p) + dv * h)
+    # Trosse zu einem kleinen Brocken (Erbe des Piratenursprungs, aber nur ein Nebendetail)
+    rockpos = V(8.2, 5.4, -1.0)
+    b.rock(1.2, M("Rock"), seed=4.0, seg=7, rings=5, loc=rockpos)
+    p0 = rockpos.normalized() * 5.5
+    dv = (rockpos - p0).normalized()
+    L = (rockpos - p0).length - 1.2
+    for k in range(max(1, int(L / 0.9))):
+        a = p0 + dv * (k * 0.9 + 0.45)
+        b.box(0.5, 0.14, 0.24, M("HullDark"), loc=a, rot=(90 * (k % 2), 0, math.degrees(math.atan2(dv.y, dv.x))))
 
 
 @model("research_station", "Forschungsstation: grosses Radioteleskop auf Gabel, kugelfoermiges Labor mit Fensterband, Sensorring, Solarfluegel")

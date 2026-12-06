@@ -321,6 +321,12 @@
       ],
       "hardpoints": []
     },
+    "skimmer": {
+      "name": "Gasschöpfer",
+      "size": "S",
+      "scale": 1.0,
+      "hardpoints": []
+    },
     "corsair": {
       "name": "Korsar",
       "size": "S",
@@ -981,7 +987,7 @@
             0.0,
             -1.0
           ],
-          "module": "missile_launcher_s"
+          "module": "missile_launcher_radar_s"
         },
         {
           "slot": 5,
@@ -1135,7 +1141,7 @@
             1.0,
             -0.0
           ],
-          "module": "missile_launcher_s"
+          "module": "missile_launcher_optical_s"
         }
       ]
     },
@@ -1457,6 +1463,109 @@
           ],
           "node": "Turret_20",
           "module": "weapon_laser_s"
+        }
+      ]
+    },
+    "carrier": {
+      "name": "Albatros",
+      "size": "XL",
+      "scale": 3.6,
+      "hardpoints": [
+        {
+          "slot": 3,
+          "kind": "turret",
+          "pos": [
+            -0.0011,
+            0.1056,
+            -0.566
+          ],
+          "dir": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "node": "Turret_3",
+          "module": "weapon_laser_m"
+        },
+        {
+          "slot": 4,
+          "kind": "turret",
+          "pos": [
+            -0.0011,
+            0.0904,
+            0.1765
+          ],
+          "dir": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "node": "Turret_4",
+          "module": "weapon_laser_m"
+        },
+        {
+          "slot": 5,
+          "kind": "turret",
+          "pos": [
+            0.3192,
+            -0.0293,
+            -0.2265
+          ],
+          "dir": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "node": "Turret_5",
+          "module": "weapon_laser_s"
+        },
+        {
+          "slot": 6,
+          "kind": "turret",
+          "pos": [
+            -0.3214,
+            -0.0293,
+            -0.2265
+          ],
+          "dir": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "node": "Turret_6",
+          "module": "weapon_laser_s"
+        },
+        {
+          "slot": 9,
+          "kind": "pd",
+          "pos": [
+            0.1808,
+            0.056,
+            0.3333
+          ],
+          "dir": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "node": "Turret_9",
+          "module": "point_defense_s"
+        },
+        {
+          "slot": 10,
+          "kind": "pd",
+          "pos": [
+            -0.1831,
+            0.056,
+            0.3333
+          ],
+          "dir": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "node": "Turret_10",
+          "module": "point_defense_s"
         }
       ]
     },

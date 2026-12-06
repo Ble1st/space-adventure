@@ -373,7 +373,8 @@ public partial class Main : Node3D
 		if (selftest) { Ui.Screens.CommandMenu.TestOpenGroups = true; Ui.Screens.FleetScreen.TestAllCommands = true; AddChild(new SelfTest(this)); }
 		int modelIdx = Array.IndexOf(args, "--model-shots");
 		if (modelIdx >= 0 && modelIdx + 1 < args.Length) AddChild(new ModelShots(args[modelIdx + 1], args.Contains("--model-shots-all"),
-			args.FirstOrDefault(a => a.StartsWith("--model-shots-ships="))?["--model-shots-ships=".Length..].Split(',', StringSplitOptions.RemoveEmptyEntries)));
+			args.FirstOrDefault(a => a.StartsWith("--model-shots-ships="))?["--model-shots-ships=".Length..].Split(',', StringSplitOptions.RemoveEmptyEntries),
+			args.FirstOrDefault(a => a.StartsWith("--model-shots-stations="))?["--model-shots-stations=".Length..].Split(',', StringSplitOptions.RemoveEmptyEntries)));
 		// Runde 16: Handyformat-Fotos aus dem echten Spielablauf (PhoneShots)
 		// Runde 31 (UI-ANPASSUNG.md Etappe 0): Prüfwerkzeug aller Bildschirme in sechs Fenstergrößen und drei UI-Faktoren
 		int checkIdx = Array.IndexOf(args, "--ui-check");

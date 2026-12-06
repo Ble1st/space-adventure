@@ -24,10 +24,13 @@ public partial class ModelShots : Node
 	Vector3 _center;
 
 	readonly string[]? _ships;
+	readonly string[]? _stations;
 	ShipVisual? _visual;
 
 	/// <param name="ships">Optional (<c>--model-shots-ships=a,b,c</c>): nur diese Schiffsmodelle, ohne Stationen und Tor.</param>
-	public ModelShots(string dir, bool all, string[]? ships = null) { _dir = dir; _all = all; _ships = ships; }
+	/// <param name="stations">Optional (<c>--model-shots-stations=a,b,c</c>): nur diese Stationsmodelle, ohne Schiffe und Tor.</param>
+	public ModelShots(string dir, bool all, string[]? ships = null, string[]? stations = null)
+	{ _dir = dir; _all = all; _ships = ships; _stations = stations; }
 
 	public override void _Ready()
 	{
@@ -59,6 +62,10 @@ public partial class ModelShots : Node
 		{
 			foreach (var k in _ships) _todo.Add(("ship", k));
 		}
+		else if (_stations is { Length: > 0 })
+		{
+			foreach (var k in _stations) _todo.Add(("station", k));
+		}
 		else if (_all)
 		{
 			foreach (var k in Glbs(ShipModels.Dir)) _todo.Add(("ship", k));
@@ -73,7 +80,7 @@ public partial class ModelShots : Node
 			_todo.Add(("station", "solar_plant"));
 			_todo.Add(("station", "platform_medium"));
 		}
-		if (_ships is not { Length: > 0 }) _todo.Add(("gate", "gate"));
+		if (_ships is not { Length: > 0 } && _stations is not { Length: > 0 }) _todo.Add(("gate", "gate"));
 		Next();
 	}
 

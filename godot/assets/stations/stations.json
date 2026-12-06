@@ -150,6 +150,18 @@
       "radius": 15.0,
       "hardpoints": []
     },
+    "gas_refinery": {
+      "name": "Gasraffinerie",
+      "size": "M",
+      "radius": 15.0,
+      "hardpoints": []
+    },
+    "enrichment_plant": {
+      "name": "Anreicherungsanlage",
+      "size": "L",
+      "radius": 22.0,
+      "hardpoints": []
+    },
     "drive_works": {
       "name": "Antriebs- und Reaktorwerk",
       "size": "L",
@@ -722,6 +734,77 @@
           ],
           "node": "Turret_pd1",
           "module": "point_defense_s"
+        }
+      ]
+    },
+    "bandit_seat": {
+      "name": "Freistatt",
+      "size": "L",
+      "radius": 22.0,
+      "hardpoints": [
+        {
+          "gun": 0,
+          "kind": "turret",
+          "pos": [
+            0.2832,
+            0.1294,
+            -0.399
+          ],
+          "dir": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "node": "Turret_0",
+          "module": "weapon_laser_s"
+        },
+        {
+          "gun": 1,
+          "kind": "turret",
+          "pos": [
+            -0.4899,
+            0.1893,
+            0.2403
+          ],
+          "dir": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "node": "Turret_1",
+          "module": "weapon_massdriver_s"
+        },
+        {
+          "gun": 2,
+          "kind": "turret",
+          "pos": [
+            0.2217,
+            -0.0639,
+            0.2598
+          ],
+          "dir": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "node": "Turret_2",
+          "module": "weapon_laser_s"
+        },
+        {
+          "gun": 3,
+          "kind": "turret",
+          "pos": [
+            -0.5426,
+            -0.0039,
+            -0.4537
+          ],
+          "dir": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "node": "Turret_3",
+          "module": "weapon_massdriver_s"
         }
       ]
     }

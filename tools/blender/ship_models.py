@@ -913,6 +913,35 @@ def pickaxe(b):
     navl(b, 1.25, -2.0, 0.3)
 
 
+@ship("skimmer", "S", "Gas-Schuerfer (gas_scoop_s/canister_bay_s/ion_engine_s): Sechskantrumpf wie der Pickaxe, am Bug ein offener Sammeltrichter mit blau leuchtendem Feld statt Bohrer, drei Kanister-Druckkugeln laengs auf dem Bauch, unverkleidetes Ionentriebwerk, Kuehlrippen; kein Kontaktabbau, kein Geschuetzslot (Klasse miner_light ohne Waffen-Slot)", cargo=60, role="Bergbau/Bau")
+def skimmer(b):
+    n = segs("skimmer")
+    S = [(2.6, 0.45, 0.4), (2.0, 0.85, 0.65), (-3.2, 0.9, 0.65), (-4.0, 0.6, 0.42)]
+    b.loft(S, M("Hull"), shape="hex")
+    dress(b, S, seed=41.0, shape="hex", trench=False, bottom=False)
+    # Sammeltrichter am Bug statt Bohrer: Warnkragen, dunkler Schlund, blaues Sammelfeld
+    r = 0.85
+    c0 = V(0, 4.0, 0.0)
+    q = qdir(V(0, 1, 0))
+    b.lathe([(r * 0.42, 0), (r * 0.65, 0.4), (r * 0.95, 0.95), (r, 1.25), (r * 0.9, 1.3),
+             (r * 0.62, 0.95), (r * 0.35, 0.4)], M("Steel"), seg=10, loc=c0 - V(0, 1.3, 0), rot=q, closed=True)
+    b.lathe([(r * 0.8, 0.95), (0, 0.95)], M("HullDark"), seg=10, loc=c0 - V(0, 1.3, 0), rot=q)
+    b.lathe([(r * 0.52, 0.65), (0, 0.65)], M("Light"), seg=10, loc=c0 - V(0, 1.3, 0), rot=q)
+    b.lathe([(r * 1.03, 1.08), (r * 1.03, 1.26)], M("Hazard"), seg=10, loc=c0 - V(0, 1.3, 0), rot=q)
+    b.cyl(r * 0.45, 0.9, M("Hull"), seg=10, loc=c0 - V(0, 1.75, 0), rot=q)
+    # Kanister-Druckkugeln laengs mittig auf dem Ruecken (canister_bay_s), von oben sichtbar
+    y0 = 1.0
+    for i in range(n):
+        b.sphere(0.44, M("Steel"), seg=8, rings=5, loc=(0, y0 - i * 0.95, 0.52))
+    b.strut(V(0, y0 + 0.4, 0.52), V(0, y0 - (n - 1) * 0.95 - 0.4, 0.52), 0.12, M("HullDark"), seg=6)
+    visor(b, S, 1.6, width=0.7, length=0.8)
+    vents(b, (0, -2.6, 0.72), n=3, length=0.7)
+    engine(b, (0, -4.6, 0.0), 0.55, housing=False)
+    b.box(0.22, 2.4, 0.04, M("Accent"), loc=(0, -0.2, 0.68))
+    navl(b, 1.1, -1.6, 0.3)
+    thrusters(b, [(1.3, -0.4, 0.0), (-1.3, -0.4, 0.0)], s=0.32)
+
+
 @ship("corsair", "S", "Kaperschiff (Klingenraute): zackiger Rautenrumpf mit nach vorn gepfeilten Klingenfluegeln, zwei Bugrohre, Dornfinne, Sensorbuckel, angedeutete Flickplatten, zwei Heckduesen", cargo=0)
 def corsair(b):
     S = [(5.0, 0.0, 0.0), (3.0, 0.7, 0.45), (0.0, 1.0, 0.6), (-3.8, 1.3, 0.55), (-4.6, 0.9, 0.4)]
@@ -1537,6 +1566,40 @@ def battlecruiser(b):
         engine(b, (x, -19.0, z), 0.95)
     thrusters(b, [(5.4, 14.0, 0.0), (-5.4, 14.0, 0.0)], s=0.8)
     navl(b, 6.1, 16.0, 0.0, s=0.26)
+
+
+@ship("carrier", "XL", "Traeger Albatros: breiter Kastenrumpf mit gepanzerter Kommandospange im Heckdrittel, vier geschlossene Hangartore in beiden Flanken (hangarBays 4), zwei Laserturm M auf dem Ruecken, zwei Laserturm S an den Flanken, zwei Punktverteidigungskuppeln am Heck, Schuessel, Antennenmasten, Heck-Triebwerksbank mit vier Duesen")
+def carrier(b):
+    S = [(14.5, 2.6, 2.0), (12.5, 4.8, 2.4), (7.0, 5.8, 2.8), (-3.0, 6.2, 3.0), (-11.0, 5.8, 2.8),
+         (-15.0, 4.6, 2.2), (-16.5, 3.4, 1.7)]
+    b.loft(S, M("Hull"), c=0.38)
+    dress(b, S, seed=81.0, c=0.38, n=10)
+    T = [(4.0, 0.0, 0.0, 3.1), (1.0, 2.2, 0.9, 3.5), (-6.0, 2.6, 1.0, 3.6), (-9.5, 2.0, 0.75, 3.3),
+         (-11.0, 1.2, 0.5, 3.0)]
+    b.loft(T, M("Steel"))
+    visor(b, T, -6.8, width=2.0, length=0.9, mat="Window")
+    band(b, T, -9.5, mat="HullDark", g=1.08, t=0.3)
+    b.mast((0.7, -10.4, 4.6), 2.2, light="LightRed")
+    b.mast((-0.7, -10.8, 4.6), 1.5, light="Light")
+    b.dish((0, -11.4, 4.6), 1.0, M("ShipPanel"), rot=(-28, 0, 0))
+    # vier Hangartore: zwei Positionen x zwei Flanken (hangarBays = 4)
+    for s in (1, -1):
+        for y in (4.2, -4.6):
+            b.hangar_slit(V(s * 6.1, y, -0.3), (s, 0, 0), w=3.4, h=1.4)
+        b.box(0.08, 11.5, 0.9, M("Accent"), loc=(s * 6.16, -0.2, 0.55))
+        b.box(0.1, 11.5, 0.06, M("HullDark"), loc=(s * 6.2, -0.2, 1.05))
+    # sechs Geschuetzstellungen: Slots 3,4 (Laser M), 5,6 (Laser S), 9,10 (Punktverteidigung)
+    hp_turret(b, 3, (0, 5.2, 3.15), s=0.85, twin=True, length=2.1)
+    hp_turret(b, 4, (0, -7.0, 2.9), s=0.85, twin=True, length=2.1)
+    hp_turret(b, 5, (4.3, 0.6, 1.4), s=0.58, side=1)
+    hp_turret(b, 6, (-4.3, 0.6, 1.4), s=0.58, side=-1)
+    hp_turret(b, 9, (2.6, -8.4, 2.5), s=0.55, kind="pd")
+    hp_turret(b, 10, (-2.6, -8.4, 2.5), s=0.55, kind="pd")
+    vents(b, (0, 9.5, 2.6), n=5, length=1.8)
+    for x, z in ((-2.6, 1.1), (2.6, 1.1), (-2.6, -1.1), (2.6, -1.1)):
+        engine(b, (x, -17.0, z), 1.05)
+    thrusters(b, [(5.8, 9.5, 0.0), (-5.8, 9.5, 0.0), (5.4, -12.5, 0.0), (-5.4, -12.5, 0.0)], s=0.65)
+    navl(b, 6.9, 10.2, 0.0, s=0.22)
 
 
 @ship("strip_miner", "L", "Grossschuerfer: massiger Kastenrumpf mit quer liegender, gezahnter Schneidwalze vor einem breiten Schuerfmaul, langer Erzraum mit 15 Segmenten (Tore beidseits), Foerdertunnel auf dem Ruecken, Kommandokanzel mittig vor dem Foerdertunnel, Triebwerksbank mit vier Duesen", name="Großschürfer", cargo=300, role="Bergbau/Bau")
