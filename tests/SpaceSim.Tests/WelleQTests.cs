@@ -257,8 +257,9 @@ public class WelleQTests
         float cost = StationUpgrades.Cost(u, farm), w0 = u.PlayerWallet.Credits;
         Assert.True(CommsActions.Default().Execute(u, $"stationup:{farm.Id.Value}").Success);
         Assert.Equal(w0 - cost, u.PlayerWallet.Credits, 0);
-        // Regel aus: alte Kosten (Welle O)
+        // Regel aus: alte Kosten (Welle O) — Welle R aus, sonst nennt die ehrliche Vorschau die Wartungsersparnis mit Amortisation
         u.Rules.StationUpgradeCostsQ = new List<float>();
+        u.Rules.StationUpgradeHonest = false; u.Rules.StationUpgradeMaintenanceCut = 0f;
         Assert.Equal(MathF.Ceiling(build * u.Rules.StationUpgradeCosts[1]), StationUpgrades.Cost(u, farm));
         Assert.DoesNotContain("amortisiert", StationUpgrades.Preview(u, farm));
     }

@@ -171,7 +171,9 @@ public sealed class UpkeepSystem : ISimSystem
     }
 
     /// <summary>Wer die Abgabe eines Schiffs bekommt: die Fraktion seines Besitzers, für freie Einzelschiffe die Fraktion, der der Sektor gehört.</summary>
-    public static FactionId? TaxAuthority(Universe u, Ship ship)
+    public static FactionId? TaxAuthority(Universe u, Ship ship) => BanditTaxR.Filter(u, TaxAuthorityOf(u, ship));   // Welle R (R5): Banditen ohne Sitz
+
+    static FactionId? TaxAuthorityOf(Universe u, Ship ship)
     {
         // Welle C (1): mit PlayerSectorTaxes ist die Spielerfraktion Steuerbehörde ihrer Mitglieder und freier Schiffe in ihren Sektoren
         if (u.Rules.PlayerSectorTaxes && u.PlayerFaction is { } me && ship.Owner != u.PlayerActor && u.Sectors.TryGetValue(ship.Sector, out var ps)   // eigene Schiffe zahlen sich nicht selbst
@@ -180,6 +182,6 @@ public sealed class UpkeepSystem : ISimSystem
     }
 
     /// <summary>Wer die Abgabe einer Station bekommt: die Fraktion ihres Besitzers; fraktionslose Stationen in Spielersektoren mit Welle C (1) die Spielerfraktion.</summary>
-    public static FactionId? StationTaxAuthority(Universe u, Station st) =>
-        u.FactionOf(st) ?? (u.Rules.PlayerSectorTaxes && u.PlayerFaction is { } me && u.Sectors.TryGetValue(st.Sector, out var sec) && sec.Owner == me ? me : null);
+    public static FactionId? StationTaxAuthority(Universe u, Station st) => BanditTaxR.Filter(u,   // Welle R (R5)
+        u.FactionOf(st) ?? (u.Rules.PlayerSectorTaxes && u.PlayerFaction is { } me && u.Sectors.TryGetValue(st.Sector, out var sec) && sec.Owner == me ? me : null));
 }

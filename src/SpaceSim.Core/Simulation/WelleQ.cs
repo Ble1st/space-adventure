@@ -150,6 +150,7 @@ public static class StationUpgradeCosts
     /// <summary>Anzeige: „Stufe n: c Cr · bis +g Cr/h · amortisiert ab ≈ h h“ (null ohne nächste Stufe).</summary>
     public static string? NextLine(Universe u, Station st)
     {
+        if (u.Rules.StationUpgradeHonest || u.Rules.StationUpgradeMaintenanceCut > 0f) return StationUpgradeR.NextLine(u, st);   // Welle R (R1)
         int next = StationUpgrades.LevelOf(u, st.Id) + 1;
         float cost = CostOf(u, st, next);
         if (cost <= 0f) return null;

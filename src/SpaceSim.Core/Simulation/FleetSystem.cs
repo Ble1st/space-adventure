@@ -177,7 +177,7 @@ public sealed class FleetSystem : ISimSystem
             float used = FleetCapacity.Used(u, job, key), limit = FleetCapacity.Limit(u, job, key);
             bool below = used < limit * rules.FleetTreasuryFloorShare;
             bool fund = TraderFund.Active(u);   // Welle L (1): Händlerfonds
-            bool belowFund = fund && used < limit * TraderFund.FloorShare(u);
+            bool belowFund = fund && used < limit * MineFundR.FloorShare(u, job) && !MineFundR.Blocks(u, job, key);   // Welle R (R2): eigener Boden für Schürfer
             if (!below && !belowFund) continue;
             // Besitzerfraktion mit den meisten Sektoren im Teil (Gleichstand: kleinste Id)
             var faction = part.Select(id => u.Sectors[id].Owner).Where(f => u.Factions.ContainsKey(f) && u.Actors.ContainsKey(f))

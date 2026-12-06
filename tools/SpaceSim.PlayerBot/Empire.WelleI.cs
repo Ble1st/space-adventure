@@ -55,8 +55,8 @@ public sealed partial class Empire
             if (Wallet + o.Cost < 100_000f) continue;
             var r = C.Execute(U, o.Key);
             if (!r.Success) continue;
-            Annexed++; AnnexSpent += -o.Cost;
-            WelleILog.Add($"[{U.Tick}] {r.Message}"); Note(r.Message); Mark("Anschluss per Vertrag");
+            if (WelleR) { Treaties++; TreatySpent += -o.Cost; } else { Annexed++; AnnexSpent += -o.Cost; }   // Welle R (R6): Vertrag getrennt gezählt
+            WelleILog.Add($"[{U.Tick}] VERTRAG {r.Message}"); Note(r.Message); Mark("Anschluss per Vertrag");
         }
         if (CampaignActive) return;
         // Welle O (B5c): überschüssiges Geld (über 5 Mio.) in Ausbaustufen eigener Stationen — höchstens einen je Takt

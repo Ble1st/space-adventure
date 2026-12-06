@@ -492,3 +492,13 @@ weiter nur aus dem verfügbaren Geld über der Rücklage, KI-KI-Kriege bleiben u
   über `StationDeparted` (zerstört, „siege“) — Welle G griff, auch im Spielersektor. Der Bot schrieb für jede Hülle 0 „AUSGESCHALTET“ und protokollierte
   `BanditSeatLost` nicht. Botfix: die Belagerungszeile unterscheidet ZERSTÖRT / BESITZER GEWECHSELT / AUSGESCHALTET, `--evlog` schreibt `BanditSeatLost` und
   `BanditReseated`. Test `WelleQTests.Bandensitz_FaelltAuchImSpielersektor`.
+
+## Welle R
+
+- **R4 Besitzer und Verbrechen am Stationsangriff.** Befund Test 65: der Spieler griff „Firmensitz Abgrund“ während der Strafexpedition an — die Station
+  gehörte einer Firma (Mitglied der Bande), nicht der Bande; der Angriff war ein Verbrechen. Jetzt nennt die Zielkarte einer gewählten Station vor dem Angriff
+  Besitzer und Urteil (`AttackVerdict`, dieselbe Regel wie die Fahndung: eigene Station, Krieg mit dem Besitzer, Strafexpedition `BanditPunitive.Allowed`, sonst
+  Verbrechen bei den zuständigen Fraktionen): „[TAG] Firma · Angriff = Verbrechen · Aussichtslos“, „[TAG] Rostige Schakale (Banditen) · Strafexpedition:
+  straflos“, „Krieg: straflos“ (kürzere Formen nach Breite). Die Taste „Station angreifen“ zeigt „Verbr.“ (vor „aussichtsl.“) bzw. „straflos“; die Meldung beim
+  Scharfschalten nennt „Besitzer [TAG] Name (Firma, Mitglied [TAG]) — Angriff ist ein Verbrechen (Fahndung bei …)“. Reine Anzeige.
+- **R5 Bandenkasse ohne Sitz** — siehe docs/POLITIK.md „Welle R“.

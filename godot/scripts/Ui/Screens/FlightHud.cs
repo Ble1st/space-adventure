@@ -139,6 +139,9 @@ public sealed class FlightHudData
 	/// <summary>Gerätetest Phase 28 (Runde 5): Kräfteverhältnis eines Stationsangriffs („Aussichtslos allein – Fregatte oder Flotte nötig“), aussichtslos = rot.</summary>
 	public string StationOdds = "";
 	public bool StationHopeless;
+	/// <summary>Welle R (R4): Besitzer der gewählten Station und ob ihr Angriff ein Verbrechen ist (Formen längste zuerst; leer = nichts gewählt).</summary>
+	public IReadOnlyList<string> StationVerdict = System.Array.Empty<string>();
+	public bool StationCrime;
 	/// <summary>Runde 5: Fluchtlage im Gefecht („Flucht: Polizei in Reichweite (52 von 60 m)“), dieselbe Regel wie die Simulation; leer ohne Gefecht.</summary>
 	public string EscapeStatus = "";
 	/// <summary>Gerätetest Phase 28: Zielhilfe „Ziel folgen“ — sichtbar mit feindlichem Ziel (Schiff im Gefecht oder scharfe Station), an/aus.</summary>
@@ -392,6 +395,8 @@ public partial class FlightHud : Control, IScreen
 			return "";
 		}
 	}
+	/// <summary>Welle R (R4): angezeigte Besitzer-/Verbrechenszeile der Zielkarte ("" = keine).</summary>
+	public string TestStationVerdict { get; private set; } = "";
 	/// <summary>Selbsttest: angezeigte Kapitänszeile der Zielkarte ("" = keine).</summary>
 	public string TestTargetCaptain { get; private set; } = "";
 	/// <summary>Piloten: erste Form, die in die Breite passt (mit der Schrift gemessen), sonst die kürzeste.</summary>
@@ -1485,7 +1490,7 @@ public partial class FlightHud : Control, IScreen
 		_gateAttack.State = d.GateAttackBlocked.Length > 0 ? KitButtonState.Disabled : KitButtonState.Warn;
 		// HUD-Neu: Angriffstaste ist ein 64er-Symbol — Gegenwehr, Kräfte und Sperrgrund stehen auf der Zielkarte; die Taste nennt nur „Station“/„Tor“
 		if (_gateAttack.Text != "Wirklich?") _gateAttack.Sub = d.GateAttackBlocked.Length > 0 ? "gesperrt" : "Tor";
-		if (_stationAttack.Text != "Wirklich?") _stationAttack.Sub = d.StationHopeless ? "aussichtsl." : "Station";
+		if (_stationAttack.Text != "Wirklich?") _stationAttack.Sub = d.StationVerdict.Count > 0 && d.StationCrime ? "Verbr." : d.StationHopeless ? "aussichtsl." : d.StationVerdict.Count > 0 ? "straflos" : "Station";   // Welle R (R4)
 		TestStationAttackInfo = d.StationAttackInfo;
 		TestGateAttackInfo = d.GateAttackBlocked.Length > 0 ? d.GateAttackBlocked : d.GateAttackInfo;
 		_aimAssist.Visible = d.AimAssistVisible;
@@ -1502,11 +1507,22 @@ public partial class FlightHud : Control, IScreen
 		_hitWarning.Visible = d.HitWarning.Length > 0;
 		// HUD-Neu: Gegenwehr der gewählten Station bzw. Sperrgrund des Tors stehen in der Kräftezeile der Zielkarte (die Taste ist dafür zu klein)
 		string odds = d.StationOdds.Length > 0 ? d.StationOdds : (d.CanAttackStation && d.StationAttackInfo.Length > 0 ? d.StationAttackInfo : d.CanAttackGate || d.GateAttackBlocked.Length > 0 ? TestGateAttackInfo : "");
+		// Welle R (R4): vor dem Angriff steht zuerst, wem die Station gehört und ob der Angriff ein Verbrechen ist (Kräfte kurz dahinter, wenn Platz)
+		bool verdict = d.CanAttackStation && !d.StationAttackArmed && d.StationVerdict.Count > 0;
+		if (verdict)
+		{
+			string os = d.StationOdds.Length > 0 ? d.StationOdds.Split(' ')[0] : "";
+			var v = d.StationVerdict;
+			var opts = new List<string>();
+			foreach (var x in v) { if (os.Length > 0) opts.Add($"{x} · {os}"); opts.Add(x); }
+			odds = FitTo(_tOdds, opts, 306f);
+		}
+		TestStationVerdict = verdict ? odds : "";
 		bool captain = odds.Length == 0 && d.TargetCaptain.Count > 0;
 		if (captain) odds = FitTo(_tOdds, d.TargetCaptain, 306f);
 		_tOdds.Text = odds;
 		_tOdds.Visible = odds.Length > 0;
-		_tOdds.AddThemeColorOverride("font_color", captain ? UiKit.Orange : d.StationHopeless || d.GateAttackBlocked.Length > 0 ? UiKit.Red : odds.StartsWith("Knapp") ? UiKit.Orange : UiKit.Green);
+		_tOdds.AddThemeColorOverride("font_color", captain ? UiKit.Orange : verdict ? (d.StationCrime || d.StationHopeless ? UiKit.Red : UiKit.Green) : d.StationHopeless || d.GateAttackBlocked.Length > 0 ? UiKit.Red : odds.StartsWith("Knapp") ? UiKit.Orange : UiKit.Green);
 		TestTargetCaptain = captain ? odds : "";
 		_escape.Text = FitEscape(d.EscapeStatus);
 		_escape.Visible = d.EscapeStatus.Length > 0;

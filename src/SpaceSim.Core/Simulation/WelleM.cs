@@ -208,7 +208,8 @@ public static class CoalitionRules
 
     /// <summary>Kann <paramref name="f"/> Mitglied sein (kriegsfähige KI-Fraktion, keine Banditen, nicht mit dem Spieler verbündet)?</summary>
     public static bool Eligible(Universe u, FactionId f) =>
-        u.IsNpcFaction(f) && Wars.CanWage(u, f) && !Bandits.IsEstablished(u, f) && !(u.PlayerFaction is { } me && Alliances.Allied(u, me, f));
+        u.IsNpcFaction(f) && Wars.CanWage(u, f) && !Bandits.IsEstablished(u, f) && !(u.PlayerFaction is { } me && Alliances.Allied(u, me, f))
+        && !CoalitionFriendsR.Spared(u, f);   // Welle R (R3): Freunde bleiben neutral
 
     static int PlayerWars(Universe u, FactionId me)
     {
@@ -430,6 +431,14 @@ public static class CoalitionRules
         return $"Koalition gegen dich seit {Comms.Comms.Ago(u, c.Since)}" + (others.Count > 0 ? $", mit {string.Join(", ", others)}" : "");
     }
 
+    /// <summary>Welle R (R3): befreundete Fraktionen, die keiner Koalition beitreten.</summary>
+    static string FriendsSuffix(Universe u)
+    {
+        if (!u.Rules.CoalitionSparesFriends) return "";
+        var names = u.NpcFactionIds().Where(f => !Bandits.IsEstablished(u, f) && CoalitionFriendsR.Spared(u, f)).Select(f => AiAnnexRules.FactionName(u, f)).ToList();
+        return names.Count > 0 ? $" Befreundet, bleiben neutral: {string.Join(", ", names)}." : "";
+    }
+
     /// <summary>Statuszeile für „Deine Fraktion“ (leer = Regel aus oder keine Spielerfraktion).</summary>
     public static string StatusLine(Universe u)
     {
@@ -437,9 +446,10 @@ public static class CoalitionRules
         var r = u.Rules;
         var (p, t, share) = Share(u);
         if (Current(u) is { } c)
-            return $"Koalition gegen dich: {string.Join(", ", c.Members.Select(m => AiAnnexRules.FactionName(u, new FactionId(m))))} — dein Sektoranteil {share:P0} ({p} von {t}); sie zerfällt unter {r.CoalitionBreakShare:P0}.";
+            return $"Koalition gegen dich: {string.Join(", ", c.Members.Select(m => AiAnnexRules.FactionName(u, new FactionId(m))))} — dein Sektoranteil {share:P0} ({p} von {t}); sie zerfällt unter {r.CoalitionBreakShare:P0}." + FriendsSuffix(u);
         return $"Dein Sektoranteil {share:P0} ({p} von {t}) — ab {r.CoalitionFormShare:P0} (mindestens {r.CoalitionMinSectors} Sektoren) verbünden sich die KI-Fraktionen gegen dich."
-            + (TreatyGrace.Line(u) is { } g ? " " + g : "");   // Welle Q (B4a): Schonfrist nach einem Vertrag
+            + (TreatyGrace.Line(u) is { } g ? " " + g : "")   // Welle Q (B4a): Schonfrist nach einem Vertrag
+            + FriendsSuffix(u);   // Welle R (R3)
     }
 }
 

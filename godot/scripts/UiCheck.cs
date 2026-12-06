@@ -413,6 +413,20 @@ public partial class UiCheck : Node
 			var hq = u().StationsById().Where(s => s.Sector == u().PlayerSector && s.TypeKey == "sector_hq").FirstOrDefault();
 			if (hq is not null) _m.TestSelectStation(hq.Id);
 		}, 30);
+		// Welle R (R4): gewählte Station einer Firma (Mitglied der Banditen) — Zielkarte nennt Besitzer und „Verbrechen“, Taste „Verbr.“
+		Add("flug-stationswahl-firma", () =>
+		{
+			var w = u();
+			var st = w.StationsById().Where(s => s.Sector == w.PlayerSector && !s.IsBuildSite && s.Owner != w.PlayerActor
+				&& w.StationTypes[s.TypeKey].Government == SpaceSim.Core.Model.GovernmentKind.None && !w.StationTypes[s.TypeKey].Hideout).FirstOrDefault();
+			var bf = w.NpcFactionIds().FirstOrDefault(x => SpaceSim.Core.Simulation.Bandits.IsEstablished(w, x));
+			var tr = w.ShipsById().FirstOrDefault(s => s.IsEconomyAi && s.Role == SpaceSim.Core.Model.ShipRole.Trader && s.Owner == w.FreeActor);
+			if (st is null || tr is null || bf.Value == 0) return;
+			var firm = SpaceSim.Core.Simulation.ActorRules.Promote(w, tr);
+			w.Actors[firm].Membership = bf;
+			SpaceSim.Core.Simulation.StationOwnership.Transfer(w, st, firm, "uicheck");
+			_m.TestSelectStation(st.Id);
+		}, 30);
 		Add("flug-stationsangriff2", () =>
 		{
 			var hq = u().StationsById().Where(s => s.Sector == u().PlayerSector && s.TypeKey == "sector_hq").FirstOrDefault();

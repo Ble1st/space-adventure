@@ -3227,6 +3227,9 @@ public partial class Main : Node3D
 			&& SpaceSim.Core.Combat.PlayerGunnery.StationIssue(u, PlayerData, navStation) is null;
 		d.StationAttackArmed = _fight.StationTarget.Value != 0;
 		d.StationAttackInfo = navStation is not null ? SpaceSim.Core.Combat.WarInfo.DefenseWarning(u, navStation, PlayerData) : "";
+		// Welle R (R4): Besitzer und Verbrechen/straflos (dieselbe Regel wie die Fahndung)
+		d.StationVerdict = navStation is not null && d.CanAttackStation ? SpaceSim.Core.Simulation.AttackVerdict.Lines(u, navStation) : System.Array.Empty<string>();
+		d.StationCrime = navStation is not null && d.CanAttackStation && SpaceSim.Core.Simulation.AttackVerdict.Crime(u, navStation);
 		// Runde 5: Kräfteverhältnis für die gewählte bzw. angegriffene Station mit Geschützen (Hinweis „Aussichtslos allein – Fregatte oder Flotte nötig“)
 		var oddsStation = _fight.AtStation && u.Stations.TryGetValue(_fight.StationTarget, out var oas) ? oas : navStation;
 		if (u.Rules.Warfare && _docked is null && d.HasWeapons && _fight.Target.Value == 0 && oddsStation is not null && oddsStation.Sector == u.PlayerSector
@@ -3726,7 +3729,7 @@ public partial class Main : Node3D
 		// Gerätetest Phase 28 (Runde 4): der Angriff schaltet Dauerfeuer und „Ziel folgen“ ein (vorher feuerte nichts, bis Dauerfeuer an war)
 		_fight.AutoFire = true;
 		EnableAimAssist();
-		_hud.Toast($"Angriff auf {st.Name}: Dauerfeuer an — „Ziel folgen“ fliegt auf Reichweite deiner Geschütze heran und hält (Regler übersteuert). Fahndung und Gegenwehr folgen."
+		_hud.Toast($"Angriff auf {st.Name}: Dauerfeuer an — „Ziel folgen“ fliegt auf Reichweite deiner Geschütze heran und hält (Regler übersteuert). " + SpaceSim.Core.Simulation.AttackVerdict.Sentence(_session.U, st)
 			+ (hopeless ? $" {SpaceSim.Core.Combat.WarInfo.SiegeOddsText(_session.U, st, PlayerData)}!" : "") + " " + CapitulationHint(st), 5f);
 	}
 

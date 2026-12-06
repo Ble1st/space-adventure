@@ -93,6 +93,7 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 	{
 		int lv = SpaceSim.Core.Simulation.StationUpgrades.LevelOf(u, st.Id);
 		if (lv >= SpaceSim.Core.Simulation.StationUpgrades.MaxLevel(u)) return $"Ausbau Stufe {lv} (höchste) erreicht.";
+		// Welle R (R1): ehrliche Zeile in Formen von lang nach kurz — gewählt wird in BuildStations nach Breite
 		return SpaceSim.Core.Simulation.StationUpgradeCosts.NextLine(u, st) ?? "";
 	}
 
@@ -160,6 +161,16 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 			}
 			if (upLine is not null)
 			{
+				// Welle R (R1): längste Form, die in die Zeile passt (mit der Schrift gemessen statt „…“)
+				if (u.Rules.StationUpgradeHonest || u.Rules.StationUpgradeMaintenanceCut > 0f)
+				{
+					var forms = SpaceSim.Core.Simulation.StationUpgradeR.NextLines(u, st);
+					if (forms.Count > 0)
+					{
+						upLine = forms[^1];
+						foreach (var f in forms) if (ThemeDB.FallbackFont.GetStringSize(f, HorizontalAlignment.Left, -1, 13).X <= rw - 28f) { upLine = f; break; }
+					}
+				}
 				TestUpgradeLines.Add(upLine);
 				var lu = Text(upLine, 13, Green); lu.ClipText = true; lu.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
 				At(row, lu, 14, 94, rw - 28f, 20);

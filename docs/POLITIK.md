@@ -1060,3 +1060,58 @@ der Bot vermerkt es jetzt einmal in senken.txt.
 Selbsttest-Stufe 189 (`SelfTest.WelleQ.cs`): echte Tipps — Besitz → Stationen zeigt die Ausbauzeile (Kosten, ≈ Cr/h, Amortisation), „Ausbau“ bucht die
 neuen Kosten; Comms → Diplomatie → „Anschluss per Vertrag“ → „Wirklich?“ hebt den Anteil auf 40 % ohne sofortige Koalition, Meldung und „Deine Fraktion“
 nennen die Schonfrist.
+
+## Welle R: ehrlicher Stationsausbau, Schürfer im Endspiel, Koalition schont Freunde, Besitzer am Stationsangriff, Bandenkasse ohne Sitz (Spieltests 63–65)
+
+Regeln in `Model/EconomyRules.WelleR.cs` (Code aus = Welle Q, Standardwelt an), Logik `Simulation/WelleR.cs` (`StationUpgradeR`, `MineFundR`,
+`CoalitionFriendsR`, `BanditTaxR`, `AttackVerdict`). Kein neuer gespeicherter Zustand. Ohne Spielerreich ändert sich an der NPC-Welt nichts (Balance Release
+20 000 Ticks 468C12C868FC081D, 60 000 B6421098D492136E, KI-KI-Kriegslauf 9D7AEC30D68B312C — alle unverändert).
+
+- **R1a Ausbauanzeige ehrlich** (`stationUpgradeHonest`, `stationUpgradePausedLimit` 0,15, `stationUpgradeStarvedLimit` 0,3). Ursache der Überschätzung (Test 63):
+  die Welle-Q-Schätzung rechnete Wertschöpfung × Auslastung × Zuwachs; eine Station, die pausiert, weil ihr Lager voll ist, pausiert mit mehr Ausstoß je Takt
+  nur öfter. Jetzt rechnet die Anzeige mit Mehrabsatz nur, wenn die Station ihre Takte ausschöpft (pausiert < 15 %, Mangel < 30 %); sonst steht dort „Absatz
+  begrenzt – kaum Mehrertrag“, „Zutaten fehlen – kaum Mehrertrag“ oder „Station steht – kein Mehrertrag“ statt einer Stundenzahl. Gemessen auf dem
+  Spielstand Test 63 (1,4 Mio., 106 eigene Wirtschaftsstationen): Welle Q versprach +33 707 Cr/h, die ehrliche Anzeige 0 (36 Stationen Absatz begrenzt, 45
+  stehen, 25 ohne Zutaten); `--opexp 40000`: Spieler gesamt ohne Ausbau +376 552, Stufe 1 +329 529, Stufe 3 +485 959 — die Streuung des Handels (±150 000)
+  ist größer als jeder Mehrabsatz.
+- **R1b Ausbau mit echtem Nutzen** (`stationUpgradeMaintenanceCut` 0,1): je Stufe 10 % weniger Instandhaltungsbedarf (Stahl, Hüllenplatten, Elektronik) an
+  eigenen ausgebauten Wirtschaftsstationen — unabhängig vom Absatz, weniger Material zu kaufen und zu erstatten, langsamerer Verschleiß. Keine
+  Geldschöpfung: gespart wird eigene Ausgabe, höchstens 30 % (drei Stufen); fremde Stationen behalten Faktor 1 (Test). Gemessen (gleicher Spielstand, 40 000
+  Ticks): Instandhaltungserstattung der Spielerkasse ohne Ausbau 343 827 Cr, alle auf Stufe 3 233 875 Cr (−32 %, ≈ 2,7 Cr/Tick); die Stufe-3-Kosten aller
+  106 Stationen (511 068 Cr) amortisieren sich allein darüber in ≈ 13 Spielstunden. Anzeige: „Ausbau 1: 525 Cr · Wartung −10 % (≈ 63 Cr/h) · Absatz
+  begrenzt – kaum Mehrertrag · amortisiert in ≈ 8.3 h“ (kürzere Formen nach Breite), Comms-Vorschau und Ausbaumeldung nennen die Instandhaltung.
+  Nebenwirkung (weniger Instandhaltungsnachfrage → andere Handelswege), je 200 000 Ticks NPC-Welt ab den Spielständen Test 63: ab 1,2 Mio. Export
+  Konsumgüter/Luxus/Nahrung 28 908/9 037/412 314 → 24 701/6 799/417 407, ab 1,0 Mio. 29 931/8 445/409 888 → 32 318/9 652/400 056 — Pfadrauschen in
+  beide Richtungen; Schürfer am Ende 32 → 29 bzw. 34 → 33 (Abgänge „unrentabel“ 1 → 4 bzw. 0 → 1), Erz weiter 0,4–0,6× Basis. Ohne Wartungsabschlag
+  (`--rcut 0`) ist der Lauf mit den übrigen Welle-R-Regeln bitgleich zu vorher (sie greifen auf diesem Spielstand nicht).
+- **R2 Schürfer im Endspiel** (`traderFundMineFloorShare` 0,6, `traderFundMineNeedsWork`). Befund (Kassen-/Schürferprobe `--mineprobe` ab Spielstand Test 63,
+  1,2 Mio. und 1,0 Mio., je 200 000 Ticks ohne Bot): der Händlerfonds ist **nicht** auf Händler beschränkt — er kaufte keinen Schürfer, weil
+  `FleetSystem.CanGrow` zu Recht sperrte: 3–7 Schürfer lagen jederzeit untätig, Erz kostete 0,4–0,6× Basis, alle Erzabnehmer gehörten dem Spieler und hatten
+  volle Lager oder pausierten (Stahl, Kupfer, Wasser im Überfluss; Eis-Lager 2,3× Ziel). Die 34 „unrentabel“ Ausgemusterten (Test 63) waren Schiffe, deren
+  Erz niemand mehr brauchte (Rate −0,02…−0,09 Cr/Tick über > 20 000 Ticks). Ein Nachkauf auf 85 % der Grenze hätte nur Schiffe erzeugt, die nach der
+  Schonfrist wieder gehen. Deshalb eigener, tieferer Boden für die Aufgabe „mine“ (60 %) und kein Fondskauf, solange irgendein KI-Schürfer untätig liegt
+  (auch ein armer; `CanGrow` zählt nur Schiffe mit Startkapital). Unter dem Boden und mit Arbeit kauft der Fonds Schürfer wie Händler (Test). Nebenbefund
+  (offen): eine Station, die nur eine Erzart einer Mischung nimmt (Stahlwerk und Metallasteroid), fällt unter den Mindestwert `MinPriceFactor` 0,5 — leere
+  Eisenerzlager (Bestand/Ziel 0,04) bei 0,4–0,7× Basis, die kein Schürfer anfliegt; eine Änderung dort träfe die NPC-Welt.
+- **R3 Koalition schont Freunde** (`coalitionSparesFriends`). Eine KI-Fraktion mit Beziehung zum Spieler ≥ Vertragsschwelle (0,45 = Spendengrenze) in beide
+  Richtungen tritt keiner Koalition bei, verlässt eine bestehende (sie zerfällt, wenn weniger als zwei Mitglieder bleiben) und erklärt keinen
+  Koalitionskrieg — sie bleibt neutral. Begründung: Spenden und Aufträge sind ein friedlicher Weg, sich die Übermacht nicht als Feindschaft auszulegen;
+  wer so befreundet ist, dass ein Vertrag möglich wäre, verbündet sich nicht gegen dich. Die Koalitionszeile in „Deine Fraktion“ nennt „Befreundet, bleiben
+  neutral: …“. Befund Test 64: ein Mitglied mit 0,45 erklärte mit.
+- **R4 Anzeige.** Comms-Vorschau des Vertrags nennt jetzt das geltende Stärkeverhältnis („Stärke a gegen b (nötig das 2-fache)“, `TreatyP.Ratio`); die
+  Bot-Probe „vertrag“ druckte das alte Welle-O-Verhältnis (×3). Stationsangriff: siehe docs/KAMPF.md „Welle R“.
+- **R5 Bandenkasse ohne Sitz** (`banditNoTaxWithoutSeat`). Befund Test 65: nach dem Sitzverlust wuchs die Kasse der Bande (0 Stationen, kein Sektor,
+  2 Schiffe) von 3 704 auf 1 298 157 Cr. Quelle (Kassenprobe `--treasuryprobe 4 20000` ab Spielstand 800 000): +39 028 Cr, davon Steuer +40 228 — die
+  Vermögensabgabe einer Mitgliedsfirma (Firmensitz in Abgrund) und ihrer Schiffe; Hehlerei und Versteckeinkommen spielten keine Rolle. Jetzt versickern Steuern
+  an eine etablierte Bande ohne Sitz; mit Sitz unverändert (NPC-Welt). Gleicher Spielstand mit Regel: −1 200 Cr (nur Piratenkosten).
+
+**Bot (R6):** `--weller` wendet die Welle-R-Regeln auf alte Spielstände an, `--noweller` = alter Bot. Der Wirtschaftsmodus baut nicht mehr in Sektoren von
+Koalitionsmitgliedern oder Kriegsgegnern (ein laufendes Ziel wird aufgegeben; Befund Test 64: 32 im Koalitionskrieg kapitulierte Stationen); Verträge werden
+getrennt von Eingliederungen gezählt (Zusammenfassung „per Vertrag n“, Bot-Log „VERTRAG …“, `--evlog` „FactionAnnexed (Vertrag)“). Neue Proben:
+`--mineprobe N` (Schürfer, Erzpreise, Abgänge, Fondskäufe, CanGrow-Gründe, Erzabnehmer je Gesteinsklasse), `--treasuryprobe A N` (Kassenfluss eines Akteurs
+nach Ereignissen), `--opexp` druckt die ehrliche Schätzung und die Instandhaltungserstattung, `--rcut X` setzt den Wartungsabschlag (Messung); Probe „vertrag“
+nennt das geltende Verhältnis.
+
+Selbsttest-Stufe 190 (`SelfTest.WelleR.cs`): echte Tipps — Besitz → Stationen zeigt für eine pausierende Farm „Absatz begrenzt“ und die Wartungsersparnis
+statt einer Mehrertrags-Stundenzahl, „Ausbau“ hebt sie auf Stufe 1 (Instandhaltung ×0,9); im Flug nennt die Zielkarte einer Firmenstation „Firma · Angriff =
+Verbrechen“, die Taste zeigt „Verbr.“, zwei Tipps schalten den Angriff scharf und die Meldung nennt Besitzer und Fahndung; eine Bandenstation zeigt „straflos“.

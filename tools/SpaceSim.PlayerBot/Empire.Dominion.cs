@@ -73,6 +73,7 @@ public sealed partial class Empire
             var (pw0, o0, _) = Shares(csec);
             if (csec.Owner == me && pw0 >= DomShare * o0 * 0.95) { DNote($"Sektor {csec.Name} erledigt: Einfluss {pw0:0} gegen {o0:0}"); _cur = null; _done.Add(cs); }
             else if (_curSince > 0 && U.Tick - _curSince > 90000) { DNote($"Sektor {csec.Name} aufgegeben (zu lang): Einfluss {pw0:0} gegen {o0:0}"); _domFail[cs] = U.Tick; _cur = null; }
+            else if (EnemyBuildBlocked(csec.Owner, csec.Name)) { DNote($"Sektor {csec.Name} vorerst aufgegeben (Gegner)"); _domFail[cs] = U.Tick; _cur = null; }   // Welle R (R6)
         }
         var blocked = new Dictionary<FactionId, int>();
         if (_cur is null)
@@ -85,6 +86,7 @@ public sealed partial class Empire
                 // Welle H (d): nach Totalverlust (kein eigener Sektor) darf S4 auch ohne eigene Station in einem KI-Sektor neu anfangen (nicht im Krieg mit dem Besitzer)
                 if (S4 && U.IsNpcFaction(sec.Owner) && !BanditPeaceful(sec.Owner) && !(S4 && (PlayerOwnIn(sec) > 0 || PlayerSeats.OwnSectors(U).Count == 0) && Wars.PlayerWar(U, sec.Owner) is null)) continue;
                 if (_domFail.TryGetValue(sec.Id, out var ft) && U.Tick - ft < 15000) continue;
+                if (EnemyBuildBlocked(sec.Owner, sec.Name)) continue;   // Welle R (R6): nicht in Sektoren von Koalitionsmitgliedern/Kriegsgegnern bauen
                 if (U.IsNpcFaction(sec.Owner) && !BanditPeaceful(sec.Owner) && (!Bandit(sec.Owner) || !_banditPeaceFail) && Math.Min(Relations.Effective(U, U.PlayerActor, new ActorId(sec.Owner.Value)), Relations.Effective(U, new ActorId(sec.Owner.Value), U.PlayerActor)) < 0.02f) { blocked[sec.Owner] = blocked.GetValueOrDefault(sec.Owner) + 1; continue; }
                 if (PlayerBuilding.SectorIssue(U, sec.Id) is { } why) { if (!_domWhy.TryGetValue(sec.Id, out var old) || old != why) { _domWhy[sec.Id] = why; DNote($"Bau in {sec.Name} gesperrt: {why}"); } continue; }
                 int hops = U.Hops(P.Me.Sector, sec.Id); if (hops < 0) { if (!_domWhy.ContainsKey(sec.Id)) { _domWhy[sec.Id] = "kein Weg"; DNote($"{sec.Name}: kein Weg ({GateAccess.BlockReason(U, P.Me, P.Me.Sector, sec.Id)})"); } continue; }

@@ -124,9 +124,11 @@ public static class TreatyAnnex
         int eco = list.Count(st => !st.IsBuildSite && u.StationTypes.TryGetValue(st.TypeKey, out var t) && t.Government == GovernmentKind.None && !t.Hideout);
         string sectors = string.Join(", ", own.Select(id => u.Sectors[id].Name));
         float pf = TreatyP.PriceFactor(u, own.Count);
+        // Welle R (R4): die Vorschau nennt das wirklich geltende Stärkeverhältnis (Welle P: Gebiet und Stationen zählen beidseitig)
+        string strength = u.PlayerFaction is { } me ? $" Stärke {TreatyP.Strength(u, me):0} gegen {TreatyP.Strength(u, f):0} (nötig das {TreatyP.Ratio(u):0.#}-fache)." : "";
         return $"Ablöse {Price(u, f):0} Cr (Senke, mit ihrer Kasse{(pf > 1f ? $", ×{pf:0.##} für {own.Count} Sektoren" : "")}). Sektoren {sectors} werden deine: {gov} Behörde{(gov == 1 ? "" : "n")} und {eco} Wirtschaftsstation{(eco == 1 ? "" : "en")} "
             + $"gehören dann dir (Unterhalt nach Spielerregeln). Die übrigen Fraktionen nehmen es halb so übel wie eine Eingliederung (Groll × {u.Rules.TreatyGrievanceShare:0.##})."
-            + (u.Rules.TreatyCoalitionGraceTicks > 0 ? $" Danach {Missions.MissionRules.Rest(u.Rules.TreatyCoalitionGraceTicks)} min Schonfrist: keine Koalition aus deinem Anteil." : "");   // Welle Q (B4a)
+            + (u.Rules.TreatyCoalitionGraceTicks > 0 ? $" Danach {Missions.MissionRules.Rest(u.Rules.TreatyCoalitionGraceTicks)} min Schonfrist: keine Koalition aus deinem Anteil." : "") + strength;   // Welle Q (B4a)
     }
 
     /// <summary>Schließt den Vertrag (ohne Prüfung; vorher <see cref="Issue"/>). Liefert die Meldung.</summary>
@@ -480,6 +482,7 @@ public static class StationUpgrades
     {
         int next = LevelOf(u, st.Id) + 1;
         string text = $"Ausbaustufe {next} ({Cost(u, st):0} Cr): {(1f + next * StationUpgradesP.ProductionPerLevel(u)):0.##}× Zutaten und Ausstoß je Zyklus{StationUpgradesP.Extra(u, next)}.";
+        if (u.Rules.StationUpgradeHonest || u.Rules.StationUpgradeMaintenanceCut > 0f) return text + StationUpgradeR.PreviewSuffix(u, st);   // Welle R (R1)
         if (u.Rules.StationUpgradeCostsQ.Count == 0) return text;
         // Welle Q (B3): Ertragsschätzung (Obergrenze — ohne Absatz bringt mehr Ausstoß nichts)
         float gain = StationUpgradeCosts.NextGainPerHour(u, st);
@@ -493,7 +496,8 @@ public static class StationUpgrades
         int lv = LevelOf(u, id) + 1;
         WelleOState.Of(u).Upgrades[id.Value] = lv;
         u.PlayerWallet.Credits -= cost;
-        string msg = $"{st.Name} auf Ausbaustufe {lv} ({cost:0} Cr): {Factor(u, st):0.##}× Produktion je Zyklus{StationUpgradesP.Extra(u, lv)}.";
+        string msg = $"{st.Name} auf Ausbaustufe {lv} ({cost:0} Cr): {Factor(u, st):0.##}× Produktion je Zyklus{StationUpgradesP.Extra(u, lv)}"
+            + (u.Rules.StationUpgradeMaintenanceCut > 0f ? $", Instandhaltung ×{StationUpgradeR.MaintenanceFactor(u, st):0.##}" : "") + ".";   // Welle R (R1b)
         u.Events.Publish(new StationUpgraded(id, lv, cost, msg));
         return msg;
     }

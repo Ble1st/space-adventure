@@ -337,3 +337,9 @@ Regeln in `EconomyRules.IdleShelves.cs` (`idleShelfActive`: Code aus, Standardwe
 # Luxusexport-Start (Ausbau Punkt 11, umgesetzt)
 
 Luxuswerkstatt hält Platin und Elektronik mit [150, 300] (statt Rezept-Standard 150); zweite Luxuswerkstatt „Luxuswerkstatt Kalypso“ (Id 89) nahe Planet Tethys. Die zusätzlichen Platin-/Elektronikfahrten banden Händler, die vorher Wasser fuhren (Farmen ohne Wasser 394 → 683 von 3 604 Messpunkten, Standard-Seed; mehr Händler halfen kaum); deshalb ein viertes Start-Wasserwerk „Wasserwerk Gamma“ (Id 90, am Eisfeld, Nachbar Kalypsos): wieder 471. `maxStations` 73 → 75, der Lebenszyklus behält seinen Spielraum.
+
+# Welle R: Stationsausbau ehrlich und lohnend
+
+Siehe docs/POLITIK.md „Welle R“ (R1). Die Ausbauzeile in „Besitz → Stationen“ verspricht Mehrabsatz nur, wenn die Station ihre Takte ausschöpft (pausiert
+< 15 %, Zutatenmangel < 30 %), sonst „Absatz begrenzt“/„Zutaten fehlen“/„Station steht“. Jede Stufe senkt den Instandhaltungsbedarf eigener Wirtschafts-
+stationen um 10 % (`stationUpgradeMaintenanceCut`) — gesparte eigene Ausgabe, keine Geldschöpfung.
