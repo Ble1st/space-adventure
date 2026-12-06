@@ -2202,7 +2202,7 @@ public partial class SelfTest : Node
 					else _stageStart = _frame - 40 - _p28Try * 3000 + 60;   // nächster Start nach dem Abdocken
 					break;
 				}
-				if (_frame - _stageStart > 40 + k * 3000 + 60 * 45)
+				if (_frame - _stageStart > 40 + k * 3000 + AutopilotDockFrames)
 				{
 					var pl = uni.Ships[uni.PlayerShip];
 					string near = string.Join(", ", uni.Sectors[hq.Sector].Stations.Select(id => uni.Stations[id]).OrderBy(st => Vec2.Distance(st.Position, pl.Position)).Take(3)
@@ -2876,6 +2876,14 @@ public partial class SelfTest : Node
 				break;
 		}
 	}
+
+	/// <summary>
+	/// Stufe 79: Zeitfenster je Autopilot-Start zum Hauptquartier. <c>_frame</c> zählt echte Bilder, im Headless-Lauf rendert der
+	/// RendererDummy langsamer als 60 fps — gemessen brauchte schon der erfolgreiche erste Start 29,6 s, das alte Fenster von 45 s
+	/// ließ keine Reserve und riss im vollen Lauf ab (Befund: Baseline 86fa6f3 starb hier nach 4 Fehlern und erreichte die
+	/// Stufen 29–190 nie). 150 s je Start: reichlich Reserve, ohne einen echten Hänger zu verschleiern.
+	/// </summary>
+	const int AutopilotDockFrames = 60 * 150;
 
 	void Next() { _stage++; _stageStart = _frame; Ui.Screens.CommandScreen.TestHoldRebuild = false; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
