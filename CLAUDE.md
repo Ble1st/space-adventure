@@ -26,6 +26,12 @@ godot-mono --headless --path godot --fixed-fps 60 -- --selftest   # scripted hea
 
 `godot-mono` is a symlink in `~/.local/bin` to `~/.local/opt/godot-mono/`. Godot prints harmless "Leaked unsafe reference"/ObjectDB warnings when quitting from code.
 
+**Working handover: `docs/OFFENE-PUNKTE.md`** (German) — open findings, measurement traps, and approaches that were already measured and rejected. Read it before starting on the miner/ore balance or the graphics environment; it saves a wasted round.
+
+Two traps that cost hours:
+- The selftest **requires `--fixed-fps 60`**. Without it the same code reports 86 failures instead of 0, because `_frame` counts real frames while the dummy renderer renders far below 60 fps.
+- `tools/SpaceSim.PlayerBot` reads `Content/world24.json` (an old 24-sector test world, 68 rules) unless given `--world src/SpaceSim.Core/Content/default-world.json` (380 rules). Bot measurements without `--world` do not describe the game.
+
 ## Core architecture (`src/SpaceSim.Core`)
 
 **Two layers.** Simulation layer: every sector exists as plain data in `Universe` and is always simulated. Presentation layer: only `Universe.PlayerSector` is materialized as a Godot scene. Core must never reference Godot; the view must not invent simulation state.

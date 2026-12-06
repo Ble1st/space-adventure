@@ -1,6 +1,6 @@
 # Projektstand
 
-Stand: 2026-12-06 (main 52baefc, nach Welle Q). Grobe Fertigbewertung: **etwa 75–80 %**.
+Stand: 2026-12-06 (main ee30f94, nach Welle R). Grobe Fertigbewertung: **etwa 78–82 %**.
 
 Die Simulation, die Inhalte und die Spielmechanik sind sehr weit. Das Spielziel „Supermacht mit allen 11 Sektoren“ ist in jedem der letzten Spieltests mit dem Spielerbot erreichbar und haltbar, über Krieg, Verträge oder friedlich über Wirtschaft. Es fehlen vor allem Feinschliff, Balance im Endspiel, echte Tests auf einem Handy und Präsentation (Grafik, Ton).
 
@@ -53,10 +53,13 @@ Privates, mobiles 2.5D-Weltraumspiel (Vorbild Interstellar Pilot 2). Wirtschaft 
   - Balancewerkzeug und Spielerbot für lange Spieltests (bis 1,5 Mio. Ticks).
 
 ## Was noch fehlt
-- **Balance im Endspiel:** Der Handel hängt dauerhaft am Händlerzuschuss (etwa 27 % des Umsatzes), und Schürfer werden ausgemustert. Die Ertragsanzeige des Stationsausbaus ist zu optimistisch (in Arbeit: Welle R).
+- **Balance im Endspiel:** Der Handel hängt dauerhaft am Händlerzuschuss (etwa 27 % des Umsatzes). Die Ertragsanzeige des Stationsausbaus ist mit Welle R ehrlich geworden und jede Ausbaustufe senkt die Instandhaltung eigener Stationen (max. 30 %); die Grundbalance bleibt offen.
+- **Schürfer und leere Erzlager:** vollständig gemessen, aber ungelöst — 49 Schürfer auf 16 Erzfelder (Gedränge ~45 % Wirkungsgrad), Förderung 4,58 gegen Verbrauch 5,10 Erz/Tick. Der Bestand 1–2 bei Ziel 150 ist ein Gleichgewicht, kein Defekt. Zwei Lösungsversuche sind gemessen gescheitert (Details in `OFFENE-PUNKTE.md`, Abschnitt 3).
 - **Tests auf einem echten Handy:** Bedienung, Leistung und Speicher sind bisher nur headless und auf dem Desktop geprüft.
-- **Grafik:** viele einfache Effekte; nicht jedes Schiff und jede Station hat ein eigenes Modell.
+- **Grafik:** alle 34 Schiffsmodelle und 40 Stationstypen haben ein eigenes Design; Tonemapping und Glow sind gesetzt. Offen bleiben Feinschliff der Effekte (GlowBlendMode ungetestet) und mehr Abwechslung.
 - **Langzeitmotivation:** mehr Forschungsprojekte, eine Geschichte, Kampagnenziele.
+
+**Arbeitsübergabe:** offene Befunde, Messfallen und was bereits verworfen wurde, steht in `OFFENE-PUNKTE.md`.
 
 ## Spieltests (Kurzfassung)
 Nach Welle Q haben drei Läufe 11/11 erreicht und gehalten:
