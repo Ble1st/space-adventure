@@ -1,33 +1,67 @@
 # Projektstand
 
-Stand: 2026-11-09. Alles unten ist umgesetzt, getestet (98 Unit-Tests) und gepusht, sofern nicht anders vermerkt.
+Stand: 2026-12-06 (main 52baefc, nach Welle Q). Grobe Fertigbewertung: **etwa 75–80 %**.
+
+Die Simulation, die Inhalte und die Spielmechanik sind sehr weit. Das Spielziel „Supermacht mit allen 11 Sektoren“ ist in jedem der letzten Spieltests mit dem Spielerbot erreichbar und haltbar, über Krieg, Verträge oder friedlich über Wirtschaft. Es fehlen vor allem Feinschliff, Balance im Endspiel, echte Tests auf einem Handy und Präsentation (Grafik, Ton).
 
 ## Vision
-Privates, mobiles 2.5D-Weltraumspiel (Vorbild Interstellar Pilot 2) mit einer autonomen Wirtschaft und Fraktionen, die ohne Spieler laufen. Die Welt ist ein Graph aus Sektoren. Jeder Sektor ist eine eigene Instanz, Wechsel nur über Jumpgates.
+Privates, mobiles 2.5D-Weltraumspiel (Vorbild Interstellar Pilot 2). Wirtschaft und Fraktionen laufen ohne Spieler weiter. Die Welt ist ein Graph aus Sektoren; Wechsel gibt es nur über Sprungtore.
 
 ## Grundentscheidungen
-- **Engine:** Godot 4.7.2 (.NET-Build) mit C#. Die Simulation liegt in `SpaceSim.Core` (net8.0, ohne Godot und ohne Datei-IO).
-- **Zwei Schichten:** Alle Sektoren existieren als reine Daten und werden immer simuliert. Nur der Sektor des Spielers wird als Szene materialisiert.
-- **Architektur ist entscheidend:** Features als eigene Module/Systeme hinter klaren Nähten (Registrierung, Interfaces, Events, Datendateien).
+- **Engine:** Godot 4.7.2 (.NET) mit C#. Die Simulation liegt in `SpaceSim.Core`, ohne Godot und ohne Datei-IO.
+- **Zwei Schichten:** Alle Sektoren werden immer simuliert. Nur der Sektor des Spielers wird als Szene gezeigt.
+- **Architektur zuerst:** Funktionen als eigene Module und Systeme hinter klaren Nähten (Registrierung, Schnittstellen, Ereignisse, Datendateien).
 - **Determinismus:** Gleicher Seed ergibt gleichen Hash; Speichern, Laden und Weiterlaufen ist bitgleich.
 
-## Umgesetzt
-- Projektaufbau, Git/GitHub, Godot-Import mit Grafiktest (C#-Brücke), Headless-`--selftest`.
-- Sim-Kern: Ticks, Module und Systeme mit Intervallen (Simulations-LOD), Event-Bus, Schiffsindex, Reise als Routen-Legs.
-- Navigation: Pfadplaner mit Hindernissen (Tiefe 16), Kollision, Ausweichen zwischen Schiffen (rein kosmetisch).
-- Welt als JSON (`Content/default-world.json`): 22 Güter, 4 Asteroidenklassen, 18 Stationstypen, 4 Sektoren, 3 Gate-Verbindungen.
-- Wirtschaft: Marktpreis nach Lagerbestand, Produktion, Händler-KI, Miner-KI, Lebenszyklus der Stationen (Neubau bei Knappheit, Pleite), Flottenwachstum über Schiffsbausätze, Geldkreislauf mit Senken (Unterhalt, Treibstoff, Vermögenssteuer).
-- Speichern/Laden (Version 3 mit Migrationen) und Offline-Nachholen verpasster Zeit (max. 10k Ticks).
-- Mobile UI: virtueller Stick, Zeigersteuerung, Autopilot, Karte, Wirtschaftspanel, Dock-Panel.
-- Mining: Einzelschuss-Laser mit Rückstoß, Wahrscheinlichkeit pro Schuss, zufällige Brockengröße, Traktorstrahl, Auto-Modus, Asteroiden mit eigenem endlichem Erz und Respawn. NPC-Miner folgen derselben Regel.
-- Sechs Erze (Eisen, Eis, Kupfer, Silizium, Titan, Platin) mit gemischten Asteroidenklassen und Veredelungsketten bis zu Endgütern und Schiffsbausätzen.
-- Androidpreset (Export blockiert nur durch fehlende .NET-Exporttemplates).
+## Was drin ist
+- **Welt:**
+  - 11 Sektoren über Sprungtore, unterschiedlich groß.
+  - Sonnen, Planeten mit Exportsenken, Nebel mit Gasfeldern.
+  - Stabile und instabile Wurmlöcher, Zufallsereignisse, Himmelspanoramen.
+- **Wirtschaft:** autonom, rund 30 Waren in Ketten vom Erz bis zu Luxusgütern und Modulen.
+  - Treibstoff, Forschung, Stationsverschleiß.
+  - Schwarzmarkt, Händlerfonds mit Zuschuss im Endspiel.
+  - Bauaufträge für Großkampfschiffe.
+- **Schiffe:**
+  - 34 Modelle in 25 Klassen, vom Skiff bis zu Träger und Schlachtkreuzer.
+  - Module in Stufen, Qualitätsstufen, Baupläne, Ausrüster, Werften.
+  - Bergbau mit Bohrern, Ankern und Spaltlasern, Gassammler, Sprungantrieb, Tarnung, Fahrgastkabinen.
+- **Kampf:** Echtzeit mit Richtungsschilden, Hitze, Modulschaden und Feuer.
+  - Raketen mit Lenkarten, Täuschkörpern und Störsendern.
+  - Wracks, Bergung, herrenlose Schiffe.
+  - Belagerung von Stationen und Toren, Kapitulation, Kriegsschiffe und Seeschlachten.
+- **Politik:** eigene Spielerfraktion von Beginn an.
+  - Sektorsperren, Krieg, Tribut, Bündnisse, Fehden, Vermittlung, Regierungskrise.
+  - Koalition gegen einen übermächtigen Spieler, Revanchekriege.
+  - Eingliederung besiegter Fraktionen und Vertragsanschluss.
+  - Fahndung, Polizei, Piraten und eine etablierte Banditenfraktion.
+- **Eigenes Reich:**
+  - Hauptquartier, Sektorbehörden, Firmensitz, Büros, Schutzverträge.
+  - Eigene Stationen bauen und ausbauen, Prestigebauten, Forschung für Geld.
+  - Sektorsteuern, Fiskalbremse.
+- **Flotte:**
+  - Über 20 Befehle: Handel, Bergbau, Angriff, Verfolgung, Blockade, Konvoi, Sammelpunkt, Taxi, Versorgung, Bergung, Erkundung.
+  - Verbände, Söldner, Träger mit Bordjägern, Fracht umladen.
+- **Aufträge:** Lieferung, Transport, Kopfgeld, Eskorte, Patrouille, Schmuggel, Forschung, Fahrgäste, Panne, Schiffslieferung.
+- **Bedienung:**
+  - Startbildschirm, Touch-HUD, Kommandozentrale, Docking mit Diensten.
+  - Karten mit Mehrfachroute und Kontextmenü, Funk, Hilfe mit Tutorial.
+  - Mehrere Spielstände, einstellbare UI-Größe, Musik, Bars mit Rubbellosen, Pilotenränge.
+- **Absicherung:**
+  - Rund 2 100 automatische Tests und ein Godot-Selbsttest mit über 180 Stufen.
+  - UI-Prüfung (`--ui-check`) in mehreren Auflösungen.
+  - Balancewerkzeug und Spielerbot für lange Spieltests (bis 1,5 Mio. Ticks).
 
-## Bekannte Schwächen
-- Pendelhandel derselben Güter in beide Richtungen (Titan, Lebenserhaltung).
-- Nur eine Kolonie als Endnachfrage.
-- Alle Zahlen sind Startwerte; Stabilität über 100k Ticks nicht für jeden Seed geprüft.
-- Kein visueller Test und kein Test auf einem Gerät (kein Display in der Entwicklungsumgebung).
+## Was noch fehlt
+- **Balance im Endspiel:** Der Handel hängt dauerhaft am Händlerzuschuss (etwa 27 % des Umsatzes), und Schürfer werden ausgemustert. Die Ertragsanzeige des Stationsausbaus ist zu optimistisch (in Arbeit: Welle R).
+- **Tests auf einem echten Handy:** Bedienung, Leistung und Speicher sind bisher nur headless und auf dem Desktop geprüft.
+- **Grafik:** viele einfache Effekte; nicht jedes Schiff und jede Station hat ein eigenes Modell.
+- **Langzeitmotivation:** mehr Forschungsprojekte, eine Geschichte, Kampagnenziele.
 
-## Noch nicht umgesetzt
-Kauf von Schiffen durch den Spieler (Güterhandel existiert seit dem Dock-Panel), Waffen/Kampf, Fraktionsverhalten (Beziehungen, Krieg, geschlossene Gates), Missionen, Schiffsausrüstung, echte Modelle/Texturen, Test auf Android-Gerät.
+## Spieltests (Kurzfassung)
+Nach Welle Q haben drei Läufe 11/11 erreicht und gehalten:
+- Händlerstart: ab Tick 260 000.
+- Friedensweg ohne eigene Kriegserklärung: ab Tick 350 400.
+- Jägerstart mit Banditenfeldzug: ab Tick 517 600.
+
+Einzelheiten zu jeder Ausbauwelle stehen in `CLAUDE.md` (englisch) und in den Fachdokumenten (`POLITIK.md`, `KAMPF.md`, `STATIONEN.md`, `FLOTTEN.md` …).
