@@ -79,7 +79,9 @@ public class ResearchTests
     public void Content_ProjekteForschungsstationenUndGesperrteInhalte()
     {
         var u = Fresh();
-        Assert.Equal(new[] { Fusion, Lasers, Deep }, u.Research.Projects.Select(p => p.Key));
+        // Forschungsboni: die zehn Projekte mit effects folgen hinter den drei Phase-13-Projekten (ForschungsboniTests)
+        Assert.Equal(new[] { Fusion, Lasers, Deep }, u.Research.Projects.Take(3).Select(p => p.Key));
+        Assert.All(u.Research.Projects.Skip(3), p => Assert.NotEmpty(p.Effects));
         Assert.Equal(new[] { Fusion, Lasers }, u.Research.Get(Deep)!.Requires);
         Assert.Equal(Fusion, u.Research.LockOf(UnlockKind.Module, "reactor_mk3")!.Key);
         Assert.Equal(Lasers, u.Research.LockOf(UnlockKind.Module, "mining_laser_3")!.Key);
@@ -428,7 +430,7 @@ public class ResearchTests
         var u = Fresh();
         Complete(u, Union, Fusion);
         var v = ResearchInfo.ForFaction(u, Union)!;
-        Assert.Equal((1, 3), (v.Completed, v.Total));
+        Assert.Equal((1, u.Research.Count), (v.Completed, v.Total));   // Forschungsboni: 13 Projekte
         Assert.Equal(ResearchStatus.Done, v.Projects[0].Status);
         Assert.Equal(ResearchStatus.Running, v.Projects[1].Status);
         Assert.Equal(ResearchStatus.Blocked, v.Projects[2].Status);

@@ -648,9 +648,9 @@
    "chunkChance": 0.5,
    "oreFactor": 1.0,
    "yields": {
-    "iron_ore": 4.5,
+    "iron_ore": 4.0,
     "copper_ore": 5,
-    "titanium_ore": 0.5
+    "titanium_ore": 1.0
    }
   },
   {

@@ -320,7 +320,8 @@ public class ActorTests
         Assert.InRange(treasuries, net - 1e-4 * net - 1, net + 1e-4 * net + 1);
         var snap = EconomyStats.Snapshot(a);
         // Phase 11: die Kassenspalte enthält auch die Kasse der gesetzlosen Akteure (Piratengruppen und Banditenfraktion)
-        Assert.Equal(treasuries + a.Actors.Values.Where(x => x.Kind == ActorKind.Outlaw).Sum(x => x.Treasury.Credits), snap.TreasuryCredits, 1);
+        // Gleitkomma: bei ≈ 370 000 Cr ist die float-Auflösung 0,03 Cr — absolute Toleranz 0,5 Cr statt einer Nachkommastelle
+        Assert.InRange(snap.TreasuryCredits - (treasuries + a.Actors.Values.Where(x => x.Kind == ActorKind.Outlaw).Sum(x => x.Treasury.Credits)), -0.5f, 0.5f);
         Assert.Equal(snap.StationCredits + snap.ShipCredits + snap.PlayerCredits + snap.TreasuryCredits, snap.TotalCredits, 1);
     }
 

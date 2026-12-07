@@ -216,8 +216,9 @@ public class CargoWaterOreTests
         Assert.Equal(2f, cg.Inputs[G(u, "electronics")]);
         float Share(string cls, string good) { var c = u.AsteroidClasses[cls]; return c.Yields.Where(y => y.Good == G(u, good)).Sum(y => y.Weight) / c.Yields.Sum(y => y.Weight); }
         Assert.Equal(0.4f, Share("rare_rock", "platinum_ore"), 3);
-        Assert.Equal(3.5f / 10f, Share("metal_rock", "iron_ore"), 3);
-        Assert.Equal(1.5f / 10f, Share("metal_rock", "titanium_ore"), 3);
+        // Erzmix (Forschungsboni-Runde): 4,0 Eisen / 5 Kupfer / 1,0 Titan — Stahlwerke waren eisenerzarm, Titanerz im Überfluss
+        Assert.Equal(4.0f / 10f, Share("metal_rock", "iron_ore"), 3);
+        Assert.Equal(1.0f / 10f, Share("metal_rock", "titanium_ore"), 3);
     }
 
     /// <summary>
@@ -248,6 +249,7 @@ public class CargoWaterOreTests
         // Ausbau Punkt 17: die drei Banditenwerke in der Sackgasse Abgrund binden Händlerfahrten und Energie (Stahlwerk) — gemessen über
         // die Saaten Standard/1/2/3 ohne Banditen 12,2/13,1/14,1/12,5 %, mit 16,5/13,3/17,3/14,3 % der Proben; Grenze 15 % → 18 %
         // Nachtrag 17b: Wasserpuffer der Farmen (Ziel 200 statt 150, höheres Gebot) — Standardsaat 10,3 %; Grenze wieder 15 %
+        // Erzmix (Forschungsboni-Runde): mit 4,5/0,5 Eisen/Titan 18,6 % (mehr Stahl zieht Energie von den Wasserwerken), mit 4,0/1,0 11,0 % (vorher 12,7 %)
         Assert.True(dry < samples * 0.15f, $"Farmen ohne Wasser {dry}/{samples}");
         Assert.True(exported.GetValueOrDefault(DemoUniverse.Food) > 5000f, $"Nahrungsexport {exported.GetValueOrDefault(DemoUniverse.Food):0}");
         Assert.True(exported.GetValueOrDefault(G(u, "consumer_goods")) > 900f, $"Konsumgüterexport {exported.GetValueOrDefault(G(u, "consumer_goods")):0}");

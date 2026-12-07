@@ -79,18 +79,20 @@ Gemessen (Seed 11, 40 000 Ticks): Schürfer sind 83–87 % der Zeit unterwegs, d
 (55 → 65 → 75: abgeliefert 183 110 → 195 519 → 202 522; mit Seed 2 fast nichts). Den Stahlwerken fehlte in 59 % der Messzeit Eisenerz,
 weil der Metallasteroid nur 35 % Eisen, aber 15 % Titan lieferte — Titanerz war im Überfluss (0,43× Basis).
 
-**Umgesetzt:** Metallasteroid Eisen 3,5 → 4,5, Titan 1,5 → 0,5 (Kupfer 5 unverändert) und `maxMiners` 55 → 65. Rückgängig über
-`ForschungsboniTests.RevertResearchEffects` (Referenz-Hash-Tests) und in der Migrationsbasis.
+**Umgesetzt:** Metallasteroid Eisen 3,5 → 4,0, Titan 1,5 → 1,0 (Kupfer 5 unverändert) und `maxMiners` 55 → 65. Rückgängig über
+`ForschungsboniTests.RevertResearchEffects` (Referenz-Hash-Tests) und in der Migrationsbasis. Ein stärkerer Mix (4,5 / 0,5) versorgte die
+Stahlwerke noch besser, ließ aber die Farmen austrocknen (18,6 % statt 12,7 % der Proben ohne Wasser): mehr Stahl zieht Energie von den
+Wasserwerken ab. Mit 4,0 / 1,0: 11,0 %.
 
 | Seed 11 | vorher 40k | nachher 40k | vorher 80k | nachher 80k |
 |---|---|---|---|---|
-| Erz abgeliefert | 183 110 | 216 120 | 373 520 | 422 045 |
-| Stahlwerk ohne Zutaten | 59 % | 34 % | 61 % | 20 % |
-| Kupferhütte ohne Zutaten | 50 % | 38 % | 52 % | 46 % |
-| Export Konsumgüter | 6 431 | 8 477 | 16 454 | 19 502 |
-| Export Luxusgüter | 1 519 | 1 852 | 4 491 | 4 885 |
+| Erz abgeliefert | 183 110 | 211 700 | 373 520 | 416 000 |
+| Stahlwerk ohne Zutaten | 59 % | 47 % | 61 % | 39 % |
+| Kupferhütte ohne Zutaten | 50 % | 38 % | 52 % | 44 % |
+| Export Konsumgüter | 6 431 | 8 340 | 16 454 | 19 321 |
+| Export Luxusgüter | 1 519 | 2 150 | 4 491 | 5 304 |
 
-Seed 2 (40k): Stahlwerk 55 % → 32 %, abgeliefert 197 170 → 222 459. Alle Läufe „Preise im Zielbereich", Karte zusammenhängend.
+Seed 2 (40k): Stahlwerk 55 % → 43 %, abgeliefert 197 170 → 212 689. Alle Läufe „Preise im Zielbereich", Karte zusammenhängend.
 Offen bleibt: Kupferhütten und Platinraffinerien warten noch 40–60 % der Zeit auf Erz; Schürfer verbringen die meiste Zeit auf dem Weg.
 
 ## 4. Offen: die 250-MB-Logschleife im Himmel (nicht diagnostiziert)

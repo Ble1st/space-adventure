@@ -19,7 +19,7 @@ public class ForschungsboniTests
         var r = def.Rules ??= new EconomyRules();
         r.ResearchEffects = false;
         // Erzmix (gleiche Runde): Metallasteroid mehr Eisen statt Titan, 65 statt 55 Schürfer — zurück auf den Stand davor
-        if (def.AsteroidClasses.FirstOrDefault(a => a.Key == "metal_rock") is { } metal && metal.Yields.GetValueOrDefault("iron_ore") == 4.5f)
+        if (def.AsteroidClasses.FirstOrDefault(a => a.Key == "metal_rock") is { } metal && metal.Yields.GetValueOrDefault("iron_ore") == 4.0f)
         { metal.Yields["iron_ore"] = 3.5f; metal.Yields["titanium_ore"] = 1.5f; }
         if (r.MaxMiners == 65) r.MaxMiners = 55;
     }
