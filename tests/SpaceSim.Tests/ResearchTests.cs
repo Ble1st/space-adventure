@@ -437,7 +437,7 @@ public class ResearchTests
         Assert.Contains("Präzisionslaser", v.Projects[2].MissingRequires);
         Assert.Contains("Modul Fusionsreaktor Mk3", v.Projects[0].Unlocks);
         Assert.Single(v.Stations);
-        Assert.Contains("1/3 erforscht", v.Summary);
+        Assert.Contains($"1/{u.Research.Count} erforscht", v.Summary);   // Forschungsboni: 13 Projekte
         Assert.Equal(v.Faction, ResearchInfo.ForStation(u, St(u, 37))!.Faction);
         Assert.Null(ResearchInfo.ForStation(u, St(u, 27)));
         // reine Anzeige: ändert nichts
