@@ -48,6 +48,7 @@ if (opts.TryGetValue("suns", out var sunOpt)) worldDef.Rules.Suns = sunOpt == "o
 if (opts.TryGetValue("wormholes", out var whOpt)) worldDef.Rules.Wormholes = whOpt == "on";
 // KI springt: --aijump on|off (aus = KI nutzt keine Sprungantriebe)
 if (opts.TryGetValue("aijump", out var ajOpt)) worldDef.Rules.AiJumpDrives = ajOpt == "on";
+if (opts.TryGetValue("aijumpsave", out var ajsOpt)) worldDef.Rules.AiJumpMinSaveTicks = float.Parse(ajsOpt, System.Globalization.CultureInfo.InvariantCulture);
 // Piloten: --pilots on|off (reine Anzeige/Statistik; Hash muss gleich bleiben)
 if (opts.TryGetValue("pilots", out var plOpt)) worldDef.Rules.PilotRanks = plOpt == "on";
 // Phase 19: --retire off schaltet die Stilllegung/Umwidmung ab (Vergleichslauf mit der Regel bis Phase 18)
