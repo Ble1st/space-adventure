@@ -61,7 +61,7 @@ public static class SeatRelocation
     {
         int Count(Sector s) => s.Stations.Count(id => u.Stations.TryGetValue(id, out var st) && !st.IsBuildSite && st.Owner == (ActorId)f);
         bool Hideout(Sector s) => s.Stations.Any(id => u.Stations.TryGetValue(id, out var st) && StationProtection.IsHideout(u, st));
-        var all = u.Sectors.Values.OrderBy(s => s.Id.Value).ToList();
+        var all = u.Sectors.Values.Where(s => !JumpOnlySectors.Is(u, s)).OrderBy(s => s.Id.Value).ToList();   // nie in einen torlosen Sprungsektor
         foreach (var s in all.Where(s => s.Owner == f).OrderByDescending(Count).ThenBy(s => s.Id.Value)) yield return s;
         foreach (var s in all.Where(s => s.Owner != f && Count(s) > 0 && !Hideout(s)).OrderByDescending(Count).ThenBy(s => s.Id.Value)) yield return s;
         foreach (var s in all.Where(s => !u.IsNpcFaction(s.Owner) && !u.IsPlayerFaction(s.Owner) && Count(s) == 0 && !Hideout(s))) yield return s;

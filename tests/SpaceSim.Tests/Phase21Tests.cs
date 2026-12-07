@@ -28,8 +28,8 @@ public class Phase21Tests
     {
         var u = TestWorlds.Default(null, fuel: false, research: false);   // Phase 29: feste Fraktionsnamen (die Standardwelt würfelt sie)
         var classic = TestWorlds.Classic();
-        Assert.Equal(11, u.Sectors.Count);
-        Assert.Equal(Enumerable.Range(1, 11), u.Sectors.Keys.Select(k => k.Value).OrderBy(x => x));
+        Assert.Equal(12, u.Sectors.Count);   // elf Sektoren mit Toren und der torlose Sprungsektor 12 „Leere“ (docs/ERKUNDUNG.md)
+        Assert.Equal(Enumerable.Range(1, 12), u.Sectors.Keys.Select(k => k.Value).OrderBy(x => x));
         Assert.Equal(u.Sectors.Count, u.Sectors.Values.Select(s => s.Name).Distinct().Count());
         // Sektoren, Stationen und Tore der klassischen Welt: gleiche Ids, Namen, Typen, Orte
         foreach (var s in classic.Sectors.Values)
@@ -242,9 +242,9 @@ public class Phase21Tests
                 if (seen.Add(far)) queue.Enqueue(far);
             }
         }
-        Assert.Equal(u.Sectors.Count, seen.Count);
-        // Ringe: jeder Sektor außer den Sackgassen hat mindestens zwei Tore
-        foreach (var s in u.Sectors.Values.Where(s => !DeadEnds.Contains(s.Id.Value)))
+        Assert.Equal(u.Sectors.Values.Count(s => !JumpOnlySectors.Is(u, s)), seen.Count);   // der torlose Sprungsektor „Leere“ liegt außerhalb des Tor-Netzes
+        // Ringe: jeder Sektor außer den Sackgassen (und dem Sprungsektor) hat mindestens zwei Tore
+        foreach (var s in u.Sectors.Values.Where(s => !DeadEnds.Contains(s.Id.Value) && !JumpOnlySectors.Is(u, s)))
             Assert.True(s.Gates.Count >= 2, s.Name);
         // keine zwei Sektoren auf demselben Kartenfeld
         Assert.Equal(u.Sectors.Count, u.Sectors.Values.Select(s => s.MapPosition).Distinct().Count());
@@ -338,7 +338,7 @@ public class Phase21Tests
         Assert.Equal(UniverseHash.Compute(a), UniverseHash.Compute(b));
         var (loaded, _) = SaveGameJson.Read(SaveGameJson.Write(a, DateTimeOffset.UnixEpoch));
         Assert.Equal(UniverseHash.Compute(a), UniverseHash.Compute(loaded));
-        Assert.Equal(11, loaded.Sectors.Count);
+        Assert.Equal(12, loaded.Sectors.Count);   // elf mit Toren + Sprungsektor Leere
         // Ausbau Punkt 17: Abgrund gehört der Banditenfraktion (Startwert aus der Weltdatei); Nebelmark ist Ausbauziel und kann im
         // Lauf von ihr erobert worden sein — der Hash-Vergleich oben ist die eigentliche Prüfung
         Assert.Equal(4, loaded.Sectors[new SectorId(11)].Owner.Value);

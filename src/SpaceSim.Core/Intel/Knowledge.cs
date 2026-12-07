@@ -85,6 +85,8 @@ public static class Knowledge
         var before = i.StateOf(s);
         if (i.Raise(s, SectorKnowledge.Visited)) { if (before == SectorKnowledge.Unknown) d.Sectors++; d.Visited++; }
         foreach (var g in sec.Gates) d.Add(RevealGate(u, g));
+        // torlose Sprungsektoren nebenan (Kartennachbarn) sieht man von hier aus dem Namen nach
+        foreach (var n in Simulation.JumpOnlySectors.MapNeighbours(u, sec)) d.Add(See(u, n));
         if (sec.Owner.Value != 0) d.Add(RevealFaction(u, sec.Owner));
         return d;
     }

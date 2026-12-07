@@ -12,7 +12,7 @@ public readonly record struct JumpResult(bool Jumped, SectorId To, Vec2 Position
 /// Sektor springt. Eine Regel, rein und ohne Zufall (kein <c>Universe.Rng</c>, kein <c>System.Random</c>):
 /// <list type="bullet">
 /// <item><b>Reichweite</b> in Gate-Hops (<see cref="ShipStats.JumpRange"/>) über das ganze Gate-Netz, auch über geschlossene oder zerstörte Tore
-/// (<see cref="Hops"/>; entschieden statt der Kartenlage, die reine Darstellung bleibt).</item>
+/// (<see cref="Hops"/>); mit Regel JumpMapNeighbours zählen bei torlosen Sektoren zusätzlich die Kartennachbarn (<see cref="JumpOnlySectors"/>).</item>
 /// <item><b>Aufladen</b> <see cref="ShipStats.JumpChargeTicks"/> ohne Bewegung (<see cref="EconomyRules.JumpMoveTolerance"/>), dann der Sprung, danach
 /// <see cref="ShipStats.JumpCooldownTicks"/> Abklingzeit. Laden kostet <see cref="ShipStats.JumpDraw"/> Leistung aus dem Überschuss; Treibstoff
 /// (<see cref="ShipStats.JumpFuel"/>) nur mit Schalter <c>fuelActive</c>.</item>
@@ -69,6 +69,13 @@ public static class JumpDrive
                 {
                     seen[far.Sector] = h + 1;
                     queue.Enqueue(far.Sector);
+                }
+            // torlose Sprungsektoren: Kartennachbarn zählen als 1 Sprung (Regel JumpMapNeighbours)
+            foreach (var n in JumpOnlySectors.MapNeighbours(u, sec))
+                if (!seen.ContainsKey(n))
+                {
+                    seen[n] = h + 1;
+                    queue.Enqueue(n);
                 }
         }
         return seen.Where(kv => kv.Key != from).Select(kv => (kv.Key, kv.Value)).OrderBy(x => x.Value).ThenBy(x => x.Key.Value).ToList();
@@ -250,6 +257,10 @@ public static class JumpDrive
         float start;
         var gate = sec.Gates.OrderBy(g => g.Value).Select(g => u.Gates.GetValueOrDefault(g)).FirstOrDefault(g => g is not null && u.Gates.TryGetValue(g.Target, out var far) && far.Sector == from);
         if (gate is not null && gate.Position.Length > 1f) start = MathF.Atan2(gate.Position.Y, gate.Position.X);
+        else if ((JumpOnlySectors.Is(u, to) || JumpOnlySectors.Is(u, from)) && u.Sectors.TryGetValue(from, out var fromSec)
+                 && JumpOnlySectors.MapAdjacent(sec, fromSec))
+            // Sprung über die Kartennachbarschaft: Ankunft auf der Seite, auf der der Herkunftssektor auf der Karte liegt (+y = Süden wie die Torlagen)
+            start = MathF.Atan2(fromSec.MapPosition.Y - sec.MapPosition.Y, fromSec.MapPosition.X - sec.MapPosition.X);
         else start = ((ship.Id.Value * 7 + from.Value * 3 + to.Value) % 16) * MathF.PI / 8f;
         foreach (float ring in new[] { 1f, 0.85f, 1.15f, 0.55f })
             for (int k = 0; k < 16; k++)

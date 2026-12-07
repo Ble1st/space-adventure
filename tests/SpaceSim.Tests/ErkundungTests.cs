@@ -200,7 +200,8 @@ public class ErkundungTests
         var r = new SimulationRunner();
         for (int k = 0; k < 80_000 && scout.Command is not null; k++) r.Step(u);
         Assert.Null(scout.Command);
-        Assert.All(u.Sectors.Keys, s => Assert.True(Knowledge.Visited(u, s), $"Sektor {s.Value} unbesucht"));
+        // der torlose Sprungsektor „Leere“ ist ohne Sprungantrieb nicht erreichbar (nur gesehen)
+        Assert.All(u.Sectors.Keys.Where(s => !JumpOnlySectors.Is(u, s)), s => Assert.True(Knowledge.Visited(u, s), $"Sektor {s.Value} unbesucht"));
         Assert.Equal("Kein unerkundeter Sektor erreichbar.", Commands.Check(u, scout, new ExploreUniverseCommand()));
     }
 

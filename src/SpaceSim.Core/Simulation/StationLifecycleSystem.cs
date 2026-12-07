@@ -180,7 +180,8 @@ public sealed class StationLifecycleSystem : ISimSystem
         bool sites = ConstructionRules.UsesSites(u, type);
         // Phase 21: bei vielen Sektoren zuerst die, in denen die Erz-Zutaten des Typs gefördert werden (Hütte am Gürtel, nicht am anderen Ende der Karte)
         foreach (var candidate in u.Sectors.Values
-                     .Where(s => (investorFaction is null || s.Owner == investorFaction) && StationProtection.CountEconomic(u, s) < rules.MaxStationsPerSector)
+                     .Where(s => (investorFaction is null || s.Owner == investorFaction) && StationProtection.CountEconomic(u, s) < rules.MaxStationsPerSector
+                                 && !JumpOnlySectors.Is(u, s))
                      .OrderBy(s => rules.BuildNearOre ? MissingRawInputs(u, type, s) : 0).ThenBy(s => StationProtection.CountEconomic(u, s)).ThenBy(s => s.Id.Value))
         {
             // Phase 8: eine verlassene Baustelle im Sektor wird mit ihrem Material übernommen (kein neuer Bauplatz nötig)

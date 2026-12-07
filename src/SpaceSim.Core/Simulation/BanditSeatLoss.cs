@@ -82,7 +82,8 @@ public static class BanditSeatLoss
         foreach (var st in u.Stations.Values) if (st.Owner == u.PlayerActor) player.Add(st.Sector.Value);
         int Hop(Sector s) { int h = lost.Value != 0 ? u.Hops(lost, s.Id) : 0; return h < 0 ? int.MaxValue : h; }
         return u.Sectors.Values
-            .Where(s => (s.Owner.Value == 0 || s.Owner == fid) && !player.Contains(s.Id.Value) && !(blocked && s.Id == lost))
+            .Where(s => (s.Owner.Value == 0 || s.Owner == fid) && !player.Contains(s.Id.Value) && !(blocked && s.Id == lost)
+                        && !JumpOnlySectors.Is(u, s))   // nie in einen torlosen Sprungsektor (die Bande käme nicht hin)
             .OrderBy(Hop).ThenBy(s => s.Id.Value).ToList();
     }
 

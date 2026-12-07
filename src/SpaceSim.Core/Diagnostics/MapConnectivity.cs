@@ -19,7 +19,8 @@ public static class MapConnectivity
     /// <summary>Zerfall für ein Profil (Routen über <see cref="Universe.FindRoute(SectorId, SectorId, MobilityProfile)"/>).</summary>
     public static MapSplit Check(Universe u, MobilityProfile profile, string label)
     {
-        var ids = u.Sectors.Keys.OrderBy(s => s.Value).ToList();
+        // torlose Sprungsektoren gehören nicht zum Tor-Netz und zählen nicht als isoliert
+        var ids = u.Sectors.Keys.Where(s => !Simulation.JumpOnlySectors.Is(u, s)).OrderBy(s => s.Value).ToList();
         var reach = new Dictionary<SectorId, HashSet<SectorId>>();
         foreach (var a in ids)
             reach[a] = ids.Where(b => a == b || u.FindRoute(a, b, profile) is not null).ToHashSet();

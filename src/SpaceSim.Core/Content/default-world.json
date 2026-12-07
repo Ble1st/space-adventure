@@ -377,6 +377,7 @@
   "researchActive": true,
   "researchEffects": true,
   "aiJumpDrives": true,
+  "jumpMapNeighbours": true,
   "ammoActive": true,
   "idleShelfActive": true,
   "dockDwellTicks": 20,
@@ -3182,6 +3183,43 @@
      "credits": 4000
     }
    ]
+  },
+  {
+   "id": 12,
+   "name": "Sektor Leere",
+   "nebula": true,
+   "gasFields": [ { "pos": [120, -110], "radius": 40, "density": 1.5 } ],
+   "skybox": "white_local_star_and_nebulae",
+   "sun": { "pos": [-300, 40], "radius": 34, "color": "#e8eeff", "kind": "white" },
+   "skyboxYaw": 250,
+   "scale": 4.4,
+   "owner": 0,
+   "map": [
+    3,
+    1
+   ],
+   "asteroids": 30,
+   "fields": [
+    {
+     "class": "rare_rock",
+     "pos": [
+      -40,
+      60
+     ],
+     "belt": 16,
+     "respawn": 70
+    },
+    {
+     "class": "metal_rock",
+     "pos": [
+      70,
+      70
+     ],
+     "belt": 14,
+     "respawn": 80
+    }
+   ],
+   "stations": []
   }
  ],
  "gateTypes": [

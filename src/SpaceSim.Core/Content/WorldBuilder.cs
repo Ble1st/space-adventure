@@ -269,6 +269,15 @@ public static class WorldBuilder
         ActorId ActorByKey(string key, string owner) =>
             actorByKey.TryGetValue(key, out var a) ? a : throw new WorldFormatException($"{owner}: unbekannter Besitzer '{key}'");
 
+        // Sprungsektoren ohne Tore: ohne Regel JumpMapNeighbours wären sie unerreichbar — dann fallen sie weg (Welt bitgleich zu davor). Nur in Welten mit Toren.
+        if (!u.Rules.JumpMapNeighbours && def.Gates.Count > 0)
+        {
+            var linked = new HashSet<int>();
+            foreach (var l in def.Gates) { linked.Add(l.A.Sector); linked.Add(l.B.Sector); }
+            if (u.Rules.Wormholes) foreach (var w in def.Wormholes) { linked.Add(w.A.Sector); linked.Add(w.B.Sector); }
+            def.Sectors.RemoveAll(sd => !linked.Contains(sd.Id));
+        }
+
         foreach (var sd in def.Sectors)
         {
             // Phase 21: owner 0 (oder fehlend) = herrenloser Sektor — keine Fraktion, kein Gebiet; Besitz entsteht erst durch Einfluss (Stationen)
@@ -415,6 +424,7 @@ public static class WorldBuilder
         foreach (var sd in def.Sectors)
             AsteroidGenerator.Populate(u, u.Sectors[new SectorId(sd.Id)], seed: sd.Id * 7919, backgroundCount: AsteroidGenerator.BackgroundCount(sd.Asteroids, sd.Scale));
         ValidateSuns(u);   // Sonnen: nichts in der Atmosphäre, Hintergrundfelsen dort fallen weg
+        if (Simulation.JumpOnlySectors.Validate(u) is { } jumpIssue) throw new WorldFormatException(jumpIssue);   // torlose Sektoren brauchen einen Kartennachbarn mit Toren
 
         int nextShip = 1;
         foreach (var group in def.Ships)

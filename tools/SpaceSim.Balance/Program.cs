@@ -49,6 +49,8 @@ if (opts.TryGetValue("wormholes", out var whOpt)) worldDef.Rules.Wormholes = whO
 // KI springt: --aijump on|off (aus = KI nutzt keine Sprungantriebe)
 if (opts.TryGetValue("aijump", out var ajOpt)) worldDef.Rules.AiJumpDrives = ajOpt == "on";
 if (opts.TryGetValue("aijumpsave", out var ajsOpt)) worldDef.Rules.AiJumpMinSaveTicks = float.Parse(ajsOpt, System.Globalization.CultureInfo.InvariantCulture);
+// Sprungsektoren ohne Tore: --jumpmap on|off (aus = torlose Sektoren wie „Leere“ fallen im Weltaufbau weg)
+if (opts.TryGetValue("jumpmap", out var jmOpt)) worldDef.Rules.JumpMapNeighbours = jmOpt == "on";
 // Piloten: --pilots on|off (reine Anzeige/Statistik; Hash muss gleich bleiben)
 if (opts.TryGetValue("pilots", out var plOpt)) worldDef.Rules.PilotRanks = plOpt == "on";
 // Phase 19: --retire off schaltet die Stilllegung/Umwidmung ab (Vergleichslauf mit der Regel bis Phase 18)

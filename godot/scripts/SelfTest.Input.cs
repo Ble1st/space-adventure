@@ -299,7 +299,7 @@ public partial class SelfTest
 		double video = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / 1048576.0;
 		double tex = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TextureMemUsed) / 1048576.0;
 		_inMem.Add((objects, res, stat, video));
-		GD.Print($"[selftest] Speicher Sektorwechsel Runde {round} (11 Sektoren): Knoten {nodes}, Objekte {objects}, verwaist {orphans}, Ressourcen {res}, " +
+		GD.Print($"[selftest] Speicher Sektorwechsel Runde {round} ({_m.Session.U.Sectors.Count} Sektoren): Knoten {nodes}, Objekte {objects}, verwaist {orphans}, Ressourcen {res}, " +
 			$"statisch {stat:0.0} MB, Video {video:0.0} MB (Texturen {tex:0.0} MB), verwaltet {GC.GetTotalMemory(false) / 1048576.0:0.0} MB, Himmelstexturen am Leben {SkyTexturesAlive()} (höchstens {_inSkyAliveMax} während der Runden, Video höchstens {_inVideoMax:0.0} MB)");
 	}
 }

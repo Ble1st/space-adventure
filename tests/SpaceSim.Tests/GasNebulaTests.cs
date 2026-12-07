@@ -85,7 +85,7 @@ public class GasNebulaTests
         Assert.Equal(GoodForm.Liquid, gas.Form); Assert.Equal(GoodForm.Liquid, ion.Form);
         Assert.Equal(DemoUniverse.Gas, gas.Id); Assert.Equal(DemoUniverse.IonGas, ion.Id);
         var neb = u.Sectors.Values.Where(s => s.Nebula).Select(s => s.Id.Value).OrderBy(x => x).ToList();
-        Assert.Equal(new[] { 5, 7, 8, 11 }, neb);   // feste, mit Seed 45 gewürfelte Auswahl: Asteroiden, Schwerindustrie, Planet, Piratensektor
+        Assert.Equal(new[] { 5, 7, 8, 11, 12 }, neb);   // feste, mit Seed 45 gewürfelte Auswahl: Asteroiden, Schwerindustrie, Planet, Piratensektor; dazu der Sprungsektor Leere
         Assert.All(neb, id => Assert.NotEmpty(u.Sectors[new SectorId(id)].GasFields));
         Assert.Contains(u.Sectors.Values, s => s.Nebula && s.Planet is not null);
         Assert.Equal(2, u.Stations.Values.Count(s => s.TypeKey == "gas_refinery"));

@@ -70,7 +70,8 @@ public static class MapParts
 
     static MapPartition Compute(Universe u, GateId? skipA = null, GateId? skipB = null)
     {
-        var ids = u.Sectors.Keys.OrderBy(s => s.Value).ToList();
+        // torlose Sprungsektoren liegen außerhalb des Tor-Netzes: kein Teil, die Karte zerfällt durch sie nicht (Regel JumpMapNeighbours)
+        var ids = u.Sectors.Keys.Where(s => !JumpOnlySectors.Is(u, s)).OrderBy(s => s.Value).ToList();
         var partOf = new Dictionary<SectorId, int>();
         var parts = new List<IReadOnlyList<SectorId>>();
         foreach (var start in ids)

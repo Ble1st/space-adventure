@@ -57,6 +57,21 @@ public sealed partial class UniverseScreen : CommandScreen, ISessionScreen
 	public Rect2 TestMapRect => _map is not null && IsInstanceValid(_map) ? _map.GetGlobalRect() : new Rect2();
 	/// <summary>Selbsttest (Wurmlöcher): gezeichnete stabile Verbindungen und Sektoren mit instabilem Wurmloch.</summary>
 	internal (int Links, int Unstable) TestWormholeMarks => _map is not null && IsInstanceValid(_map) ? (_map.WormholeLinks, _map.UnstableMarks) : (0, 0);
+	/// <summary>Test-Hook: gezeichnete Sprunglinien torloser Sektoren.</summary>
+	internal int TestJumpLinks => JumpLinkPairs(Ctx.U).Count;
+
+	/// <summary>Sprunglinien der Karte: torloser Sprungsektor → bekannter Kartennachbar (beide dem Spieler bekannt).</summary>
+	internal static List<(Sector From, SectorId To)> JumpLinkPairs(Universe u)
+	{
+		var list = new List<(Sector, SectorId)>();
+		foreach (var js in u.Sectors.Values.OrderBy(x => x.Id.Value))
+		{
+			if (!SpaceSim.Core.Simulation.JumpOnlySectors.Is(u, js) || !Knowledge.KnowsSector(u, js.Id)) continue;
+			foreach (var n in SpaceSim.Core.Simulation.JumpOnlySectors.MapNeighbours(u, js))
+				if (Knowledge.KnowsSector(u, n)) list.Add((js, n));
+		}
+		return list;
+	}
 
 	/// <summary>Gewählter Sektor (null aufgelöst auf den Spielersektor).</summary>
 	SectorId Selected => SelectedSector ?? Ctx.U.PlayerSector;
@@ -211,7 +226,7 @@ public sealed partial class UniverseScreen : CommandScreen, ISessionScreen
 		bOpen.Pressed += () => OpenSectorMap?.Invoke(sel);
 		var bRoute = At(frame, new KitButton("Route planen / Autopilot", new Vector2(268, 50)) { FontSize = 17 }, 16, fy + 54);
 		if (hops >= 0) bRoute.Pressed += () => PlanRoute?.Invoke(sel);
-		else { bRoute.State = KitButtonState.Disabled; bRoute.Detail = "nicht erreichbar"; }
+		else { bRoute.State = KitButtonState.Disabled; bRoute.Detail = SpaceSim.Core.Simulation.JumpOnlySectors.Is(u, sel) ? "nur per Sprung" : "nicht erreichbar"; }
 		// Phase 12: Taxi echt — nur angedockt an einer Station mit Taxi; günstigstes buchbares Ziel im gewählten Sektor (Core: TaxiService.Quote)
 		var from = Ctx.Docked is { } d && u.Stations.TryGetValue(d, out var ds) && Ctx.Services.ForStation(u, ds).Any(x => x.Key == SpaceSim.Core.Services.TaxiService.ServiceKey) ? ds : null;
 		var quote = from is null ? null : SpaceSim.Core.Services.TaxiService.Quotes(u, from, Ctx.Player).Where(q => q.To.Sector == sel && q.Bookable).OrderBy(q => q.Total).FirstOrDefault();
@@ -344,6 +359,14 @@ public sealed partial class UniverseScreen : CommandScreen, ISessionScreen
 				else if (denied) { DrawLine(a, b, new Color(Red, 0.85f), 3f); DrawCircle((a + b) / 2f, 7f, Red); }
 				else if (g.State == GateState.Restricted || far.State == GateState.Restricted) DrawLine(a, b, new Color(Orange, 0.85f), 3f);
 				else DrawLine(a, b, new Color(Dim, 0.7f), 2.5f);
+			}
+
+			// Sprungsektoren ohne Tore: feine hellblaue Strichlinie zu jedem bekannten Kartennachbarn (nur per Sprungantrieb)
+			JumpLinks = 0;
+			foreach (var (js, n) in JumpLinkPairs(_u))
+			{
+				Dashed(Place(js, center, scale), Place(_u.Sectors[n], center, scale), new Color(0.55f, 0.85f, 1f, 0.55f), 1.5f);
+				JumpLinks++;
 			}
 
 			// Mehrpunkt-Route: Linie der restlichen Route über die durchflogenen Sektoren (unter den Knoten), Nummern nach den Knoten
@@ -547,7 +570,7 @@ public sealed partial class UniverseScreen : CommandScreen, ISessionScreen
 		}
 
 		/// <summary>Selbsttest (Wurmlöcher): gezeichnete stabile Verbindungen und Sektoren mit instabilem Wurmloch.</summary>
-		internal int WormholeLinks, UnstableMarks;
+		internal int WormholeLinks, UnstableMarks, JumpLinks;
 
 		/// <summary>Wurmloch-Wirbel: dunkle Scheibe mit Ring und Spiralbogen.</summary>
 		void Swirl(Vector2 p, float r, Color c)

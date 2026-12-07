@@ -81,7 +81,7 @@ public static class UniverseEvents
 
     /// <summary>Sektoren, in denen die Art stattfinden kann (Id-Reihenfolge; ohne Sektoren, in denen schon ein Ereignis läuft).</summary>
     public static List<Sector> Sectors(Universe u, IUniverseEventType t) =>
-        u.Sectors.Values.OrderBy(s => s.Id.Value).Where(s => u.UniverseEvents.All(e => e.Sector != s.Id) && t.Possible(u, s)).ToList();
+        u.Sectors.Values.OrderBy(s => s.Id.Value).Where(s => !JumpOnlySectors.Is(u, s) && u.UniverseEvents.All(e => e.Sector != s.Id) && t.Possible(u, s)).ToList();   // nicht im torlosen Sprungsektor: dort käme niemand von der Wirtschaft hin
 
     /// <summary>Erzwingt ein Ereignis (Test/Selbsttest): Art, Sektor, optional Ort. null = Art unbekannt/nicht möglich/kein Platz.</summary>
     public static UniverseEvent? Force(Universe u, string key, SectorId sector, Vec2? at = null)

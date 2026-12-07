@@ -308,6 +308,7 @@ public static class GateAccess
     public static string? BlockReason(Universe u, Ship ship, SectorId from, SectorId to)
     {
         var route = u.FindRoute(from, to);
+        if (route is null && to != from && (JumpOnlySectors.Is(u, to) || JumpOnlySectors.Is(u, from))) return JumpOnlySectors.RouteText(u, JumpOnlySectors.Is(u, to) ? to : from);
         if (route is null) return to == from ? null : Combat.GateCombat.OutageReason(u, from, to) ?? "kein Gate-Weg (Gates geschlossen)";   // Phase 31
         var profile = ProfileOf(u, ship);
         foreach (var gid in route)

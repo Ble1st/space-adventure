@@ -44,7 +44,7 @@ public partial class SelfTest
 				var me = u.PlayerFaction!.Value;
 				int need = 4;
 				var hqType = u.StationTypes.Values.First(t => t.Government == GovernmentKind.SectorHq);
-				foreach (var sec in u.Sectors.Values.OrderBy(s => s.Owner.Value == 0 ? 0 : 1).ThenBy(s => s.Id.Value).ToList())
+				foreach (var sec in u.Sectors.Values.Where(s => !SpaceSim.Core.Simulation.JumpOnlySectors.Is(u, s)).OrderBy(s => s.Owner.Value == 0 ? 0 : 1).ThenBy(s => s.Id.Value).ToList())
 				{
 					if (need <= 0) break;
 					if (sec.Owner == me || (sec.Owner.Value != 0 && Bandits.IsEstablished(u, sec.Owner))) continue;

@@ -171,3 +171,30 @@ Lücke zu Interstellar Pilot 2, eigener Entwurf. Schalter `rules.wormholes` (Cod
   0,31 → 0,44 %, Export Konsumgüter +6 %, Luxus +8 %, keine Pleiten. Balance-Zeile „Wurmlöcher“, Option `--wormholes on|off`.
 - **Schwächen:** Wurmlöcher umgehen Sektorsperren (gewollt: natürliche Erscheinung ohne Kontrollpunkt); der Sprungantrieb zählt stabile Wurmlöcher als
   Sprünge mit. Instabile Wurmlöcher sind nur für den Spieler, die Wirtschaft merkt sie nicht. Alte Spielstände bekommen keine stabilen Wurmlöcher.
+
+## Sprungsektoren ohne Tore
+
+Nutzerwunsch (2026-12-07): ein Sektor ganz ohne Tore, nur per Sprungantrieb erreichbar. Regel `rules.jumpMapNeighbours` (Code aus, Standardwelt an;
+`Model/EconomyRules.JumpMap.cs`, Regeln `Simulation/JumpOnlySectors.cs`).
+
+- **Sprungweite:** Der Sprungantrieb zählt Hops über das Tor-Netz (Flight/JumpDrive). Ein Sektor ohne ein einziges Tor hatte dort keine Nachbarn und
+  war auch per Sprung unerreichbar. Jetzt zählen bei torlosen Sektoren zusätzlich die **Kartennachbarn** (Rasterfelder waagerecht, senkrecht oder
+  diagonal angrenzend, `Sector.MapPosition`) als 1 Sprung. Zwischen zwei Sektoren mit Toren gilt weiter nur das Tor-Netz. Ankunft auf der Seite, auf der
+  der Herkunftssektor auf der Karte liegt (Rand der Sektorfläche, erste Stelle ohne Massenschatten).
+- **Standardwelt:** Sektor 12 „Leere“ auf Kartenplatz [3,1] (Nachbarn Gamma, Aurelia, Kalypso; von Beta 2 Sprünge), herrenlos, Nebel mit Gasfeld,
+  seltener Gürtel (Platin/Titan) und Metallgürtel, weiße Sonne. Ohne Stationen. Erreichbar mit Sprungantrieb, Forschung „Sprungtechnik“ oder einem
+  instabilen Wurmloch, das zufällig dorthin führt.
+- **Außerhalb des Tor-Netzes:** Kein NPC-Händler, Schürfer, Gassammler, Bauherr oder Investor fliegt hin (alle Wahlen prüfen die Torroute), der
+  Stationsbau (`StationLifecycleSystem`) und der Notsitz (`SeatRelocation`) wählen ihn nie. Die Zerlegung der Karte (`MapParts`) und die Kartenprüfung
+  (`MapConnectivity`, Balance-Warnung „Karte zerfallen“) lassen torlose Sprungsektoren aus — sie teilen die Karte nicht. KI-Schiffe mit Sprungantrieb
+  (`AiJump`) könnten hinspringen, haben dort aber nichts zu tun. Universumsereignisse entstehen dort nicht (die Wirtschaft käme nicht hin; gemessen:
+  sonst fielen ungenutzte Modulregale auf 0,28× in 2 von 7 Läufen über 60 000 Ticks). Der Spieler darf dort bauen (herrenloser Sektor) — Bauschiff und Material müssen aber selbst hinspringen (Sprungantrieb oder erforschte Sprungtechnik der eigenen Fraktion).
+- **Erkundung:** Wer einen Kartennachbarn betritt, sieht den Sprungsektor dem Namen nach (`Knowledge.Visit`). Universumskarte: feine hellblaue
+  Strichlinie zu jedem bekannten Kartennachbarn; Detailkarte und Autopilot: „Leere hat keine Tore – nur per Sprungantrieb von Gamma, Aurelia, Kalypso“
+  (`GateAccess.BlockReason`). Die Sternenkarte im Sprungmodus bietet ihn wie jedes Ziel in Reichweite an.
+- **Prüfregel für jede Weltquelle** (`JumpOnlySectors.Validate`, im `WorldBuilder`): ein torloser Sektor braucht mindestens einen Kartennachbarn mit
+  Toren, und kein zweiter Sektor liegt auf demselben Kartenplatz — sonst `WorldFormatException`. Dieselbe Regel gilt für ein späteres
+  **Zufallsuniversum** (docs/TODO-AUSBAU.md Punkt 18): der Generator erzeugt dort ebenfalls 1–2 torlose Sprungsektoren und schickt die Welt durch
+  `WorldBuilder.Build`.
+- **Regel aus:** Der Weltaufbau lässt torlose Sektoren in Welten mit Toren weg (Welt bitgleich zu davor); die Migrationsbasis entfernt Regel und Sektor.
+- Tests `SprungsektorTests` (7); Selbsttest Stufe 49 (12 Sektoren, drei Sprunglinien, Routentext).

@@ -1176,7 +1176,8 @@ public partial class SelfTest : Node
 				try
 				{
 					var uni = _m.Session.U;
-					Check(uni.Sectors.Count == 11, $"Standardwelt hat 11 Sektoren ({uni.Sectors.Count})");
+					int jumpOnly = uni.Sectors.Values.Count(x => SpaceSim.Core.Simulation.JumpOnlySectors.Is(uni, x));
+					Check(uni.Sectors.Count == 11 + jumpOnly && jumpOnly == (uni.Rules.JumpMapNeighbours ? 1 : 0), $"Standardwelt hat 11 Sektoren mit Toren und {jumpOnly} Sprungsektor ({uni.Sectors.Count})");
 					_m.TestOpenCommand();
 					_m.TestOpenCcArea("universe");
 					foreach (var sec in uni.Sectors.Values.OrderBy(x => x.Id.Value))
@@ -1185,7 +1186,13 @@ public partial class SelfTest : Node
 						int want = uni.FindRoute(uni.PlayerSector, sec.Id, SpaceSim.Core.Simulation.GateAccess.ProfileOf(uni, _m.Session.Player))?.Count ?? -1;
 						Check(_m.HudRef.CcUniverse.TestRouteHops == want, $"Universum: Route nach {sec.Name} {_m.HudRef.CcUniverse.TestRouteHops} Sprünge (FindRoute {want})");
 					}
-					Check(uni.Sectors.Values.Count(x => !uni.Factions.ContainsKey(x.Owner)) == (uni.Rules.BanditFactions ? 1 : 2), "Herrenlose Sektoren (Nebelmark; Abgrund gehört mit Punkt 17 den Banditen)");
+					if (jumpOnly > 0)
+					{
+						Check(_m.HudRef.CcUniverse.TestJumpLinks == 3, $"Universum: Sprungsektor Leere mit 3 gestrichelten Sprunglinien ({_m.HudRef.CcUniverse.TestJumpLinks})");
+						string why = SpaceSim.Core.Simulation.GateAccess.BlockReason(uni, _m.Session.Player, uni.PlayerSector, new SectorId(12)) ?? "";
+						Check(why.Contains("nur per Sprungantrieb"), $"Route nach Leere: „{why}“");
+					}
+					Check(uni.Sectors.Values.Count(x => !uni.Factions.ContainsKey(x.Owner)) == (uni.Rules.BanditFactions ? 1 : 2) + jumpOnly, "Herrenlose Sektoren (Nebelmark, Sprungsektor Leere; Abgrund gehört mit Punkt 17 den Banditen)");
 					_m.TestCloseCommand();
 					_m.HudRef.Map.Open(uni, uni.PlayerSector, null);
 					Check(_m.HudRef.Map.Visible, "Sternenkarte öffnet");
