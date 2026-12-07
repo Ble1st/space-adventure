@@ -46,6 +46,8 @@ if (opts.TryGetValue("shieldsectors", out var shSecOpt)) worldDef.Rules.ShieldSe
 if (opts.TryGetValue("suns", out var sunOpt)) worldDef.Rules.Suns = sunOpt == "on";
 // Wurmlöcher: --wormholes on|off (aus = keine stabilen Paare, keine instabilen; Welt bitgleich)
 if (opts.TryGetValue("wormholes", out var whOpt)) worldDef.Rules.Wormholes = whOpt == "on";
+// KI springt: --aijump on|off (aus = KI nutzt keine Sprungantriebe)
+if (opts.TryGetValue("aijump", out var ajOpt)) worldDef.Rules.AiJumpDrives = ajOpt == "on";
 // Piloten: --pilots on|off (reine Anzeige/Statistik; Hash muss gleich bleiben)
 if (opts.TryGetValue("pilots", out var plOpt)) worldDef.Rules.PilotRanks = plOpt == "on";
 // Phase 19: --retire off schaltet die Stilllegung/Umwidmung ab (Vergleichslauf mit der Regel bis Phase 18)
@@ -253,6 +255,8 @@ var ueStats = new UniverseEventStats();   // Universumsereignisse
 u.Events.Raised += e => ueStats.On(u, e);
 var whStats = new WormholeStats();   // Wurmlöcher
 u.Events.Raised += whStats.On;
+int aiJumps = 0, aiJumpAborts = 0;   // KI springt
+u.Events.Raised += e => { if (e is SpaceSim.Core.Events.ShipDriveJumped j && u.Ships.TryGetValue(j.Ship, out var js) && !js.IsPlayer && js.Owner != u.PlayerActor) aiJumps++; else if (e is SpaceSim.Core.Events.JumpChargeAborted a && u.Ships.TryGetValue(a.Ship, out var asx) && !asx.IsPlayer && asx.Owner != u.PlayerActor) aiJumpAborts++; };
 var capStats = new CapitalStats();   // Welle E: Großkampfschiff-Aufträge
 u.Events.Raised += e => capStats.On(u, e);
 u.Events.Raised += e => wnStats.On(u, e);   // Welle N
@@ -1423,6 +1427,7 @@ if (u.Modules.Count > 0)
         int collectors = u.Ships.Values.Count(s => s.Role == ShipRole.Collector && s.Controller == Controller.Ai);
         Console.WriteLine(ueStats.Line(u));
         Console.WriteLine(whStats.Line(u));
+        Console.WriteLine($"KI-Sprünge: {aiJumps} ausgeführt, {aiJumpAborts} abgebrochen; Schiffe mit Antrieb {u.Ships.Values.Count(s => !s.IsPlayer && s.Owner != u.PlayerActor && SpaceSim.Core.Flight.JumpDrive.Fitted(u, s))}");
         Console.WriteLine(capStats.Line(u));
         Console.WriteLine(wnStats.Line());
         var (wmP, wmT, wmShare) = CoalitionRules.Share(u);

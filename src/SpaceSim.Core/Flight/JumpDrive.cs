@@ -25,7 +25,7 @@ public readonly record struct JumpResult(bool Jumped, SectorId To, Vec2 Position
 /// <item><b>Abbruch</b>: bewegt, angedockt, unterwegs, Gefecht, Massenschatten, Modul aus, Ziel nicht mehr erlaubt, Leistung fehlt.</item>
 /// </list>
 /// Zustand am Schiff (<see cref="Ship.JumpTarget"/>, <see cref="Ship.JumpCharge"/>, <see cref="Ship.JumpFrom"/>, <see cref="Ship.JumpCooldownUntil"/>),
-/// gespeichert und gehasht nur wenn gesetzt. Fortgeschrieben von <see cref="JumpCloakSystem"/>. Nur der Spieler nutzt ihn (die KI nicht).
+/// gespeichert und gehasht nur wenn gesetzt. Fortgeschrieben von <see cref="JumpCloakSystem"/>. Genutzt vom Spieler, von Schmugglern und — mit Regel AiJumpDrives — von KI-Schiffen mit Befehl (<see cref="AiJump"/>).
 /// </summary>
 public static class JumpDrive
 {

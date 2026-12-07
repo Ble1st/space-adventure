@@ -92,3 +92,21 @@ bitgleich zum Stand davor (`ForschungsboniTests.RevertResearchEffects`, zuerst i
 ≈ 57 000, Schnellladesysteme ≈ 79 000); Forschungsbudget 9,9 % der Kasseneinnahmen. Die Sprungtechnik kommt bei der KI erst spät (letztes Projekt der Reihe).
 
 Nicht umgesetzt (später): Ware „Medizin“, früher Zugang für Geldgeber, Rückschritt beim Verlust der letzten Forschungsstation, KI nutzt Sprungantriebe.
+
+## KI springt (Folgeschritt der Sprungtechnik)
+
+Regel `aiJumpDrives` (Code aus, Standardwelt an; Wert `aiJumpMinSaveTicks` 300). KI-Schiffe mit **Befehl** (Marine, Polizei, Piraten und alle
+anderen Ausführer, die über `OrderMove.MoveTo` fliegen) nutzen einen vorhandenen Sprungantrieb — den erforschten eingebauten oder ein Modul:
+
+- **Wann:** das Ziel ist per Tor nicht erreichbar (zerstörtes/geschlossenes Tor, Sperre gegen das Torprofil), oder der Sprung (Anflug zum Absprung +
+  Ladezeit + Flug von der Ankunftsstelle + Rest-Abklingzeit) spart mindestens 300 Ticks gegenüber dem Torweg.
+- **Absprung:** im eigenen Sektor, wenn das Ziel in Antriebsreichweite liegt (am Ort, im Massenschatten an einer freien Stelle); sonst ein per Tor
+  erreichbarer Sektor in Reichweite (gleiche Regel wie die Schmuggler, `SmugglerSystem.Staging`).
+- **Politik:** der Sprung prüft Sperren, Zoll und Schmuggel wie beim Spieler (`JumpDrive.StartIssue`); eine Lockdown-Sperre verweigert also auch den
+  Sprung. Abklingzeit: ist der Torweg offen, fliegt das Schiff; sonst wartet es.
+- **Kriegsziele:** `WarshipLocks.Hops` zählt ein nur per Sprung erreichbares Ziel mit seiner Sprungweite, `AssaultExecutor` bricht so ein Ziel nicht ab.
+- **Nicht:** Spielerschiffe (auch Flottenschiffe) springen nie von selbst; Händler, Schürfer, Sammler und Bergeschiffe der Wirtschaft fliegen weiter per
+  Tor (sie planen nur erreichbare Routen; ein Sprung lohnt bei ihnen selten und würde die Wirtschaft verschieben).
+
+Kein Zufall, kein neuer gespeicherter Zustand (nur der vorhandene Ladezustand des Antriebs). Gemessen: in der Standardwelt erforscht bis 80 000 Ticks
+keine Fraktion die Sprungtechnik — Hash bei 20 000/80 000 Ticks mit und ohne Regel gleich. Tests `KiSprungTests`.

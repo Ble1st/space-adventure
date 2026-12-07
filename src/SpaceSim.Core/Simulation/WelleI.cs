@@ -297,7 +297,13 @@ public static class WarshipLocks
         u.Rules.WarshipsRespectLocks ? u.CachedRoute(from, to, GateAccess.ProfileOf(u, s)) : u.CachedRoute(from, to);
 
     /// <summary>Sprünge (0 im selben Sektor, −1 unerreichbar).</summary>
-    public static int Hops(Universe u, Ship s, SectorId from, SectorId to) => from == to ? 0 : Route(u, s, from, to)?.Count ?? -1;
+    public static int Hops(Universe u, Ship s, SectorId from, SectorId to)
+    {
+        if (from == to) return 0;
+        if (Route(u, s, from, to) is { } r) return r.Count;
+        // KI springt: ein per Sprung erreichbares Ziel zählt mit seiner Sprungweite
+        return from == s.Sector && AiJump.CanReach(u, s, to) ? Math.Max(1, SpaceSim.Core.Flight.JumpDrive.Hops(u, from, to)) : -1;
+    }
 }
 
 /// <summary>Welle I (6): Fortschritt des Spielers im Krieg hält die Müdigkeit auf; kürzere Abklingzeit gegen Fraktionen im Spielergebiet.</summary>

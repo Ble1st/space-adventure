@@ -5,7 +5,7 @@ namespace SpaceSim.Core.Simulation;
 
 /// <summary>
 /// Sprungantrieb und Tarnfeld (SCHIFFSSLOTS.md 4 und 6): je Tick das Aufladen fortschreiben (<see cref="JumpDrive.Step"/>) und die Tarnung prüfen
-/// (<see cref="Cloak.Check"/>). Nur Schiffe mit gesetztem Zustand kosten Rechenzeit — heute nur Spielerschiffe (die KI nutzt beides nicht), daher bleibt
+/// (<see cref="Cloak.Check"/>). Nur Schiffe mit gesetztem Zustand kosten Rechenzeit — Spielerschiffe, Schmuggler und KI-Schiffe, die per <see cref="AiJump"/> springen; ohne sie bleibt
 /// die NPC-Welt unberührt. Skaliert mit <c>dt</c>.
 /// </summary>
 public sealed class JumpCloakSystem : ISimSystem

@@ -77,7 +77,13 @@ public static class OrderMove
         var p = StepTransit(u, ship);
         if (p == Progress.Moving) return CommandStatus.Running;
         if (station.Value != 0 ? ship.Transit is null && ship.DockedAt == station : Near(ship, sector, pos, 2f)) { there = true; return CommandStatus.Running; }
+        if (!ship.IsPlayer && SpaceSim.Core.Flight.JumpDrive.Charging(ship))
+        {
+            if (ship.JumpTarget == sector) return CommandStatus.Running;
+            SpaceSim.Core.Flight.JumpDrive.Abort(u, ship, "retarget", "neues Ziel");
+        }
         if (u.Tick < ship.NextThinkTick) return CommandStatus.Running;
+        if (AiJump.Step(u, ship, sector, pos)) { ship.CommandStep = 0; return CommandStatus.Running; }
         if (Go(u, ship, sector, pos, station)) { ship.CommandStep = 0; return CommandStatus.Running; }
         ship.NextThinkTick = u.Tick + RetryTicks;
         return ++ship.CommandStep > MaxRetries ? CommandStatus.Failed : CommandStatus.Running;
@@ -89,7 +95,7 @@ public static class OrderMove
         u.Ships.TryGetValue(id, out var s) ? (s.CustomName.Length > 0 ? ShipNames.Display(u, s) : $"#{s.Id.Value}" + (u.ShipModels.TryGetValue(s.ModelKey, out var m) ? $" {m.Name}" : "")) : "?";
 
     /// <summary>Erreichbar für das Schiff (Mobilitätsprofil)?</summary>
-    public static bool Reachable(Universe u, Ship ship, SectorId to) => u.IsReachable(ship.Sector, to, GateAccess.ProfileOf(u, ship));
+    public static bool Reachable(Universe u, Ship ship, SectorId to) => u.IsReachable(ship.Sector, to, GateAccess.ProfileOf(u, ship)) || AiJump.CanReach(u, ship, to);
 }
 
 /// <summary>Fliegen: zu einer Station (dort andocken) oder einem Punkt; danach endet der Befehl (das Schiff hält dort).</summary>

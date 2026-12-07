@@ -376,6 +376,7 @@
   "raiderUpkeepPerTick": 0.03,
   "researchActive": true,
   "researchEffects": true,
+  "aiJumpDrives": true,
   "ammoActive": true,
   "idleShelfActive": true,
   "dockDwellTicks": 20,
