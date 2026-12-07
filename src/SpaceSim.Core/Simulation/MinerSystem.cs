@@ -346,7 +346,7 @@ public sealed class MinerSystem : ISimSystem
             ship.MineAsteroid = 0;
             return;
         }
-        var shot = LaserShot.Roll(u.Rng, cls, rock, ship.Stats.LaserChunkChanceMult, ship.Stats.LaserChunkSizeMult);
+        var shot = LaserShot.Roll(u.Rng, cls, rock, ship.Stats.LaserChunkChanceMult, ship.Stats.LaserChunkSizeMult * (1f + ResearchEffects.OfShip(u, ship, ResearchEffects.Mining)));   // Forschungsboni: größere Brocken
         if (shot.Hit)
         {
             Belt.Remove(u, sector, rock, shot.Units);

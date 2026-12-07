@@ -42,6 +42,8 @@ public sealed class ResearchProject
     public List<ResearchUnlock> Unlocks = new();
     /// <summary>Zusätzlicher Verbrauch je Takt (Ware → Einheiten), solange dieses Projekt läuft.</summary>
     public Dictionary<GoodId, float> Inputs = new();
+    /// <summary>Forschungsboni (Schlüssel aus <see cref="Simulation.ResearchEffects.Keys"/> → Wert), fraktionsweit nach dem Abschluss; leer = keine.</summary>
+    public Dictionary<string, float> Effects = new(StringComparer.Ordinal);
 }
 
 /// <summary>
@@ -118,4 +120,8 @@ public sealed class ResearchState
     public float PlayerFunded;
 
     public bool IsCompleted(string key) => Completed.ContainsKey(key);
+
+    /// <summary>Forschungsboni: abgeleiteter Zwischenspeicher (nicht gespeichert, nicht gehasht), gültig solange <see cref="Completed"/> gleich viele Einträge hat.</summary>
+    internal Dictionary<string, float>? EffectCache;
+    internal int EffectCacheCount = -1;
 }

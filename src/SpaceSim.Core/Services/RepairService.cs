@@ -43,6 +43,10 @@ public sealed class RepairService : IStationService
     /// <summary>Arbeitsaufschlag auf den Materialpreis.</summary>
     public const float LaborFactor = 1.5f;
 
+    /// <summary>Lohnaufschlag für dieses Schiff: <see cref="LaborFactor"/>, mit Forschungsbonus „repair“ der Schiffsfraktion billiger.</summary>
+    public static float Labor(Universe u, Ship? ship) =>
+        ship is null ? LaborFactor : LaborFactor * (1f - Simulation.ResearchEffects.OfShip(u, ship, Simulation.ResearchEffects.Repair));
+
     public string Key => ServiceKey;
 
     /// <summary>Die Hüllenplatten-Ware dieses Universums, sonst null (Welt ohne „hull_plates“ hat keinen Reparaturdienst).</summary>
@@ -82,7 +86,7 @@ public sealed class RepairService : IStationService
     static float Stock(Station st, GoodId? g) => g is { } id && st.Market.TryGetValue(id, out var e) ? MathF.Max(0f, e.Amount) : 0f;
 
     /// <summary>Preis je Hüllenpunkt: Plattenmarktpreis × Plattenbedarf je Punkt × <see cref="LaborFactor"/>.</summary>
-    public static float PricePerHull(Universe u, Station st, Ship? ship = null) => Price(u, st, PlatesGood(u), ship) * u.Rules.RepairPlatesPerHull * LaborFactor;
+    public static float PricePerHull(Universe u, Station st, Ship? ship = null) => Price(u, st, PlatesGood(u), ship) * u.Rules.RepairPlatesPerHull * Labor(u, ship);
 
     /// <summary>Phase 26: Preis je Zustandspunkt (0..1) eines Moduls in diesem Slot (Platten + Elektronik × Größenstufe × Aufschlag); 0 = Station kann keine Module.</summary>
     public static float PricePerModulePoint(Universe u, Station st, Ship ship, int slot)
@@ -90,7 +94,7 @@ public sealed class RepairService : IStationService
         var r = u.Rules;
         float pp = Price(u, st, PlatesGood(u), ship), pe = Price(u, st, ElectronicsGood(u), ship);
         if (pp <= 0f || (r.ModuleRepairElectronics > 0f && pe <= 0f)) return 0f;
-        return (r.ModuleRepairPlates * pp + r.ModuleRepairElectronics * pe) * SizeFactor(ship, slot) * LaborFactor;
+        return (r.ModuleRepairPlates * pp + r.ModuleRepairElectronics * pe) * SizeFactor(ship, slot) * Labor(u, ship);
     }
 
     /// <summary>
@@ -194,8 +198,8 @@ public sealed class RepairService : IStationService
             if (Combat.ModuleDamage.Failed(u, ship, i) || ship.Systems.IsBurning(i))
                 modules.Add((i, MathF.Max(0f, target - ship.ConditionOf(i))));
         float pp = UnitPrice(u, st, PlatesGood(u), ship), pe = UnitPrice(u, st, ElectronicsGood(u), ship);
-        float cost = hullPoints * r.RepairPlatesPerHull * pp * LaborFactor;
-        foreach (var (slot, pts) in modules) cost += pts * (r.ModuleRepairPlates * pp + r.ModuleRepairElectronics * pe) * SizeFactor(ship, slot) * LaborFactor;
+        float cost = hullPoints * r.RepairPlatesPerHull * pp * Labor(u, ship);
+        foreach (var (slot, pts) in modules) cost += pts * (r.ModuleRepairPlates * pp + r.ModuleRepairElectronics * pe) * SizeFactor(ship, slot) * Labor(u, ship);
         return cost;
     }
 

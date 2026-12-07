@@ -94,6 +94,7 @@ public sealed class Ship : ICreditAccount
                 fit.Add(Fit[i] is { } key && u.Modules.TryGetValue(key, out var m) ? m : null);
             Stats = ShipStats.Compute(cls, fit, Systems.Condition.Count > 0 ? Systems.Condition : null, u.Rules.ModuleFailCondition);   // Phase 23: ausgefallene Module
             Capabilities = Stats.Capabilities;   // Schiffe mit Modell: Fähigkeiten folgen immer dem Fit
+            Simulation.ResearchEffects.ApplyToShip(u, this);   // Forschungsboni: Schild, Treibstoff, eingebauter Sprungantrieb
             // Sprungantrieb/Tarnfeld: aktiv kosten sie Leistung (der Überschuss sinkt für Schild, Bank, Antrieb). Fällt das Modul aus, beendet das
             // JumpCloakSystem den Zustand mit Ereignis (hier nur keine Last mehr).
             if (Cloaked && Stats.Cloak > 0f) Stats.PowerDraw += Stats.CloakDraw;

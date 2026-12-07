@@ -146,6 +146,8 @@ public sealed class ResearchProjectSave
     public List<string> Requires { get; set; } = new();
     public List<string> Unlocks { get; set; } = new();
     public Dictionary<int, float> Inputs { get; set; } = new();
+    /// <summary>Forschungsboni (additiv, fehlt = keine).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, float>? Effects { get; set; }
 }
 
 /// <summary>Forschungsbetrieb eines Stationstyps (Phase 13, v16).</summary>

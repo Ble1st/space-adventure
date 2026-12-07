@@ -52,6 +52,14 @@ public static class Gunnery
     /// </summary>
     public static bool DrawPower(Universe u, Ship ship, in WeaponProfile w, out float reload)
     {
+        bool fired = DrawPowerHeat(u, ship, w, out reload);
+        // Forschungsboni: schnelleres Nachladen der Fraktion (nur auf einen echten Schuss)
+        if (fired && Simulation.ResearchEffects.OfShip(u, ship, Simulation.ResearchEffects.Reload) is var rb and > 0f) reload *= 1f - rb;
+        return fired;
+    }
+
+    static bool DrawPowerHeat(Universe u, Ship ship, in WeaponProfile w, out float reload)
+    {
         if (Heat.Active(u))
         {
             // Hitze: gesperrt → kein Schuss; sonst Nachladefaktor und Schusshitze (gebucht, weil auf ein true immer ein Schuss folgt)

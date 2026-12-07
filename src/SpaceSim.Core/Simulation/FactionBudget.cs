@@ -57,7 +57,8 @@ public static class Maintenance
     public static float StationFactor(Universe u, Station st, StationType type) =>
         (u.Rules.PlayerGovernmentMaintenanceShare > 0f && u.Rules.PlayerGovernmentMaintenanceShare < 1f && PlayerUpkeep.IsPlayerGovernment(u, st, type)
             ? u.Rules.PlayerGovernmentMaintenanceShare : 1f)
-        * StationUpgradeR.MaintenanceFactor(u, st);   // Welle R (R1b): ausgebaute eigene Wirtschaftsstationen brauchen weniger Instandhaltung
+        * StationUpgradeR.MaintenanceFactor(u, st)   // Welle R (R1b): ausgebaute eigene Wirtschaftsstationen brauchen weniger Instandhaltung
+        * (1f - ResearchEffects.OfStation(u, st, ResearchEffects.Maintenance));   // Forschungsboni: Wartung der Fraktion
 
     /// <summary>Tagesbedarf dieser Station (Typbedarf × <see cref="StationFactor"/>).</summary>
     public static List<(GoodId Good, float PerDay)> NeedFor(Universe u, Station st, StationType type)

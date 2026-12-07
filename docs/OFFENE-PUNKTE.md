@@ -69,88 +69,29 @@ Primitiv-Fallback mehr.
 
 ---
 
-## 3. Offen: Schürfer und leere Erzlager — vollständig gemessen, ungelöst
+## 3. Erledigt: Schürfer und leere Erzlager (Erzmix + 65 Schürfer)
 
-### Der Befund
+**Korrektur der früheren Diagnose:** `MinerSystem.CrowdPenalty` senkt **nicht** den Wirkungsgrad. Es ist nur ein Abschlag in der
+Feldwahl (`BestMine`, Herdenschutz). Die Rechnung „~45 % Wirkungsgrad, voll wären 10,2 Erz/Tick" war falsch; den Abschlag zu senken
+würde nur mehr Schürfer auf dieselben Felder schicken.
 
-Die Hütten (Stahlwerk, Kupferhütte, Platinraffinerie) melden dauerhaft Bestand 1–2 bei Ziel 150.
-Scheinbar kommt kein Erz an. Die Messung sagt etwas anderes.
+Gemessen (Seed 11, 40 000 Ticks): Schürfer sind 83–87 % der Zeit unterwegs, das Abbauen selbst ist kurz. Mehr Schürfer helfen wenig
+(55 → 65 → 75: abgeliefert 183 110 → 195 519 → 202 522; mit Seed 2 fast nichts). Den Stahlwerken fehlte in 59 % der Messzeit Eisenerz,
+weil der Metallasteroid nur 35 % Eisen, aber 15 % Titan lieferte — Titanerz war im Überfluss (0,43× Basis).
 
-Messung: `--mineprobe 40000 --world src/SpaceSim.Core/Content/default-world.json`, Seed-Standard:
+**Umgesetzt:** Metallasteroid Eisen 3,5 → 4,5, Titan 1,5 → 0,5 (Kupfer 5 unverändert) und `maxMiners` 55 → 65. Rückgängig über
+`ForschungsboniTests.RevertResearchEffects` (Referenz-Hash-Tests) und in der Migrationsbasis.
 
-```
- tick  schuerfer  kapazitaet  grenze  untaetig  kandidaten
-    0         39        42,0      55        39           0
-20000         49        55,3      55         2          11
-40000         49        55,3      55         1           7
-```
+| Seed 11 | vorher 40k | nachher 40k | vorher 80k | nachher 80k |
+|---|---|---|---|---|
+| Erz abgeliefert | 183 110 | 216 120 | 373 520 | 422 045 |
+| Stahlwerk ohne Zutaten | 59 % | 34 % | 61 % | 20 % |
+| Kupferhütte ohne Zutaten | 50 % | 38 % | 52 % | 46 % |
+| Export Konsumgüter | 6 431 | 8 477 | 16 454 | 19 502 |
+| Export Luxusgüter | 1 519 | 1 852 | 4 491 | 4 885 |
 
-- **Keine Ausmusterung.** 49 von 55,3 Schürfern aktiv, 1 untätig. Die Schürfer sind nicht das Problem.
-- Erzabbau (Balance-Lauf, 40 000 Ticks, Seed 11): **204 178 Einheiten abgebaut, 183 110 abgeliefert.**
-  Die Differenz ist kein Verlust: bei vollem Laderaum löst der Anker (`hold_full`), das Schiff fliegt
-  zur Station.
-
-### Die Ursache: Punktlandung ohne Puffer
-
-```
-Angebot (abgeliefert)   4,58 Erz/Tick
-Nachfrage (Rezepte)     5,10 Erz/Tick
-```
-
-Der Bedarf ist exakt so groß wie die Förderung. Ein Lager füllt sich nur bei Überschuss — hier fehlt
-sogar 0,52/Tick. Der Bestand 1–2 ist also das **Gleichgewicht**, kein Defekt.
-
-Der Grund für die schwache Förderung ist das Gedränge:
-
-```
-49 Schürfer auf 16 Erzfelder = 3,1 Schiffe je Feld
-CrowdPenalty 0,6 -> Wirkungsgrad 1/(1+0,6*weitere): bei ~2 weiteren = ~45 %
-```
-
-Bei vollem Wirkungsgrad wären ~10,2 Erz/Tick möglich — der Bedarf wäre locker gedeckt.
-
-### Was bereits getestet und VERWORFEN wurde (nicht wiederholen)
-
-1. **Anfahrschwelle `MinerSystem.MinPriceFactor` 0,5 → 0,4.** Auf der echten Welt gemessen:
-   ```
-                   Baseline 0,5      Fix 0,4
-   Eisenerz Bestand/Ziel   0,26   ->   0,08
-   Kupfererz               0,52   ->   0,39
-   Platinerz               0,07   ->   0,00
-   Silizium                1,63   ->   1,16
-   ```
-   Alle vier **schlechter**. Die Schwelle schickt Schürfer zu schlechteren Abnehmern und verschärft
-   die Knappheit an den guten. Die Diagnose „Erzanteil im Gestein zu klein" war richtig, die
-   Schlussfolgerung falsch.
-
-2. **Produktionsdrossel** (Reserve-Faktor in `ProductionSystem.Step`, neuer Regelsatz
-   `RecipeInputReserve*`). Ein Sonnet-Agent hat das gebaut und selbst festgestellt: kein Parametersatz
-   war bei 40 000 **und** 80 000 Ticks gleichzeitig besser als die Baseline. Verworfen, nicht committet.
-
-3. **`rules.recipeStockTarget` erhöhen** (150 → 400): wirkungslos auf den Preis, weil die Hütte nur
-   zahlt, was ihr eigenes Produkt über `InputValue` hergibt.
-
-### Offene Richtungen (ungetestet, in Reihenfolge der Erfolgsaussicht)
-
-- **Mehr Erzfelder** in der Welt (16 → z. B. 24). Erhöht das Angebot, ohne das Gedränge zu ändern.
-  Muss mit Balance-Lauf geprüft werden (Preise im Zielbereich, Karte zusammenhängend).
-- **`CrowdPenalty` senken** (z. B. 0,6 → 0,35). Wirkt direkt auf den Wirkungsgrad, ändert aber das
-  Verhalten aller Fraktionen. Vorsicht: der Herdenschutz ist Absicht (verhindert, dass alle Schürfer
-  auf ein Feld stürzen).
-- **Nichts ändern.** Das Gleichgewicht ist vielleicht gewollt: die Wirtschaft ist knapp, Erz ist
-  überall knapp, die Preise liegen im Zielbereich (Eisenerz 1,34× Basis — ein funktionierender Markt).
-
-Eine Änderung an einer dieser Stellen verändert die Wirtschaft **aller** Fraktionen. Pflichtprogramm
-davor und danach:
-```
-dotnet run --project tools/SpaceSim.Balance -c Release -- --ticks 40000 --every 40000 --seed 11
-```
-Es muss weiter heißen „Urteil: Preise im Zielbereich" und „Karte: zusammenhängend". Zusätzlich
-40 000 **und** 80 000 Ticks prüfen — genau daran ist die Drossel gescheitert. Referenz-Hash-Tests
-(`0x8EEEBEA81B038A74UL`) dürfen nur brechen, wenn die neue Regel über `RevertBalanceFix`
-(`tests/SpaceSim.Tests/BalanceFixTests.cs`) rücknehmbar gemacht wird.
-
----
+Seed 2 (40k): Stahlwerk 55 % → 32 %, abgeliefert 197 170 → 222 459. Alle Läufe „Preise im Zielbereich", Karte zusammenhängend.
+Offen bleibt: Kupferhütten und Platinraffinerien warten noch 40–60 % der Zeit auf Erz; Schürfer verbringen die meiste Zeit auf dem Weg.
 
 ## 4. Offen: die 250-MB-Logschleife im Himmel (nicht diagnostiziert)
 
@@ -213,8 +154,8 @@ Der letzte Schritt hat Tonemapping und Glow-Grundwerte gesetzt (Commit `ee30f94`
   Grundbalance ist offen.
 - **Test auf einem echten Handy:** Bedienung, Leistung, Speicher — bisher nur headless und Desktop.
 - **Langzeitmotivation:** mehr Forschungsprojekte, eine Geschichte, Kampagnenziele.
-- **Ausbau-Liste:** Punkt 7 (Forschung, ~12 neue Projekte) ist zurückgestellt
-  (`docs/TODO-AUSBAU.md`), alle anderen abgehakt.
+- **Ausbau-Liste:** Punkt 7 (Forschung) Teil 1 erledigt: 10 neue Projekte mit Boni und Sprungtechnik
+  (`docs/FORSCHUNG.md`). Offen: Ware „Medizin“, früher Zugang, Rückschritt, KI nutzt Sprungantriebe.
 
 ---
 

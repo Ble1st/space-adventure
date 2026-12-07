@@ -161,7 +161,7 @@ public sealed partial class ShipMenuScreen : Control, IScreen, ISessionScreen, I
 		y = Line(p, y, w, "Bergbau", st.MiningTier > 0f ? $"Stufe {st.MiningTier:0.##}" + (st.UsesContact ? " (Kontaktwerkzeug)" : " (Laser)") : "–");
 		if (st.GasCollect > 0f) y = Line(p, y, w, "Gas", $"{st.GasCollect:0.#}/s");
 		if (st.Passengers > 0) y = Line(p, y, w, "Passagiere", $"{st.Passengers} Plätze");
-		if (st.JumpRange > 0) y = Line(p, y, w, "Sprungantrieb", $"{st.JumpRange} Sprünge");
+		if (st.JumpRange > 0) y = Line(p, y, w, "Sprungantrieb", $"{st.JumpRange} Sprünge" + (s.Fit.Any(k => k is { } key && u.Modules.TryGetValue(key, out var jm) && jm.Stat("jumpRange") > 0f) ? "" : " (Forschung)"));
 		if (st.Cloak > 0f) y = Line(p, y, w, "Tarnfeld", $"Stärke {st.Cloak:0.#}");
 		if (SpaceSim.Core.Combat.Heat.Active(u))   // Hitze: aktuelle Hitze, Kapazität und Abfuhr (Klasse + Kühler)
 			y = Line(p, y, w, "Hitze", $"{SpaceSim.Core.Combat.Heat.Share(u, s) * 100f:0} % · Kapazität {SpaceSim.Core.Combat.Heat.Capacity(u, s):0} · Abfuhr {SpaceSim.Core.Combat.Heat.Dissipation(u, s):0.#}/s (Kühler {st.HeatDissipation:0.#})",

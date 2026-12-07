@@ -81,6 +81,7 @@ public static class ContactMining
         var got = new List<(GoodId, float)>();
         // Phase 32: mit Ankern gleicht AnchorRateFactor die Verankerungszeit aus (Erzfluss wie vorher)
         float factor = u.Rules.MiningAnchors ? u.Rules.AnchorRateFactor : 1f;
+        factor *= 1f + Simulation.ResearchEffects.OfShip(u, ship, Simulation.ResearchEffects.Mining);   // Forschungsboni: Abbau der Fraktion
         progress += ContactRate(ship.Stats, cls) * factor * MathF.Max(0f, seconds);
         int n = 0;
         while (progress >= 1f && rock.Ore > 0f && n < MaxPortionsPerStep)

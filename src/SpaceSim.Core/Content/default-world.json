@@ -91,7 +91,7 @@
   "missionPatrolRewardPerMinute": 30,
   "missionEscortRewardPerMinute": 20,
   "escortMinRemainingTicks": 200,
-  "maxMiners": 55,
+  "maxMiners": 65,
   "repairPlatesPerHull": 0.02,
   "pursuitCrossBorder": true,
   "protectionContracts": true,
@@ -375,6 +375,7 @@
   "stationCapitulation": true,
   "raiderUpkeepPerTick": 0.03,
   "researchActive": true,
+  "researchEffects": true,
   "ammoActive": true,
   "idleShelfActive": true,
   "dockDwellTicks": 20,
@@ -647,9 +648,9 @@
    "chunkChance": 0.5,
    "oreFactor": 1.0,
    "yields": {
-    "iron_ore": 3.5,
+    "iron_ore": 4.5,
     "copper_ore": 5,
-    "titanium_ore": 1.5
+    "titanium_ore": 0.5
    }
   },
   {
@@ -6158,6 +6159,94 @@
    "inputs": {
     "titanium": 0.2
    }
+  },
+  {
+   "key": "drill_efficiency",
+   "name": "Effiziente Bohrköpfe",
+   "description": "Gehärtete Schneiden und bessere Ankerführung: alle Schiffe der Fraktion bauen 10 % mehr Erz ab.",
+   "points": 4000,
+   "requires": ["deep_mining"],
+   "effects": { "mining": 0.1 },
+   "inputs": { "titanium": 0.1 }
+  },
+  {
+   "key": "ore_processing_2",
+   "name": "Erzaufbereitung II",
+   "description": "Vorsortieren an Bord: weitere 10 % mehr Erz je Abbau.",
+   "points": 8000,
+   "requires": ["drill_efficiency"],
+   "effects": { "mining": 0.1 },
+   "inputs": { "wafers": 0.2 }
+  },
+  {
+   "key": "lightweight_maintenance",
+   "name": "Leichtbauwartung",
+   "description": "Leichtere Ersatzteile: Stationen der Fraktion brauchen 10 % weniger Wartungsmaterial.",
+   "points": 4000,
+   "effects": { "maintenance": 0.1 },
+   "inputs": { "titanium": 0.1 }
+  },
+  {
+   "key": "modular_repair",
+   "name": "Modulare Instandsetzung",
+   "description": "Austauschbare Baugruppen: weitere 10 % weniger Wartung und 15 % billigere Reparaturen.",
+   "points": 7000,
+   "requires": ["lightweight_maintenance"],
+   "effects": { "maintenance": 0.1, "repair": 0.15 },
+   "inputs": { "electronics": 0.1 }
+  },
+  {
+   "key": "rapid_loading",
+   "name": "Schnellladesysteme",
+   "description": "Bessere Kondensatoren und Zuführungen: Waffen laden 10 % schneller nach.",
+   "points": 4000,
+   "requires": ["precision_lasers"],
+   "effects": { "reload": 0.1 },
+   "inputs": { "wafers": 0.1 }
+  },
+  {
+   "key": "shield_matrix",
+   "name": "Schildmatrix",
+   "description": "Gekoppelte Emitter: Schilde regenerieren 15 % schneller.",
+   "points": 5000,
+   "requires": ["fusion_mk3"],
+   "effects": { "shieldRegen": 0.15 },
+   "inputs": { "platinum": 0.05 }
+  },
+  {
+   "key": "combat_doctrine",
+   "name": "Gefechtsdoktrin",
+   "description": "Abgestimmte Feuerleitung: Waffen laden weitere 10 % schneller, Schilde regenerieren weitere 10 % schneller.",
+   "points": 9000,
+   "requires": ["rapid_loading", "shield_matrix"],
+   "effects": { "reload": 0.1, "shieldRegen": 0.1 },
+   "inputs": { "electronics": 0.1 }
+  },
+  {
+   "key": "efficient_engines",
+   "name": "Sparsame Triebwerke",
+   "description": "Feinere Einspritzung: 10 % weniger Treibstoffverbrauch.",
+   "points": 4000,
+   "effects": { "fuel": 0.1 },
+   "inputs": { "wafers": 0.1 }
+  },
+  {
+   "key": "plasma_injection",
+   "name": "Plasma-Einspritzung",
+   "description": "Vorionisierter Treibstoff: weitere 15 % weniger Verbrauch.",
+   "points": 8000,
+   "requires": ["efficient_engines"],
+   "effects": { "fuel": 0.15 },
+   "inputs": { "platinum": 0.05 }
+  },
+  {
+   "key": "jump_technology",
+   "name": "Sprungtechnik",
+   "description": "Kompakte Sprungspulen im Rumpf: jedes Schiff der Fraktion bekommt einen eingebauten Sprungantrieb (1 Sprung, 30 s Aufladen, 10 min Abklingzeit). Das Modul Sprungantrieb bleibt stärker.",
+   "points": 10000,
+   "requires": ["efficient_engines", "fusion_mk3"],
+   "effects": { "jumpRange": 1, "jumpCharge": 120, "jumpCooldown": 2400, "jumpDraw": 3, "jumpFuel": 30 },
+   "inputs": { "platinum": 0.1 }
   }
  ]
 }

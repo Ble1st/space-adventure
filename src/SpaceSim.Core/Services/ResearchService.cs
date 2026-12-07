@@ -105,7 +105,7 @@ public sealed class ResearchService : IStationService
         bool done = Research.AddPoints(u, faction, cur, pts);
         u.Events.Publish(new ServicePerformed(ship.Id, station.Id, Key, Fund, default, pts, -amount));
         return new ServiceResult(true, pts, -amount, done
-            ? $"{amount:0} Cr beigesteuert — {cur.Name} ist erforscht! Freigeschaltet: {string.Join(", ", cur.Unlocks.Select(x => Research.UnlockName(u, x)))}."
+            ? $"{amount:0} Cr beigesteuert — {cur.Name} ist erforscht! Freigeschaltet: {string.Join(", ", cur.Unlocks.Select(x => Research.UnlockName(u, x)).Concat(ResearchEffects.Texts(cur)))}."
             : $"{amount:0} Cr beigesteuert: +{pts:0} FP für {cur.Name}.");
     }
 

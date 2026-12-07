@@ -53,3 +53,42 @@ Forschung bleibt in der Standardwelt **aus** (`rules.researchActive` false, Phas
 - **Ursache:** Die Lager der Forschungsstation (Energie 30, Wafer 8, Platin 4, Titan 6) reichten für 150–400 Ticks Betrieb — kürzer als eine Lieferfahrt in der vergrößerten Welt (Ø 150–200 Ticks, 90 % bis 390). Kleine Lieferungen über lange Wege sind für Händler zudem wenig lohnend.
 - **Entscheidung:** Lagerziele der Forschungsstation verdreifacht (Energie 60/90, Platin 6/12, Wafer 12/24, Titan 9/18; Elektronik unverändert 6/10) — derselbe Hebel wie die Rezeptlager in Runde 44. Punkte, Takte, Projektkosten und Budget bleiben.
 - **Nachher:** Fusionstechnik **7080–9040**, Präzisionslaser **13080–15040**, Tiefbau-Schürfer **23080–25040** Ticks — wieder die Zeiten aus Phase 13, und alle drei Fraktionen liegen dicht beieinander. Gestockt nur noch 500–630 Takte (etwa die Hälfte „Budget fehlt“). Budget aus den Kassen: **10,9–11,4 %** der Kasseneinnahmen über 20000 Ticks (Phase 13: 15,8 %), **5,4–5,6 %** über 60000 Ticks (Phase 13: 7,4 %; nach Tick ≈ 25000 ist alles erforscht, die Kassen der größeren Welt wachsen weiter).
+
+## Forschungsboni und Sprungtechnik (Ausbau Punkt 7, Teil 1)
+
+Regel `rules.researchEffects` (Code aus, Standardwelt an). Aus: der WorldBuilder lässt alle Projekte mit `effects` weg — die Welt ist dann
+bitgleich zum Stand davor (`ForschungsboniTests.RevertResearchEffects`, zuerst in `SchutzKonvoiTests.RevertSchutz`).
+
+- **Weltdatei:** `research[].effects` (Schlüssel → Wert). Prozent-Boni `mining`, `reload`, `shieldRegen`, `fuel`, `maintenance`, `repair` werden über alle
+  abgeschlossenen Projekte einer Fraktion summiert und auf `researchEffectCap` (0,3) gedeckelt. `jumpRange`, `jumpCharge`, `jumpCooldown`, `jumpDraw`,
+  `jumpFuel` sind die Werte eines eingebauten Sprungantriebs (bester Wert); `jumpRange` braucht `jumpCharge` und `jumpCooldown`.
+- **Wirkung** (`Simulation/ResearchEffects.cs`, rein, je Fraktion zwischengespeichert):
+  - Abbau: an der Abbaustelle (`ContactMining.Step`, Brockengröße beim Laser) — zählt bewusst nicht in die Flottenkapazität, sonst kaufte die Flotte
+    weniger Schürfer und es käme nicht mehr Erz an.
+  - Nachladen: `Gunnery.DrawPower`. Wartung: `Maintenance.StationFactor`. Reparatur: Lohnaufschlag `RepairService.Labor`.
+  - Schildregeneration, Treibstoffverbrauch und Sprungantrieb: in `Ship.RecomputeStats`. Nach einem Abschluss rechnet `Research.AddPoints` alle Schiffe
+    der Fraktion neu.
+- **Sprungtechnik** (`jump_technology`, 10 000 FP, nach Sparsame Triebwerke + Fusionstechnik Mk3): jedes Schiff der Fraktion bekommt einen eingebauten
+  Sprungantrieb — 1 Sprung, 120 Ticks Aufladen, 2400 Ticks Abklingzeit, 3 Leistung, 30 Treibstoff. Das Modul (2 Sprünge, 60/1200) bleibt besser; ein
+  Schiff mit Modul behält seine Werte. Gilt für **alle** Schiffe der Fraktion, auch KI-Schiffe (Fähigkeit `Jump`). Die KI nutzt Sprungantriebe aber
+  noch nicht (eigener späterer Schritt). Freie Kapitäne gehören keiner Fraktion und bekommen nichts.
+- **Spieler:** die Boni gelten für die Spielerfraktion, sobald sie das Projekt hat — über „Forschung für Geld“ (Welle O), eine eroberte oder per Vertrag
+  übernommene Forschungsstation.
+
+| Zweig | Projekt | FP | Voraussetzung | Bonus |
+|---|---|---|---|---|
+| Industrie | Effiziente Bohrköpfe | 4000 | Tiefbau-Schürfer | Abbau +10 % |
+| Industrie | Erzaufbereitung II | 8000 | Effiziente Bohrköpfe | Abbau +10 % |
+| Industrie | Leichtbauwartung | 4000 | – | Wartung −10 % |
+| Industrie | Modulare Instandsetzung | 7000 | Leichtbauwartung | Wartung −10 %, Reparatur −15 % |
+| Militär | Schnellladesysteme | 4000 | Präzisionslaser | Nachladen −10 % |
+| Militär | Schildmatrix | 5000 | Fusionstechnik Mk3 | Schildregeneration +15 % |
+| Militär | Gefechtsdoktrin | 9000 | Schnellladesysteme, Schildmatrix | Nachladen −10 %, Schild +10 % |
+| Logistik | Sparsame Triebwerke | 4000 | – | Treibstoff −10 % |
+| Logistik | Plasma-Einspritzung | 8000 | Sparsame Triebwerke | Treibstoff −15 % |
+| Logistik | Sprungtechnik | 10000 | Sparsame Triebwerke, Fusionstechnik Mk3 | eingebauter Sprungantrieb |
+
+**Gemessen** (Seed 11, mit dem Erzmix unten): bis 80 000 Ticks haben die KI-Fraktionen 7–8 von 13 Projekten (Effiziente Bohrköpfe ≈ 33 000, Leichtbauwartung
+≈ 57 000, Schnellladesysteme ≈ 79 000); Forschungsbudget 9,9 % der Kasseneinnahmen. Die Sprungtechnik kommt bei der KI erst spät (letztes Projekt der Reihe).
+
+Nicht umgesetzt (später): Ware „Medizin“, früher Zugang für Geldgeber, Rückschritt beim Verlust der letzten Forschungsstation, KI nutzt Sprungantriebe.

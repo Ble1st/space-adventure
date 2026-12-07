@@ -554,9 +554,12 @@ public static class WorldBuilder
     /// </summary>
     static void LoadResearch(Universe u, WorldDef def, Func<string, GoodId> good)
     {
+        var skipped = new HashSet<string>(StringComparer.Ordinal);
         foreach (var pd in def.Research)
         {
             string who = $"Forschungsprojekt '{pd.Key}'";
+            // Forschungsboni: ohne rules.researchEffects fehlen Projekte mit effects (und was auf ihnen aufbaut) — Welt wie vorher
+            if ((pd.Effects.Count > 0 && !u.Rules.ResearchEffects) || pd.Requires.Any(skipped.Contains)) { skipped.Add(pd.Key); continue; }
             if (pd.Key.Length == 0 || u.Research.Get(pd.Key) is not null) throw new WorldFormatException($"{who}: Schlüssel leer oder doppelt");
             if (pd.Points <= 0f || !float.IsFinite(pd.Points)) throw new WorldFormatException($"{who}: points muss > 0 sein");
             var p = new ResearchProject { Key = pd.Key, Name = pd.Name.Length > 0 ? pd.Name : pd.Key, Description = pd.Description, Points = pd.Points };
@@ -583,6 +586,14 @@ public static class WorldBuilder
                 if (v <= 0f) throw new WorldFormatException($"{who}: inputs '{k}' muss > 0 sein");
                 p.Inputs[good(k)] = v;
             }
+            foreach (var (k, v) in pd.Effects)
+            {
+                if (!Simulation.ResearchEffects.Keys.Contains(k)) throw new WorldFormatException($"{who}: Bonus '{k}' unbekannt ({string.Join(", ", Simulation.ResearchEffects.Keys)})");
+                if (v <= 0f || !float.IsFinite(v)) throw new WorldFormatException($"{who}: Bonus '{k}' muss > 0 sein");
+                p.Effects[k] = v;
+            }
+            if (p.Effects.ContainsKey(Simulation.ResearchEffects.JumpRange) && !(p.Effects.GetValueOrDefault(Simulation.ResearchEffects.JumpCharge) > 0f && p.Effects.GetValueOrDefault(Simulation.ResearchEffects.JumpCooldown) > 0f))
+                throw new WorldFormatException($"{who}: jumpRange braucht jumpCharge und jumpCooldown");
             u.Research.Add(p);
         }
         if (u.Research.Count == 0) return;

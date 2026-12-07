@@ -92,6 +92,7 @@ public static class Research
         state.Completed[p.Key] = u.Tick;
         if (state.Current == p.Key) { state.Current = null; state.Commissioned = false; }
         u.Events.Publish(new ResearchCompleted(faction.Id, p.Key, u.Tick));
+        ResearchEffects.OnCompleted(u, faction.Id, p);   // Forschungsboni: Schiffswerte der Fraktion neu
         return true;
     }
 

@@ -338,6 +338,7 @@ public static class UniverseSerializer
             {
                 Key = p.Key, Name = p.Name, Description = p.Description, Points = p.Points, Requires = new List<string>(p.Requires),
                 Unlocks = p.Unlocks.Select(x => x.ToString()).ToList(), Inputs = p.Inputs.OrderBy(kv => kv.Key.Value).ToDictionary(kv => kv.Key.Value, kv => kv.Value),
+                Effects = p.Effects.Count > 0 ? p.Effects.OrderBy(kv => kv.Key, StringComparer.Ordinal).ToDictionary(kv => kv.Key, kv => kv.Value) : null,
             }).ToList();
         foreach (var sec in u.Sectors.Values.OrderBy(x => x.Id.Value))
             s.Sectors.Add(new SectorSave
@@ -801,6 +802,7 @@ public static class UniverseSerializer
                 Key = p.Key, Name = p.Name, Description = p.Description, Points = p.Points, Requires = new List<string>(p.Requires),
                 Inputs = p.Inputs.ToDictionary(kv => new GoodId(kv.Key), kv => kv.Value),
             };
+            if (p.Effects is not null) foreach (var (k, v) in p.Effects) project.Effects[k] = v;   // Forschungsboni
             foreach (var text in p.Unlocks)
                 project.Unlocks.Add(ResearchUnlock.TryParse(text, out var x) ? x : throw new SaveFormatException($"Forschungsprojekt '{p.Key}': Freischaltung '{text}' unlesbar"));
             u.Research.Add(project);

@@ -52,7 +52,7 @@ public static class ResearchInfo
             var view = new ResearchProjectView(p, status, status == ResearchStatus.Done ? p.Points : state.Progress.GetValueOrDefault(p.Key),
                 state.Completed.TryGetValue(p.Key, out var t) ? t : null,
                 p.Requires.Where(r => !state.IsCompleted(r)).Select(r => u.Research.Get(r)?.Name ?? r).ToList(),
-                p.Unlocks.Select(x => Research.UnlockName(u, x)).ToList(),
+                p.Unlocks.Select(x => Research.UnlockName(u, x)).Concat(ResearchEffects.Texts(p)).ToList(),   // Forschungsboni als Freischaltung
                 string.Join(", ", p.Inputs.OrderBy(kv => kv.Key.Value).Select(kv => $"{kv.Value:0.##} {u.Goods[kv.Key].Name}")));
             projects.Add(view);
             if (status == ResearchStatus.Running) cur = view;

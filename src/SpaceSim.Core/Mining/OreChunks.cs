@@ -144,7 +144,7 @@ public sealed class OreChunks
 
         _cooldown = MiningRules.ShotInterval;
         Flight.Cloak.Break(u, ship, "mining");   // Tarnfeld: ein Laserschuss bricht die Tarnung
-        var shot = LaserShot.Roll(_rng, u.AsteroidClasses[a.ClassKey], a, ship.Stats.LaserChunkChanceMult, ship.Stats.LaserChunkSizeMult);
+        var shot = LaserShot.Roll(_rng, u.AsteroidClasses[a.ClassKey], a, ship.Stats.LaserChunkChanceMult, ship.Stats.LaserChunkSizeMult * (1f + SpaceSim.Core.Simulation.ResearchEffects.OfShip(u, ship, SpaceSim.Core.Simulation.ResearchEffects.Mining)));   // Forschungsboni: größere Brocken
         if (shot.Hit)
         {
             var toShip = (shipPos - a.Position).Normalized();

@@ -51,6 +51,8 @@ public sealed class ResearchProjectDef
     public List<string> Requires { get; set; } = new();
     public List<string> Unlocks { get; set; } = new();
     public Dictionary<string, float> Inputs { get; set; } = new();
+    /// <summary>Forschungsboni (docs/FORSCHUNG.md „Forschungsboni“), z. B. <c>{ "mining": 0.1 }</c>; nur mit <c>rules.researchEffects</c>.</summary>
+    public Dictionary<string, float> Effects { get; set; } = new();
 }
 
 /// <summary>
