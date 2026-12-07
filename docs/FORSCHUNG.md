@@ -109,4 +109,7 @@ anderen Ausführer, die über `OrderMove.MoveTo` fliegen) nutzen einen vorhanden
   Tor (sie planen nur erreichbare Routen; ein Sprung lohnt bei ihnen selten und würde die Wirtschaft verschieben).
 
 Kein Zufall, kein neuer gespeicherter Zustand (nur der vorhandene Ladezustand des Antriebs). Gemessen: in der Standardwelt erforscht bis 80 000 Ticks
-keine Fraktion die Sprungtechnik — Hash bei 20 000/80 000 Ticks mit und ohne Regel gleich. Tests `KiSprungTests`.
+keine Fraktion die Sprungtechnik — Hash bei 20 000/80 000 Ticks mit und ohne Regel gleich. Bis 200 000 Ticks haben alle drei Fraktionen alles
+erforscht (94–99 KI-Schiffe mit Antrieb), trotzdem **0 Sprünge** im Frieden und im Krieg (`--aiwar 2:1@100000`): der Torweg ist offen, und ein
+Sprung über einen Sektor mit 30 s Ladezeit spart nie 300 Ticks. Mit Schwelle 50 genau 1 Sprung je Lauf. Die Regel wirkt also, wo sie soll —
+hinter zerstörten/geschlossenen Toren (Torkampf, Kartenteilung) —, und bleibt sonst still. Tests `KiSprungTests`.
