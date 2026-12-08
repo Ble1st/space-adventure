@@ -15,12 +15,19 @@ var opts = ParseArgs(args);
 int ticks = Int(opts, "ticks", 40_000), every = Int(opts, "every", 2_000);
 ulong? seed = opts.TryGetValue("seed", out var s) ? ulong.Parse(s, CultureInfo.InvariantCulture) : null;
 
-// Ausbau Punkt 18: --randomworld SAAT [--sectors N] erzeugt ein Zufallsuniversum (Inhalt aus der Standardwelt bzw. --world)
-var worldDef = opts.TryGetValue("randomworld", out var rwOpt)
-    ? UniverseGenerator.Generate(new UniverseGeneratorOptions { Seed = ulong.Parse(rwOpt, CultureInfo.InvariantCulture), Sectors = Int(opts, "sectors", UniverseGenerator.DefaultSectors) },
-        opts.TryGetValue("world", out var rwPath) ? File.ReadAllText(rwPath) : WorldBuilder.DefaultWorldJson())
+// Ausbau Punkt 18: --randomworld SAAT / --worldcode CODE / --preset klein|mittel|gross|chaos und je Einstellung --sectors, --jumponly, --empires, --empiremin,
+// --empiremax, --unowned, --mixedsizes on|off, --banditfactions, --pirategroups, --banditlevel normal|stark|super, --resources arm|normal|reich, --rings,
+// --wormholepairs, --snake, --aggression (Inhalt aus der Standardwelt bzw. --world)
+var rwOptions = UniverseGeneratorOptions.FromArgs(opts);
+var worldDef = rwOptions is not null
+    ? UniverseGenerator.Generate(rwOptions, opts.TryGetValue("world", out var rwPath) ? File.ReadAllText(rwPath) : WorldBuilder.DefaultWorldJson())
     : WorldBuilder.Parse(opts.TryGetValue("world", out var path) ? File.ReadAllText(path) : WorldBuilder.DefaultWorldJson());
-if (rwOpt is not null) Console.WriteLine($"Zufallsuniversum: Saat {rwOpt}, {worldDef.Sectors.Count} Sektoren ({worldDef.Gates.Count} Torpaare, {worldDef.Wormholes.Count} Wurmlöcher), {worldDef.Sectors.Sum(x => x.Stations.Count)} Stationen");
+if (rwOptions is not null)
+{
+    Console.WriteLine($"Zufallsuniversum: {rwOptions.Normalized().Describe()}");
+    Console.WriteLine($"  {worldDef.Sectors.Count} Sektoren ({worldDef.Gates.Count} Torpaare, {worldDef.Wormholes.Count} Wurmlöcher), {worldDef.Sectors.Sum(x => x.Stations.Count)} Stationen, " +
+                      $"{worldDef.Factions.Count} Fraktionen, {worldDef.Actors.Count} Piratengruppen, Händler/Schürfer-Grenze {worldDef.Rules?.MaxTraders}/{worldDef.Rules?.MaxMiners}");
+}
 worldDef.Rules ??= new EconomyRules();
 // Phase 13/14: --research on|off und --fuel on|off überschreiben die Regel der Weltdatei — vor dem Weltaufbau, denn abgeschaltete Systeme lassen
 // ihre Stationen (Forschungsstationen, Treibstoffraffinerien) in der Welt weg
@@ -907,7 +914,7 @@ u.Events.Raised += e =>
             }
             break;
         }
-        case ShipRemoved srm when !departedShips.Contains(srm.Ship.Value): removedWithoutReason++; break;
+        case ShipRemoved srm when !departedShips.Contains(srm.Ship.Value) && srm.Reason != "stowed": removedWithoutReason++; break;   // Träger: eingeschleuste Jäger bestehen weiter (kein Abgang)
         case StationDeparted stdp:
         {
             string sk = $"{u.StationTypes.GetValueOrDefault(stdp.TypeKey)?.Name ?? stdp.TypeKey} {DepartureNames.German(stdp.Reason)} ({stdp.Detail})";

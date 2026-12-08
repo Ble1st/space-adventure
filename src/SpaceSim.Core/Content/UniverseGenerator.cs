@@ -2,34 +2,43 @@ using SpaceSim.Core.Model;
 
 namespace SpaceSim.Core.Content;
 
-/// <summary>Einstellungen des Zufallsuniversums (Ausbau Punkt 18).</summary>
-public sealed class UniverseGeneratorOptions
-{
-    /// <summary>Saat der Karte — dieselbe Saat ergibt dieselbe Welt (Karte, Stationen, Schiffe) und ist zugleich der Welt-Seed.</summary>
-    public ulong Seed { get; set; } = 1;
-    /// <summary>Sektoren mit Toren (ohne Sprungsektoren), <see cref="UniverseGenerator.MinSectors"/>–<see cref="UniverseGenerator.MaxSectors"/>; Standard 11 wie die feste Karte.</summary>
-    public int Sectors { get; set; } = UniverseGenerator.DefaultSectors;
-    /// <summary>Torlose Sprungsektoren (1–2); 0 = zufällig 1 oder 2.</summary>
-    public int JumpOnly { get; set; }
-}
-
 /// <summary>
-/// Ausbau Punkt 18 (docs/ZUFALLSKARTE.md): Zufallsuniversum. Erzeugt aus Saat und Einstellungen eine Weltbeschreibung (<see cref="WorldDef"/>), die über den
-/// normalen <see cref="WorldBuilder.Build"/> läuft — alle Regeln, Schalter und Prüfungen gelten unverändert. Waren, Module, Schiffsklassen und -modelle,
-/// Stationstypen, Forschung, Fraktionen und Regeln kommen aus der Standardwelt; erzeugt werden die Geografie (Raster, Maßstäbe, Tore mit Ringen und
-/// Hauptrouten-Spannbaum, Sackgassen, Wurmlöcher, Sprungsektoren, Sonnen, Himmel, Nebel, Gasfelder, Gürtel), die Besitzverhältnisse und die Verteilung
-/// und Lage aller Stationen und Gründerschiffe.
+/// Ausbau Punkt 18 (docs/ZUFALLSKARTE.md): Zufallsuniversum. Erzeugt aus Saat und Einstellungen (<see cref="UniverseGeneratorOptions"/>) eine
+/// Weltbeschreibung (<see cref="WorldDef"/>), die über den normalen <see cref="WorldBuilder.Build"/> läuft — alle Regeln, Schalter und Prüfungen gelten
+/// unverändert. Waren, Module, Schiffsklassen und -modelle, Stationstypen, Forschung und Regeln kommen aus der Standardwelt; erzeugt werden die Geografie
+/// (Raster bis 64 Sektoren, kompakt bis schlangenförmig, Maßstäbe, Tore mit Ringen und Hauptrouten-Spannbaum, Sackgassen, Wurmlöcher, Sprungsektoren,
+/// Sonnen, Himmel, Nebel, Gasfelder, Gürtel), 2–10 KI-Reiche mit Persönlichkeit und Startbeziehungen, 0–4 Banditenfraktionen, 0–8 Piratengruppen, die
+/// Besitzverhältnisse und die Verteilung und Lage aller Stationen und Gründerschiffe.
 /// <para>
 /// Wirtschaftsprofile: die Wirtschaftsstationen der Standardwelt sind je Sektor gebündelt (z. B. Erzhütten am Gürtel, Kolonie mit Farm am Planeten) — diese
-/// Bündel („Vorlagen“) wandern als Ganzes auf zufällige Sektoren; bei weniger Sektoren werden Vorlagen zusammengelegt, bei mehr verdoppelt. So bleibt die
-/// geeichte Produktionskette vollständig, die Karte aber neu. Regierungsstationen (Hauptquartier, Sektor-HQ, Forschung, Wache, Satelliten, Stellungen),
-/// Piratenversteck, Banditensitz und Grenzsektor verteilt der Generator nach dem erzeugten Besitz.
+/// Bündel („Vorlagen“) wandern als Ganzes auf Reichssektoren; bei weniger Sektoren werden Vorlagen zusammengelegt, bei mehr ganze Sätze verdoppelt. Jedes
+/// Reich bekommt möglichst verschiedene Vorlagen (zuerst eine Werft), so bleibt die Kette weltweit vollständig und jedes Gebiet hat eine eigene Wirtschaft.
 /// </para>
-/// Rein, kein Datei-Zugriff, kein <c>System.Random</c>: aller Zufall aus einem <see cref="DeterministicRng"/> der Saat.
+/// Rein, kein Datei-Zugriff, kein <c>System.Random</c>: aller Zufall aus zwei <see cref="DeterministicRng"/> der Saat — einer für den Aufbau (Raster,
+/// Besitz, Vorlagen, Namen), einer für die Lage im Sektor. So braucht die Vorschau (<see cref="Preview(UniverseGeneratorOptions)"/>) keine Lageberechnung.
 /// </summary>
 public static class UniverseGenerator
 {
-    public const int MinSectors = 8, MaxSectors = 16, DefaultSectors = 11;
+    public const int MinSectors = UniverseGeneratorOptions.MinSectors, MaxSectors = UniverseGeneratorOptions.MaxSectors, DefaultSectors = UniverseGeneratorOptions.DefaultSectors;
+
+    /// <summary>
+    /// Banditenstärke (0 Normal, 1 Stark, 2 Entfesselt) auf die Regeln anwenden. Ist ein Haken gesetzt (z. B. <c>BanditSurge.ApplyLevel</c> aus den
+    /// Entfesselt-Regeln der Simulation), entscheidet er allein; sonst hebt die Ersatzregel nur vorhandene Banditenwerte an (Flottengröße, Kaperer,
+    /// Ausdehnung). Stufe 0 ändert nichts.
+    /// </summary>
+    public static Action<EconomyRules, int>? BanditLevelHook { get; set; }
+
+    /// <summary>Wendet die Banditenstärke an (siehe <see cref="BanditLevelHook"/>).</summary>
+    public static void ApplyBanditLevel(EconomyRules r, int level)
+    {
+        if (level <= 0) return;
+        if (BanditLevelHook is { } hook) { hook(r, level); return; }
+        r.BanditMaxRaiderUnits += level;
+        r.BanditWarships += level;
+        r.MaxRaiderUnitsPerActor += 0.5f * level;
+        r.BanditRebuildCooldownTicks = Math.Max(600, r.BanditRebuildCooldownTicks / (1 + level));
+        r.BanditExpansionAfterTicks /= 1 + level;
+    }
 
     /// <summary>Baut ein Zufallsuniversum direkt (Saat = Welt-Seed); <paramref name="startOption"/> wie bei <see cref="WorldBuilder.Build"/>.</summary>
     public static Universe Build(UniverseGeneratorOptions o, string? startOption = null) => WorldBuilder.Build(Generate(o), null, startOption);
@@ -43,12 +52,24 @@ public static class UniverseGenerator
     /// <summary>Wie <see cref="Generate(UniverseGeneratorOptions)"/> mit einer eigenen Inhaltsquelle (JSON einer Welt im Format der Standardwelt).</summary>
     public static WorldDef Generate(UniverseGeneratorOptions o, string baseJson)
     {
-        if (o.Sectors < MinSectors || o.Sectors > MaxSectors) throw new WorldFormatException($"Zufallsuniversum: {o.Sectors} Sektoren — erlaubt {MinSectors}–{MaxSectors}");
-        if (o.JumpOnly is < 0 or > 2) throw new WorldFormatException("Zufallsuniversum: 0–2 Sprungsektoren (0 = zufällig)");
-        var def = WorldBuilder.Parse(baseJson);
-        var g = new Gen(def, o);
-        g.Run();
-        return def;
+        var g = Prepare(o, baseJson);
+        g.RunGeometry();
+        return g.Def;
+    }
+
+    /// <summary>Vorschau ohne Lageberechnung und ohne Simulation (Karte zum Zeichnen vor dem Start); gleiche Saat und Werte ergeben dieselbe Welt wie <see cref="Generate(UniverseGeneratorOptions)"/>.</summary>
+    public static UniversePreview Preview(UniverseGeneratorOptions o) => Preview(o, WorldBuilder.DefaultWorldJson());
+
+    /// <summary>Wie <see cref="Preview(UniverseGeneratorOptions)"/> mit eigener Inhaltsquelle.</summary>
+    public static UniversePreview Preview(UniverseGeneratorOptions o, string baseJson) => Prepare(o, baseJson).ToPreview();
+
+    static Gen Prepare(UniverseGeneratorOptions o0, string baseJson)
+    {
+        var o = o0.Normalized();
+        if (o.Issue() is { } issue) throw new WorldFormatException("Zufallsuniversum: " + issue);
+        var g = new Gen(WorldBuilder.Parse(baseJson), o);
+        g.RunStructure();
+        return g;
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
@@ -64,6 +85,14 @@ public static class UniverseGenerator
         public int Asteroids = 25;
         public List<ShipGroupDef> Groups = new();
         public int EconCount;
+
+        public Tpl Copy(string suffix) => new()
+        {
+            Origin = Origin + suffix, Stations = Stations.Select(Clone).ToList(), Fields = Fields.Select(Clone).ToList(), Planet = Planet, Nebula = Nebula,
+            Gas = Gas.Select(Clone).ToList(), Asteroids = Asteroids, Groups = Groups.Select(Clone).ToList(), EconCount = EconCount,
+        };
+        public string BaseOrigin => Origin.TrimEnd('*');
+        public bool HasYard => Stations.Any(s => s.Type == "shipyard");
     }
 
     sealed class Cell
@@ -75,10 +104,13 @@ public static class UniverseGenerator
         public Tpl? Tpl;
         public int Owner;            // Fraktions-Id, 0 = herrenlos
         public string Role = "";     // econ, frontier, bandit, jump
+        public bool Capital, Hideout, BanditSeat;
         public float Scale;
         public string Name = "";
+        public List<(StationDef St, bool Far)> Pending = new();
         // Platzierung (Grundmaßstab)
         public List<(Vec2 P, float R)> Blocks = new();
+        public List<Vec2> Ends = new();   // Tor- und Wurmlochenden
         public SectorDef Def = new();
     }
 
@@ -87,63 +119,87 @@ public static class UniverseGenerator
         "Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Theta", "Kappa", "Lambda", "Sigma", "Tau", "Omega", "Borealis", "Vesta",
         "Hephaistos", "Aurelia", "Nebelmark", "Kalypso", "Orion", "Cygnus", "Lyra", "Draco", "Vega", "Rigel", "Altair", "Kastor", "Pollux",
         "Antares", "Ceres", "Juno", "Pallas", "Thule", "Arkadia", "Hyperion", "Rhea", "Phoebe", "Atlas", "Mira", "Deneb", "Sirius",
+        "Andromeda", "Perseus", "Kassiopeia", "Pegasus", "Aquila", "Fornax", "Carina", "Vela", "Puppis", "Hydra", "Lupus", "Ara", "Pavo",
+        "Tucana", "Grus", "Phoenix", "Eridanus", "Orcus", "Ixion", "Varuna", "Quaoar", "Sedna", "Makemake", "Haumea", "Eris", "Titan",
+        "Oberon", "Triton", "Nereide", "Proteus", "Larissa", "Galatea", "Despina", "Thalia", "Kallisto", "Ganymed", "Europa", "Io",
     };
-    static readonly string[] JumpNames = { "Leere", "Ödnis", "Stille", "Weite", "Schatten", "Ferne" };
+    static readonly string[] JumpNames = { "Leere", "Ödnis", "Stille", "Weite", "Schatten", "Ferne", "Kluft", "Tiefe" };
     static readonly string[] PlanetNames =
     {
         "Korvan", "Thalassa", "Elysion", "Tethys", "Nerea", "Okeanos", "Selva", "Halkyon", "Pyrene", "Ilios", "Damara", "Veridia", "Marisol", "Aerith",
+        "Kalmar", "Sorrell", "Brisa", "Aldora", "Tirsa", "Melos", "Kyra", "Ondine", "Saphira", "Terrane", "Nova Hesper", "Valdis", "Ostara", "Lumen",
+        "Cerulea", "Drakon", "Ysolde", "Arvon", "Fennor", "Galen", "Hesperia", "Irkut", "Jorvik", "Kelpa", "Liora", "Morva",
     };
     static readonly string[] PlanetSkies = { "desert_planet", "earthlike_planet", "ice_planet", "earthlike_planet_close" };
     static readonly (string Kind, string Color)[] StarKinds = { ("white", "#f5f3ea"), ("blue", "#a8c8ff"), ("red", "#ff6b4a") };
 
     sealed class Gen
     {
+        public readonly WorldDef Def;
         readonly WorldDef _d;
         readonly UniverseGeneratorOptions _o;
-        readonly DeterministicRng _rng;
+        readonly DeterministicRng _rng;   // Aufbau: Raster, Rollen, Besitz, Vorlagen, Namen
+        readonly DeterministicRng _geo;   // Lage im Sektor: Tore, Gürtel, Stationen, Sonnen, Himmel
         readonly Dictionary<string, StationTypeDef> _types;
         readonly Dictionary<string, StationDef> _proto = new();
         readonly List<Tpl> _econ = new();
         Tpl? _bandit, _frontier, _jump;
-        readonly List<(StationDef St, List<ShipGroupDef> Groups)> _hideouts = new();
-        readonly List<ShipGroupDef> _factionGroups = new();   // Bauschiffe, Polizei der Staaten/Gilden
+        readonly List<(StationDef St, List<ShipGroupDef> Groups, ActorDef Actor)> _hideoutProtos = new();
+        ShipGroupDef? _builderProto, _policeProto;
+        FactionDef? _outlawProto;
+        readonly List<FactionDef> _empireProtos = new();
         readonly List<Cell> _cells = new();
         readonly List<Cell> _jumpCells = new();
         readonly List<(Cell A, Cell B, bool Main)> _links = new();
+        readonly List<(Cell A, Cell B)> _wormholes = new();
         readonly Dictionary<int, Cell> _capital = new();
+        readonly List<int> _empireIds = new();
+        readonly List<int> _banditIds = new();
+        readonly List<Cell> _banditCells = new();
+        readonly List<Cell> _econCells = new();
+        readonly List<Cell> _frontierCells = new();
+        readonly List<ShipGroupDef> _ships = new();
+        readonly List<(string Key, Cell Cell)> _pirates = new();
         int _defaultEcon;
-        int _banditFaction;
         int _nextStation = 1;
+        Cell _hub = null!;
 
         public Gen(WorldDef d, UniverseGeneratorOptions o)
         {
-            _d = d; _o = o;
+            Def = _d = d; _o = o;
             _rng = new DeterministicRng(o.Seed * 0x9E3779B97F4A7C15UL ^ 0x5EC7_0A1EUL);
+            _geo = new DeterministicRng(o.Seed * 0xC2B2AE3D27D4EB4FUL ^ 0x6E0_57A7EUL);
             _types = d.StationTypes.ToDictionary(t => t.Key, StringComparer.Ordinal);
         }
 
-        bool IsGov(string type) => _types.TryGetValue(type, out var t) && (t.Government is not null || t.Hideout);
         bool IsEcon(string type) => _types.TryGetValue(type, out var t) && t.Government is null && !t.Hideout;
 
         int Next(int n) => _rng.NextInt(n);
         float Range(float a, float b) => _rng.Range(a, b);
+        float GRange(float a, float b) => _geo.Range(a, b);
         void Shuffle<T>(List<T> list) { for (int i = list.Count - 1; i > 0; i--) { int j = Next(i + 1); (list[i], list[j]) = (list[j], list[i]); } }
 
-        public void Run()
+        /// <summary>Aufbau ohne Lage: Raster, Tore, Rollen, Fraktionen, Vorlagen, Sektoren, Stationsverteilung, Schiffe, Spieler, Regeln.</summary>
+        public void RunStructure()
         {
             ExtractTemplates();
             BuildGrid();
             BuildLinks();
             AssignRoles();
+            BuildFactions();
             FixTemplateCount();
             AssignTemplates();
             EnsureOres();
             BuildSectors();
-            PlaceAll();
+            ChooseWormholes();
+            AssignStations();
             BuildShips();
             BuildPlayer();
             AdjustRules();
         }
+
+        /// <summary>Lage aller Dinge im Sektor (nur für die echte Welt, nicht die Vorschau).</summary>
+        public void RunGeometry() => PlaceAll();
 
         // ─── Vorlagen aus der Standardwelt ───
         void ExtractTemplates()
@@ -151,9 +207,10 @@ public static class UniverseGenerator
             var gated = new HashSet<int>();
             foreach (var l in _d.Gates) { gated.Add(l.A.Sector); gated.Add(l.B.Sector); }
             var outlawFactions = _d.Factions.Where(f => string.Equals(f.Kind, "outlaw", StringComparison.OrdinalIgnoreCase)).Select(f => f.Id).ToHashSet();
-            _banditFaction = outlawFactions.Count > 0 ? outlawFactions.Min() : 0;
+            _outlawProto = _d.Factions.Where(f => outlawFactions.Contains(f.Id)).OrderBy(f => f.Id).FirstOrDefault();
+            _empireProtos.AddRange(_d.Factions.Where(f => !outlawFactions.Contains(f.Id)).OrderBy(f => f.Id));
             var bySector = new Dictionary<int, Tpl>();
-            var hideoutActors = new Dictionary<string, (StationDef, List<ShipGroupDef>)>(StringComparer.Ordinal);
+            var hideouts = new Dictionary<string, (StationDef St, List<ShipGroupDef> Groups)>(StringComparer.Ordinal);
             foreach (var s in _d.Sectors)
             {
                 foreach (var st in s.Stations) if (!_proto.ContainsKey(st.Type)) _proto[st.Type] = st;
@@ -163,20 +220,19 @@ public static class UniverseGenerator
                     Gas = s.GasFields.Select(Clone).ToList(), Asteroids = s.Asteroids,
                 };
                 bySector[s.Id] = t;
+                foreach (var st in s.Stations)
+                    if (st.Owner is { Length: > 0 } ok && _types.TryGetValue(st.Type, out var ht) && ht.Hideout)
+                    { if (!hideouts.ContainsKey(ok)) hideouts[ok] = (Clone(st), new List<ShipGroupDef>()); }
                 if (!gated.Contains(s.Id)) { _jump ??= t; continue; }
                 if (outlawFactions.Contains(s.Owner))
                 {
-                    t.Stations = s.Stations.Select(Clone).ToList();
+                    t.Stations = s.Stations.Where(x => !(x.Owner is { Length: > 0 } && _types.TryGetValue(x.Type, out var tt) && tt.Hideout)).Select(Clone).ToList();
                     t.EconCount = t.Stations.Count(x => IsEcon(x.Type));
                     _bandit ??= t;
                     continue;
                 }
                 foreach (var st in s.Stations)
-                {
-                    if (st.Owner is { Length: > 0 } ok && _types.TryGetValue(st.Type, out var ht) && ht.Hideout)
-                    { if (!hideoutActors.ContainsKey(ok)) hideoutActors[ok] = (Clone(st), new List<ShipGroupDef>()); }
-                    else if (IsEcon(st.Type)) t.Stations.Add(Clone(st));
-                }
+                    if (IsEcon(st.Type) && !(st.Owner is { Length: > 0 })) t.Stations.Add(Clone(st));
                 t.EconCount = t.Stations.Count;
                 if (s.Owner == 0) { _frontier ??= t; continue; }
                 _econ.Add(t);
@@ -191,90 +247,104 @@ public static class UniverseGenerator
                 else if (owner == "faction")
                 {
                     if (outlawFactions.Contains(c.Faction)) _bandit?.Groups.Add(c);
-                    else _factionGroups.Add(c);
+                    else if (c.Role == "builder") _builderProto ??= c;
+                    else if (c.Role == "police") _policeProto ??= c;
                 }
-                else
-                {
-                    // Piratengruppe: lebt in ihrem Versteck — liegt das im Banditensektor, gehört sie zur Banditen-Vorlage
-                    var hs = _d.Sectors.FirstOrDefault(s => s.Stations.Any(x => x.Owner == c.Owner && _types.TryGetValue(x.Type, out var tt) && tt.Hideout));
-                    if (hs is not null && outlawFactions.Contains(hs.Owner)) _bandit?.Groups.Add(c);
-                    else if (hideoutActors.TryGetValue(c.Owner!, out var h)) h.Item2.Add(c);
-                }
+                else if (hideouts.TryGetValue(c.Owner!, out var h)) h.Groups.Add(c);
             }
-            // Verstecke im Banditensektor gehören zur Banditen-Vorlage; die anderen werden eigens verteilt
-            foreach (var (key, h) in hideoutActors)
-            {
-                var hs = _d.Sectors.First(s => s.Stations.Any(x => x.Owner == key && _types.TryGetValue(x.Type, out var tt) && tt.Hideout));
-                if (!outlawFactions.Contains(hs.Owner)) _hideouts.Add(h);
-            }
+            foreach (var ad in _d.Actors)
+                if (hideouts.TryGetValue(ad.Key, out var h)) _hideoutProtos.Add((h.St, h.Groups, ad));
             _frontier ??= new Tpl { Origin = "Grenze", Fields = new() { new FieldDef { Class = "rare_rock", Belt = 12, Respawn = 90 }, new FieldDef { Class = "ice_rock", Belt = 12, Respawn = 90 } }, Asteroids = 35 };
             _jump ??= new Tpl { Origin = "Sprung", Fields = new() { new FieldDef { Class = "rare_rock", Belt = 16, Respawn = 70 }, new FieldDef { Class = "metal_rock", Belt = 14, Respawn = 80 } }, Nebula = true, Asteroids = 30 };
             if (_econ.Count == 0) throw new WorldFormatException("Zufallsuniversum: die Inhaltsquelle hat keine Wirtschaftssektoren");
+            if (_empireProtos.Count == 0) throw new WorldFormatException("Zufallsuniversum: die Inhaltsquelle hat keine Fraktion");
         }
 
         // ─── Raster ───
         void BuildGrid()
         {
             int n = _o.Sectors;
-            var taken = new HashSet<(int, int)> { (0, 0) };
-            _cells.Add(new Cell { X = 0, Y = 0 });
+            float s = _o.Snakiness;
+            var taken = new Dictionary<(int, int), Cell>();
+            var first = new Cell { X = 0, Y = 0 };
+            _cells.Add(first); taken[(0, 0)] = first;
             var dirs = new[] { (1, 0), (-1, 0), (0, 1), (0, -1) };
+            // Rahmen: kompakt höchstens ⌈√N⌉+1, mit Schlängeligkeit weiter (lange Ketten)
+            int box = (int)MathF.Ceiling(MathF.Sqrt(n) * (1f + 2.5f * s)) + 1;
+            int minX = 0, maxX = 0, minY = 0, maxY = 0;
+            var cand = new Dictionary<(int, int), int>();
+            var order = new List<(int, int)>();
             while (_cells.Count < n)
             {
-                // Kandidaten: freie Nachbarfelder, Gewicht nach Zahl der belegten Nachbarn (kompakte Karte mit Ringen), Breite höchstens 5
-                var cand = new List<((int X, int Y) P, int W)>();
-                int minX = _cells.Min(c => c.X), maxX = _cells.Max(c => c.X), minY = _cells.Min(c => c.Y), maxY = _cells.Max(c => c.Y);
+                // Kandidaten: freie Nachbarfelder; kompakt bevorzugt Felder mit vielen Nachbarn (Ringe), schlängelnd Felder an Spitzen (Ketten, Äste)
+                cand.Clear(); order.Clear();
                 foreach (var c in _cells)
+                {
+                    int cDeg = 0;
+                    foreach (var (dx, dy) in dirs) if (taken.ContainsKey((c.X + dx, c.Y + dy))) cDeg++;
                     foreach (var (dx, dy) in dirs)
                     {
                         var p = (c.X + dx, c.Y + dy);
-                        if (taken.Contains(p) || cand.Any(k => k.P == p)) continue;
+                        if (taken.ContainsKey(p) || cand.ContainsKey(p)) continue;
                         int w2 = Math.Max(maxX, p.Item1) - Math.Min(minX, p.Item1) + 1, h2 = Math.Max(maxY, p.Item2) - Math.Min(minY, p.Item2) + 1;
-                        int box = (int)MathF.Ceiling(MathF.Sqrt(n)) + 1;
                         if (w2 > box || h2 > box) continue;
-                        int nb = dirs.Count(d2 => taken.Contains((p.Item1 + d2.Item1, p.Item2 + d2.Item2)));
-                        cand.Add((p, nb == 1 ? 1 : nb == 2 ? 7 : 9));
+                        int nb = 0;
+                        foreach (var (ex, ey) in dirs) if (taken.ContainsKey((p.Item1 + ex, p.Item2 + ey))) nb++;
+                        float w = nb == 1 ? 1f + 12f * s : nb == 2 ? 7f * (1f - s) + 0.3f : 9f * (1f - s) + 0.2f;
+                        if (nb == 1 && cDeg <= 1) w *= 1f + 6f * s;   // Spitze verlängern
+                        cand[p] = Math.Max(1, (int)MathF.Round(w * 10f));
+                        order.Add(p);
                     }
-                int sum = cand.Sum(k => k.W), r = Next(sum);
-                foreach (var k in cand)
+                }
+                if (order.Count == 0) { box++; continue; }
+                int sum = 0; foreach (var p in order) sum += cand[p];
+                int r = Next(sum);
+                foreach (var p in order)
                 {
-                    if ((r -= k.W) >= 0) continue;
-                    taken.Add(k.P);
-                    _cells.Add(new Cell { X = k.P.X, Y = k.P.Y });
+                    if ((r -= cand[p]) >= 0) continue;
+                    var cell = new Cell { X = p.Item1, Y = p.Item2 };
+                    taken[p] = cell; _cells.Add(cell);
+                    minX = Math.Min(minX, p.Item1); maxX = Math.Max(maxX, p.Item1); minY = Math.Min(minY, p.Item2); maxY = Math.Max(maxY, p.Item2);
                     break;
                 }
             }
-            int ox = _cells.Min(c => c.X), oy = _cells.Min(c => c.Y);
-            foreach (var c in _cells) { c.X -= ox; c.Y -= oy; }
+            foreach (var c in _cells) { c.X -= minX; c.Y -= minY; }
             // Sprungsektoren: freie Rasterfelder mit mindestens einem Nachbarn (auch diagonal), bevorzugt am Rand (wenige Nachbarn)
-            int jumps = _o.JumpOnly > 0 ? _o.JumpOnly : 1 + Next(2);
+            int jumps = _o.JumpOnly >= 0 ? _o.JumpOnly : 1 + Next(2);
             var occupied = _cells.Select(c => (c.X, c.Y)).ToHashSet();
+            int gx = maxX - minX, gy = maxY - minY;
             for (int k = 0; k < jumps; k++)
             {
                 var free = new List<((int X, int Y) P, int Nb)>();
-                for (int x = -1; x <= _cells.Max(c => c.X) + 1; x++)
-                    for (int y = -1; y <= _cells.Max(c => c.Y) + 1; y++)
+                for (int x = -1; x <= gx + 1; x++)
+                    for (int y = -1; y <= gy + 1; y++)
                     {
                         if (occupied.Contains((x, y))) continue;
-                        int nb = _cells.Count(c => Math.Abs(c.X - x) <= 1 && Math.Abs(c.Y - y) <= 1);
+                        int nb = 0;
+                        for (int ex = -1; ex <= 1; ex++) for (int ey = -1; ey <= 1; ey++) if ((ex != 0 || ey != 0) && occupied.Contains((x + ex, y + ey)) && !_jumpCells.Any(j => j.X == x + ex && j.Y == y + ey)) nb++;
                         bool nearJump = _jumpCells.Any(j => Math.Abs(j.X - x) <= 1 && Math.Abs(j.Y - y) <= 1);
                         if (nb > 0 && !nearJump) free.Add(((x, y), nb));
                     }
                 if (free.Count == 0) break;
                 int best = free.Min(f => f.Nb);
                 var pick = free.Where(f => f.Nb <= best + 1).ToList();
-                var p = pick[Next(pick.Count)].P;
-                occupied.Add(p);
-                _jumpCells.Add(new Cell { X = p.X, Y = p.Y, JumpOnly = true, Role = "jump" });
+                var pp = pick[Next(pick.Count)].P;
+                occupied.Add(pp);
+                _jumpCells.Add(new Cell { X = pp.X, Y = pp.Y, JumpOnly = true, Role = "jump" });
             }
+            // Sprungsektoren am Rand (x = −1 oder y = −1): alles verschieben, damit Kartenlagen ≥ 0 bleiben
+            int sx = Math.Min(0, _jumpCells.Count == 0 ? 0 : _jumpCells.Min(c => c.X)), sy = Math.Min(0, _jumpCells.Count == 0 ? 0 : _jumpCells.Min(c => c.Y));
+            foreach (var c in _cells.Concat(_jumpCells)) { c.X -= sx; c.Y -= sy; }
             // Ids in Lesereihenfolge (oben links zuerst), Sprungsektoren zuletzt
             int id = 1;
             foreach (var c in _cells.OrderBy(c => c.Y).ThenBy(c => c.X)) c.Id = id++;
             foreach (var c in _jumpCells) c.Id = id++;
             _cells.Sort((a, b) => a.Id.CompareTo(b.Id));
+            _at = _cells.ToDictionary(c => (c.X, c.Y));
         }
 
-        Cell? At(int x, int y) => _cells.FirstOrDefault(c => c.X == x && c.Y == y);
+        Dictionary<(int, int), Cell> _at = new();
+        Cell? At(int x, int y) => _at.TryGetValue((x, y), out var c) ? c : null;
 
         // ─── Tore: Spannbaum (Hauptrouten), Ringe, Sackgassen ───
         void BuildLinks()
@@ -287,35 +357,39 @@ public static class UniverseGenerator
             }
             // Hauptrouten: Breitensuche ab einem zentralen Sektor (kurze Wege zum Drehkreuz) mit zufälliger Nachbarreihenfolge
             double cx = _cells.Average(c => c.X), cy = _cells.Average(c => c.Y);
-            var hub = _cells.OrderBy(c => Math.Abs(c.X - cx) + Math.Abs(c.Y - cy)).ThenBy(c => c.Id).First();
-            var seen = new HashSet<Cell> { hub };
-            var q = new Queue<Cell>(); q.Enqueue(hub);
+            _hub = _cells.OrderBy(c => Math.Abs(c.X - cx) + Math.Abs(c.Y - cy)).ThenBy(c => c.Id).First();
+            var seen = new HashSet<Cell> { _hub };
+            var q = new Queue<Cell>(); q.Enqueue(_hub);
             var tree = new List<(Cell, Cell)>();
+            var nbOf = _cells.ToDictionary(c => c, _ => new List<Cell>());
+            foreach (var (a, b) in adj) { nbOf[a].Add(b); nbOf[b].Add(a); }
             while (q.Count > 0)
             {
                 var c = q.Dequeue();
-                var nbs = adj.Where(e => e.A == c || e.B == c).Select(e => e.A == c ? e.B : e.A).ToList();
+                var nbs = nbOf[c].ToList();
                 Shuffle(nbs);
                 foreach (var nb in nbs)
                     if (seen.Add(nb)) { tree.Add((c, nb)); q.Enqueue(nb); }
             }
             foreach (var (a, b) in tree) Link(a, b, true);
-            // Sackgassen: 1–2 Blätter des Baums bleiben Sackgasse (eine davon wird der Banditensektor)
+            // Sackgassen: Blätter des Baums bleiben Sackgasse (Banditen bevorzugt dort); schlängelnde Karten behalten mehr
             var leaves = _cells.Where(c => c.Links.Count == 1).ToList();
             Shuffle(leaves);
-            int keep = Math.Min(leaves.Count, _cells.Count >= 11 ? 2 : 1);
+            int keep = Math.Max(_o.BanditFactions + (_o.Snakiness >= 0.5f ? 1 : 0), _cells.Count >= 11 ? 2 : 1) + (int)MathF.Round(_o.Snakiness * 0.85f * leaves.Count);
+            keep = Math.Min(leaves.Count, keep);
             var deadEnds = leaves.Take(keep).ToHashSet();
-            // Ringe: weitere Nachbarkanten, bis jeder Sektor außer den Sackgassen in einem Ring liegt (keine Brücke außer zu Sackgassen)
+            // Ringe: weitere Nachbarkanten (Anteil RingDensity), danach Brücken schließen, soweit das Raster es erlaubt (schlängelnd nur teilweise)
             var extra = adj.Where(e => !e.A.Links.Contains(e.B) && !deadEnds.Contains(e.A) && !deadEnds.Contains(e.B)).ToList();
             Shuffle(extra);
-            int want = (int)MathF.Round((_cells.Count - 1) * 0.4f);
+            int want = (int)MathF.Round((_cells.Count - 1) * _o.RingDensity * (1f - 0.6f * _o.Snakiness));   // schlängelnd: weniger Ringe
             int added = 0;
             foreach (var e in extra.ToList())
             {
                 if (added >= want) break;
                 Link(e.A, e.B, false); extra.Remove(e); added++;
             }
-            for (int guard = 0; guard < 50; guard++)
+            int closeBridges = _o.Snakiness < 0.5f ? 200 : (int)MathF.Round((1f - _o.Snakiness) * 8f);
+            for (int guard = 0; guard < closeBridges; guard++)
             {
                 var bridge = Bridges().FirstOrDefault(b => !(b.Small.Count == 1 && deadEnds.Contains(b.Small[0])));
                 if (bridge.Small is null) break;
@@ -328,233 +402,576 @@ public static class UniverseGenerator
 
         void Link(Cell a, Cell b, bool main) { a.Links.Add(b); b.Links.Add(a); _links.Add((a, b, main)); }
 
-        /// <summary>Brücken des Torgraphen: je Brücke der kleinere abgetrennte Teil.</summary>
+        /// <summary>Brücken des Torgraphen (Tarjan): je Brücke der kleinere abgetrennte Teil, kleinste zuerst.</summary>
         List<(Cell A, Cell B, List<Cell> Small)> Bridges()
         {
-            var result = new List<(Cell, Cell, List<Cell>)>();
-            foreach (var (a, b, _) in _links)
+            var index = new Dictionary<Cell, int>(); var low = new Dictionary<Cell, int>(); var size = new Dictionary<Cell, int>();
+            var result = new List<(Cell A, Cell B, Cell Child)>();
+            int counter = 0;
+            void Dfs(Cell v, Cell? parent)
             {
-                var part = new HashSet<Cell> { a };
-                var q = new Queue<Cell>(); q.Enqueue(a);
-                while (q.Count > 0)
+                index[v] = low[v] = counter++; size[v] = 1;
+                bool skippedParent = false;
+                foreach (var w in v.Links)
                 {
-                    var c = q.Dequeue();
-                    foreach (var nb in c.Links)
-                        if (!(c == a && nb == b || c == b && nb == a) && part.Add(nb)) q.Enqueue(nb);
+                    if (w == parent && !skippedParent) { skippedParent = true; continue; }
+                    if (!index.ContainsKey(w))
+                    {
+                        Dfs(w, v);
+                        size[v] += size[w];
+                        low[v] = Math.Min(low[v], low[w]);
+                        if (low[w] > index[v]) result.Add((v, w, w));
+                    }
+                    else low[v] = Math.Min(low[v], index[w]);
                 }
-                if (part.Contains(b)) continue;
-                var other = _cells.Where(c => !part.Contains(c)).ToList();
-                var small = part.Count <= other.Count ? part.OrderBy(c => c.Id).ToList() : other;
-                result.Add((a, b, small));
             }
-            return result.OrderBy(r => r.Item3.Count).ToList();
+            Dfs(_cells[0], null);
+            var list = new List<(Cell, Cell, List<Cell>)>();
+            foreach (var (a, b, child) in result)
+            {
+                var sub = new HashSet<Cell> { child }; var q = new Queue<Cell>(); q.Enqueue(child);
+                while (q.Count > 0) foreach (var nb in q.Dequeue().Links) if (!(nb == a && sub.Contains(b)) && nb != a && sub.Add(nb)) q.Enqueue(nb);
+                var small = sub.Count <= _cells.Count - sub.Count ? sub.OrderBy(c => c.Id).ToList() : _cells.Where(c => !sub.Contains(c)).ToList();
+                list.Add((a, b, small));
+            }
+            return list.OrderBy(r => r.Item3.Count).ThenBy(r => Math.Min(r.Item1.Id, r.Item2.Id)).ThenBy(r => Math.Max(r.Item1.Id, r.Item2.Id)).ToList();
         }
 
-        Dictionary<Cell, int> Hops(Cell from)
+        Dictionary<Cell, int> Hops(Cell from, Func<Cell, bool>? pass = null)
         {
             var d = new Dictionary<Cell, int> { [from] = 0 };
             var q = new Queue<Cell>(); q.Enqueue(from);
-            while (q.Count > 0) { var c = q.Dequeue(); foreach (var nb in c.Links) if (!d.ContainsKey(nb)) { d[nb] = d[c] + 1; q.Enqueue(nb); } }
+            while (q.Count > 0) { var c = q.Dequeue(); foreach (var nb in c.Links) if ((pass is null || pass(nb)) && !d.ContainsKey(nb)) { d[nb] = d[c] + 1; q.Enqueue(nb); } }
             return d;
         }
 
-        // ─── Rollen: Banditen in einer Sackgasse, Grenzsektor, drei Fraktionsgebiete ───
-        readonly List<Cell> _econCells = new();
-        Cell _banditCell = null!, _frontierCell = null!;
-
+        // ─── Rollen: Banditen am Rand, Reiche mit Quoten, Rest herrenlos ───
         void AssignRoles()
         {
-            var deadEnds = _cells.Where(c => c.Links.Count == 1).ToList();
-            var center = _cells.OrderByDescending(c => c.Links.Count).ThenBy(c => c.Id).First();
-            var fromCenter = Hops(center);
-            _banditCell = (deadEnds.Count > 0 ? deadEnds : _cells).OrderByDescending(c => fromCenter[c]).ThenBy(_ => Next(1000)).First();
-            _banditCell.Role = "bandit"; _banditCell.Owner = _banditFaction;
-            var nearBandit = _banditCell.Links.ToHashSet();
-            var frontierCand = _cells.Where(c => c.Role.Length == 0 && c.Links.Count >= 2 && !nearBandit.Contains(c)).ToList();
-            if (frontierCand.Count == 0) frontierCand = _cells.Where(c => c.Role.Length == 0).ToList();
-            int minDeg = frontierCand.Min(c => c.Links.Count); frontierCand = frontierCand.Where(c => c.Links.Count == minDeg).ToList();
-            _frontierCell = frontierCand[Next(frontierCand.Count)];
-            _frontierCell.Role = "frontier";
-            foreach (var c in _cells.Where(c => c.Role.Length == 0)) { c.Role = "econ"; _econCells.Add(c); }
-
-            // Fraktionen: Hauptstädte weit auseinander (Weiten im Torgraphen nur über Wirtschaftssektoren), Wachstum reihum
-            var factions = _d.Factions.Where(f => f.Id != _banditFaction).Select(f => f.Id).OrderBy(x => x).ToList();
-            int nf = Math.Min(factions.Count, Math.Max(1, _econCells.Count / 2));
-            factions = factions.Take(nf).ToList();
-            var dist = _econCells.ToDictionary(c => c, EconHops);
-            var capPool = _econCells.Where(c => c.Links.Count(x => x.Role == "econ") >= 1).ToList(); if (capPool.Count < nf) capPool = _econCells.ToList();
-            var caps = new List<Cell> { capPool[Next(capPool.Count)] };
-            while (caps.Count < nf)
-                caps.Add(capPool.Where(c => !caps.Contains(c)).OrderByDescending(c => caps.Min(k => dist[k].TryGetValue(c, out var h) ? h : 99)).ThenBy(c => c.Id).First());
-            // Kapital von Fraktion 1 ist die erste gewählte
-            var quota = new int[nf];
-            int e = _econCells.Count;
-            for (int i = 0; i < nf; i++) quota[i] = e / nf + (i < e % nf ? 1 : 0);
-            var frontiers = new List<Queue<Cell>>();
-            for (int i = 0; i < nf; i++)
+            var fromHub = Hops(_hub);
+            int far(Cell c) => fromHub.TryGetValue(c, out var h) ? h : 0;
+            // Banditen: Sackgassen weit vom Zentrum, dann Randfelder (wenig Tore); untereinander weit auseinander
+            int nb = _o.BanditFactions;
+            int banditBase = _o.Empires;
+            for (int i = 0; i < nb; i++)
             {
-                caps[i].Owner = factions[i];
-                _capital[factions[i]] = caps[i];
-                frontiers.Add(new Queue<Cell>(new[] { caps[i] }));
+                var pool = _cells.Where(c => c.Role.Length == 0 && c != _hub).ToList();
+                var cand = pool.OrderBy(c => c.Links.Count)
+                    .ThenByDescending(c => _banditCells.Count == 0 ? 0 : _banditCells.Min(b => Math.Abs(b.X - c.X) + Math.Abs(b.Y - c.Y)))
+                    .ThenByDescending(far).ThenBy(c => c.Id).Take(3).ToList();
+                var pick = cand[Next(cand.Count)];
+                pick.Role = "bandit"; pick.Owner = banditBase + 1 + i; pick.BanditSeat = true;
+                _banditCells.Add(pick); _banditIds.Add(pick.Owner);
             }
-            var count = new int[nf]; for (int i = 0; i < nf; i++) count[i] = 1;
-            bool progress = true;
-            while (progress)
+            // Reiche: Hauptstädte weit auseinander (Weiten nur über Nicht-Banditen), Wachstum reihum bis zur Quote
+            int k = _o.Empires;
+            for (int i = 1; i <= k; i++) _empireIds.Add(i);
+            var free = _cells.Where(c => c.Role.Length == 0).ToList();
+            var dist = free.ToDictionary(c => c, c => Hops(c, x => x.Role != "bandit"));
+            int Dist(Cell a, Cell b) => dist[a].TryGetValue(b, out var h) ? h : 99;
+            var capPool = free.Where(c => c.Links.Count(x => x.Role != "bandit") >= 2).ToList();
+            if (capPool.Count < k) capPool = free.ToList();
+            var caps = new List<Cell> { capPool[Next(capPool.Count)] };
+            while (caps.Count < k)
+                caps.Add(capPool.Where(c => !caps.Contains(c)).OrderByDescending(c => caps.Min(x => Dist(x, c))).ThenBy(c => c.Id).First());
+            // Quoten
+            int cells = _o.EmpireCells;
+            var weight = new float[k];
+            int big = _o.MixedSizes ? (k >= 5 ? 2 : 1) : 0;
+            var bigIdx = Enumerable.Range(0, k).ToList(); Shuffle(bigIdx);
+            for (int i = 0; i < k; i++) weight[i] = 1f;
+            for (int i = 0; i < big; i++) weight[bigIdx[i]] = k >= 5 ? 4f : 3.5f;
+            var quota = Distribute(cells, weight, _o.EmpireSectorsMin, _o.EmpireSectorsMax);
+            var count = new int[k];
+            var front = new List<List<Cell>>();
+            for (int i = 0; i < k; i++)
+            {
+                caps[i].Owner = _empireIds[i]; caps[i].Role = "econ"; caps[i].Capital = true;
+                _capital[_empireIds[i]] = caps[i];
+                count[i] = 1;
+                front.Add(new List<Cell> { caps[i] });
+            }
+            bool Grow(int i)
+            {
+                var f = front[i];
+                while (f.Count > 0)
+                {
+                    var c = f[0];
+                    var nbs = c.Links.Where(x => x.Role.Length == 0).OrderBy(x => x.Id).ToList();
+                    if (nbs.Count == 0) { f.RemoveAt(0); continue; }
+                    var pick = nbs[Next(nbs.Count)];
+                    pick.Owner = _empireIds[i]; pick.Role = "econ"; count[i]++; f.Add(pick);
+                    return true;
+                }
+                return false;
+            }
+            for (bool progress = true; progress;)
             {
                 progress = false;
-                for (int i = 0; i < nf; i++)
-                {
-                    if (count[i] >= quota[i]) continue;
-                    while (frontiers[i].Count > 0)
-                    {
-                        var c = frontiers[i].Peek();
-                        var nb = c.Links.Where(x => x.Role == "econ" && x.Owner == 0).OrderBy(x => x.Id).ToList();
-                        if (nb.Count == 0) { frontiers[i].Dequeue(); continue; }
-                        var pick = nb[Next(nb.Count)];
-                        pick.Owner = factions[i]; count[i]++; frontiers[i].Enqueue(pick); progress = true;
-                        break;
-                    }
-                }
+                for (int i = 0; i < k; i++) if (count[i] < quota[i] && Grow(i)) progress = true;
             }
-            // Reste (abgeschnitten): an eine benachbarte Fraktion, sonst Fraktion 1
-            for (int guard = 0; guard < 20 && _econCells.Any(c => c.Owner == 0); guard++)
-                foreach (var c in _econCells.Where(c => c.Owner == 0))
-                    c.Owner = c.Links.Where(x => x.Owner != 0 && x.Role == "econ").Select(x => x.Owner).OrderBy(x => x).FirstOrDefault();
-            foreach (var c in _econCells.Where(c => c.Owner == 0)) c.Owner = factions[0];
-            // jede Fraktion mindestens zwei Sektoren: Grenzsektoren von größeren Nachbarn übernehmen (deren Gebiet bleibt zusammenhängend)
-            for (int guard = 0; guard < 40; guard++)
+            // Reiche unter der Mindestzahl: Sektoren größerer Nachbarn übernehmen (deren Gebiet bleibt möglichst zusammenhängend)
+            for (int guard = 0; guard < 4 * _cells.Count; guard++)
             {
-                int poor = factions.FirstOrDefault(f => _econCells.Count(c => c.Owner == f) < 2);
-                if (poor == 0) break;
-                var mine = _econCells.Where(c => c.Owner == poor).ToHashSet();
-                var steal = _econCells
-                    .Where(c => c.Owner != poor && !_capital.ContainsValue(c) && c.Links.Any(mine.Contains)
-                                && _econCells.Count(x => x.Owner == c.Owner) > 2)
+                int poorIdx = Enumerable.Range(0, k).FirstOrDefault(i => Owned(_empireIds[i]).Count() < _o.EmpireSectorsMin, -1);
+                if (poorIdx < 0) break;
+                int poor = _empireIds[poorIdx];
+                var mine = Owned(poor).ToHashSet();
+                var steal = _cells.Where(c => c.Role is "econ" && c.Owner != poor && !c.Capital && c.Links.Any(mine.Contains) && Owned(c.Owner).Count() > _o.EmpireSectorsMin)
                     .OrderBy(c => StaysConnected(c) ? 0 : 1).ThenBy(c => c.Id).FirstOrDefault();
-                steal ??= _econCells.Where(c => c.Owner != poor && !_capital.ContainsValue(c) && _econCells.Count(x => x.Owner == c.Owner) > 2).OrderBy(c => c.Id).FirstOrDefault();
+                steal ??= _cells.Where(c => c.Role.Length == 0 && c.Links.Any(mine.Contains)).OrderBy(c => c.Id).FirstOrDefault();
+                steal ??= _cells.Where(c => c.Role is "econ" && c.Owner != poor && !c.Capital && Owned(c.Owner).Count() > _o.EmpireSectorsMin).OrderBy(c => c.Id).FirstOrDefault();
+                steal ??= _cells.Where(c => c.Role.Length == 0).OrderBy(c => c.Id).FirstOrDefault();
                 if (steal is null) break;
-                steal.Owner = poor;
+                steal.Owner = poor; steal.Role = "econ";
             }
+            foreach (var c in _cells.Where(c => c.Role.Length == 0)) { c.Role = "frontier"; c.Owner = 0; }
+            _econCells.AddRange(_cells.Where(c => c.Role == "econ"));
+            _frontierCells.AddRange(_cells.Where(c => c.Role == "frontier"));
+        }
+
+        IEnumerable<Cell> Owned(int f) => _cells.Where(c => c.Role == "econ" && c.Owner == f);
+
+        static int[] Distribute(int total, float[] weight, int min, int max)
+        {
+            int k = weight.Length;
+            float sum = weight.Sum();
+            var q = new int[k];
+            var frac = new float[k];
+            for (int i = 0; i < k; i++) { float v = total * weight[i] / sum; q[i] = (int)MathF.Floor(v); frac[i] = v - q[i]; }
+            int rest = total - q.Sum();
+            foreach (var i in Enumerable.Range(0, k).OrderByDescending(i => frac[i]).ThenBy(i => i).Take(rest)) q[i]++;
+            for (int i = 0; i < k; i++) { q[i] = Math.Max(min, q[i]); if (max > 0) q[i] = Math.Min(max, q[i]); }
+            // Überzahl durch Mindestwerte: den Größten kürzen (nie unter min)
+            for (int guard = 0; guard < 1000 && q.Sum() > total; guard++)
+            {
+                int i = Enumerable.Range(0, k).Where(j => q[j] > min).OrderByDescending(j => q[j]).ThenBy(j => j).FirstOrDefault(-1);
+                if (i < 0) break;
+                q[i]--;
+            }
+            return q;
         }
 
         bool StaysConnected(Cell without)
         {
-            var rest = _econCells.Where(c => c.Owner == without.Owner && c != without).ToList();
+            var rest = _cells.Where(c => c.Role == "econ" && c.Owner == without.Owner && c != without).ToList();
             if (rest.Count == 0) return false;
             var seen = new HashSet<Cell> { rest[0] }; var q = new Queue<Cell>(seen);
-            while (q.Count > 0) foreach (var nb in q.Dequeue().Links) if (nb != without && nb.Owner == without.Owner && seen.Add(nb)) q.Enqueue(nb);
+            while (q.Count > 0) foreach (var nb in q.Dequeue().Links) if (nb != without && nb.Owner == without.Owner && nb.Role == "econ" && seen.Add(nb)) q.Enqueue(nb);
             return seen.Count == rest.Count;
         }
 
-        Dictionary<Cell, int> EconHops(Cell from)
+        // ─── Fraktionen: Reiche (Staaten/Gilden) mit Persönlichkeit nach Angriffslust, Banditenfraktionen, Piratengruppen ───
+        void BuildFactions()
         {
-            var d = new Dictionary<Cell, int> { [from] = 0 };
-            var q = new Queue<Cell>(); q.Enqueue(from);
-            while (q.Count > 0) { var c = q.Dequeue(); foreach (var nb in c.Links) if (nb.Role == "econ" && !d.ContainsKey(nb)) { d[nb] = d[c] + 1; q.Enqueue(nb); } }
-            return d;
+            float a = _o.Aggression;
+            var factions = new List<FactionDef>();
+            foreach (var id in _empireIds)
+            {
+                var proto = _empireProtos[(id - 1) % _empireProtos.Count];
+                string kind = id == 1 ? "state" : Next(100) < 50 ? "state" : "guild";
+                bool state = kind == "state";
+                factions.Add(new FactionDef
+                {
+                    Id = id, Name = "", Kind = kind, Treasury = proto.Treasury,
+                    Personality = new PersonalityDef
+                    {
+                        Aggression = Clamp01(0.15f + 0.7f * a + Range(-0.12f, 0.12f)),
+                        Greed = Clamp01(state ? Range(0.35f, 0.55f) : Range(0.5f, 0.75f)),
+                        Cooperation = Clamp01(0.75f - 0.4f * a + Range(-0.1f, 0.1f)),
+                        Lawfulness = Clamp01(state ? Range(0.6f, 0.85f) : Range(0.4f, 0.65f)),
+                    },
+                    Relations = new Dictionary<int, float>(),
+                });
+            }
+            // Startbeziehungen: symmetrisch, Mittel 0,4 − 0,65 × Angriffslust (0,3 → ≈ 0,2 wie die Standardwelt); Nachbarn etwas kühler
+            for (int i = 0; i < factions.Count; i++)
+                for (int j = i + 1; j < factions.Count; j++)
+                {
+                    int fa = factions[i].Id, fb = factions[j].Id;
+                    bool neighbours = _cells.Any(c => c.Owner == fa && c.Role == "econ" && c.Links.Any(x => x.Owner == fb && x.Role == "econ"));
+                    float v = 0.4f - 0.65f * a + Range(-0.05f, 0.05f) * (1f + a) - (neighbours ? 0.1f * a : 0f);
+                    v = MathF.Round(Math.Clamp(v, -0.9f, 0.9f) * 100f) / 100f;
+                    factions[i].Relations![fb] = v; factions[j].Relations![fa] = v;
+                }
+            foreach (var id in _banditIds)
+            {
+                var p = _outlawProto;
+                var pers = p?.Personality;
+                factions.Add(new FactionDef
+                {
+                    Id = id, Name = "", Kind = "outlaw",
+                    Treasury = (p?.Treasury ?? 20000f) * (1f + 0.75f * (int)_o.BanditLevel),
+                    Personality = pers is null ? new PersonalityDef { Aggression = 0.85f, Greed = 0.9f, Cooperation = 0.1f, Lawfulness = 0f }
+                        : new PersonalityDef { Aggression = pers.Aggression, Greed = pers.Greed, Cooperation = pers.Cooperation, Lawfulness = pers.Lawfulness },
+                });
+            }
+            _d.Factions = factions;
+            // Piratengruppen: Akteure nach den Vorlagen der Standardwelt (reihum), Namen gewürfelt beim Weltaufbau
+            var actors = new List<ActorDef>();
+            for (int i = 0; i < _o.PirateGroups && _hideoutProtos.Count > 0; i++)
+            {
+                var src = _hideoutProtos[i % _hideoutProtos.Count].Actor;
+                string key = i < _hideoutProtos.Count ? src.Key : $"{_hideoutProtos[i % _hideoutProtos.Count].Actor.Key}{i + 1}";
+                actors.Add(new ActorDef
+                {
+                    Key = key, Name = "", Kind = src.Kind, Treasury = src.Treasury,
+                    Personality = src.Personality is { } pp ? new PersonalityDef { Aggression = pp.Aggression, Greed = pp.Greed, Cooperation = pp.Cooperation, Lawfulness = pp.Lawfulness } : null,
+                });
+            }
+            _d.Actors = actors;
         }
 
-        // ─── Vorlagen auf die Zahl der Wirtschaftssektoren bringen ───
+        static float Clamp01(float v) => MathF.Round(Math.Clamp(v, 0f, 1f) * 100f) / 100f;
+
+        // ─── Vorlagen auf die Zahl der Reichssektoren bringen ───
         void FixTemplateCount()
         {
             int e = _econCells.Count;
-            var list = _econ.ToList();
-            // mehr Sektoren: Vorlagen verdoppeln (in zufälliger Reihenfolge)
-            var order = _econ.ToList(); Shuffle(order);
-            for (int i = 0; list.Count < e; i++)
+            var list = new List<Tpl>();
+            if (e >= _econ.Count)
             {
-                var src = order[i % order.Count];
-                var copy = new Tpl
-                {
-                    Origin = src.Origin + "*", Stations = src.Stations.Select(Clone).ToList(), Fields = src.Fields.Select(Clone).ToList(), Planet = src.Planet,
-                    Nebula = src.Nebula, Gas = src.Gas.Select(Clone).ToList(), Asteroids = src.Asteroids, Groups = src.Groups.Select(Clone).ToList(), EconCount = src.EconCount,
-                };
-                list.Add(copy);
+                // ganze Sätze, Rest als Teilsatz in zufälliger Reihenfolge
+                for (int set = 0; set < e / _econ.Count; set++) list.AddRange(_econ.Select(t => set == 0 ? t : t.Copy(new string('*', set))));
+                var order = _econ.ToList(); Shuffle(order);
+                int sets = e / _econ.Count;
+                foreach (var t in order.Take(e - list.Count)) list.Add(t.Copy(new string('*', sets)));
             }
-            // weniger Sektoren: die kleinste Vorlage in eine andere legen (nie zwei Planeten zusammen)
-            while (list.Count > e)
+            else
             {
-                var small = list.OrderBy(t => t.Stations.Count).ThenBy(t => t.Origin, StringComparer.Ordinal).First();
-                var partners = list.Where(t => t != small && !(t.Planet is not null && small.Planet is not null)).OrderBy(t => t.Stations.Count).ThenBy(t => t.Origin, StringComparer.Ordinal).ToList();
-                if (partners.Count == 0) partners = list.Where(t => t != small).ToList();
-                var into = partners[0];
-                into.Stations.AddRange(small.Stations);
-                into.EconCount += small.EconCount;
-                into.Groups.AddRange(small.Groups);
-                into.Planet ??= small.Planet;
-                into.Nebula |= small.Nebula;
-                if (into.Gas.Count == 0) into.Gas.AddRange(small.Gas);
-                foreach (var f in small.Fields)
-                    if (into.Fields.Count < 2 && !into.Fields.Any(x => x.Class == f.Class)) into.Fields.Add(f);
-                into.Origin += "+" + small.Origin;
-                list.Remove(small);
+                list.AddRange(_econ);
+                // weniger Sektoren: die kleinste Vorlage in eine andere legen (nie zwei Planeten zusammen)
+                while (list.Count > e)
+                {
+                    var small = list.OrderBy(t => t.Stations.Count).ThenBy(t => t.Origin, StringComparer.Ordinal).First();
+                    var partners = list.Where(t => t != small && !(t.Planet is not null && small.Planet is not null)).OrderBy(t => t.Stations.Count).ThenBy(t => t.Origin, StringComparer.Ordinal).ToList();
+                    if (partners.Count == 0) partners = list.Where(t => t != small).ToList();
+                    var into = partners[0];
+                    into.Stations.AddRange(small.Stations);
+                    into.EconCount += small.EconCount;
+                    into.Groups.AddRange(small.Groups);
+                    into.Planet ??= small.Planet;
+                    into.Nebula |= small.Nebula;
+                    if (into.Gas.Count == 0) into.Gas.AddRange(small.Gas);
+                    foreach (var f in small.Fields)
+                        if (into.Fields.Count < 2 && !into.Fields.Any(x => x.Class == f.Class)) into.Fields.Add(f);
+                    into.Origin += "+" + small.Origin;
+                    list.Remove(small);
+                }
             }
             _econ.Clear(); _econ.AddRange(list);
         }
 
-        static bool HasYard(Tpl t) => t.Stations.Any(s => s.Type == "shipyard");
-
+        /// <summary>Vorlagen reihum an die Reiche verteilen: jedes Reich möglichst verschiedene, zuerst eine Werft; Werften nicht in Sackgassen.</summary>
         void AssignTemplates()
         {
-            var tpls = _econ.ToList();
-            Shuffle(tpls);
-            for (int i = 0; i < _econCells.Count; i++) _econCells[i].Tpl = tpls[i];
-            // Werften nicht in Sackgassen: tauschen mit einem Sektor ohne Werft, der keine Sackgasse ist
-            foreach (var c in _econCells.Where(c => c.Links.Count == 1 && HasYard(c.Tpl!)).ToList())
+            var deck = _econ.ToList();
+            Shuffle(deck);
+            var hands = _empireIds.ToDictionary(f => f, _ => new List<Tpl>());
+            var need = _empireIds.ToDictionary(f => f, f => Owned(f).Count());
+            var order = _empireIds.OrderByDescending(f => need[f]).ThenBy(f => f).ToList();
+            while (deck.Count > 0 && order.Any(f => hands[f].Count < need[f]))
             {
-                var swap = _econCells.FirstOrDefault(o => o.Links.Count > 1 && !HasYard(o.Tpl!));
-                if (swap is not null) (c.Tpl, swap.Tpl) = (swap.Tpl, c.Tpl);
+                foreach (var f in order)
+                {
+                    if (hands[f].Count >= need[f] || deck.Count == 0) continue;
+                    var hand = hands[f];
+                    var fresh = deck.Where(t => !hand.Any(h => h.BaseOrigin == t.BaseOrigin)).ToList();
+                    if (fresh.Count == 0) fresh = deck;
+                    var pool = !hand.Any(h => h.HasYard) && need[f] >= 2 && fresh.Any(t => t.HasYard) ? fresh.Where(t => t.HasYard).ToList() : fresh;
+                    var pick = pool[Next(pool.Count)];
+                    hand.Add(pick); deck.Remove(pick);
+                }
             }
-            _banditCell.Tpl = _bandit ?? new Tpl { Origin = "Banditen" };
-            _frontierCell.Tpl = _frontier;
-            foreach (var j in _jumpCells) j.Tpl = _jump;
+            foreach (var f in _empireIds)
+            {
+                var cells = Owned(f).OrderBy(c => c.Id).ToList();
+                var hand = hands[f];
+                // Werften auf Sektoren mit mindestens zwei Toren
+                var yards = hand.Where(t => t.HasYard).ToList();
+                var rest = hand.Where(t => !t.HasYard).ToList();
+                Shuffle(rest);
+                var open = cells.Where(c => c.Links.Count >= 2).ToList(); Shuffle(open);
+                var dead = cells.Where(c => c.Links.Count < 2).ToList();
+                foreach (var c in open.Concat(dead))
+                {
+                    if (yards.Count > 0 && c.Links.Count >= 2) { c.Tpl = yards[0]; yards.RemoveAt(0); }
+                    else if (rest.Count > 0) { c.Tpl = rest[0]; rest.RemoveAt(0); }
+                    else if (yards.Count > 0) { c.Tpl = yards[0]; yards.RemoveAt(0); }
+                    else c.Tpl = _econ[0].Copy("°");
+                }
+            }
+            for (int i = 0; i < _banditCells.Count; i++) _banditCells[i].Tpl = (_bandit ?? new Tpl { Origin = "Banditen" }).Copy("");
+            for (int i = 0; i < _frontierCells.Count; i++)
+            {
+                var c = _frontierCells[i];
+                if (i == 0) { c.Tpl = _frontier!.Copy(""); continue; }
+                var classes = _d.AsteroidClasses.Select(x => x.Key).ToList();
+                Shuffle(classes);
+                int belts = _o.Resources == UniverseResources.Poor ? 1 : _o.Resources == UniverseResources.Rich ? 2 : 1 + Next(2);
+                c.Tpl = new Tpl
+                {
+                    Origin = "Grenze", Asteroids = 30 + Next(6),
+                    Fields = classes.Take(belts).Select(k => new FieldDef { Class = k, Belt = 12, Respawn = 90 }).ToList(),
+                };
+            }
+            foreach (var j in _jumpCells) j.Tpl = _jump!.Copy("");
         }
 
         /// <summary>Jedes Erz der Inhaltsquelle in mindestens zwei Tor-Sektoren (fehlt es, bekommt ein Sektor mit weniger als zwei Gürteln einen dazu).</summary>
         void EnsureOres()
         {
-            foreach (var c in _cells.Concat(_jumpCells)) c.Tpl!.Fields = c.Tpl.Fields.Select(Clone).ToList();   // eigene Kopien je Sektor
             foreach (var cls in _d.AsteroidClasses.Select(a => a.Key))
             {
-                for (int guard = 0; guard < 4; guard++)
+                int want = Math.Max(2, _cells.Count / 8);
+                for (int guard = 0; guard < want + 2; guard++)
                 {
                     int n = _cells.Count(c => c.Tpl!.Fields.Any(f => f.Class == cls));
-                    if (n >= 2) break;
+                    if (n >= want) break;
                     var cand = _cells.Where(c => c.Tpl!.Fields.Count < 2 && !c.Tpl.Fields.Any(f => f.Class == cls) && c.Role != "bandit").ToList();
                     if (cand.Count == 0) break;
                     cand[Next(cand.Count)].Tpl!.Fields.Add(new FieldDef { Class = cls, Belt = 12, Respawn = 90 });
                 }
             }
+            // Reichtum: reich = ein zusätzlicher Gürtel in jedem zweiten Sektor mit nur einem Gürtel
+            if (_o.Resources == UniverseResources.Rich)
+                foreach (var c in _cells.Where(c => c.Role is "econ" or "frontier" && c.Tpl!.Fields.Count == 1))
+                {
+                    if (Next(2) == 0) continue;
+                    var cls = _d.AsteroidClasses.Select(x => x.Key).Where(k => c.Tpl!.Fields.All(f => f.Class != k)).ToList();
+                    if (cls.Count > 0) c.Tpl!.Fields.Add(new FieldDef { Class = cls[Next(cls.Count)], Belt = 12, Respawn = 90 });
+                }
         }
 
-        // ─── Sektoren: Namen, Maßstab, Planeten, Himmel ───
+        // ─── Sektoren: Namen, Maßstab, Planeten, Gürtelwerte ───
         void BuildSectors()
         {
             var names = SectorNames.ToList(); Shuffle(names);
             var jnames = JumpNames.ToList(); Shuffle(jnames);
             var pnames = PlanetNames.ToList(); Shuffle(pnames);
             var psky = PlanetSkies.ToList(); Shuffle(psky);
-            int ni = 0, pi = 0, si = 0;
+            int ni = 0, pi = 0, si = 0, ji = 0;
+            static string Suffixed(List<string> list, int i) => i < list.Count ? list[i] : $"{list[i % list.Count]} {Roman(2 + i / list.Count - 1)}";
+            (float belt, float respawn, float gas, float ore) = _o.Resources switch
+            {
+                UniverseResources.Poor => (0.75f, 1.4f, 0.75f, 0.75f),
+                UniverseResources.Rich => (1.3f, 0.75f, 1.3f, 1.3f),
+                _ => (1f, 1f, 1f, 1f),
+            };
+            if (ore != 1f) foreach (var ac in _d.AsteroidClasses) ac.OreFactor *= ore;
             _d.Sectors.Clear();
             foreach (var c in _cells.Concat(_jumpCells))
             {
                 var t = c.Tpl!;
-                c.Name = c.JumpOnly ? jnames[(c.Id) % jnames.Count] : names[ni++ % names.Count];
+                c.Name = c.JumpOnly ? Suffixed(jnames, ji++) : Suffixed(names, ni++);
                 c.Scale = c.JumpOnly ? MathF.Round(Range(3f, 5f), 1) : MathF.Round(Range(3f, 8f), 1);
                 var sd = new SectorDef
                 {
                     Id = c.Id, Name = "Sektor " + c.Name, Owner = c.Owner, Map = new float[] { c.X, c.Y }, Scale = c.Scale, Asteroids = t.Asteroids,
-                    Nebula = c.JumpOnly || t.Nebula, Fields = t.Fields.Select(Clone).ToList(),
+                    Nebula = c.JumpOnly || t.Nebula,
+                    Fields = t.Fields.Select(f => new FieldDef
+                    {
+                        Class = f.Class, Belt = Math.Clamp((int)MathF.Round(f.Belt * belt), 6, 20), Respawn = Math.Max(20, (int)MathF.Round(f.Respawn * respawn)),
+                    }).ToList(),
                 };
                 if (t.Planet is not null)
                 {
-                    sd.Planet = new PlanetDef { Name = pnames[pi++ % pnames.Count], Color = t.Planet.Color, Radius = t.Planet.Radius };
+                    sd.Planet = new PlanetDef { Name = Suffixed(pnames, pi++), Color = t.Planet.Color, Radius = t.Planet.Radius };
                     sd.Skybox = psky[si++ % psky.Count];
                     sd.SkyboxYaw = sd.Skybox == "earthlike_planet_close" ? 16 : 12;
                 }
+                var gasList = t.Gas.Count > 0 ? t.Gas.Take(1).Select(Clone).ToList() : c.JumpOnly ? new List<GasFieldDef> { new() { Radius = 40, Density = 1.5f } } : new();
+                foreach (var g in gasList) g.Density = MathF.Round(g.Density * gas * 100f) / 100f;
+                sd.GasFields = gasList;
                 c.Def = sd;
                 _d.Sectors.Add(sd);
             }
+        }
+
+        // ─── Wurmlöcher: Paare zwischen Sektoren, die im Raster und im Torgraphen weit auseinander liegen (nie Banditen- oder Sprungsektoren) ───
+        void ChooseWormholes()
+        {
+            if (_d.Rules?.Wormholes != true) return;
+            int pairsWanted = _o.WormholePairs < 0 ? 2 : _o.WormholePairs;
+            var pool = _cells.Where(c => c.Role is "econ" or "frontier").ToList();
+            var hops = pool.ToDictionary(c => c, c => Hops(c));
+            var used = new HashSet<Cell>();
+            for (int k = 0; k < pairsWanted; k++)
+            {
+                List<(Cell, Cell)> pairs = new();
+                for (int minHops = 3; minHops >= 2 && pairs.Count == 0; minHops--)
+                    foreach (var a in pool)
+                    {
+                        if (used.Contains(a)) continue;
+                        foreach (var b in pool)
+                            if (b.Id > a.Id && !used.Contains(b) && hops[a].TryGetValue(b, out var hb) && hb >= minHops && Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y)) >= 2) pairs.Add((a, b));
+                    }
+                if (pairs.Count == 0) break;
+                var (wa, wb) = pairs[Next(pairs.Count)];
+                used.Add(wa); used.Add(wb);
+                _wormholes.Add((wa, wb));
+            }
+        }
+
+        // ─── Stationen verteilen (ohne Lage): Vorlagen, Regierung nach Besitz, Piratenverstecke ───
+        void AssignStations()
+        {
+            foreach (var c in _cells)
+                foreach (var st in c.Tpl!.Stations) Add(c, st, keepName: c.Role == "bandit");
+            foreach (var f in _empireIds)
+            {
+                var cap = _capital[f];
+                var owned = Owned(f).OrderBy(x => x.Id).ToList();
+                Add(cap, Proto("headquarters", "Hauptquartier – {owner}"), keepName: true);
+                Add(cap, Proto("research_station", "Forschungsinstitut – {owner}"), keepName: true);
+                Add(cap, Proto("satellite_sensor", null));
+                foreach (var c in owned.Where(x => x != cap)) Add(c, Proto("sector_hq", null));
+                var nonCap = owned.Where(x => x != cap).ToList();
+                var plat = nonCap.Count > 0 ? nonCap[Next(nonCap.Count)] : cap;
+                Add(plat, Proto("platform_light", null));
+                // Polizeiwache: Reich 1 und jedes Reich ab fünf Sektoren (nicht in der Hauptstadt)
+                if (f == _empireIds[0] || owned.Count >= 5)
+                    Add(nonCap.Count > 0 ? nonCap[Next(nonCap.Count)] : cap, Proto("police_station", null));
+            }
+            // Piratenverstecke: ungerade Gruppen bei den Banditen (eine je Banditensektor), sonst in Grenzsektoren eines Reichs (neben Grenze oder Banditen),
+            // nicht in Hauptstädten; fehlen Plätze, auch herrenlose Sektoren und zuletzt jeder Sektor mit den wenigsten Verstecken
+            var hideoutCount = _cells.ToDictionary(c => c, _ => 0);
+            for (int i = 0; i < _d.Actors.Count; i++)
+            {
+                var proto = _hideoutProtos[i % _hideoutProtos.Count];
+                Cell? c = null;
+                if (i % 2 == 1 && _banditCells.Count > 0)
+                    c = _banditCells.Where(b => hideoutCount[b] == 0).OrderBy(b => b.Id).FirstOrDefault();
+                if (c is null)
+                {
+                    var cand = _econCells.Where(x => !x.Capital && hideoutCount[x] == 0 && x.Links.Any(y => y.Role is "frontier" or "bandit")).ToList();
+                    if (cand.Count == 0) cand = _econCells.Where(x => !x.Capital && hideoutCount[x] == 0).ToList();
+                    if (cand.Count == 0) cand = _frontierCells.Where(x => hideoutCount[x] == 0).ToList();
+                    if (cand.Count == 0) { int m = _cells.Min(x => hideoutCount[x]); cand = _cells.Where(x => hideoutCount[x] == m && !x.Capital).ToList(); }
+                    if (cand.Count == 0) cand = _cells.ToList();
+                    c = cand[Next(cand.Count)];
+                }
+                hideoutCount[c]++;
+                c.Hideout = true;
+                var h = Clone(proto.St);
+                h.Owner = _d.Actors[i].Key;
+                Add(c, h, keepName: true, far: true);
+                _pirates.Add((h.Owner, c));
+                foreach (var g in proto.Groups) { var gg = Clone(g); gg.Sector = c.Id; gg.Owner = h.Owner; _ships.Add(gg); }
+            }
+        }
+
+        StationDef Proto(string type, string? name)
+        {
+            var st = _proto.TryGetValue(type, out var p) ? Clone(p) : new StationDef { Type = type, Essential = true, Credits = 0 };
+            st.Owner = null;
+            st.Name = name ?? "";
+            return st;
+        }
+
+        void Add(Cell c, StationDef st, bool keepName = false, bool far = false)
+        {
+            if (!_types.ContainsKey(st.Type)) return;
+            var type = _types[st.Type];
+            st = Clone(st);
+            st.Id = _nextStation++;
+            if (!keepName || st.Name.Length == 0)
+            {
+                string baseName = type.Name + " " + c.Name;
+                string name = baseName;
+                int n = 2;
+                while (c.Pending.Any(x => x.St.Name == name)) name = baseName + " " + Roman(n++);
+                st.Name = name;
+            }
+            c.Pending.Add((st, far));
+        }
+
+        // ─── Schiffe ───
+        void BuildShips()
+        {
+            var ships = new List<ShipGroupDef>();
+            foreach (var c in _cells.Where(c => c.Role != "bandit"))
+                foreach (var g in c.Tpl!.Groups) { var gg = Clone(g); gg.Sector = c.Id; ships.Add(gg); }
+            foreach (var f in _empireIds)
+            {
+                var cap = _capital[f];
+                if (_builderProto is { } b) { var gg = Clone(b); gg.Faction = f; gg.Sector = cap.Id; ships.Add(gg); }
+                if (_policeProto is { } p) { var gg = Clone(p); gg.Faction = f; gg.Sector = cap.Id; ships.Add(gg); }
+            }
+            for (int i = 0; i < _banditCells.Count; i++)
+            {
+                var c = _banditCells[i];
+                foreach (var g in c.Tpl!.Groups)
+                {
+                    var gg = Clone(g); gg.Sector = c.Id; gg.Faction = _banditIds[i];
+                    if (gg.Role == "pirate") gg.Count += (int)_o.BanditLevel;
+                    ships.Add(gg);
+                }
+            }
+            ships.AddRange(_ships);
+            _d.Ships = ships;
+        }
+
+        // ─── Spieler und Startpakete ───
+        void BuildPlayer()
+        {
+            var f1 = _empireIds[0];
+            var cap = _capital[f1];
+            _d.Player.Faction = f1;
+            _d.Player.Sector = cap.Id;
+            bool HasStation(Cell c, string type) => c.Pending.Any(x => x.St.Type == type);
+            var owned = _econCells.OrderBy(c => c.Owner == f1 ? 0 : 1).ThenBy(c => c.Id).ToList();
+            Cell? First(Func<Cell, bool> pred, IEnumerable<Cell> pool) => pool.Where(pred).OrderBy(c => c.Owner == f1 ? 0 : 1).ThenBy(c => c.Id).FirstOrDefault();
+            var yard = First(c => HasStation(c, "shipyard"), owned.Where(c => c.Links.Any(x => x.Role is "frontier" or "bandit")))
+                       ?? First(c => HasStation(c, "shipyard"), owned) ?? cap;
+            var trade = First(c => HasStation(c, "trade_station"), owned) ?? owned.OrderByDescending(c => c.Links.Count).ThenBy(c => c.Id).First();
+            var mine = First(c => c.Def.Fields.Any(f => f.Class == "metal_rock") && HasStation(c, "steelworks"), owned)
+                       ?? First(c => c.Def.Fields.Count > 0, owned) ?? cap;
+            var keep = new List<StartOptionDef>();
+            foreach (var o in _d.Player.StartOptions.Where(o => o.Scenario is null))
+            {
+                switch (o.Key)
+                {
+                    case "fighter": o.Sector = yard.Id; o.Description = $"Kampfjäger an der Werft in Sektor {yard.Name} — nah an Grenze und Gesetzlosen. Zufallsuniversum."; break;
+                    case "trader": o.Sector = trade.Id; o.Description = $"Kleiner Frachter am Handelsplatz Sektor {trade.Name}. Zufallsuniversum."; break;
+                    case "miner": o.Sector = mine.Id; o.Description = $"Kontaktschürfer an den Gürteln von Sektor {mine.Name}. Zufallsuniversum."; break;
+                    default: o.Sector = cap.Id; break;
+                }
+                keep.Add(o);
+            }
+            _d.Player.StartOptions = keep;
+        }
+
+        // ─── Regeln an die Größe der Karte anpassen ───
+        void AdjustRules()
+        {
+            _d.Seed = _o.Seed == 0 ? 1 : _o.Seed;
+            var r = _d.Rules;
+            if (r is null) return;
+            int econ = _cells.Sum(c => c.Pending.Count(x => IsEcon(x.St.Type)));
+            float ratio = _defaultEcon > 0 ? econ / (float)_defaultEcon : 1f;
+            r.MaxStations = Math.Max(econ, r.MaxStations + econ - _defaultEcon);
+            int maxPer = _cells.Max(c => c.Pending.Count(x => IsEcon(x.St.Type)));
+            r.MaxStationsPerSector = Math.Max(r.MaxStationsPerSector, maxPer + 1);
+            r.MaxTraders = Math.Max(10, (int)MathF.Round(r.MaxTraders * ratio));
+            r.MaxMiners = Math.Max(8, (int)MathF.Round(r.MaxMiners * ratio));
+            if (r.MaxCollectors > 0) r.MaxCollectors = MathF.Max(2f, MathF.Round(r.MaxCollectors * ratio));
+            int factions0 = Math.Max(1, _empireProtos.Count);
+            r.MaxBuilders = Math.Max(r.MaxBuilders, (int)MathF.Ceiling(r.MaxBuilders * _empireIds.Count / (float)factions0));
+            r.MaxActiveSites = Math.Max(r.MaxActiveSites, (int)MathF.Round(r.MaxActiveSites * MathF.Sqrt(ratio)));
+            // Ausdehnungsziel der Banditen: herrenlose Sektoren bis zwei Sprünge von einem Banditensektor
+            if (r.BanditExpansionSectors.Count > 0)
+            {
+                var near = new List<int>();
+                foreach (var b in _banditCells)
+                {
+                    var h = Hops(b);
+                    near.AddRange(_frontierCells.Where(f => h.TryGetValue(f, out var d) && d <= 2).Select(f => f.Id));
+                }
+                r.BanditExpansionSectors = near.Distinct().OrderBy(x => x).ToList();
+            }
+            if (_banditCells.Count == 0) r.BanditExpansionSectors = new List<int>();
+            ApplyBanditLevel(r, (int)_o.BanditLevel);
         }
 
         // ─── Lage: Tore, Wurmlöcher, Gürtel, Gas, Stationen, Sonne ───
@@ -566,35 +983,26 @@ public static class UniverseGenerator
             {
                 var pa = GatePos(a, b); var pb = GatePos(b, a);
                 _d.Gates.Add(new GateLinkDef { A = new GateEndDef { Id = gid, Sector = a.Id, Pos = Arr(pa) }, B = new GateEndDef { Id = gid + 1, Sector = b.Id, Pos = Arr(pb) }, MainRoute = main });
-                a.Blocks.Add((pa, 10f)); b.Blocks.Add((pb, 10f));
+                a.Blocks.Add((pa, 10f)); b.Blocks.Add((pb, 10f)); a.Ends.Add(pa); b.Ends.Add(pb);
                 gid += 2;
             }
-            // Wurmlöcher: zwei Paare zwischen Sektoren, die im Raster und im Torgraphen weit auseinander liegen (nie Banditen- oder Sprungsektoren)
-            if (_d.Rules?.Wormholes == true)
+            foreach (var (wa, wb) in _wormholes)
             {
-                var pool = _cells.Where(c => c.Role is "econ" or "frontier").ToList();
-                var used = new HashSet<Cell>();
-                for (int k = 0; k < 2; k++)
-                {
-                    var pairs = new List<(Cell, Cell)>();
-                    foreach (var a in pool)
-                    {
-                        if (used.Contains(a)) continue;
-                        var h = Hops(a);
-                        foreach (var b in pool)
-                            if (b.Id > a.Id && !used.Contains(b) && h.TryGetValue(b, out var hb) && hb >= 3 && Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y)) >= 2) pairs.Add((a, b));
-                    }
-                    if (pairs.Count == 0) break;
-                    var (wa, wb) = pairs[Next(pairs.Count)];
-                    used.Add(wa); used.Add(wb);
-                    var pa = FreeDiagonal(wa); var pb = FreeDiagonal(wb);
-                    _d.Wormholes.Add(new WormholeDef { A = new GateEndDef { Id = gid, Sector = wa.Id, Pos = Arr(pa) }, B = new GateEndDef { Id = gid + 1, Sector = wb.Id, Pos = Arr(pb) } });
-                    wa.Blocks.Add((pa, 10f)); wb.Blocks.Add((pb, 10f));
-                    gid += 2;
-                }
+                var pa = FreeDiagonal(wa); var pb = FreeDiagonal(wb);
+                _d.Wormholes.Add(new WormholeDef { A = new GateEndDef { Id = gid, Sector = wa.Id, Pos = Arr(pa) }, B = new GateEndDef { Id = gid + 1, Sector = wb.Id, Pos = Arr(pb) } });
+                wa.Blocks.Add((pa, 10f)); wb.Blocks.Add((pb, 10f)); wa.Ends.Add(pa); wb.Ends.Add(pb);
+                gid += 2;
             }
             foreach (var c in _cells.Concat(_jumpCells)) PlaceFields(c);
-            PlaceStations();
+            foreach (var c in _cells)
+                foreach (var (st, far) in c.Pending)
+                {
+                    var type = _types[st.Type];
+                    float r = type.Radius ?? StationSizes.Radius(StationSizes.Parse(type.Size));
+                    st.Pos = Arr(FindSpot(c, r, far));
+                    c.Def.Stations.Add(st);
+                    c.Blocks.Add((V(st.Pos), r));
+                }
             foreach (var c in _cells.Concat(_jumpCells)) PlaceSun(c);
         }
 
@@ -602,14 +1010,13 @@ public static class UniverseGenerator
         {
             var dir = new Vec2(to.X - from.X, to.Y - from.Y);
             var perp = new Vec2(-dir.Y, dir.X);
-            return dir * Range(140f, 160f) + perp * Range(-25f, 25f);
+            return dir * GRange(140f, 160f) + perp * GRange(-25f, 25f);
         }
 
         Vec2 FreeDiagonal(Cell c)
         {
             var dirs = new[] { new Vec2(1, 1), new Vec2(-1, 1), new Vec2(1, -1), new Vec2(-1, -1) };
-            var best = dirs.Select(d => d * 150f).OrderByDescending(p => c.Blocks.Count == 0 ? 999f : c.Blocks.Min(b => Vec2.Distance(p, b.P))).First();
-            return best;
+            return dirs.Select(d => d * 150f).OrderByDescending(p => c.Blocks.Count == 0 ? 999f : c.Blocks.Min(b => Vec2.Distance(p, b.P))).First();
         }
 
         void PlaceFields(Cell c)
@@ -620,99 +1027,25 @@ public static class UniverseGenerator
                 Vec2 p = default;
                 for (int tries = 0; tries < 400; tries++)
                 {
-                    float rad = Range(70f, 115f + tries * 0.2f);
-                    p = Vec2.FromAngle(Range(0f, MathF.Tau)) * rad;
+                    float rad = GRange(70f, 115f + tries * 0.2f);
+                    p = Vec2.FromAngle(GRange(0f, MathF.Tau)) * rad;
                     if (c.Blocks.All(b => Vec2.Distance(p, b.P) > 86f + 12f) && sd.Fields.TakeWhile(x => x != f).All(x => Vec2.Distance(p, V(x.Pos)) > 150f)) break;
                 }
                 f.Pos = Arr(p);
             }
             foreach (var f in sd.Fields) c.Blocks.Add((V(f.Pos), Mining.MiningRules.BeltRadius));
-            sd.GasFields = new List<GasFieldDef>();
-            var gas = c.Tpl!.Gas.Count > 0 ? c.Tpl.Gas.Take(1).Select(Clone).ToList() : c.JumpOnly ? new List<GasFieldDef> { new() { Radius = 40, Density = 1.5f } } : new();
-            foreach (var g in gas)
+            foreach (var g in sd.GasFields)
             {
                 Vec2 p = default;
                 for (int tries = 0; tries < 400; tries++)
                 {
-                    p = Vec2.FromAngle(Range(0f, MathF.Tau)) * Range(150f, 200f + tries * 0.3f);
+                    p = Vec2.FromAngle(GRange(0f, MathF.Tau)) * GRange(150f, 200f + tries * 0.3f);
                     if (c.Blocks.All(b => Vec2.Distance(p, b.P) > b.R + g.Radius + 15f)) break;
                 }
                 g.Pos = Arr(p);
-                sd.GasFields.Add(g);
                 c.Blocks.Add((p, g.Radius));
             }
         }
-
-        void PlaceStations()
-        {
-            var factions = _capital.Keys.OrderBy(x => x).ToList();
-            // Wirtschaftsstationen der Vorlagen; Banditensektor mit seinen Stationen
-            foreach (var c in _cells)
-                foreach (var st in c.Tpl!.Stations) Add(c, st, keepName: c.Role == "bandit");
-            // Regierungsstationen nach Besitz
-            foreach (var f in factions)
-            {
-                var cap = _capital[f];
-                var owned = _econCells.Where(x => x.Owner == f).OrderBy(x => x.Id).ToList();
-                Add(cap, Proto("headquarters", "Hauptquartier – {owner}"), keepName: true);
-                Add(cap, Proto("research_station", "Forschungsinstitut – {owner}"), keepName: true);
-                Add(cap, Proto("satellite_sensor", null));
-                foreach (var c in owned.Where(x => x != cap)) Add(c, Proto("sector_hq", null));
-                var nonCap = owned.Where(x => x != cap).ToList();
-                var plat = nonCap.Count > 0 ? nonCap[Next(nonCap.Count)] : cap;
-                Add(plat, Proto("platform_light", null));
-            }
-            // eine Polizeiwache bei der größten Fraktion (nicht in der Hauptstadt)
-            if (factions.Count > 0)
-            {
-                var f1 = factions[0];
-                var nonCap = _econCells.Where(x => x.Owner == f1 && x != _capital[f1]).OrderBy(x => x.Id).ToList();
-                Add(nonCap.Count > 0 ? nonCap[Next(nonCap.Count)] : _capital[f1], Proto("police_station", null));
-            }
-            // Piratenverstecke: in Grenzsektoren einer Fraktion (Nachbar von Grenze oder Banditen), nicht in Hauptstädten, am Rand
-            var used = new HashSet<Cell>();
-            foreach (var (st, groups) in _hideouts)
-            {
-                var cand = _econCells.Where(c => !_capital.ContainsValue(c) && !used.Contains(c) && c.Links.Any(x => x == _frontierCell || x == _banditCell)).ToList();
-                if (cand.Count == 0) cand = _econCells.Where(c => !_capital.ContainsValue(c) && !used.Contains(c)).ToList();
-                if (cand.Count == 0) cand = _econCells.ToList();
-                var c = cand[Next(cand.Count)];
-                used.Add(c);
-                var h = Clone(st);
-                Add(c, h, keepName: true, far: true);
-                foreach (var g in groups) { var gg = Clone(g); gg.Sector = c.Id; _extraGroups.Add(gg); }
-            }
-        }
-        readonly List<ShipGroupDef> _extraGroups = new();
-
-        StationDef Proto(string type, string? name)
-        {
-            var st = _proto.TryGetValue(type, out var p) ? Clone(p) : new StationDef { Type = type, Essential = true, Credits = 0 };
-            st.Owner = null;
-            if (name is not null) st.Name = name;
-            else st.Name = "";
-            return st;
-        }
-
-        void Add(Cell c, StationDef st, bool keepName = false, bool far = false)
-        {
-            if (!_types.TryGetValue(st.Type, out var type)) return;
-            float r = type.Radius ?? StationSizes.Radius(StationSizes.Parse(type.Size));
-            st.Id = _nextStation++;
-            if (!keepName || st.Name.Length == 0)
-            {
-                string baseName = type.Name + " " + c.Name;
-                string name = baseName;
-                int n = 2;
-                while (c.Def.Stations.Any(x => x.Name == name)) name = baseName + " " + Roman(n++);
-                st.Name = name;
-            }
-            st.Pos = Arr(FindSpot(c, r, far));
-            c.Def.Stations.Add(st);
-            c.Blocks.Add((V(st.Pos), r));
-        }
-
-        static string Roman(int n) => n switch { 2 => "II", 3 => "III", 4 => "IV", 5 => "V", _ => n.ToString() };
 
         /// <summary>Freier Platz mit den Abständen der Standardwelt: Gürtelmitte ≥ Radius + 86, Tor ≥ Radius + 35, Station ≥ Summe der Radien + 20 (je mit Rand).</summary>
         Vec2 FindSpot(Cell c, float r, bool far)
@@ -721,7 +1054,7 @@ public static class UniverseGenerator
             for (int ring = 0; ring < 40; ring++, lim += 12f)
                 for (int tries = 0; tries < 300; tries++)
                 {
-                    Vec2 p = far ? Vec2.FromAngle(Range(0f, MathF.Tau)) * Range(lim - 40f, lim) : new Vec2(Range(-lim, lim), Range(-lim, lim));
+                    Vec2 p = far ? Vec2.FromAngle(GRange(0f, MathF.Tau)) * GRange(lim - 40f, lim) : new Vec2(GRange(-lim, lim), GRange(-lim, lim));
                     if (Fits(c, p, r)) return p;
                 }
             throw new WorldFormatException($"Zufallsuniversum: kein Platz für eine Station in Sektor {c.Name}");
@@ -741,10 +1074,9 @@ public static class UniverseGenerator
             return true;
         }
 
-        IEnumerable<Vec2> GateEnds(Cell c)
+        static List<Vec2> GateEnds(Cell c)
         {
-            foreach (var l in _d.Gates) { if (l.A.Sector == c.Id) yield return V(l.A.Pos); if (l.B.Sector == c.Id) yield return V(l.B.Pos); }
-            foreach (var w in _d.Wormholes) { if (w.A.Sector == c.Id) yield return V(w.A.Pos); if (w.B.Sector == c.Id) yield return V(w.B.Pos); }
+            return c.Ends;
         }
 
         void PlaceSun(Cell c)
@@ -757,12 +1089,12 @@ public static class UniverseGenerator
             if (sd.Skybox is { } ps) star = ps == "desert_planet" ? ("orange", "#ffb565") : ps == "ice_planet" ? ("white", "#e4ecff") : ("yellow", "#ffe08a");
             else
             {
-                star = StarKinds[Next(StarKinds.Length)];
-                bool neb = sd.Nebula || Next(2) == 0;
+                star = StarKinds[_geo.NextInt(StarKinds.Length)];
+                bool neb = sd.Nebula || _geo.NextInt(2) == 0;
                 sd.Skybox = $"{star.Kind}_local_star_{(neb ? "and" : "no")}_nebulae";
-                sd.SkyboxYaw = Next(36) * 10f;
+                sd.SkyboxYaw = _geo.NextInt(36) * 10f;
             }
-            float radius = MathF.Round(Range(28f, 40f));
+            float radius = MathF.Round(GRange(28f, 40f));
             float atm = radius * atmF;
             float bestD = float.MaxValue; Vec2 bestDir = new(1, 0);
             for (int k = 0; k < 36; k++)
@@ -778,76 +1110,68 @@ public static class UniverseGenerator
                     }
                 }
             }
-            var pos = bestDir * (bestD + Range(0f, 20f));
+            var pos = bestDir * (bestD + GRange(0f, 20f));
             sd.Sun = new SunDef { Pos = Arr(new Vec2(MathF.Round(pos.X), MathF.Round(pos.Y))), Radius = radius, Color = star.Color, Kind = star.Kind };
         }
 
-        // ─── Schiffe ───
-        void BuildShips()
+        // ─── Vorschau ───
+        public UniversePreview ToPreview()
         {
-            var ships = new List<ShipGroupDef>();
-            foreach (var c in _cells)
-                foreach (var g in c.Tpl!.Groups) { var gg = Clone(g); gg.Sector = c.Id; ships.Add(gg); }
-            foreach (var g in _factionGroups)
+            // Namen und Kürzel wie beim Weltaufbau (WorldBuilder: Fraktionen nach Id, dann Akteure; Kürzel in Id-Reihenfolge nach FRE/SPL)
+            var nameRng = FactionNames.WorldRng(_d.Seed);
+            var taken = new HashSet<string>(StringComparer.Ordinal);
+            var names = new Dictionary<int, string>();
+            var actorNames = new List<string>();
+            bool banditsOn = _d.Rules?.BanditFactions ?? false;
+            string NameOf(string current, ActorKind kind)
             {
-                var gg = Clone(g);
-                gg.Sector = _capital.TryGetValue(g.Faction, out var cap) ? cap.Id : _capital.Values.OrderBy(x => x.Id).First().Id;
-                if (!_capital.ContainsKey(g.Faction)) gg.Faction = _capital.Keys.Min();
-                ships.Add(gg);
+                string n = _d.RandomNames || current.Length == 0 ? FactionNames.Pick(kind, nameRng, taken) : current;
+                taken.Add(n);
+                return n;
             }
-            ships.AddRange(_extraGroups);
-            _d.Ships = ships;
-        }
-
-        // ─── Spieler und Startpakete ───
-        void BuildPlayer()
-        {
-            var f1 = _capital.Keys.Min();
-            var cap = _capital[f1];
-            _d.Player.Faction = f1;
-            _d.Player.Sector = cap.Id;
-            Cell? With(Func<SectorDef, bool> pred, IEnumerable<Cell> pool) => pool.Where(c => pred(c.Def)).OrderBy(c => c.Id).FirstOrDefault();
-            var owned = _econCells.OrderBy(c => c.Owner == f1 ? 0 : 1).ThenBy(c => c.Id).ToList();
-            var yard = With(s => s.Stations.Any(x => x.Type == "shipyard"), owned.Where(c => c.Links.Contains(_frontierCell) || c.Links.Contains(_banditCell)))
-                       ?? With(s => s.Stations.Any(x => x.Type == "shipyard"), owned) ?? cap;
-            var trade = With(s => s.Stations.Any(x => x.Type == "trade_station"), owned)
-                        ?? owned.OrderByDescending(c => c.Links.Count).ThenBy(c => c.Id).First();
-            var mine = With(s => s.Fields.Any(f => f.Class == "metal_rock") && s.Stations.Any(x => x.Type == "steelworks"), owned)
-                       ?? With(s => s.Fields.Count > 0, owned) ?? cap;
-            var keep = new List<StartOptionDef>();
-            foreach (var o in _d.Player.StartOptions.Where(o => o.Scenario is null))
+            foreach (var f in _d.Factions.OrderBy(f => f.Id))
             {
-                switch (o.Key)
-                {
-                    case "fighter": o.Sector = yard.Id; o.Description = $"Kampfjäger an der Werft in {yard.Def.Name} — nah an Grenze und Gesetzlosen. Zufallsuniversum."; break;
-                    case "trader": o.Sector = trade.Id; o.Description = $"Kleiner Frachter am Handelsplatz {trade.Def.Name}. Zufallsuniversum."; break;
-                    case "miner": o.Sector = mine.Id; o.Description = $"Kontaktschürfer an den Gürteln von {mine.Def.Name}. Zufallsuniversum."; break;
-                    default: o.Sector = cap.Id; break;
-                }
-                keep.Add(o);
+                if (!banditsOn && f.Kind == "outlaw") continue;
+                names[f.Id] = NameOf(f.Name, f.Kind switch { "guild" => ActorKind.Guild, "outlaw" => ActorKind.Outlaw, _ => ActorKind.State });
             }
-            _d.Player.StartOptions = keep;
-        }
-
-        // ─── Regeln an die Größe der Karte anpassen ───
-        void AdjustRules()
-        {
-            var r = _d.Rules;
-            if (r is null) return;
-            int econ = _d.Sectors.SelectMany(s => s.Stations).Count(st => IsEcon(st.Type));
-            float ratio = _defaultEcon > 0 ? econ / (float)_defaultEcon : 1f;
-            r.MaxStations = Math.Max(econ, r.MaxStations + econ - _defaultEcon);
-            int maxPer = _d.Sectors.Max(s => s.Stations.Count(st => IsEcon(st.Type)));
-            r.MaxStationsPerSector = Math.Max(r.MaxStationsPerSector, maxPer + 1);
-            r.MaxTraders = Math.Max(10, (int)MathF.Round(r.MaxTraders * ratio));
-            r.MaxMiners = Math.Max(8, (int)MathF.Round(r.MaxMiners * ratio));
-            if (r.MaxCollectors > 0) r.MaxCollectors = MathF.Max(2f, MathF.Round(r.MaxCollectors * ratio));
-            if (r.BanditExpansionSectors.Count > 0) r.BanditExpansionSectors = new List<int> { _frontierCell.Id };
-            _d.Seed = _o.Seed == 0 ? 1 : _o.Seed;
+            foreach (var a in _d.Actors) actorNames.Add(NameOf(a.Name, a.Kind == "independent" ? ActorKind.Independent : ActorKind.Outlaw));
+            var usedTags = new HashSet<string>(StringComparer.Ordinal) { "FRE", "SPL" };
+            string TagOf(string name) { var t = ActorTags.Derive(name, usedTags.Contains); usedTags.Add(t); return t; }
+            var factions = new List<PreviewFaction>();
+            foreach (var f in _d.Factions.OrderBy(f => f.Id))
+            {
+                if (!names.TryGetValue(f.Id, out var n)) continue;
+                bool bandit = f.Kind == "outlaw";
+                var cells = _cells.Where(c => c.Owner == f.Id && c.Role is "econ" or "bandit").ToList();
+                factions.Add(new PreviewFaction(f.Id, n, TagOf(n), f.Kind ?? "state", FactionPalette.Hex(f.Id, bandit), bandit,
+                    _capital.TryGetValue(f.Id, out var cap) ? cap.Id : cells.Select(c => c.Id).DefaultIfEmpty(0).First(), cells.Count,
+                    f.Personality?.Aggression ?? 0.5f, f.Id == _d.Player.Faction));
+            }
+            var pirates = new List<PreviewPirates>();
+            for (int i = 0; i < _d.Actors.Count; i++)
+            {
+                var n = actorNames[i];
+                pirates.Add(new PreviewPirates(_d.Actors[i].Key, n, TagOf(n), _pirates.FirstOrDefault(p => p.Key == _d.Actors[i].Key).Cell?.Id ?? 0));
+            }
+            var sectors = new List<PreviewSector>();
+            foreach (var c in _cells.Concat(_jumpCells))
+            {
+                var kind = c.JumpOnly ? PreviewSectorKind.JumpOnly : c.Role switch { "bandit" => PreviewSectorKind.Bandit, "frontier" => PreviewSectorKind.Unowned, _ => PreviewSectorKind.Empire };
+                int owner = kind == PreviewSectorKind.Bandit && !banditsOn ? 0 : c.Owner;
+                sectors.Add(new PreviewSector(c.Id, c.Def.Name, c.X, c.Y, owner, kind, c.Capital, c.Hideout, c.BanditSeat && banditsOn, c.Def.Planet?.Name,
+                    c.Def.Nebula, c.Scale, c.Pending.Count, c.Def.Fields.Count, c.Def.GasFields.Count > 0, c.Pending.Any(x => x.St.Type == "shipyard"),
+                    owner == 0 ? FactionPalette.Unowned : FactionPalette.Hex(owner, kind == PreviewSectorKind.Bandit)));
+            }
+            var gates = _links.OrderBy(l => Math.Min(l.A.Id, l.B.Id)).ThenBy(l => Math.Max(l.A.Id, l.B.Id)).Select(l => new PreviewLink(Math.Min(l.A.Id, l.B.Id), Math.Max(l.A.Id, l.B.Id), l.Main)).ToList();
+            var worm = _wormholes.Select(w => new PreviewLink(w.A.Id, w.B.Id, false)).ToList();
+            int w0 = _cells.Concat(_jumpCells).Max(c => c.X) + 1, h0 = _cells.Concat(_jumpCells).Max(c => c.Y) + 1;
+            return new UniversePreview(_o.Clone(), _o.ToCode(), sectors, factions, pirates, gates, worm, _d.Player.Sector, w0, h0,
+                _cells.Sum(c => c.Pending.Count), _cells.Count(c => c.Links.Count == 1));
         }
     }
 
     // ─── Hilfen ───
+    static string Roman(int n) => n switch { 2 => "II", 3 => "III", 4 => "IV", 5 => "V", 6 => "VI", 7 => "VII", 8 => "VIII", 9 => "IX", 10 => "X", _ => n.ToString() };
     static float[] Arr(Vec2 p) => new[] { MathF.Round(p.X), MathF.Round(p.Y) };
     static Vec2 V(float[] a) => new(a[0], a[1]);
 

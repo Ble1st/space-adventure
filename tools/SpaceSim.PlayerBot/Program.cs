@@ -10,13 +10,13 @@ using SpaceSim.PlayerBot;
 string? loadFile = null, saveFile = null, savePrefix = null; long saveAt = -1, saveEvery = 0, nextSave = 0;
 string world = "tools/SpaceSim.PlayerBot/Content/world24.json", start = "miner", outDir = "spielerbot-out";
 ulong seed = 11; long ticks = 2_000_000, every = 20_000;
-ulong? randomWorld = null; int randomSectors = UniverseGenerator.DefaultSectors;
+var genArgs = new Dictionary<string, string>(StringComparer.Ordinal);   // Ausbau Punkt 18: Zufallsuniversum (Inhalt aus --world)
+var genNames = new HashSet<string>(UniverseGeneratorOptions.OptionNames.Concat(new[] { "randomworld", "worldcode", "preset" }).Select(n => "--" + n));
 for (int i = 0; i < args.Length; i++)
     switch (args[i])
     {
+        case var g when genNames.Contains(g) && i + 1 < args.Length: genArgs[g[2..]] = args[++i]; break;
         case "--world": world = args[++i]; break;
-        case "--randomworld": randomWorld = ulong.Parse(args[++i]); break;   // Ausbau Punkt 18: Zufallsuniversum (Inhalt aus --world)
-        case "--sectors": randomSectors = int.Parse(args[++i]); break;
         case "--start": start = args[++i]; break;
         case "--seed": seed = ulong.Parse(args[++i]); break;
         case "--ticks": ticks = long.Parse(args[++i]); break;
@@ -72,7 +72,7 @@ for (int i = 0; i < args.Length; i++)
     }
 // Welle J: unbekannte Schalter abweisen (Test 5 lief mit „--dom“ unbemerkt in einen Krieg)
 {
-    var known = new HashSet<string> { "--world", "--randomworld", "--sectors", "--start", "--seed", "--ticks", "--out", "--every", "--load", "--save-at", "--save-every", "--richgate", "--only",
+    var known = new HashSet<string>(genNames) { "--world", "--start", "--seed", "--ticks", "--out", "--every", "--load", "--save-at", "--save-every", "--richgate", "--only",
         "--dominion", "--domwar", "--banditonly", "--austerity", "--ausinfl", "--nodonate", "--banditfirst", "--domshare", "--domforemen", "--mixed", "--s4",
         "--supply", "--needbig", "--noflood", "--refinery", "--haulerfb", "--flagswaps", "--stripcap", "--cleanup", "--cleanupauto", "--hqpolicy", "--cleanupat",
         "--warcap", "--seccap", "--persector", "--peaceextras", "--diverse", "--nofund", "--focus", "--defense", "--nostop", "--nowellei", "--nomuster", "--capfleet", "--hunter", "--mix", "--wellec", "--welled", "--wellef", "--welleg",
@@ -82,7 +82,9 @@ for (int i = 0; i < args.Length; i++)
     if (bad.Count > 0) { Console.Error.WriteLine($"Unbekannte Schalter: {string.Join(", ", bad)}"); Environment.Exit(64); }
 }
 Directory.CreateDirectory(outDir); Empire.S4Out = outDir;
-var def = randomWorld is { } rw ? UniverseGenerator.Generate(new UniverseGeneratorOptions { Seed = rw, Sectors = randomSectors }, File.ReadAllText(world)) : WorldBuilder.Parse(File.ReadAllText(world));
+var genOptions = UniverseGeneratorOptions.FromArgs(genArgs);
+if (genOptions is not null) Console.WriteLine($"Zufallsuniversum: {genOptions.Normalized().Describe()}");
+var def = genOptions is not null ? UniverseGenerator.Generate(genOptions, File.ReadAllText(world)) : WorldBuilder.Parse(File.ReadAllText(world));
 var u = loadFile is null ? WorldBuilder.Build(def, seed, start) : SaveGameJson.Read(File.ReadAllText(loadFile)).Universe;
 // Welle C: ein älterer Spielstand trägt seine gespeicherten Regeln (ohne Welle C) — mit --wellec gelten die Welle-C-Regeln der Welt-Datei
 if (args.Contains("--wellec") && def.Rules is { } wr)

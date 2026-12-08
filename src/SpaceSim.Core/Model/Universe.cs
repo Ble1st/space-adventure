@@ -658,13 +658,65 @@ public sealed class Universe
             // Cache über Ticks stehen, solange auch beim Füllen nichts eingeschränkt war und die Zahl der Sektoren und Gates gleich ist
             bool keep = _routesVersion == AccessVersion && _routesUnrestricted && !AccessRestricted
                 && Gates.Count == _routesGates && Sectors.Count == _routesSectors;
-            if (!keep) _routes.Clear();
+            if (!keep) { _routes.Clear(); _routeTrees.Clear(); }
             _routesTick = Tick; _routesVersion = AccessVersion;
             _routesUnrestricted = !AccessRestricted; _routesGates = Gates.Count; _routesSectors = Sectors.Count;
         }
         profile = Normalize(profile);
-        if (!_routes.TryGetValue((from, to, profile), out var r)) _routes[(from, to, profile)] = r = FindRoute(from, to, profile);
+        if (!_routes.TryGetValue((from, to, profile), out var r)) _routes[(from, to, profile)] = r = RouteFromTree(from, to, profile);
         return r;
+    }
+
+    // Zufallsuniversum (64 Sektoren, Rechenzeit): je Startsektor und Profil einmal die ganze Breitensuche (Baum der Vorgänger), daraus jede Route — dieselbe
+    // Suche wie FindRoute (gleiche Reihenfolge, der erste Fund eines Sektors setzt seinen Vorgänger), nur ohne Abbruch beim Ziel. Gültig wie der Routen-Cache
+    // (je Tick bzw. bis TouchAccess); vorher lief für jedes Sektorpaar eine eigene Suche mit Zugangsprüfung jedes Tores.
+    readonly Dictionary<(SectorId, MobilityProfile), RouteTree> _routeTrees = new();
+
+    /// <summary>Vorgänger je Sektor-Id (Feld statt Wörterbuch: Sektor-Ids sind klein und dicht); From −1 = nicht erreicht.</summary>
+    sealed class RouteTree
+    {
+        public int[] From = Array.Empty<int>();
+        public GateId[] Gate = Array.Empty<GateId>();
+        public int Reached(int id) => id >= 0 && id < From.Length ? From[id] : -1;
+    }
+
+    List<GateId>? RouteFromTree(SectorId from, SectorId to, MobilityProfile profile)
+    {
+        if (from == to) return new List<GateId>();
+        if (!Sectors.ContainsKey(from)) return null;
+        if (!_routeTrees.TryGetValue((from, profile), out var tree))
+        {
+            int size = 0;
+            foreach (var id in Sectors.Keys) size = Math.Max(size, id.Value + 1);
+            tree = new RouteTree { From = new int[size], Gate = new GateId[size] };
+            Array.Fill(tree.From, -1);
+            var seen = new HashSet<SectorId> { from };
+            var queue = new Queue<SectorId>();
+            queue.Enqueue(from);
+            while (queue.Count > 0)
+            {
+                var s = queue.Dequeue();
+                foreach (var gid in Sectors[s].Gates)
+                {
+                    var gate = Gates[gid];
+                    if (!gate.Open || !Gates.TryGetValue(gate.Target, out var far)) continue;
+                    if (seen.Contains(far.Sector)) continue;
+                    if (!profile.IsPhysical && !Simulation.GateAccess.CanTraverse(this, gate, profile)) continue;
+                    seen.Add(far.Sector);
+                    if (far.Sector.Value >= 0 && far.Sector.Value < size) { tree.From[far.Sector.Value] = s.Value; tree.Gate[far.Sector.Value] = gid; }
+                    queue.Enqueue(far.Sector);
+                }
+            }
+            _routeTrees[(from, profile)] = tree;
+        }
+        if (tree.Reached(to.Value) < 0) return null;
+        int len = 0;
+        for (int cur = to.Value; cur != from.Value; cur = tree.From[cur]) len++;
+        var route = new List<GateId>(len);
+        for (int i = 0; i < len; i++) route.Add(default);
+        int k = len;
+        for (int cur = to.Value; cur != from.Value; cur = tree.From[cur]) route[--k] = tree.Gate[cur];
+        return route;
     }
 
     public bool IsReachable(SectorId from, SectorId to) => CachedRoute(from, to) is not null;
