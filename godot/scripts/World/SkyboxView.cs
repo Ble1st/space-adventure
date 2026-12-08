@@ -49,7 +49,10 @@ public partial class SkyboxView : Node
 	public static IReadOnlyDictionary<string, Entry> Manifest => _manifest ??= LoadManifest();
 
 	/// <summary>True, wenn der Schlüssel einen Himmel mit vorhandener Datei ergibt (dann zeigt die Sektoransicht keinen eigenen Planeten).</summary>
-	public static bool Resolves(string? key) => !string.IsNullOrEmpty(key) && Manifest.ContainsKey(key);
+	public static bool Resolves(string? key) => !string.IsNullOrEmpty(key) && Manifest.TryGetValue(key, out var e) && !_missing.Contains(e.File);
+
+	/// <summary>Selbsttest: gemerkte gescheiterte Dateien vergessen (nur für eine eigens eingesetzte Testdatei).</summary>
+	public static void TestForgetFailed(string file) => _missing.Remove(file);
 
 	readonly Godot.Environment _env;
 	readonly Func<Universe?> _universe;
@@ -71,7 +74,7 @@ public partial class SkyboxView : Node
 	public Basis Rotation { get; private set; } = Basis.Identity;
 
 	float _yaw = float.NaN;
-	readonly HashSet<string> _missing = new();   // Diagnose: fehlende Textur nur einmal melden (Apply versucht es sonst jedes Bild)
+	static readonly HashSet<string> _missing = new();   // Dateien, deren Laden scheiterte: nie wieder laden, nur einmal melden
 
 	/// <summary>Überblendzeit beim Wechsel Rückansicht ↔ weltfest (Sekunden).</summary>
 	public const float BlendSeconds = 0.5f;
@@ -167,12 +170,13 @@ public partial class SkyboxView : Node
 		if (!Manifest.TryGetValue(sector.Skybox, out var e))
 		{
 			Log(sector, $"kein Himmel (Schlüssel '{sector.Skybox}', Verzeichnis {Manifest.Count} Einträge) → Farbhintergrund");
-			CurrentKey = sector.Skybox; CurrentHasPlanet = false; _entry = null;
-			_mat.Panorama = null;
-			ReleaseTexture(null);
-			_env.BackgroundMode = Godot.Environment.BGMode.Color;
-			_env.BackgroundColor = _fallbackColor;
-			_env.Sky = null;
+			ShowColor(sector.Skybox);
+			return;
+		}
+		if (_missing.Contains(e.File))
+		{
+			// Schon einmal gescheitert: nie wieder laden (Godot schreibt bei jedem Versuch Fehler + Backtrace ins Log)
+			ShowColor(sector.Skybox);
 			return;
 		}
 		if (e.Key != CurrentKey || _mat.Panorama is null)
@@ -181,8 +185,15 @@ public partial class SkyboxView : Node
 			Loads++;
 			if (tex is null)
 			{
-				if (_missing.Add(e.File)) { GD.PushWarning($"Himmel {e.File} fehlt"); Log(sector, $"Textur {e.File} NICHT geladen"); }
-				CurrentKey = ""; _entry = null; return;
+				// Ursache der 250-MB-Logschleife (OFFENE-PUNKTE.md Abschnitt 4): ResourceLoader.Exists ist true, sobald die .import-Datei da ist,
+				// auch wenn die importierte Textur fehlt (frischer Worktree ohne --import, unvollständiges Paket). Früher blieb CurrentKey "" —
+				// _Process rief Apply dann jedes Bild erneut auf. Jetzt: Datei als gescheitert merken, einmal melden, Farbhintergrund zeigen.
+				_missing.Add(e.File);
+				FailedLoads++;
+				GD.PushWarning($"Himmel {e.File} fehlt");
+				ShowColor(sector.Skybox);
+				Log(sector, $"Textur {e.File} NICHT geladen → Farbhintergrund (kein weiterer Versuch)");
+				return;
 			}
 			_mat.Panorama = tex;
 			ReleaseTexture(tex);
@@ -193,6 +204,27 @@ public partial class SkyboxView : Node
 		_appliedFollow.X = new Vector3(float.NaN, 0, 0);   // neu ausrichten
 		Orient();
 		Log(sector, $"Himmel '{e.Key}' {Describe(_mat.Panorama)}");
+	}
+
+	/// <summary>Zahl der gescheiterten Texturladevorgänge (Selbsttest: höchstens einer je Datei).</summary>
+	public int FailedLoads { get; private set; }
+
+	/// <summary>Selbsttest: Manifest-Eintrag ersetzen/hinzufügen (z. B. auf eine Datei, die nicht ladbar ist); null entfernt ihn.</summary>
+	public static void TestSetEntry(string key, Entry? entry)
+	{
+		var m = (Dictionary<string, Entry>)Manifest;
+		if (entry is null) m.Remove(key); else m[key] = entry;
+	}
+
+	/// <summary>Kein Himmel: einfacher Farbhintergrund; der Schlüssel gilt als angewendet (kein erneuter Versuch je Bild).</summary>
+	void ShowColor(string key)
+	{
+		CurrentKey = key; CurrentHasPlanet = false; _entry = null;
+		_mat.Panorama = null;
+		ReleaseTexture(null);
+		_env.BackgroundMode = Godot.Environment.BGMode.Color;
+		_env.BackgroundColor = _fallbackColor;
+		_env.Sky = null;
 	}
 
 	Texture2D? _tex;

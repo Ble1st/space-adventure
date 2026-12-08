@@ -40,12 +40,9 @@ public partial class ModelShots : Node
 		var env = new Godot.Environment
 		{
 			BackgroundMode = Godot.Environment.BGMode.Sky,
-			AmbientLightSource = Godot.Environment.AmbientSource.Color,
-			AmbientLightColor = new Color(0.32f, 0.35f, 0.47f),
-			AmbientLightEnergy = 1.15f,
 			ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
-			GlowEnabled = true,
 		};
+		World.GameEnvironment.Apply(env);   // dieselbe Nachbearbeitung wie das Spiel (Main.BuildEnvironment)
 		string sky = "res://assets/skyboxes/blue_local_star_and_nebulae.jpg";
 		if (ResourceLoader.Exists(sky))
 			env.Sky = new Sky { SkyMaterial = new PanoramaSkyMaterial { Panorama = ResourceLoader.Load<Texture2D>(sky), Filter = true } };
