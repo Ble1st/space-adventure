@@ -18,7 +18,7 @@ public partial class SunView : Node3D
 render_mode unshaded, cull_back, fog_disabled;
 uniform vec4 core : source_color;
 uniform vec4 rim : source_color;
-uniform float energy = 1.55;
+uniform float energy = 1.55;   // Maßstab: die Ansicht setzt BodyEnergy
 varying vec3 objpos;
 float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 x) {
@@ -60,6 +60,12 @@ void fragment() {
 	bool _built;
 	MeshInstance3D? _body, _corona, _atmosphere, _ring;
 	OmniLight3D? _light;
+
+	/// <summary>
+	/// Maßstab (Handy-Test A15: „Sonne wirkt klein, kleiner als die Hintergrundplaneten“): hellere Oberfläche, kräftigere Korona und Atmosphäre, stärkeres
+	/// Punktlicht (vorher 1,55 · 1,5 · 0,32 · 2,2). Die Größe kommt aus dem Kern (Regel SunRadiusScale).
+	/// </summary>
+	public const float BodyEnergy = 2.4f, CoronaStrength = 2.4f, AtmosphereStrength = 0.45f, LightEnergy = 3f;
 
 	/// <summary>Selbsttest: Sonne sichtbar, Radien der Meshes, Hüllen, Licht.</summary>
 	public bool TestVisible => _body is { } b && b.Visible && IsInstanceValid(b);
@@ -103,9 +109,10 @@ void fragment() {
 		var bodyMat = new ShaderMaterial { Shader = s_surface };
 		bodyMat.SetShaderParameter("core", col.Lightened(0.3f));
 		bodyMat.SetShaderParameter("rim", col.Darkened(0.45f));
+		bodyMat.SetShaderParameter("energy", BodyEnergy);
 		_body = Sphere(bodyMat, pos, sun.Radius, 48, 24);
-		_corona = Sphere(Shell(col, 1.2f, 1.5f), pos, Suns.CoronaRadius(r, sun), 40, 20);
-		_atmosphere = Sphere(Shell(col, 2.6f, 0.32f), pos, Suns.AtmosphereRadius(r, sun), 40, 20);
+		_corona = Sphere(Shell(col, 1.2f, CoronaStrength), pos, Suns.CoronaRadius(r, sun), 40, 20);
+		_atmosphere = Sphere(Shell(col, 2.6f, AtmosphereStrength), pos, Suns.AtmosphereRadius(r, sun), 40, 20);
 		s_ringMat ??= new StandardMaterial3D
 		{
 			ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, DisableFog = true,
@@ -121,7 +128,7 @@ void fragment() {
 		AddChild(_ring);
 		_light = new OmniLight3D
 		{
-			Position = pos + new Vector3(0f, sun.Radius * 0.6f, 0f), LightColor = col, LightEnergy = 2.2f, OmniRange = atm * 2.6f, OmniAttenuation = 1.2f,
+			Position = pos + new Vector3(0f, sun.Radius * 0.6f, 0f), LightColor = col, LightEnergy = LightEnergy, OmniRange = atm * 2.6f, OmniAttenuation = 1.2f,
 			ShadowEnabled = false,
 		};
 		AddChild(_light);

@@ -15,6 +15,7 @@ namespace SpaceAdventure;
 /// </summary>
 public partial class SelfTest
 {
+	int _r20AnchorWait;
 	GateId _r20Gate; StationId _r20Station, _r20Near; ShipId _r20Ship;
 	List<SimEvent>? _r20Ev;
 
@@ -103,7 +104,10 @@ public partial class SelfTest
 			case 200:
 			{
 				var me = u.Ships[u.PlayerShip];
-				Check(MiningAnchor.State(u, me) == AnchorState.Held, "Ankertest verankert");
+				// Maßstab: das Laden der größeren Welt dauert im Prüflauf länger — bis zu 6 s auf den Anker warten (Stufenzähler hält still)
+				if (MiningAnchor.State(u, me) != AnchorState.Held && _r20AnchorWait++ < 360) { _stageStart++; return false; }
+				var rk = u.Sectors[u.PlayerSector].Asteroids.Where(a => a.Minable).OrderBy(a => Vec2.Distance(a.Position, me.Position) - a.Radius).First();
+				Check(MiningAnchor.State(u, me) == AnchorState.Held, $"Ankertest verankert ({me.AnchorRock}, {me.AnchorProgress:0.0}, Kontakt {_m.TestContactState}, Kante {Vec2.Distance(rk.Position, me.Position) - rk.Radius:0.0}, Kurs {_m.Player.Heading:0.00} zu {SpaceSim.Core.Flight.AimAssist.Bearing(me.Position, rk.Position):0.00}, angedockt {me.DockedAt.Value}, Sektor {u.PlayerSector.Value}, Modell {me.ModelKey})");
 				_r20Ev = new(); u.Events.Raised += _r20Ev.Add;
 				_m.TestStartMining();
 				return false;

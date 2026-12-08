@@ -30,9 +30,17 @@ public class WelleATests
         r.BountyReachableTargets = false;
     }
 
-    static Universe World()
+    static Universe World(bool oldScale = false)
     {
-        var u = DemoUniverse.Create();
+        Universe u;
+        if (oldScale)
+        {
+            // Maßstab: der Fehler der alten Regel (Spieltest, 543/543) wurde in der Welt vor den größeren Stationen gemessen
+            var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
+            SkalierungTests.RevertScale(def);
+            u = WorldBuilder.Build(def);
+        }
+        else u = DemoUniverse.Create();
         new SimulationRunner().Run(u, 1);
         u.PlayerWallet.Credits = 50_000f;
         return u;
@@ -83,7 +91,7 @@ public class WelleATests
 
     static (int Crimes, int Started) AttackStation(bool once, int ticks)
     {
-        var u = World();
+        var u = World(oldScale: !once);
         u.Rules.FleetAttackOnce = once;
         var st = St(u, 17);
         var falcon = Own(u, "falcon", St(u, 18));

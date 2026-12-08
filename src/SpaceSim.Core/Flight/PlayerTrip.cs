@@ -26,9 +26,9 @@ public static class PlayerTrip
         Seconds(u, fromSector, fromPos, toSector, toPos, ship, u.PerfCaches);
 
     /// <summary>Punkt 13: <paramref name="memo"/> = Route und Hindernisliste je Sektor in dieser Rechnung merken (gleiches Ergebnis; aus nur für Vergleichstests).</summary>
-    public static float Seconds(Universe u, SectorId fromSector, Vec2 fromPos, SectorId toSector, Vec2 toPos, Ship? ship, bool memo)
+    public static float Seconds(Universe u, SectorId fromSector, Vec2 fromPos, SectorId toSector, Vec2 toPos, Ship? ship, bool memo, float arrive = 0f)
     {
-        var target = new NavTarget(toSector, toPos, "");
+        var target = new NavTarget(toSector, toPos, "", arrive);
         var f = new PathFollower { Memo = memo ? new PathFollower.StaticMemo() : null };   // Punkt 13: der Weltstand ändert sich in dieser Rechnung nicht
         var sector = fromSector;
         var pos = fromPos;
@@ -96,8 +96,10 @@ public static class PlayerTrip
     }
 
     /// <summary>Wie <see cref="Seconds"/>, zum Andockpunkt einer Station.</summary>
+    /// <remarks>Maßstab: wie der Autopilot (<see cref="Simulation.Navigator.ForStation"/>) — Ziel Stationsmitte, „angekommen“ am Rand; vorher der Andockpunkt
+    /// der Schiffs-Id, bei großen Stationen oft auf der abgewandten Seite (Umweg, Schätzung doppelt so lang wie der echte Flug).</remarks>
     public static float SecondsTo(Universe u, SectorId fromSector, Vec2 fromPos, Station st, Ship? ship = null) =>
-        Seconds(u, fromSector, fromPos, st.Sector, st.DockPoint(ship?.Id ?? default), ship);
+        Seconds(u, fromSector, fromPos, st.Sector, st.Position, ship, u.PerfCaches, st.Radius + Simulation.Navigator.ArriveRadius);
 
     /// <summary>„~1:40 min“ für die Anzeige.</summary>
     public static string Text(float seconds) => float.IsInfinity(seconds) ? "?" : $"~{(int)(seconds / 60)}:{(int)(seconds % 60):00} min";

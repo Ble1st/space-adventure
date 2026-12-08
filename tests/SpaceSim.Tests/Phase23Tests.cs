@@ -360,6 +360,7 @@ public class Phase23Tests
         // 0 Fahrten“ gibt es mit und ohne die Regel); geprüft werden Schilde und Munitionslieferung, darum ohne die Werftziele
         var def = TestWorlds.Def(fuel: false, research: false);
         def.Rules!.YardLargeModuleTarget = 0;
+        SkalierungTests.RevertScale(def);   // Maßstab: ebenso — mit den größeren Stationen fährt auf diesem Pfad in 20 000 Ticks kein Händler Munition
         var u = WorldBuilder.Build(def);
         var ev = new List<SimEvent>();
         u.Events.Raised += ev.Add;

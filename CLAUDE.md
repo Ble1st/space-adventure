@@ -2247,3 +2247,37 @@ German details and the measurement table: docs/ZUFALLSKARTE.md "Export auf groß
 - **Measured** (60000 ticks, CG/luxury export before → after): Mittel 4 6 673/3 807 → 10 595/3 783, Mittel 9 7 387/2 511 → 9 718/3 036, Groß 5 10 592/3 736 → 16 644/5 367, Groß 12 4 381/2 711 → 13 835/4 711, Chaos 6 2 212/2 915 → 7 757/5 619, 48 sectors 14 543/5 345 → 29 319/9 475, 64 sectors (two seeds) 7 218–9 394/5 448–5 481 → 27 035–27 772/10 104–10 460; default world 13 274/3 529. All in range except Groß seed 5 (split laser/power bank S idle module shelves at 0.30×, before 0.34–0.35×). ms/tick on 64 sectors 3.4–4.2 → 6.5–7.2 (≈ +30 % from the extra miners, rest parallel machine load).
 - **Weaknesses:** exports still do not scale with economic station count (64 sectors ≈ 2.1 × CG / 2.9 × luxury of the default world with ~6 × the economy): traders and miners still pick the best-paying taker 2–3 hops away, end factories run 40–60 %. Trader/miner departures on 64 sectors seed 2 0.25 → 1.08 per 5000 ticks.
 - Tests `UniverseGeneratorTests.ExportKette_ErzAmOrt_LieferantenNahe_MassstabDerVorlage` (16/32/48/64 sectors) and `Schuerferzuschlag_WaechstMitDerKarte`.
+
+## Scale rework (English summary): larger stations, spread ship classes, camera anchored on the ship in combat, big and dangerous sun
+
+Phone test (Samsung A15): the player's ship was nearly as big as the stations, the sun looked smaller than the skybox planets and could be flown into without
+consequences. German details: docs/STATIONEN.md "Größere Stationen", docs/SCHIFFE.md "Schiffsgrößen", docs/ERKUNDUNG.md "Große, gefährliche Sonne". Rules in
+`Model/EconomyRules.Scale.cs` (code default = old behaviour, default world on); `SkalierungTests.RevertScale` (first line of
+`ForschungsboniTests.RevertResearchEffects`, hence of `SchutzKonvoiTests.RevertSchutz`) restores the old world for every reference-hash test; the migration
+base strips the keys.
+- **Stations** (`stationRadiusScale` 4, `smallStationRadiusScale` 2 for XS): `WorldBuilder` multiplies every station type's body radius (S 40 · M 60 · L 88 ·
+  XL 120; platforms 7–16). Everything already followed `Station.Radius` (obstacles, dock point radius + 7, safety radius, gun reach from the hull, sieges,
+  refuges, belt/rock clearances, `StationPlacement`, lifecycle spots, station models). Fixed distances from the centre were made radius-relative:
+  `ConstructionRules.OnSite` (30 + radius − 15), `Outposts.FreeSpot` search ring (× factor + 2 × radius × (1 − 1/factor); seats, HQ, bandits, outposts),
+  supply command (`FleetSupply.Targets`: ships docked at the same station count as in range). The random-universe generator places with the scaled radius.
+  No overlap in the default world (smallest hull gap 49 m; test).
+- **Ship sizes** (`shipSizeScales` [1, 1.8, 3.6, 6]; empty = 1/1.5/2.4/3.6): `Model/ShipSizes` is the one rule for the Core tool reach
+  (`ContactMining.ToolReach` = half length), formation gaps (`ShipSizes.FormationGap`), the view model scale (`ShipModels.ApplyRules`, called in
+  `Main.AttachSession`), the player collision circle (`PlayerShip.CollisionRadius` = max(2.5, 0.6 × half length)) and the camera distance (scale^0.6). The
+  mining test package picks rocks 25–55 m plus the tool reach away.
+- **Camera:** near a station the default view zooms out by its radius (M ≈ 1.5 · L ≈ 2 · XL ≈ 2.5). `Main.CombatCamOnShip` (default true, view setting): in
+  combat the camera stays on the player's ship (centre of the free field via `CombatFraming.CenterShip`), zooms out at most 1.8 × (station/gate 2.6 ×) the
+  default distance; a target outside the field gets the existing edge arrow (`TestFramingBoth` = target actually inside the field).
+- **Sun** (`sunRadiusScale` 3, `sunLethal`, `sunHullPerSecond` 0.03 → 0.12, `sunHeatMax` 30 → 90): `Suns.ApplyRadiusScale` (in `WorldBuilder.ValidateSuns`)
+  grows the radius and moves the sun outward until no station/gate/field/belt rock is inside atmosphere + clearance (20 m steps, no randomness); with
+  `sunLethal` the corona can destroy the active player ship (`ShipLoss.LoseActive`, "in der Sonne verglüht"; ≈ 6 s from the corona edge), all other ships stay
+  at ≥ 1 hull; the body stays a hard player-collision obstacle. View: brighter body/corona/atmosphere/light (`SunView` constants). The four planet skyboxes
+  were shrunk (`tools/skybox/shrink_planet.py`: radial warp 25.5° → 8°, close planet 48.5° → 10°, gap filled from a planet-free sky region; manifest
+  elevation −38°/−36°) so no planet looks bigger than the sun (from the sector centre the sun is 11–12°).
+- **Measured** (Release balance, default world; before = main a4a4e5f): 20000 ticks hash 39A0644E00D43706 → 790FCE1202D914A1, 60000 C6A0A53C1BF98F19 →
+  984ADAFB0CD9B16C; prices in range both; NPC trips 9–13 % longer (detours around larger stations), trade revenue −10 %/−4 %, exports CG/luxury at 60000
+  13274/3529 → 10984/2861, food unchanged, loss rate 0.42 → 0.45 % / 0.30 → 0.34 %, 2 early trader bankruptcies (20000).
+- Tests `SkalierungTests` (7); adjusted with reasons: Phase28/Phase30/Phase26/EigeneStationen/FahrgastTests/WelleATests/SonnenTests (radius-relative or old-scale
+  reference). Selftest stage 197 (`SelfTest.Scale.cs`, `LastStage` 197): station vs ship size and model radii, class spread = Core reach, sun angular size vs
+  every skybox planet, combat camera keeps the ship centred, a real throttle tap flies into the sun → body never entered, ship burns up in ≈ 6 s with the loss
+  message.

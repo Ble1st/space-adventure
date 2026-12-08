@@ -502,3 +502,10 @@ weiter nur aus dem verfügbaren Geld über der Rücklage, KI-KI-Kriege bleiben u
   straflos“, „Krieg: straflos“ (kürzere Formen nach Breite). Die Taste „Station angreifen“ zeigt „Verbr.“ (vor „aussichtsl.“) bzw. „straflos“; die Meldung beim
   Scharfschalten nennt „Besitzer [TAG] Name (Firma, Mitglied [TAG]) — Angriff ist ein Verbrechen (Fahndung bei …)“. Reine Anzeige.
 - **R5 Bandenkasse ohne Sitz** — siehe docs/POLITIK.md „Welle R“.
+
+## Gefechtskamera am eigenen Schiff (Maßstab, Handy-Test A15)
+
+Nutzerwunsch: „Beim Kampf bleibt die Spielerkamera am Schiff und nicht am Ziel.“ Ansichtseinstellung `Main.CombatCamOnShip` (Vorgabe an): im Gefecht und in
+der Warnphase bleibt das eigene Schiff in der Mitte des freien Felds (`CombatFraming.CenterShip`), die Kamera zoomt höchstens 1,8 × (Stations-/Torangriff
+2,6 ×) des Standardabstands heraus; liegt das Ziel außerhalb des freien Felds, zeigt es der rote Zielpfeil am Feldrand. Aus = die Rahmung von Schiff und Ziel
+seit Runde 13. Selbsttest-Stufe 197 prüft die Lage des Schiffs im Bild während eines echten Überfalls.

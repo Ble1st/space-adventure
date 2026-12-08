@@ -102,7 +102,8 @@ public static class WorldBuilder
             float costFactor = StationSizes.CostFactor(size);   // Phase 30: moderater Faktor der Größenklasse
             var type = new StationType
             {
-                Size = size, Radius = t.Radius ?? StationSizes.Radius(size),
+                // Maßstab (Handy-Test): Körperradius × Regelfaktor — Kleinstationen mit eigenem, kleinerem Faktor
+                Size = size, Radius = (t.Radius ?? StationSizes.Radius(size)) * MathF.Max(0.01f, size == StationSize.XS ? u.Rules.SmallStationRadiusScale : u.Rules.StationRadiusScale),
                 Key = t.Key, Name = t.Name, BuildCost = t.BuildCost * costFactor, UpkeepPerTick = t.Upkeep * costFactor, IncomePerTick = t.Income,
                 Services = t.Services is null ? new List<string> { Services.TradeService.ServiceKey, Services.HangarService.ServiceKey } : new List<string>(t.Services),
             };
@@ -674,6 +675,13 @@ public static class WorldBuilder
         foreach (var sec in u.Sectors.Values.OrderBy(x => x.Id.Value))
         {
             if (sec.Sun is not { } sun) continue;
+            // Maßstab: größere Sonne, rückt nach außen, bis kein Objekt in ihre Atmosphäre gerät (ohne Zufall)
+            var objs = sec.Stations.Select(id => (u.Stations[id].Position, u.Stations[id].Radius))
+                .Concat(sec.Gates.Select(gid => (u.Gates[gid].Position, 10f)))
+                .Concat(sec.Fields.Select(f => (f.Position, Mining.MiningRules.BeltRadius)))
+                .Concat(sec.GasFields.Select(g => (g.Position, g.Radius)))
+                .Concat(sec.Asteroids.Where(a => a.ClassKey.Length > 0).Select(a => (a.Position, a.Radius))).ToList();
+            Simulation.Suns.ApplyRadiusScale(r, sun, objs);
             float atm = Simulation.Suns.AtmosphereRadius(r, sun) + r.SunClearance;
             void Need(Vec2 p, float rad, string what)
             {

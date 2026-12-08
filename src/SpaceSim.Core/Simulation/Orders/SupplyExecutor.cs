@@ -24,7 +24,8 @@ public static class FleetSupply
         {
             if (s.Id == supplier.Id || s.Owner != supplier.Owner || s.Transit is not null || s.Sector != supplier.Sector) continue;
             float r = supplier.Squadron.Value != 0 && s.Squadron == supplier.Squadron ? range * 2f : range;
-            if (Vec2.Distance(s.Position, supplier.Position) <= r) list.Add(s);
+            // Maßstab: an derselben Station angedockt zählt als „da“ (die Andockpunkte großer Stationen liegen weiter als die Reichweite auseinander)
+            if (Vec2.Distance(s.Position, supplier.Position) <= r || (s.DockedAt.Value != 0 && s.DockedAt == supplier.DockedAt)) list.Add(s);
         }
         return list;
     }

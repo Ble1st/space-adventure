@@ -143,6 +143,23 @@ Hintergrundfelsen dort fallen weg, Bauplätze und Kleinstationen prüfen die Son
 - **Schwächen:** Atmosphäre und Korona schaden nur Schiffen, die hineinfliegen — NPCs meiden sie, es gibt keine Sonnen-Ereignisse (Flares) und keine
   Sonnenenergie. Alte Spielstände bekommen keine Sonnen.
 
+### Große, gefährliche Sonne (Maßstab, Handy-Test A15)
+
+Befund am Gerät: die Sonne wirkte klein (kleiner als die Hintergrundplaneten), man flog ohne Folgen hinein. Regeln (Code = altes Verhalten, Standardwelt an):
+
+- `rules.sunRadiusScale` (Standardwelt **3**): der Weltaufbau vergrößert den Sonnenradius und rückt die Sonne von der Sektormitte weg, bis kein Objekt
+  (Station, Tor, Erz-/Gasfeld, Gürtelfels) in ihre Atmosphäre + Abstand gerät (`Suns.ApplyRadiusScale`, Schritte von 20 m, ohne Zufall). Kalypso: Radius 157
+  → 470, Abstand zur Mitte 1642 → 2333; von der Sektormitte aus 11–12° Winkelradius.
+- **Planeten des Himmels kleiner:** die vier Planetenhimmel wurden mit `tools/skybox/shrink_planet.py` verkleinert (Scheibe radial gestaucht 25,5° → 8°,
+  der nahe Planet Aurelias 48,5° → 10°; die frei gewordene Fläche zeigt Himmel aus einem planetenfreien Nachbarbereich, weich übergeblendet), Mitte tiefer
+  (−38°/−36°, Scheibe am oberen Bildrand der Standardansicht). Damit wirkt die Sonne von der Sektormitte aus in jedem Planetensektor größer als der Planet
+  (Selbsttest-Stufe 197 prüft das je Sektor).
+- **Heller:** Oberfläche 1,55 → 2,4, Korona 1,5 → 2,4, Atmosphäre 0,32 → 0,45, Punktlicht 2,2 → 3 (`SunView`).
+- **Gefährlich** (`rules.sunLethal`, dazu `sunHullPerSecond` 0,03 → 0,12, `sunHeatMax` 30 → 90): Korona 12 %/s der Höchsthülle am Rand, bis 24 %/s an der
+  Oberfläche; das **aktive Spielerschiff verglüht** (Hülle 0 → Schiffsverlust wie im Gefecht, Meldung „Schiff zerstört (in der Sonne verglüht)“), alle anderen
+  bleiben wie bisher bei 1 Hülle (NPCs meiden die Sonne ohnehin). Der Sonnenkörper ist ein festes Hindernis der Spielerkollision (Abprallen, harter Aufprall
+  schadet). Warnzeile, Hinweis in der Atmosphäre und Meldung mit Zeitraffer aus beim Eintritt in die Korona bleiben.
+
 ## Wurmlöcher
 
 Lücke zu Interstellar Pilot 2, eigener Entwurf. Schalter `rules.wormholes` (Code aus, Standardwelt an); aus = keine Wurmlöcher, Welt bitgleich

@@ -101,7 +101,11 @@ public class EigeneStationenTests
         var p = Ready(u, "farm");
         Assert.Null(PlayerBuilding.PlaceIssue(u, t, p));
         var ship = u.Ships[u.PlayerShip];
-        Assert.Equal("zu nah an deinem Schiff", PlayerBuilding.PlaceIssue(u, t, ship.Position));
+        // Maßstab: der Geist bleibt am freien Platz, das Schiff rückt bis knapp in den Abstand (am Schiffsplatz selbst ist für die größeren Stationen oft kein Platz)
+        var keep = ship.Position;
+        ship.Position = p + new Vec2(t.Radius + PlayerBuilding.ShipClearance - 1f, 0f);
+        Assert.Equal("zu nah an deinem Schiff", PlayerBuilding.PlaceIssue(u, t, p));
+        ship.Position = keep;
         u.Player.Treasury.Credits = 10f;
         Assert.Contains("Kasse reicht nicht", PlayerBuilding.PlaceIssue(u, t, p));
         u.Player.Treasury.Credits = 300_000f;

@@ -203,6 +203,9 @@ public class FahrgastTests
         var ids = ships.Select(s => s.Id).ToHashSet();
         var standIds = stands.Select(s => s.Id).ToHashSet();
         float fares = 0f, offered = 0f;
+        // Maßstab (verschobener Lauf): Angebote, die schon vor dem Lauf auf dem Brett standen, zählen mit (vorher nahm das Taxi zufällig keines davon)
+        foreach (var o0 in u.MissionOffers.Where(o => o.Type == PassengerMission.KeyId && standIds.Contains(o.At)))
+            if (int.TryParse(o0.Args["target"], out var tv0) && u.Stations.TryGetValue(new StationId(tv0), out var ts0) && ts0.Sector == sector.Id) offered += o0.Reward;
         u.Events.Raised += e =>
         {
             if (e is PassengerFarePaid p && ids.Contains(p.Ship)) fares += p.Fare;

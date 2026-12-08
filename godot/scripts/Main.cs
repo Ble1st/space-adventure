@@ -498,6 +498,7 @@ public partial class Main : Node3D
 		if (_hailTarget is not null) CloseHail();   // Funk: kein Gespräch aus der alten Sitzung
 		_upkeepWarned = false; TestUpkeepWarning = "";   // Welle C: Vorwarnung je Sitzung neu
 		AttachedUniverses.Add(new WeakReference(u));
+		World.ShipModels.ApplyRules(u.Rules);   // Maßstab: Schiffsgrößen aus der Kernregel (gleich der Werkzeugreichweite)
 		Ui.MapOverlay.BanditFactions.Clear();   // Nachtrag 17b: Banditenfraktionen rot auf den Karten
 		foreach (var bf in u.Factions.Keys) if (SpaceSim.Core.Simulation.Bandits.IsEstablished(u, bf)) Ui.MapOverlay.BanditFactions.Add(bf.Value);
 		AttachedLabels.Add($"#{++_attachCount} {u.Ships[u.PlayerShip].ModelKey}");
@@ -722,11 +723,16 @@ public partial class Main : Node3D
 		float best = 1f;
 		foreach (var id in u.Sectors[u.PlayerSector].Stations)
 		{
-			if (!u.Stations.TryGetValue(id, out var st) || st.Radius <= Station.BodyRadius + 0.5f) continue;
+			// Maßstab (Regel StationRadiusScale > 1): jede größere Station zoomt nach ihrem Radius heraus (M ≈ 1,5 · L ≈ 2 · XL ≈ 2,5) in einem mit der
+			// Station wachsenden Umkreis; bei Faktor 1 wie Runde 14 (nur L/XL, fest 50 m)
+			bool scaled = u.Rules.StationRadiusScale > 1.01f;
+			float minR = scaled ? 30f : Station.BodyRadius + 0.5f;
+			if (!u.Stations.TryGetValue(id, out var st) || st.Radius <= minR) continue;
 			float d = new Vector2(_player.Position.X - st.Position.X, _player.Position.Z - st.Position.Y).Length() - st.Radius;
-			if (d > 50f) continue;
-			float k = 1f + (st.Radius - Station.BodyRadius) / 40f;
-			best = Mathf.Max(best, Mathf.Lerp(k, 1f, Mathf.Clamp((d - 20f) / 30f, 0f, 1f)));
+			float reach = scaled ? 40f + st.Radius * 0.6f : 50f;
+			if (d > reach) continue;
+			float k = scaled ? 1f + (st.Radius - 30f) / 60f : 1f + (st.Radius - Station.BodyRadius) / 40f;
+			best = Mathf.Max(best, Mathf.Lerp(k, 1f, Mathf.Clamp((d - 0.4f * reach) / (0.6f * reach), 0f, 1f)));
 		}
 		return best;
 	}
@@ -752,6 +758,26 @@ public partial class Main : Node3D
 	bool _camDebug;
 	/// <summary>Runde 15: Rahmt die Gefechtskamera Schiff und Ziel (sonst nur das Schiff, Ziel per Randpfeil)?</summary>
 	internal bool TestFramingBoth => _framingBoth;
+
+	/// <summary>
+	/// Maßstab (Handy-Test A15): Gefechtskamera am eigenen Schiff verankert (Vorgabe an) — das Schiff bleibt in der Mitte des freien Felds, die Kamera zoomt
+	/// höchstens <see cref="CombatCamMaxZoom"/> × (Station/Tor <see cref="CombatCamMaxZoomStation"/> ×) heraus, ein Ziel außerhalb zeigt der Randpfeil.
+	/// Aus = Rahmung von Schiff und Ziel wie seit Runde 13.
+	/// </summary>
+	internal static bool CombatCamOnShip = true;
+	public const float CombatCamMaxZoom = 1.8f, CombatCamMaxZoomStation = 2.6f;
+	Vector3? _framingTargetPos;
+	internal Vector3? TestFramingTargetPos => _framingTargetPos;
+
+	bool InFreeField(Vector3 p)
+	{
+		if (_cam.IsPositionBehind(p)) return false;
+		var size = GetViewport().GetVisibleRect().Size;
+		var sp = _cam.UnprojectPosition(p);
+		var f = FramingField();
+		float nx = sp.X / size.X * 2f - 1f, ny = 1f - sp.Y / size.Y * 2f;
+		return nx >= f.X0 && nx <= f.X1 && ny >= f.Y0 && ny <= f.Y1;
+	}
 
 	/// <summary>Runde 15: liegt das eigene Schiff im freien Feld (Normalkoordinaten mit kleiner Toleranz)?</summary>
 	bool ShipInFreeField()
@@ -809,7 +835,9 @@ public partial class Main : Node3D
 	float ShipSizeZoom()
 	{
 		if (_session is null || !_session.U.Ships.TryGetValue(_session.U.PlayerShip, out var me)) return 1f;
-		return SpaceSim.Core.Simulation.Docking.SizeOf(_session.U, me) switch { SlotSize.M => 1.25f, SlotSize.L => 1.6f, SlotSize.XL => 2.1f, _ => 1f };
+		// Maßstab: aus dem Größenfaktor der Klasse (Regel ShipSizeScales) — Faktor^0,6 (Vorgabe ergibt wie bisher ≈ M 1,25 · L 1,6 · XL 2,1)
+		var size = SpaceSim.Core.Simulation.Docking.SizeOf(_session.U, me) ?? SlotSize.S;
+		return Mathf.Pow(SpaceSim.Core.Model.ShipSizes.Scale(_session.U.Rules, size), 0.6f);
 	}
 
 	/// <summary>Setzt die Kamera hart auf Schiff + aktuellen Orbit-Offset und richtet sie auf das Schiff aus (Neustart, Sprung, Teleport).</summary>
@@ -2044,13 +2072,31 @@ public partial class Main : Node3D
 			var fr = SpaceSim.Core.Flight.CombatFraming.ComputeCombat(_player.Position.X, _player.Position.Z, ft.X, ft.Z, _orbit.YawDeg, _orbit.PitchDeg, _cam.Fov,
 				vs.X / Mathf.Max(1f, vs.Y), OrbitCamera.MinDistance * sz, ftr.Radius > 0f ? OrbitCamera.MaxDistance * sz : _framingWarning ? WarningCap(sz) : 130f * sz, OrbitCamera.DefaultDistance * sz, FramingField(), ftr.Radius,
 				fillShare: _framingWarning ? 1f : SpaceSim.Core.Flight.CombatFraming.FillShare);   // Station/Tor: bis zum Höchstabstand; Runde 17: in der Warnphase weiter heraus (Anflug ab ~100–130 m im Bild), nur „im Feld“ verlangt
-			_lastFrame = new SpaceSim.Core.Flight.CombatFraming.Frame(fr.FocusX, fr.FocusZ, fr.Distance);
-			_framingBoth = fr.Both;
 			_camField = FramingField();
-			_camReason = fr.Both ? "Schiff+Ziel" : "nur Schiff (Ziel passt nicht)";
-			float k = fr.Distance / Mathf.Max(1f, _orbit.Distance * sz);
-			want = new CamVec3(want.X * k, want.Y * k, want.Z * k);
-			focus = new Vector3(fr.FocusX - _player.Position.X, 0f, fr.FocusZ - _player.Position.Z);
+			if (CombatCamOnShip)
+			{
+				// Maßstab/Handy-Test („Beim Kampf bleibt die Spielerkamera am Schiff und nicht am Ziel“): das eigene Schiff bleibt in der Mitte des freien
+				// Felds; die Kamera zoomt nur maßvoll heraus (höchstens CombatCamMaxZoom × Standard), ein Ziel außerhalb zeigt der Randpfeil
+				float baseD = OrbitCamera.DefaultDistance * sz;
+				float dist = Mathf.Clamp(fr.Distance, baseD, baseD * (ftr.Radius > 0f ? CombatCamMaxZoomStation : CombatCamMaxZoom));
+				var cs = SpaceSim.Core.Flight.CombatFraming.CenterShip(_player.Position.X, _player.Position.Z, _orbit.YawDeg, _orbit.PitchDeg, _cam.Fov, vs.X / Mathf.Max(1f, vs.Y), dist, _camField);
+				_lastFrame = new SpaceSim.Core.Flight.CombatFraming.Frame(cs.FocusX, cs.FocusZ, dist);
+				_camReason = "Schiff (Ziel am Rand)";
+				float k = dist / Mathf.Max(1f, _orbit.Distance * sz);
+				want = new CamVec3(want.X * k, want.Y * k, want.Z * k);
+				focus = new Vector3(cs.FocusX - _player.Position.X, 0f, cs.FocusZ - _player.Position.Z);
+				_framingTargetPos = ft;
+			}
+			else
+			{
+				_lastFrame = new SpaceSim.Core.Flight.CombatFraming.Frame(fr.FocusX, fr.FocusZ, fr.Distance);
+				_framingBoth = fr.Both;
+				_camReason = fr.Both ? "Schiff+Ziel" : "nur Schiff (Ziel passt nicht)";
+				float k = fr.Distance / Mathf.Max(1f, _orbit.Distance * sz);
+				want = new CamVec3(want.X * k, want.Y * k, want.Z * k);
+				focus = new Vector3(fr.FocusX - _player.Position.X, 0f, fr.FocusZ - _player.Position.Z);
+				_framingTargetPos = null;
+			}
 		}
 		else if (FramingTarget() is null) { _framingActive = false; _manualZoomInFight = false; }
 		// Runde 33b: ist die Bildmitte von HUD-Tasten belegt (Kompakt-HUD bei UI-Faktor > 1), legt der Blickpunkt das Schiff in die Mitte des freien Felds
@@ -2124,6 +2170,8 @@ public partial class Main : Node3D
 			_cam.LookAt(_player.Position + _camFocus);
 		}
 
+		// Maßstab: am Schiff verankerte Gefechtskamera — „beide gerahmt“ = Ziel liegt tatsächlich im freien Feld (sonst Randpfeil)
+		if (_framingActive && CombatCamOnShip && _framingTargetPos is { } ftp) _framingBoth = InFreeField(ftp);
 		UpdateHud();
 		_hud.Economy.Refresh(_session);
 		// Nutzer: „Befehl in einer Station → Schiff soll alleine weitermachen“ — angedockt läuft ein Befehl im Core sofort; sitzt die Person an Bord, fliegt sie
