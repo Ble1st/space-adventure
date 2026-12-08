@@ -252,6 +252,7 @@ public static class UniverseHash
         // Ausbau Punkt 3: Schutzverträge (Spielerpolitik), Konvois (ohne Konvoi mischt nichts)
         Persistence.BlueprintMercCodec.Mix(u, includePlayerPolitics, Mix, MixF, MixString);   // Baupläne (Spielerpolitik), Söldner — nur wenn vorhanden
         if (includePlayerPolitics) Bars.BarCodec.Mix(u, Mix, MixF);   // Bars: Rubbellos und Losverkauf (Spieleraktion; nur wenn vorhanden)
+        Simulation.BanditSurgeCodec.Mix(u, Mix);   // Banditenwelle (nur wenn benutzt)
         Simulation.WelleKCodec.Mix(u, includePlayerPolitics, Mix);   // Welle K: Revanchekriege (nur Spielerpolitik)
         Simulation.WelleNCodec.Mix(u, includePlayerPolitics, Mix);   // Welle N
         Simulation.WelleOCodec.Mix(u, Mix);   // Welle O

@@ -27,7 +27,8 @@ public static class BanditSeatLoss
 {
     /// <summary>Fällt diese Station nach der neuen Regel (Sitz einer etablierten Banditenfraktion, nicht unsterblich)?</summary>
     public static bool Applies(Universe u, Station st) =>
-        u.Rules.BanditSeatFalls && !st.Immortal && !st.IsBuildSite && StationProtection.IsHideout(u, st) && Bandits.IsEstablished(u, st.Owner);
+        u.Rules.BanditSeatFalls && !st.Immortal && !st.IsBuildSite && StationProtection.IsHideout(u, st) && Bandits.IsEstablished(u, st.Owner)
+        && Bandits.Seat(u, st.Owner)?.Id == st.Id;   // Banditenwelle: ein weiteres Versteck (nach einem Zusammenschluss) ist nicht der Sitz
 
     /// <summary>Folgen des Sitzverlusts (nach dem Abgang der Station).</summary>
     public static void OnLost(Universe u, ActorId bandit, SectorId sector)
@@ -95,14 +96,14 @@ public static class BanditSeatLoss
     {
         if (!u.Rules.BanditSeatFalls || !Bandits.IsEstablished(u, a.Id) || Bandits.Seat(u, a.Id) is not null || SeatType(u) is not { } t) return null;
         float cost = Cost(u, t);
-        if (a.Treasury.Credits < cost) return null;
+        if (BanditSurge.Wealth(u, a) < cost) return null;   // Banditenwelle: Kasse + Fonds (ohne Welle die Kasse)
         foreach (var sec in Candidates(u, a))
         {
             var own = sec.Stations.Where(id => u.Stations.TryGetValue(id, out var s) && s.Owner == a.Id).Select(id => u.Stations[id].Position).ToList();
             var anchor = own.Count > 0 ? own[0] : new Vec2(0f, 0f);
             float max = MathF.Max(220f, sec.Extent);
             if ((Outposts.FreeSpot(u, sec, anchor, t.Radius, t.Radius + 30f, max) ?? Outposts.FreeSpot(u, sec, new Vec2(0f, 0f), t.Radius, 0f, max)) is not { } spot) continue;
-            a.Treasury.Credits -= cost;
+            float fromTreasury = BanditSurge.Pay(u, a, cost, "seat");
             var id = u.NewStationId();
             string fname = u.Factions.TryGetValue(new FactionId(a.Id.Value), out var fac) ? fac.Name : u.ActorName(a.Id);
             var st = StationFactory.Create(u, id, t, $"{t.Name} – {fname}", sec.Id, spot, a.Id);
@@ -110,7 +111,7 @@ public static class BanditSeatLoss
             st.Credits = 0f;
             u.AddStation(st);
             u.Events.Publish(new StationBuilt(id, sec.Id, t.Key));
-            if (cost > 0f) u.Events.Publish(new TreasuryUpkeep(a.Id, "bandit_seat", cost, 0f));
+            if (fromTreasury > 0f) u.Events.Publish(new TreasuryUpkeep(a.Id, "bandit_seat", fromTreasury, 0f));
             foreach (var s in u.ShipsById()) if (s.Owner == a.Id && ThreatMap.IsRaider(s) && !u.Stations.ContainsKey(s.HomeBase)) s.HomeBase = id;
             if (SectorControl.Update(u, sec)) u.TouchAccess();
             if (!immediate) u.Events.Publish(new BanditReseated(a.Id, id, sec.Id, cost, $"{u.ActorName(a.Id)} hat einen neuen Sitz in {sec.Name}."));

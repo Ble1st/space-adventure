@@ -12,14 +12,16 @@ public static class Bandits
 {
     /// <summary>Etablierte Banditen: gesetzlos UND Fraktion (die kleinen Gruppen haben keinen Faction-Eintrag).</summary>
     public static bool IsEstablished(Universe u, ActorId id) =>
-        u.Actors.TryGetValue(id, out var a) && a.Kind == ActorKind.Outlaw && u.Factions.ContainsKey(new FactionId(id.Value));
+        u.Actors.TryGetValue(id, out var a) && a.Kind == ActorKind.Outlaw && u.Factions.ContainsKey(new FactionId(id.Value))
+        && !WelleIState.IsDissolved(u, new FactionId(id.Value));   // Banditenwelle: eine aufgegangene Bande zählt nicht mehr
 
     /// <summary>Wie oben, mit Fraktions-Id.</summary>
     public static bool IsEstablished(Universe u, FactionId f) => IsEstablished(u, new ActorId(f.Value));
 
     /// <summary>Erstes eigenes Versteck des Akteurs (Id-Reihenfolge) — der Sitz; null = keiner.</summary>
     public static Station? Seat(Universe u, ActorId id) =>
-        u.StationsById().FirstOrDefault(st => st.Owner == id && StationProtection.IsHideout(u, st));
+        u.StationsById().Where(st => st.Owner == id && StationProtection.IsHideout(u, st))
+            .OrderByDescending(st => u.StationTypes.TryGetValue(st.TypeKey, out var t) ? t.Influence : 0f).ThenBy(st => st.Id.Value).FirstOrDefault();   // Banditenwelle: nach einem Zusammenschluss bleibt der echte Sitz (höchster Einfluss) Sitz
 
     /// <summary>Eigene fertige Stationen mit Rezepten (die Werke), ohne Versteck (Id-Reihenfolge).</summary>
     public static List<Station> Economic(Universe u, ActorId id) =>
@@ -30,7 +32,7 @@ public static class Bandits
 
     /// <summary>Kapazitätseinheiten der Kaperflotte: für etablierte Banditen <see cref="EconomyRules.BanditMaxRaiderUnits"/>, sonst <see cref="EconomyRules.MaxRaiderUnitsPerActor"/>.</summary>
     public static float RaiderUnitsCap(Universe u, Actor a) =>
-        IsEstablished(u, a.Id) ? u.Rules.BanditMaxRaiderUnits : u.Rules.MaxRaiderUnitsPerActor;
+        IsEstablished(u, a.Id) ? u.Rules.BanditMaxRaiderUnits + BanditSurge.ExtraRaiderUnits(u, a) : u.Rules.MaxRaiderUnitsPerActor;
 
     /// <summary>Deckel der Hehlerei: für etablierte Banditen <see cref="EconomyRules.BanditFenceCap"/>, sonst <see cref="EconomyRules.PirateTreasuryCap"/> (0 = ungedeckelt).</summary>
     public static float FenceCap(Universe u, Actor? a) =>
@@ -66,6 +68,6 @@ public static class Bandits
         // kurz (Typname statt Stationsname — der trägt den Fraktionsnamen ohnehin): passt in die Fraktionszeile und die Stations-Info
         string seatName = seat is null ? (BanditSeatLoss.Text(u, a) ?? "kein Sitz") : "Sitz " + (u.StationTypes.TryGetValue(seat.TypeKey, out var st) ? st.Name : seat.Name)
             + (seat.Condition is { Disabled: true } ? " (aus)" : "");
-        return $"{seatName} · {eco} Werk{(eco == 1 ? "" : "e")} · Zoll {toll} · Kasse {a.Treasury.Credits:0} Cr";
+        return $"{seatName} · {eco} Werk{(eco == 1 ? "" : "e")} · Zoll {toll} · Kasse {a.Treasury.Credits:0} Cr" + BanditSurge.Line(u, id);
     }
 }

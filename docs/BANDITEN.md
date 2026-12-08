@@ -1053,3 +1053,91 @@ Stations-Info hat die Zeile „Banditen“; Text-über-Text/beschnitten 0. `Band
 - Die drei Werke in der Sackgasse binden Händlerfahrten und Energie: die Farmen standen in 20 000 Ticks 13–17 % statt 12–14 % der
   Proben ohne Wasser (Grenze des Tests `CargoWaterOreTests` 15 % → 18 %, gemessen über vier Saaten).
 - Verweise in `docs/TODO-AUSBAU.md`, `docs/POLITIK.md`, `docs/KAMPF.md`; optionaler Rotton der Karte.
+
+## 17. Banditenwelle (Stufen 0/1/2)
+
+Wunsch: etablierte Banditenfraktionen als Endspielmacht — Ausdehnung, starke Flotten, Raubzüge gegen Reiche und Spieler,
+Zusammenschlüsse, ein Banditenfonds. Umgesetzt als zuschaltbare Welle über `Simulation/BanditSurge.cs` (Regeln in
+`Model/EconomyRules.BanditSurge.cs`). **Code-Vorgabe aus, die Standardwelt bleibt auf Stufe 0** (Hash 20 000 Ticks unverändert
+39A0644E00D43706). Der Zufallsuniversum-Generator (später) und das Balance-Werkzeug setzen die Stufe mit
+`BanditSurge.ApplyLevel(rules, level)` (0 normal = aus, 1 stark, 2 entfesselt); Balance: `--bandits-level N`, Zeile „Banditenwelle“.
+
+**Banditenfonds.** Je Bande (`BanditSurgeState.Fund`, gespeichert additiv, gehasht nur wenn benutzt). Zufluss je Verwaltungsschritt
+(Intervall 50): Anteil der Kasse über dem Behalt (Stufe 1: 50 % über 15 000 Cr, Stufe 2: 80 % über 8 000 Cr), Tribut kleiner
+Piratengruppen mit Versteck im/neben dem Bandengebiet (25/50 % ihrer Kasse über 2 000 Cr), Plünderung (50/100 % der Kasse einer von
+der Bande zerstörten Station). Alles Umbuchung: `TreasuryUpkeep` „bandit_fund“/„bandit_tribute“ bei den Zahlern, `BanditFundChanged`
+für jede Fondsbewegung — kein neues Geld. Deckel 200 000/600 000 Cr (darüber bleibt das Geld in der Kasse, der Beuteanteil von Punkt 17
+nimmt es heraus). Der Fonds zahlt zuerst (`BanditSurge.Pay`): Schutzschiffe, Ausbau, Sitz-Neubau (Welle G), Unterhaltsrest.
+
+**Flotten.** Schutzflotte = 2 + 1 je 40 000/20 000 Cr Vermögen (Kasse + Fonds), höchstens 5/9; ab 120 000/50 000 Cr Vermögen das schwere
+Modell (Bollwerk). Kaper-Kapazität +1 je 50 000/25 000 Cr, höchstens +2/+5. Unterhalt der Schutzflotte × 0,7/0,4 (Beutewirtschaft).
+Schiffe mit leeren Raketen fahren mit der Welle zum Sitz (Versorgung wie die Marine).
+
+**Raubzüge (Krieg der Banditen).** Banden sind Gesetzlose, ein Krieg im Sinn von `Wars` passt nicht. Stattdessen: Raubzug alle
+12 000/5 000 Ticks (ab Tick 20 000/6 000), mit 2–3/3–5 einsatzbereiten Kriegsschiffen, eine Wache bleibt am Sitz. Ziel = die schwächste
+erreichbare Station einer kriegsfähigen KI-Fraktion oder des Spielers höchstens 1/2 Sprünge vom Bandengebiet (Hülle + Schild +
+Geschütze + 1 500 je Polizei-/Kriegsschiff vor Ort + 400 je Einflusspunkt des Sektorbesitzers — Schwerpunkt auf schwachen Sektoren);
+Hauptquartiere, Kleinstationen, Büros und Forschung nie, andere Behörden nur auf Stufe 2. Die Schiffe bekommen einen gewöhnlichen
+`AssaultCommand` (Belagerung über die bestehende Maschine: Alarm, Verteidiger, Notschild, Zerstörung bei Hülle 0 — Gesetzlose erobern
+nie, Kapitulation gibt es für sie nicht). `AssaultExecutor.StillTarget` erlaubt das über `BanditSurge.AssaultAllowed`. Ende bei
+Fall, Ziel weg, keine Schiffe mehr oder nach 6 000/8 000 Ticks. Meldung `BanditCampaignStarted` (Alarm, wenn die Station dem Spieler
+gehört; sonst Hinweis in bekannten Sektoren).
+
+**Die Reiche schlagen zurück (Strafexpedition).** Nach 2/1 Raubzügen gegen eine KI-Fraktion kauft sie über die normale
+Marine-Kaufregel (`NavySystem.Commission`, nur aus verfügbarem Geld über der Rücklage) bis zu 2/3 Strafschiffe je Expedition und
+greift Bandenstationen an — Vorposten und Werke vor dem Sitz (die Reiche drängen die Ausdehnung zurück; der Sitz fällt nach Welle G
+zuletzt). Die Marine lässt Strafschiffe in Ruhe (`BanditSurge.IsPunitive`); Unterhalt aus der Kasse („punitive“); Abbau (Grund c
+„punitive_done“), wenn nichts mehr anzugreifen ist oder 20 000 Ticks ohne neuen Raubzug vergangen sind. Kein Kauf-Abbau-Kreislauf:
+Käufe je Expedition gezählt (`CounterBought`).
+
+**Ausdehnung.** Alle 10 000/3 000 Ticks (ab Tick 20 000/6 000) baut die Bande eine Station in einem Zielsektor: herrenlos und höchstens
+2 Sprünge entfernt, oder ein KI-Sektor höchstens 1/2 Sprünge entfernt, dessen Besitzer-Einfluss höchstens so groß ist, wie die Bande
+dort mit ihren noch erlaubten Bauten erreichen kann (Schwelle 3/8 + eigener Einfluss + offene Bauplätze; höchstens 3/4 Bandenstationen
+je Sektor). Nie torlose Sprungsektoren, nie Sektoren mit Spielerbesitz, höchstens 3/7 Bandensektoren. Erste Station ein Lager
+(Vorposten), weitere die Werke des Sollbestands; auf Stufe 2 ein weiterer Sitz (Einfluss 3, Geschütze), wenn die Bande schon zwei
+Sektoren hält und reich ist. Kosten Baukosten × 2/1,5 aus Fonds und Kasse. Ein Sektor, in dem die Bande 2 × so oft gebaut hat, wie
+Plätze erlaubt sind, ohne ihn zu nehmen, wird aufgegeben. Meldung `BanditExpanded` (Alarm bei Übernahme).
+
+**Zusammenschlüsse.** Ab Tick 30 000/10 000, höchstens einer je 30 000/15 000 Ticks (weltweit): (a) eine kleine Piratengruppe mit
+Versteck im Bandengebiet (Stufe 1) bzw. höchstens 1 Sprung davon (Stufe 2) geht in der Bande auf; (b) zwei Banden: die schwächere geht in
+der stärkeren auf, wenn benachbart und die stärkere ≥ 1,5 × stärker ist, oder wenn die schwächere sitzlos ist. Stationen
+(`StationOwnership.Transfer` „bandit_merge“), Schiffe, Kasse und Fonds gehen an die stärkere (in deren Fonds); die aufgegangene
+Fraktion gilt als aufgelöst (`WelleIState.Dissolved` → nicht mehr `IsNpcFaction`/`IsEstablished`), eine aufgegangene kleine Gruppe hat
+keine Pflichten mehr (`FactionViability.Check` leer). Der Sitz bleibt der Sitz (`Bandits.Seat`: Versteck mit größtem Einfluss); nur
+er fällt nach Welle G (`BanditSeatLoss.Applies` prüft den Sitz), ein weiteres Versteck wird wie bisher ausgeschaltet. Meldung
+`BanditsMerged` (Alarm).
+
+**Anzeige.** `Bandits.Text` hängt „· Fonds … Cr · n Sektoren · Raubzug gegen …“ an (Fraktionen-Detail, Stations-Info).
+`Main.BanditSurge.cs`: Alarm bei Zusammenschluss, Übernahme eines Sektors und Raubzug gegen eine eigene Station, sonst Hinweise.
+
+**Speichern/Hash.** `SaveGame.BanditSurge` (additiv, v17 bleibt), Hash nur wenn ein Zustand entstand.
+Rücknahme `BanditSurgeTests.RevertBanditSurge` (Stufe 0), aufgerufen von `ForschungsboniTests.RevertResearchEffects`.
+
+**Tests.** `tests/SpaceSim.Tests/BanditSurgeTests.cs` (11); Selbsttest Stufe 194 (`godot/scripts/SelfTest.BanditSurge.cs`).
+
+**Messung (Release, Standardwelt mit `--bandits-level N`, Saaten 0–2; Stufe 0 = Hash unverändert).**
+
+| | Stufe 0 | Stufe 1 | Stufe 2 |
+|---|---|---|---|
+| 60 000 Ticks: Bandensektoren am Ende | 1/1/1 | 2/1/2 | 2/2/2 |
+| Zusammenschlüsse | 0 | 1 je Saat | 2 je Saat (beide kleinen Gruppen) |
+| Raubzüge / Belagerungen | 0 / 0 | 3–4 / 6–8 | 2–5 / 5–6 |
+| von Banden zerstört / Bandenstationen verloren | 0 / 0 | 0–2 / 0–3 | 0–1 / 3–11 |
+| Strafschiffe | 0 | 2 | 6–9 |
+| Polizei zerstört | 0–2 | 3–5 | 2–8 |
+| Verlustquote (Beute/Handelsumsatz) | 0,20–0,32 % | 0,19–0,32 % | 0,17–0,26 % |
+| Export Konsumgüter / Luxus | 13 142–14 000 / 3 501–3 686 | 13 442–13 599 / 3 446–3 770 | 12 877–13 218 / 3 473–3 788 |
+| 200 000 Ticks: Raubzüge / zerstört / Polizei zerstört | – / – / 1–3 | 14–15 / 1–2 / 8–16 | 7–33 / 4–17 / 7–42 |
+| 200 000 Ticks: Bandensektoren am Ende | 1 | 2 | 2 |
+
+Urteil „Preise im Zielbereich“ in allen Läufen außer Stufe 2 Saat 1 (Spaltlaser 0,29×, ein ungenutztes Modulregal — in Stufe 0
+liegen solche Regale bei 0,32–0,35×); alle Fraktionen handlungsfähig (Stufe 2 Saat 1 bei 60 000: eine Fraktion 0,4 % der Proben unter
+der Rücklage). Die Banden halten sich auf 2 Sektoren (Abgrund + Nebelmark): die Reiche räumen Vorposten in Borealis/Kalypso mit
+Strafschiffen wieder; die Sitze fielen in keinem Lauf. Stufe 2 kostet vor allem Polizei- und Kriegsschiffe (bis 42 Polizeiverluste in
+200 000 Ticks) und zerstört Wirtschaftsstationen (bis 17).
+
+**Offen.** Ausdehnung über 2–3 Sektoren kommt in der Standardwelt kaum vor (zu wenig schwache Nachbarsektoren; in Zufallsuniversen mit
+mehr herrenlosen Sektoren mehr). Raubzüge laufen oft gegen dieselbe gut verteidigte Wirtschaftsstation (Welle „Wirtschaftsstationen
+halten stand“). Strafexpeditionen kaufen über die Marine-Wahl auch Träger; deren Bordjäger-Landungen erscheinen im Balance-Werkzeug als
+„Abgänge ohne Grund“ (Hangar außerhalb `Universe.Ships`, keine echten Abgänge). Ein Raubzug gegen den Spieler wurde nur im Test
+geprüft (das Balance-Werkzeug hat keine Spielerstationen).

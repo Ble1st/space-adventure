@@ -39,28 +39,30 @@ public sealed class BanditSystem : ISimSystem
 
         // ── 1. Schutzflotte: Unterhalt, Kauf, Befehl ──
         var warships = u.ShipsById().Where(s => Wars.IsWarship(s) && s.Owner == id).ToList();
-        float upkeep = r.BanditWarshipUpkeepPerTick * warships.Count * dt;
+        float upkeep = r.BanditWarshipUpkeepPerTick * BanditSurge.UpkeepFactor(u) * warships.Count * dt;   // Banditenwelle: Faktor (ohne Welle 1)
         if (upkeep > 0f)
         {
             float paid = MathF.Min(upkeep, MathF.Max(0f, a.Treasury.Credits));
             a.Treasury.Credits -= paid;
             u.Events.Publish(new TreasuryUpkeep(id, "bandit_fleet", paid, upkeep - paid));
+            if (upkeep - paid > 0f && BanditSurge.Fund(u, id) > 0f) BanditSurge.Pay(u, a, upkeep - paid, "fleet");   // Banditenwelle: der Fonds deckt den Rest
         }
         // Kauf am Sitz (kein Materialverbrauch — die Bande kauft fertig, Muster PirateSystem.Book); teilt sich die Bremse
         // LastForceTick mit dem Kaperneubau (eine Kasse, ein Einkauf je Abklingzeit)
-        if (warships.Count < r.BanditWarships && u.Tick - a.LastForceTick >= r.BanditFleetCooldownTicks
-            && u.ShipModels.TryGetValue(r.BanditWarshipModel, out var model) && u.ShipClasses.TryGetValue(model.ClassKey, out var cls))
+        // Banditenwelle: mehr und schwerere Schiffe mit dem Vermögen (Kasse + Fonds); ohne Welle BanditWarships und BanditWarshipModel wie bisher
+        if (warships.Count < r.BanditWarships + BanditSurge.ExtraWarships(u, a) && u.Tick - a.LastForceTick >= r.BanditFleetCooldownTicks
+            && u.ShipModels.TryGetValue(BanditSurge.WarshipModel(u, a), out var model) && u.ShipClasses.TryGetValue(model.ClassKey, out var cls))
         {
             float cost = CombatModels.MaterialValue(u, model) * r.StationBuildCostFactor;
-            if (a.Treasury.Credits - r.BanditWarshipReserve >= cost)
+            if (BanditSurge.Wealth(u, a) - r.BanditWarshipReserve >= cost)
             {
                 var ship = ShipPurchase.Create(u, u.NewShipId(), model.Key, cls.Slots, model.Fit, ShipRole.Warship, Controller.Ai, id, seat, 0f);
                 ship.HomeBase = seat.Id;
                 ship.DutySector = seat.Sector;
-                a.Treasury.Credits -= cost;
+                float fromTreasury = BanditSurge.Pay(u, a, cost, "fleet");
                 a.LastForceTick = u.Tick;
                 u.AddShip(ship);
-                u.Events.Publish(new TreasuryUpkeep(id, "bandit_build", cost, 0f));
+                u.Events.Publish(new TreasuryUpkeep(id, "bandit_build", fromTreasury, 0f));
                 warships.Add(ship);
             }
         }
@@ -69,6 +71,7 @@ public sealed class BanditSystem : ISimSystem
         foreach (var s in r.FleetCombat ? warships : new List<Ship>())
         {
             if (!u.Ships.ContainsKey(s.Id) || u.Fights.IsEngaged(s.Id) || s.Emergency || s.Command is ReturnCommand) continue;
+            if (BanditSurge.OnCampaign(u, s)) continue;   // Banditenwelle: der Raubzug führt das Schiff
             // Alarm einer Wirtschaftsstation geht vor (wie die Polizei)
             if (EconomicHoldout.AlarmSectorFor(u, s) is { } alarm)
             {
@@ -79,7 +82,8 @@ public sealed class BanditSystem : ISimSystem
             // Sitz anfliegen bei Schaden/leerer Munition/Modulschaden
             bool needsBase = s.Hull < r.RetreatHull * s.MaxHull
                              || (r.AmmoActive && s.Stats.AmmoCapacity > 0f && s.AmmoLoaded <= 0f)
-                             || (r.DamageActive && NpcRepair.Crippled(u, s));
+                             || (r.DamageActive && NpcRepair.Crippled(u, s))
+                             || (BanditSurge.Active(u) && NavySystem.NeedsBase(u, s));   // Banditenwelle: schwere Schiffe holen am Sitz auch Raketen
             if (needsBase) { Commands.Give(u, s, new ReturnCommand(), out _, ignoreCapacity: true); continue; }
             // sonst eigener Sektor mit der höchsten Bedrohung, sonst der Sitzsektor
             var target = u.Sectors.Values.Where(x => x.Owner == fid).OrderByDescending(x => x.Threat).ThenBy(x => x.Id.Value).FirstOrDefault()

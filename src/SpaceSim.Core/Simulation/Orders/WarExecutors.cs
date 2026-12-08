@@ -37,7 +37,8 @@ public sealed class AssaultExecutor : IOrderExecutor
 
     /// <summary>Gilt das Ziel noch (steht, nicht ausgeschaltet, Besitzer ist Kriegsgegner der Fraktion des Schiffs)? Runde 40: im Waffenstillstand nicht (Hostile statt AtWar).</summary>
     public static bool StillTarget(Universe u, Ship ship, Station st) =>
-        u.Rules.Warfare && !st.IsBuildSite && !StationCombat.IsDown(u, st) && u.FactionOf(ship) is { } f && u.FactionOf(st) is { } g && Wars.Hostile(u, f, g);
+        (u.Rules.Warfare && !st.IsBuildSite && !StationCombat.IsDown(u, st) && u.FactionOf(ship) is { } f && u.FactionOf(st) is { } g && Wars.Hostile(u, f, g))
+        || BanditSurge.AssaultAllowed(u, ship, st);   // Banditenwelle: Raubzug einer Bande bzw. Strafschiff gegen eine Bande
 
     /// <summary>Phase 31: wie oben für jedes Ziel — ein Tor gilt, solange es steht und ein Verteidiger Kriegsgegner ist. Runde 40: Hostile (Waffenstillstand sperrt).</summary>
     public static bool StillTarget(Universe u, Ship ship, ISiegeTarget t)

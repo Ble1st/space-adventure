@@ -235,6 +235,7 @@ public static class StationCombat
             bool banditSeat = BanditSeatLoss.Applies(u, st);   // Welle G (auch ohne Kapitulationsregel)
             var sector = st.Sector;
             u.Events.Publish(new StationFell(st.Id, st.Name, st.Sector, old, taker, "destroyed"));
+            Simulation.BanditSurge.Plunder(u, st, attacker);   // Banditenwelle: Plünderung (ohne Regel nichts)
             Departures.RemoveStation(u, st, DepartureReason.Destroyed, "siege");
             if (banditSeat) BanditSeatLoss.OnLost(u, old, sector);
             return;
@@ -271,6 +272,7 @@ public static class StationCombat
         var oldFaction = u.FactionOf(old);
         bool wasHq = StationProtection.KindOf(u, st) == GovernmentKind.Headquarters;
         u.Events.Publish(new StationFell(st.Id, st.Name, st.Sector, old, attacker, "destroyed"));
+        Simulation.BanditSurge.Plunder(u, st, attacker);   // Banditenwelle: Plünderung (ohne Regel nichts)
         Departures.RemoveStation(u, st, DepartureReason.Destroyed, "siege");
         // Sektorkontrolle wie bisher im Takt des SectorControlSystem (Zerstörungen durch Kaperer an Stellungen ändern den Stand der NPC-Welt nicht)
         if (wasHq && oldFaction is { } cf) GovernmentCrisis.Start(u, cf);   // Ausbau Punkt 6: Regierungskrise

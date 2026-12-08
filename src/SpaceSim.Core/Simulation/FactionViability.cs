@@ -153,6 +153,7 @@ public static class FactionViability
     {
         var list = new List<ViabilityIssue>();
         if (!u.Actors.TryGetValue(actor, out var a)) return list;
+        if (BanditSurge.IsMerged(u, actor)) return list;   // Banditenwelle: in einer Bande aufgegangen — keine eigenen Pflichten mehr
         if (a.Kind == ActorKind.Outlaw)
         {
             if (!u.Stations.Values.Any(st => st.Owner == actor && StationProtection.IsHideout(u, st)))
