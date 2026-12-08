@@ -126,7 +126,8 @@ sicherer Bereich; Datei `godot/scripts/Ui/Screens/UniverseSettingsScreen*.cs`). 
    Planeten, Werft mit Titan/Platin/Brennstoffzellen …). Bei ≥ 9 Reichssektoren gibt es ganze Sätze (plus einen Teilsatz), bei weniger werden Vorlagen
    zusammengelegt (nie zwei Planeten). Die Vorlagen werden **reihum an die Reiche verteilt**: jedes Reich bekommt möglichst verschiedene, zuerst eine
    Werft — so ist die Kette weltweit vollständig und jedes Gebiet hat eine eigene Wirtschaft; Werften liegen in Sektoren mit ≥ 2 Toren. Jedes Erz liegt
-   in mindestens max(2, N/8) Tor-Sektoren.
+   in mindestens max(2, N/8) Tor-Sektoren. Seit „Export auf großen Karten“: Vorlagen innerhalb des Reichs nach Lieferwegen angeordnet, Kettenausgleich,
+   Erz am Ort jeder Erzhütte, Maßstab der Vorlage (siehe unten).
 8. **Regierung nach Besitz:** je Reich Hauptquartier, Forschungsinstitut, Satellit (Hauptstadt), Sektor-HQ in jedem weiteren Sektor, eine leichte
    Waffenstellung, eine Polizeiwache (Reich 1 und jedes Reich ab fünf Sektoren); je Reich ein Bauschiff und zwei Polizeischiffe in der Hauptstadt.
    Banditen: Freistatt und drei Werke je Banditensektor, zwei Kaperer (+ Stufe) und zwei Schutzschiffe. Piratenverstecke: ungerade Gruppen in
@@ -138,8 +139,9 @@ sicherer Bereich; Datei `godot/scripts/Ui/Screens/UniverseSettingsScreen*.cs`). 
 10. **Sektoren:** Namen aus einer Liste mit 78 Namen (danach mit römischer Zahl), Maßstab 3,0–8,0, Planeten mit eigenem Namen und Planetenhimmel,
     sonst Sternhimmel.
 11. **Spieler:** Reich 1, Hauptstadt; Startpakete Jäger (Werft nahe Grenze/Banditen), Händler (Handelsstation), Schürfer (Metallgürtel mit Stahlwerk).
-12. **Regeln:** wie die Standardwelt; `maxStations` + (Wirtschaftsstationen − Standard), `maxStationsPerSector` ≥ größter Sektor + 1, `maxTraders`,
-    `maxMiners`, `maxCollectors` im Verhältnis der Wirtschaftsstationen, `maxBuilders` nach Reichen, `maxActiveSites` × √Verhältnis,
+12. **Regeln:** wie die Standardwelt; `maxStations` = Wirtschaftsstationen + Bauspielraum der Standardwelt × Verhältnis, `buildCooldown` ÷ Verhältnis
+    (mind. 300), `maxStationsPerSector` ≥ größter Sektor + 1, `maxTraders`, `maxCollectors` im Verhältnis der Wirtschaftsstationen, `maxMiners` dazu
+    × `MinerTripFactor` (1 bis 20 Tor-Sektoren, 1,5 ab 60), `maxBuilders` nach Reichen, `maxActiveSites` × √Verhältnis,
     `banditExpansionSectors` = herrenlose Sektoren bis zwei Sprünge von einem Banditensektor (ohne Banditen leer), dann die Banditenstärke.
 13. **Speichern:** nichts Neues — die erzeugte Welt steht vollständig im Spielstand (Save v17).
 
@@ -178,10 +180,80 @@ Fehlertexte; Schlange/Angriffslust/Rohstoffe/gemischte Größen/Höchstzahl/Band
 20 000 Takte (Preise im Zielbereich, Händler/Schürfer an der Grenze).
 
 ## Schwächen
-- Die Wirtschaft ist auf die feste Karte geeicht: Zufallskarten exportieren weniger Konsum- und Luxusgüter (große Karten besonders: 64 Sektoren mit
-  5,6-facher Wirtschaft exportieren kaum mehr Konsumgüter als die Standardwelt — Erzeuger und Abnehmer liegen weit auseinander, Fahrten dauern länger).
+- Konsum- und Luxusexporte wachsen seit „Export auf großen Karten“ (unten) mit der Karte, aber nicht im Verhältnis der Wirtschaftsstationen: 64 Sektoren
+  (6-fache Wirtschaft) exportieren ≈ 2 × Konsumgüter und ≈ 3 × Luxusgüter der Standardwelt.
 - Viele HINWEIS-Zeilen (Modulregale ohne Fahrten, Behörden-Instandhaltung am Deckel): 15–35 je Lauf, im Chaos 88 (Krieg).
 - Mit vielen Reichen auf wenigen Sektoren hat ein Reich oft nur 1–2 Vorlagen — eigene Wirtschaft, aber keine eigene vollständige Kette.
 - Die Banditenstärke wirkt bis zum Anschluss der Entfesselt-Regeln nur über die Ersatzregel (Kaperer, Schutzflotte, Kasse, Ausdehnung).
 - Rechenzeit wächst linear mit der Wirtschaft (64 Sektoren ≈ 2,8–3,7 ms/Takt); die Offline-Nachholzeit wird entsprechend länger.
 - Das Raster hat nur waagerechte/senkrechte Tore; schlängelnde Karten haben wenige Ringe (gewollt).
+
+## Export auf großen Karten (2026-12-08)
+
+**Befund vorher:** Standardwelt 60 000 Takte ≈ 13 300 Konsumgüter / 3 500 Luxusgüter Export; Zufallskarten mit 16–64 Sektoren nur 2 200–14 500 /
+2 500–5 500 — auch eine Karte der gleichen Größe (Mittel, 16 Sektoren) nur die Hälfte.
+
+**Gemessen (Balance `--probe export`, Datei `tools/SpaceSim.Balance/ExportProbe.cs`: je Kettenware Fahrten und Ø Sprünge vom Abbau-/Verkaufsort zum
+Abnehmer, wohin Konsum-/Luxusgüter gehen, Abstand der Endfabriken zu ihren Zutaten; dazu die vorhandenen Zeilen Auslastung je Stationstyp,
+Exportsenken leer am Gebotsdeckel, Fahrten Händler/Schürfer):**
+- Die Zahl der Konsumgüterfabriken, Luxuswerkstätten, Kolonien und Senken wächst mit der Karte (64 Sektoren: je 12, 24 Senken). Aber die Fabriken laufen
+  nur 27–38 % (Standardwelt 78 %), 62–73 % der Zyklen fehlt **Elektronik** (Lager 0–2 an fast jeder Fabrik/Werkstatt, Platin und Stahl liegen da).
+  Kolonien schlucken dann fast alles: 64 Sektoren 15 800 von 18 000 Konsumgütern gehen in Kolonien (Standardwelt 2 900 von 11 000).
+- Elektronik fehlt, weil die ganze Kette darüber hungert: Kupferhütten 59–69 % ohne Erz, Elektronikfabriken 46–65 % ohne Kupfer/Wafer, Stahlwerke 70–77 %.
+  Erz kommt pro Schürfer nur halb so oft an: Schürferfahrt Ø 159 Takte (Standardwelt) → 233 (Mittel) → 297–342 (Groß, 64); Erz wird im Mittel
+  1,2 (Standardwelt) bzw. 2,0–2,8 Sprünge vom Abbauort abgeliefert, Kupfer 1,7 → 2,9, Elektronik 1,3 → 2,5–3,0, Platin 1,3 → 3,6 Sprünge.
+- Ursachen im Generator: (a) die Vorlagen lagen zufällig im Reich — die nächste Stahl-/Elektronik-/Platinquelle einer End-Fabrik im Mittel 1,3 Sprünge,
+  (b) Zufallsmaßstab 3–8 (Ø 5,5) statt der Vorlagenmaßstäbe (Ø 4,6) — längere Wege im Sektor, (c) die Hälfte der Kupferhütten (Vorlage Vesta) ohne Kupfererz
+  im eigenen Sektor, (d) der Bauspielraum des Lebenszyklus blieb absolut 6 Plätze (64 Sektoren: 1,4 % statt 8 %), (e) die Schürfergrenze wuchs nur mit der
+  Stationszahl, nicht mit den längeren Wegen.
+- Gegenproben: Händler × 2 auf 64 Sektoren **senkt** den Export (Konsumgüter 9 400 → 1 000; mehr Schiffskäufe ziehen Stahl/Elektronik in Module,
+  Laderäume halb so voll, 5 Pleiten je 5000 Takte); Schürfer × 2 auf Groß +24 % Konsumgüter, +28 % Luxus.
+
+**Änderungen (nur Generator, Standardwelt unberührt — 20 000 Takte weiter 39A0644E00D43706):**
+1. **Anordnung nach Lieferwegen** (`ArrangeTemplates`): innerhalb jedes Reichs werden Vorlagen getauscht (Bergsteigen, kein Zufall, höchstens 10 Durchgänge,
+   Werften bleiben auf Sektoren mit ≥ 2 Toren), bis je Vorlage und Schlüsselware der Abstand zum nächsten Hersteller möglichst klein ist (gleicher Sektor 3,
+   ein Sprung 2, zwei Sprünge 1 Punkt; Schlüsselwaren = direkte Zutaten von Endwaren-Rezepten Gewicht 3 — Stahl, Elektronik, Platin, Wasser —, deren
+   Zutaten Gewicht 1 — Kupfer, Wafer, Titan …; ohne Erz und Grundversorgung). Ergebnis: nächste Zutat einer End-Fabrik im Mittel 1,25–1,38 → 0,95–1,06 Sprünge.
+2. **Kettenausgleich** (`BalanceChain`): Herstellung ÷ Verbrauch je Schlüsselware (Rezeptraten, ohne Werften und Modulwerke) mindestens wie in der
+   Standardwelt (mit ihren Banditenwerken, z. B. Elektronik 0,64) — fehlt es, kommt ein Hersteller in das Reich mit dem größten Fehlbetrag, in den Sektor mit
+   dem meisten Verbrauch (≤ 11 Wirtschaftsstationen). Wirkt vor allem bei kleinen und mittleren Karten (1–5 Stationen).
+3. **Erz am Ort** (`EnsureOres`): jede Erzhütte bekommt ihr Erz im eigenen Sektor (Gürtelklasse mit dem höchsten Anteil), solange der Sektor < 2 Gürtel hat.
+4. **Maßstab der Vorlage:** Wirtschaftssektoren erben den Maßstab ihres Herkunftssektors ± 0,5 (Grenz-, Banditen-, Sprungsektoren wie bisher zufällig).
+5. **Bauspielraum und Bautakt** wachsen mit der Wirtschaft: `maxStations` = Wirtschaftsstationen + 6 × Verhältnis, `buildCooldown` ÷ Verhältnis (mind. 300).
+6. **Schürfer-Zuschlag** `UniverseGenerator.MinerTripFactor(Tor-Sektoren)`: 1 bis 20, linear bis 1,5 bei 60 Sektoren, auf die Schürfergrenze.
+   Händler bleiben beim Stationsverhältnis (mehr Händler schadeten, siehe oben).
+
+Keine Simulationsregel geändert; Zufallswelten sind mit derselben Saat andere Welten als vorher (Weltcodes bleiben gültig, ergeben aber die neue Anordnung).
+
+**Messung vorher → nachher** (Release, 60 000 Takte, `--every 20000`, je drei Läufe parallel auf 4 Kernen neben einem zweiten Agenten — ms/Takt nur grob
+vergleichbar; Stationen = Start → Ende; „Abgänge“ = Händler/Schürfer pleite oder nicht rentabel je 5000 Takte):
+
+| Karte | Stationen | Export Nahrung | Konsumgüter | Luxusgüter | ms/Takt | Abgänge | Urteil |
+|---|---|---|---|---|---|---|---|
+| Standardwelt (12) | 116 | 71 034 | 13 274 | 3 529 | 0,43 | 0 | im Zielbereich |
+| Mittel Saat 4 (16) | 115→142 / 120→154 | 81 057 → 80 459 | 6 673 → **10 595** | 3 807 → 3 783 | 0,46 → 0,50 | 0 → 0,08 | ok → ok |
+| Mittel Saat 9 (16) | 122→135 / 123→138 | 57 746 → 66 973 | 7 387 → **9 718** | 2 511 → 3 036 | 0,42 → 0,44 | 0 → 0,08 | ok → ok |
+| Groß Saat 5 (32) | 229→262 / 236→274 | 112 969 → 125 672 | 10 592 → **16 644** | 3 736 → 5 367 | 0,84 → 0,94 | 0,17 → 0 | ok → **Spaltlaser/Speicherbank S 0,30×** |
+| Groß Saat 12 (32) | 215→223 / 217→240 | 96 592 → 105 919 | 4 381 → **13 835** | 2 711 → 4 711 | 0,74 → 0,82 | 0,08 → 0 | ok → ok |
+| Chaos Saat 6 (48) | 312→328 / 318→357 | 80 844 → 110 888 | 2 212 → **7 757** | 2 915 → 5 619 | 2,12 → 2,79 | 1,25 → 1,50 | ok → ok |
+| 48 Sektoren, 6 Reiche, Saat 3 | 345→385 / 349→422 | 199 988 → 182 099 | 14 543 → **29 319** | 5 345 → 9 475 | 1,55 → 1,83 | 0,25 → 0,42 | ok → ok |
+| 64 Sektoren, 10 Reiche, 4 Banditen, Saat 8 | 532→565 / 538→612 | 215 595 → 253 781 | 7 218 → **27 772** | 5 448 → 10 460 | 4,24 → 7,19 | 0,92 → 0,33 | ok → ok |
+| 64 Sektoren, 8 Reiche, Saat 2 | 531→580 / 537→603 | 242 912 → 278 006 | 9 394 → **27 035** | 5 481 → 10 104 | 3,43 → 6,47 | 0,25 → 1,08 | ok → ok |
+
+Einzelbeiträge (64 Sektoren Saat 2, Konsum-/Luxusexport): Anordnung (erste Fassung) + Maßstab 9 394 / 5 481 → 17 283 / 6 567, + Erz am Ort
+21 229 / 7 781, + Schürfer × 1,5 27 137 / 10 419 (ms/Takt 4,7 → 6,2). Kettenausgleich und Bauspielraum ändern auf großen Karten wenig (sie bauen dort
+kaum: der Lebenszyklus erkennt die Elektronik-Knappheit im weltweiten Mittel nicht), auf Mittel-Karten bis +30 %.
+
+**Schwächen:**
+- Nicht im Verhältnis der Wirtschaftsstationen: 64 Sektoren (≈ 6-fache Wirtschaft) exportieren ≈ 2,1 × Konsum- und ≈ 2,9 × Luxusgüter der Standardwelt.
+  Die Kette bleibt transportgebunden: Schürfer/Händler fahren weiter zu den bestbezahlenden Abnehmern über 2–3 Sprünge (die Anordnung verkürzt den Weg zur
+  *nächsten* Quelle, nicht die gewählten Fahrten), End-Fabriken laufen 40–60 % statt 78 %. Mittel-Karten erreichen 73–80 % der Standardwelt.
+- Groß Saat 5 endet mit Spaltlaser und Speicherbank S im Mittel bei 0,30× (Urteil „instabil“, Exit 1): ungenutzte Modulregale am Rabatt, vorher schon
+  0,34–0,35×; andere Läufe im Zielbereich.
+- Der Schürfer-Zuschlag kostet Rechenzeit (64 Sektoren ≈ +30 % je Takt durch die zusätzlichen Schiffe); die gemessenen ms/Takt sind wegen paralleler
+  Last nur grob vergleichbar (64 Sektoren 3,4–4,2 → 6,5–7,2).
+- Händler/Schürfer-Abgänge auf 64 Sektoren Saat 2 0,25 → 1,08 je 5000 Takte (Saat 8 0,92 → 0,33).
+
+**Tests** (`UniverseGeneratorTests`): `ExportKette_ErzAmOrt_LieferantenNahe_MassstabDerVorlage` (16/32/48/64 Sektoren: jede Erzhütte mit Erz am Ort oder
+zwei Gürteln, nächste Zutat der End-Fabriken im Mittel ≤ 1,15 Sprünge, Elektronik-Verhältnis ≥ Standardwelt, Ø Maßstab der Wirtschaftssektoren ≤ 5,3),
+`Schuerferzuschlag_WaechstMitDerKarte`.

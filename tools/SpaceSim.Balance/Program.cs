@@ -609,6 +609,8 @@ bool probeBroke = opts.TryGetValue("probe", out var probeOpt) && probeOpt == "pl
 var tradeProbe = opts.TryGetValue("probe", out var tpOpt) && tpOpt == "spielerhandel" ? new PlayerTradeProbe() : null;
 var cashProbe = opts.TryGetValue("probe", out var cpOpt) && cpOpt == "kassen" ? new CashProbe() : null;   // Runde 25
 var yardProbe = opts.TryGetValue("probe", out var ypOpt) && ypOpt == "werft" ? new YardProbe() : null;   // Welle D
+var exportProbe = opts.TryGetValue("probe", out var xpOpt) && xpOpt == "export" ? new ExportProbe() : null;   // Export auf Zufallskarten
+exportProbe?.Attach(u);
 var hintProbe = opts.TryGetValue("probe", out var hpOpt) && hpOpt == "hinweis" ? new HintProbe(u) : null;   // Runde 25
 var probeLog = new Dictionary<int, List<string>>();
 var probeOut = new List<string>();
@@ -1553,6 +1555,7 @@ if (u.Modules.Count > 0)
     Console.WriteLine($"Hüllenzustand KI (Händler/Schürfer, Probe ab 10 %): mittlere Hüllenquote {(hullFracN > 0 ? hullFracSum / hullFracN : 1):0.000}, schwer beschädigt {(hullFracN > 0 ? 100.0 * hullSerious / hullFracN : 0):0.0} %, Reparaturflüge {repairTrips}");
     foreach (var line in probeOut) Console.WriteLine("SONDE " + line);
     if (yardProbe is not null) Console.WriteLine(yardProbe.Report());
+    if (exportProbe is not null) Console.WriteLine(exportProbe.Report(u));
     Console.WriteLine($"Händler-Einkäufe verweigert: {buysRefused}" + (refusedBy.Count > 0 ? " (" + string.Join(", ", refusedBy.Select(kv => $"{kv.Key} {kv.Value}")) + ")" : ""));
     Console.WriteLine($"Händlerpleiten und Reparatur: {brokeTraders} pleite, davon {brokeWithRepair} hatten repariert (zusammen {brokeRepairSum:0} Cr), {brokeDamaged} mit Hüllenschaden, {brokeFailed} mit ausgefallenem Modul");
     Console.WriteLine($"Wracks: {wrecksMade} entstanden + {containersMade} Frachtbehälter (Fracht {wreckCargoMade:0.#}, Module {wreckModulesMade}); geborgen Fracht {salvagedCargoNpc:0.#} (Kaperer) + {salvagedCargoPlayer:0.#} (Spieler), Module {salvagedModules}; "
