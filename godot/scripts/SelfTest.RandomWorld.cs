@@ -23,6 +23,7 @@ public partial class SelfTest
 			case 1:
 				GetTree().Root.Size = new Vector2I(1280, 720);
 				hud.Start.Random = false;
+				hud.Start.RandomOptions = new SpaceSim.Core.Content.UniverseGeneratorOptions { Seed = 424242 };   // Universum einstellen: gespeicherte Werte früherer Läufe nicht übernehmen
 				_m.TestShowStart();
 				return false;
 			case 6:

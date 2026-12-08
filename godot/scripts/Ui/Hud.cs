@@ -21,6 +21,8 @@ public partial class Hud : CanvasLayer
 	public StartScreen Start { get; } = new();
 	/// <summary>Mehrere Spielstände: „Laden“ und „Speichern unter“ (über Startbildschirm bzw. Spiel).</summary>
 	public SavesScreen Saves { get; } = new();
+	/// <summary>Ausbau Punkt 18 (Oberfläche): Seite „Universum einstellen“ mit Vorschau (Menü-Schicht, über dem Startbildschirm).</summary>
+	public UniverseSettingsScreen Universe { get; } = new();
 	public MapOverlay Map { get; } = new();
 	public EconomyPanel Economy { get; } = new();
 	// Dock (UI.md Abschnitt 3): Auswahlmenü plus Vollbild-Bereiche; der Kontext hält Main aktuell
@@ -270,6 +272,7 @@ public partial class Hud : CanvasLayer
 		_menuLayer.AddChild(Command);
 		_menuLayer.AddChild(Start);
 		_menuLayer.AddChild(Saves);
+		_menuLayer.AddChild(Universe);
 		// Runde 34 (UI-ANPASSUNG.md E3): Dock-Menü und Dock-Bereiche liegen in einer eigenen Schicht über die ganze Fläche (statt mittig in 1280 Breite), mit
 		// dem Faktor der Dock-Schicht (DockLayout.FitFactor) — gleiche Idee wie das Flug-HUD
 		_dockLayer.MouseFilter = Control.MouseFilterEnum.Ignore;

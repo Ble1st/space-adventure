@@ -72,8 +72,38 @@ Simulation: dort `BanditSurge.ApplyLevel` eintragen) — sonst hebt die Ersatzre
   (`--bandits on|off` bleibt der Regelschalter der Banditenfraktionen.)
 - Spielerbot: dieselben Schalter (Inhalt aus `--world`; dafür die Standardwelt angeben).
 - Spiel: Startbildschirm → „Neues Spiel“ → Taste „Feste Karte/Zufallsuniversum“, Taste „Saat …“, „− N Sektoren +“ (jetzt bis 64);
-  `newrand:<Saat>:<Sektoren>:<Paket>` an `Main`. Die volle Einstellungsseite (Vorschau, Weltcode) baut die Oberfläche später auf dieser Schnittstelle auf.
+  dazu „Universum einstellen“ (Seite unten). Die Starttasten der Pakete schicken `newcode:<Weltcode>:<Paket>` an `Main` (der alte Befehl
+  `newrand:<Saat>:<Sektoren>:<Paket>` geht weiter).
   Auf der Zufallskarte gibt es die drei regulären Pakete (Jäger, Händler, Schürfer), kein Tutorial und keine Testszenarien.
+
+## Oberfläche: „Universum einstellen“ und Vorschau
+
+Startbildschirm → „Neues Spiel“ → „Zufallsuniversum“ → **„Universum einstellen“** öffnet eine eigene Seite in der Menü-Schicht (Faktor der Ebene,
+sicherer Bereich; Datei `godot/scripts/Ui/Screens/UniverseSettingsScreen*.cs`). Die Werte sind dasselbe Objekt wie die des Startbildschirms.
+
+- **Einstellungen** (rollt): Voreinstellungen Klein/Mittel/Groß/Chaos (setzen alle Werte, die Saat bleibt; die passende ist markiert), Saat mit
+  „Neu würfeln“, Weltcode (angezeigt, „Kopieren“ legt ihn per `DisplayServer.ClipboardSet` in die Zwischenablage), Eingabefeld für einen Code +
+  „Übernehmen“ (Fehler aus `TryFromCode` stehen unten, z. B. „Prüfsumme falsch“). Dann jeder Wert mit −/+ (gesperrt an den Grenzen) bzw. Wahltasten,
+  gruppiert: **Karte** (Sektoren, Sprungsektoren „zufällig“/0–4, Ringdichte, Schlängeligkeit, Wurmlochpaare „Vorgabe“/0–8), **Reiche** (Anzahl,
+  Sektoren je Reich min./max. „unbegrenzt“, Herrenlos-Anteil, Angriffslust, Größen gleich/gemischt), **Banditen & Piraten** (Fraktionen, Gruppen,
+  Stärke Normal/Stark/Entfesselt), **Welt** (Rohstoffe Arm/Normal/Reich). Kurze Erklärungen unter jeder Gruppe.
+- **Fußzeile** (beide Ansichten): Prüfung aus `Issue()` („Ungültig: …“ rot, sonst „Gültig · Saat · Sektoren · Reiche“ oder die letzte Meldung),
+  Startpaket Jäger/Händler/Schürfer, „Vorschau“ bzw. „Einstellungen“, „Starten“. Solange ungültig sind „Vorschau“ und „Starten“ gesperrt.
+- **Vorschau**: Karte aus `UniverseGenerator.Preview` (nur neu erzeugt, wenn sich der Weltcode ändert) — Sektoren im Raster in Besitzerfarbe, Tore
+  (dick = Hauptroute), Wurmlöcher gestrichelt violett, Sprungsektoren als gestrichelter Ring, Nebel als violetter Hof, Planet als kleiner Punkt,
+  Hauptstadt als Raute, Banditensitz als Kreuz, Piratenversteck als rotes Dreieck, Startsektor mit cyanfarbenem Ring und „Start: …“. Namen stehen
+  ohne Überlappung (Beschriftungs-Layout): Start, Auswahl, Hauptstädte und Banditensitze immer, die übrigen nur bei großen Feldern — bei 64 Sektoren
+  heißt das: Sektor antippen nennt ihn (Zeile unter der Karte: Besitzer, Hauptstadt, Planet, Nebel, Werft, Stationen, Gürtel, Tore). Zoom „+“/„−“
+  (bis 4×) mit Verschieben per Zug, „Alles“ passt wieder ein. Rechts (rollt): Zahlen (Sektoren, Sprungsektoren, Tore, Wurmlöcher, Sackgassen,
+  Stationen), Legende mit den gleichen Zeichen, Fraktionen (Farbe, Name, Kürzel, Art, Sektoren, Sitz, „dein Start“), Piratengruppen mit Versteck.
+  „Neu würfeln“ im Kopf: neue Saat, Werte bleiben.
+- Zurück-Taste: Vorschau → Einstellungen → Startbildschirm.
+- **Gemerkt** in `user://settings.cfg`, Abschnitt `universe` (`random`, `code`, `package`; Prüfläufe `settings-test.cfg`), `godot/scripts/Game/UniverseSettings.cs`.
+  Jede Änderung speichert sofort (ungültige Werte als leerer Code → beim nächsten Start Vorgabe).
+- Prüfung: Selbsttest-Stufe 195 (`SelfTest.UniverseSettings.cs`, echte Tipps), ui-check-Zustände `startpakete-zufall`, `universum-einstellungen`,
+  `universum-ungueltig`, `universum-vorschau`, `universum-vorschau-64`, `universum-vorschau-zoom`.
+- Schwächen: kein Kneifen zum Zoomen (nur Tasten); die Banditenstärke wird erst mit `BanditLevelHook` wirksam; die Vorschau rechnet bei 64 Sektoren
+  im Hauptfaden (einmal je geändertem Code); auf schmalen Flächen stehen die Fußtasten in zwei Reihen.
 
 ## Was erzeugt wird (aller Zufall aus `DeterministicRng` der Saat, nie `Universe.Rng` oder `System.Random`)
 1. **Raster:** N Felder wachsen von (0,0) aus. Kompakt (Schlange 0) bevorzugt Felder mit zwei oder mehr Nachbarn, Kasten ⌈√N⌉+1; mit Schlängeligkeit
