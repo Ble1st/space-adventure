@@ -3826,20 +3826,8 @@ public partial class Main : Node3D
 		{
 			BackgroundMode = Godot.Environment.BGMode.Color,
 			BackgroundColor = new Color(0.01f, 0.01f, 0.04f),
-			AmbientLightSource = Godot.Environment.AmbientSource.Color,
-			// Runde 8: Stationsmodelle in Gunmetal/Graphit — Umgebung etwas heller, damit die Flächen im Schatten lesbar bleiben
-			AmbientLightColor = new Color(0.32f, 0.35f, 0.47f),
-			AmbientLightEnergy = 1.15f,
-			GlowEnabled = true,
-			// Schritt 2 (Grafik vorsichtig verbessern): nur Tonemapping, kein Glow angefasst — Filmic rollt helle Werte
-			// (Sonnenkorona, helle Nebel) weich ab statt hart abzuschneiden; Exposure 1 = unverändert hell.
-			TonemapMode = Godot.Environment.ToneMapper.Filmic,
-			TonemapExposure = 1f,
-			// Schritt 3a: nur GlowIntensity angehoben (Default 0.8) — etwas mehr Leuchtkraft an ohnehin hellen Flächen.
-			GlowIntensity = 0.9f,
-			// Schritt 3b: GlowHdrThreshold gesenkt (Default 1.0) — etwas mehr Flächen fangen an zu leuchten, nicht nur reine HDR-Spitzen.
-			GlowHdrThreshold = 0.85f,
 		};
+		World.GameEnvironment.Apply(env);   // Umgebungslicht, Tonemapping, Glow — dieselben Werte nutzt --model-shots
 		AddChild(new WorldEnvironment { Environment = env });
 		AddChild(new World.SkyboxView(env, () => _session?.U, ChaseSkyForward));
 		AddChild(_nebula = new World.NebulaView(env, () => _session?.U));   // Gasernte: Nebelsektor (Tiefennebel) und Gasfelder   // Himmelskugel je Sektor (eigene Komponente, folgt dem Spielersektor; in der Rückansicht dreht sie mit der Kamera)

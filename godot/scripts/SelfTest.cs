@@ -2855,6 +2855,7 @@ public partial class SelfTest : Node
 			case 188: if (WellePStage(_frame - _stageStart)) Next(); break;   // Welle P: Ausbau mit Lager/Hülle, Vertrag mit drei Sektoren, Hinweis „ohne Behörde“ (SelfTest.WelleP.cs)
 			case 189: if (WelleQStage(_frame - _stageStart)) Next(); break;   // Welle Q: Ausbau mit Kosten/Ertrag, Vertrag ohne sofortige Koalition (SelfTest.WelleQ.cs)
 			case 190: if (WelleRStage(_frame - _stageStart)) Next(); break;   // Welle R: ehrliche Ausbauzeile und Wartungsersparnis, Besitzer/Verbrechen am Stationsangriff (SelfTest.WelleR.cs)
+			case 193: if (SkyFailStage(_frame - _stageStart)) Next(); break;   // kaputter Himmel: höchstens ein Ladeversuch, Farbhintergrund, Spiel läuft weiter (SelfTest.SkyFail.cs)
 			case 172: if (WelleAStage(_frame - _stageStart)) Next(); break;   // Welle A: Angriffsbefehl per Tipp → ein Verbrechen je Angriff, Frieden beendet den Kriegsangriff (SelfTest.WelleA.cs)
 			case 171: if (ShieldSectorStage(_frame - _stageStart)) Next(); break;   // Richtungsschilde: „Schild“ per Tipp ausrichten, Treffer von hinten, Rauten (SelfTest.ShieldSectors.cs)
 			case 162: if (BlueprintMercStage(_frame - _stageStart)) Next(); break;   // Lücken IP2: Bauplan speichern/kaufen, Söldner anheuern (SelfTest.BlueprintMerc.cs)
@@ -2887,7 +2888,7 @@ public partial class SelfTest : Node
 
 	void Next() { _stage++; _stageStart = _frame; Ui.Screens.CommandScreen.TestHoldRebuild = false; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
-	const int LastStage = 190;
+	const int LastStage = 193;
 	string _p25RaiderEnd = "";
 	int _p25RaiderFight;
 	List<SectorId> _p8Sectors = new(); readonly HashSet<string> _p8Types = new(); int _p8Over;

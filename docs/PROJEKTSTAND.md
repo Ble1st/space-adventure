@@ -56,7 +56,7 @@ Privates, mobiles 2.5D-Weltraumspiel (Vorbild Interstellar Pilot 2). Wirtschaft 
 - **Balance im Endspiel:** Der Handel hängt dauerhaft am Händlerzuschuss (etwa 27 % des Umsatzes). Die Ertragsanzeige des Stationsausbaus ist mit Welle R ehrlich geworden und jede Ausbaustufe senkt die Instandhaltung eigener Stationen (max. 30 %); die Grundbalance bleibt offen.
 - **Schürfer und leere Erzlager:** vollständig gemessen, aber ungelöst — 49 Schürfer auf 16 Erzfelder (Gedränge ~45 % Wirkungsgrad), Förderung 4,58 gegen Verbrauch 5,10 Erz/Tick. Der Bestand 1–2 bei Ziel 150 ist ein Gleichgewicht, kein Defekt. Zwei Lösungsversuche sind gemessen gescheitert (Details in `OFFENE-PUNKTE.md`, Abschnitt 3).
 - **Tests auf einem echten Handy:** Bedienung, Leistung und Speicher sind bisher nur headless und auf dem Desktop geprüft.
-- **Grafik:** alle 34 Schiffsmodelle und 40 Stationstypen haben ein eigenes Design; Tonemapping und Glow sind gesetzt. Offen bleiben Feinschliff der Effekte (GlowBlendMode ungetestet) und mehr Abwechslung.
+- **Grafik:** alle 34 Schiffsmodelle und 40 Stationstypen haben ein eigenes Design; Tonemapping und Glow sind gesetzt. `GlowBlendMode.Additive` ist getestet und verworfen (kaum Unterschied, siehe `OFFENE-PUNKTE.md` Abschnitt 5). Offen bleiben Feinschliff der Effekte und mehr Abwechslung.
 - **Langzeitmotivation:** mehr Forschungsprojekte, eine Geschichte, Kampagnenziele.
 
 **Arbeitsübergabe:** offene Befunde, Messfallen und was bereits verworfen wurde, steht in `OFFENE-PUNKTE.md`.

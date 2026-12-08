@@ -135,3 +135,24 @@ Ausgaben: `godot/assets/ships/<key>.glb`, `godot/assets/ships/ships.json`, `docs
 ```
 blender --background --factory-startup --python tools/blender/surface_textures.py
 ```
+
+## GLB-Dateien vergleichen (ohne Blender)
+
+Blender-Exporte sind nicht bit-reproduzierbar (ein zweiter Lauf kann einzelne Bytes im BIN-Teil ändern). Deshalb nach einem
+Neubau nicht `git diff` auf die Binärdatei ansehen, sondern:
+
+```
+python3 tools/blender/glb_diff.py --git HEAD godot/assets/stations/bandit_seat.glb   # Arbeitsbaum gegen Git-Stand
+python3 tools/blender/glb_diff.py alt.glb neu.glb [--tol 1e-5]
+```
+
+Das Skript braucht nur Python 3 (kein Blender): es vergleicht den JSON-Teil (Knoten, Meshes, Materialien, Accessor-Anzahlen,
+min/max auf 4 Stellen) als Text-Diff und je Accessor (POSITION, NORMAL, TEXCOORD_0, Indizes …) die größte Abweichung der Werte.
+Exitcode 0 = bitgleich oder nur Rundungsrauschen bis `--tol`, 1 = echte Änderung (mit Accessor-Namen), 2 = Aufruffehler.
+Die inhaltlichen Prüfungen (Dreiecke, Halblänge, Bug vorn, Node-Namen) bleiben `verify_ships.py`/`verify_stations.py` — die
+brauchen Blender:
+
+```
+blender --background --factory-startup --python tools/blender/verify_ships.py
+blender --background --factory-startup --python tools/blender/verify_stations.py
+```
