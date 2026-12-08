@@ -30,6 +30,8 @@ if (opts.TryGetValue("fuel", out var fuelOpt)) worldDef.Rules.FuelActive = fuelO
 if (opts.TryGetValue("playerfaction", out var pfOpt)) worldDef.Rules.PlayerOwnFaction = pfOpt == "on";
 // Ausbau Punkt 17: --bandits on|off — etablierte Banditenfraktion (aus = WorldBuilder lässt sie mit allem, was ihr gehört, aus der Welt)
 if (opts.TryGetValue("bandits", out var banOpt)) worldDef.Rules.BanditFactions = banOpt == "on";
+// Banditenwelle: --bandits-level 0|1|2 setzt die Stufe (wie der Zufallsuniversum-Generator) auf die geladene Welt
+if (opts.TryGetValue("bandits-level", out var blOpt)) BanditSurge.ApplyLevel(worldDef.Rules, int.Parse(blOpt, CultureInfo.InvariantCulture));
 if (opts.TryGetValue("ammo", out var ammoOpt)) worldDef.Rules.AmmoActive = ammoOpt == "on";
 // Raketenlenkung: --guidance on|off (aus = WorldBuilder lässt Täuschkörper, neue Werfer und Störsender weg)
 if (opts.TryGetValue("guidance", out var guidOpt)) worldDef.Rules.MissileGuidance = guidOpt == "on";   // Phase 23: Munition (Rezept, Lagerware) an/aus
@@ -269,6 +271,8 @@ var ueStats = new UniverseEventStats();   // Universumsereignisse
 u.Events.Raised += e => ueStats.On(u, e);
 var whStats = new WormholeStats();   // Wurmlöcher
 u.Events.Raised += whStats.On;
+var bsStats = new BanditSurgeStats();   // Banditenwelle
+u.Events.Raised += e => bsStats.On(u, e);
 int aiJumps = 0, aiJumpAborts = 0;   // KI springt
 u.Events.Raised += e => { if (e is SpaceSim.Core.Events.ShipDriveJumped j && u.Ships.TryGetValue(j.Ship, out var js) && !js.IsPlayer && js.Owner != u.PlayerActor) aiJumps++; else if (e is SpaceSim.Core.Events.JumpChargeAborted a && u.Ships.TryGetValue(a.Ship, out var asx) && !asx.IsPlayer && asx.Owner != u.PlayerActor) aiJumpAborts++; };
 var capStats = new CapitalStats();   // Welle E: Großkampfschiff-Aufträge
@@ -1073,6 +1077,7 @@ for (int t = 0, chunk = 0; t <= ticks; chunk = Math.Min(every, ticks - t), t += 
                 probeWatch.Start();
                 watch.Sample(u);
                 whStats.Sample(u);   // Wurmlöcher
+                bsStats.Sample(u);   // Banditenwelle
                 foreach (var ts in u.Ships.Values)   // Runde 44: Fahrten
                 {
                     if (!ts.IsEconomyAi || ts.Role is not (ShipRole.Trader or ShipRole.Miner)) continue;
@@ -1441,6 +1446,7 @@ if (u.Modules.Count > 0)
         int collectors = u.Ships.Values.Count(s => s.Role == ShipRole.Collector && s.Controller == Controller.Ai);
         Console.WriteLine(ueStats.Line(u));
         Console.WriteLine(whStats.Line(u));
+        Console.WriteLine(bsStats.Line(u));
         Console.WriteLine($"KI-Sprünge: {aiJumps} ausgeführt, {aiJumpAborts} abgebrochen; Schiffe mit Antrieb {u.Ships.Values.Count(s => !s.IsPlayer && s.Owner != u.PlayerActor && SpaceSim.Core.Flight.JumpDrive.Fitted(u, s))}");
         Console.WriteLine(capStats.Line(u));
         Console.WriteLine(wnStats.Line());

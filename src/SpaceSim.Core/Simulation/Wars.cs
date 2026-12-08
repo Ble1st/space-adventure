@@ -679,6 +679,7 @@ public sealed class NavySystem : ISimSystem
         {
             if (!Wars.CanWage(u, f) || !u.Actors.TryGetValue(f, out var actor)) continue;
             var ships = Wars.WarshipsOf(u, f);
+            if (u.BanditSurge is { Punitive.Count: > 0 }) ships.RemoveAll(s => BanditSurge.IsPunitive(u, s));   // Banditenwelle: Strafschiffe führt die Welle
             if (ships.Count == 0 && Wars.CountOf(u, f) == 0) continue;
             float upkeep = r.WarshipUpkeepPerTick * ships.Count * dt;
             if (upkeep > 0f)

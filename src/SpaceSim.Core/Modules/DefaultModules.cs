@@ -125,7 +125,11 @@ public sealed class SecurityModule : ISimModule
 public sealed class BanditModule : ISimModule
 {
     public string Name => "Bandits";
-    public void Register(SimulationBuilder b) => b.Add(new BanditSystem(), BanditSystem.Interval);
+    public void Register(SimulationBuilder b)
+    {
+        b.Add(new BanditSystem(), BanditSystem.Interval);
+        b.Add(new BanditSurgeSystem(), BanditSurgeSystem.Interval);   // Banditenwelle (ohne Regel nichts)
+    }
 }
 
 /// <summary>

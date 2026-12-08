@@ -92,6 +92,7 @@ public sealed class SaveGame
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleJSave? WelleJ { get; set; }   // Welle J
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.ResearchAccessSave? ResearchAccess { get; set; }   // Ausbau Punkt 7: Frühzugang
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleKSave? WelleK { get; set; }   // Welle K
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.BanditSurgeSave? BanditSurge { get; set; }   // Banditenwelle
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleLSave? WelleL { get; set; }   // Welle L
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleMSave? WelleM { get; set; }   // Welle M
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleNSave? WelleN { get; set; }   // Welle N

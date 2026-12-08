@@ -16,6 +16,7 @@ public class ForschungsboniTests
     /// <summary>Schaltet die Forschungsboni ab — der WorldBuilder lässt dann alle Projekte mit effects weg (Welt wie vorher).</summary>
     internal static void RevertResearchEffects(WorldDef def)
     {
+        BanditSurgeTests.RevertBanditSurge(def);   // Banditenwelle (Standardwelt ohnehin Stufe 0)
         ForschungAusbauTests.RevertResearchExpansion(def);   // Ausbau Punkt 7 zuerst zurück (Referenz-Hash-Tests)
         var r = def.Rules ??= new EconomyRules();
         r.ResearchEffects = false;

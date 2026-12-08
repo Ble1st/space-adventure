@@ -194,6 +194,7 @@ public static class UniverseSerializer
         Simulation.WelleJCodec.Save(u, s);   // Welle J
         Simulation.ResearchAccessCodec.Save(u, s);   // Ausbau Punkt 7: Frühzugang
         Simulation.WelleKCodec.Save(u, s);   // Welle K
+        Simulation.BanditSurgeCodec.Save(u, s);   // Banditenwelle
         Simulation.WelleLCodec.Save(u, s);   // Welle L
         Simulation.WelleMCodec.Save(u, s);   // Welle M
         Simulation.WelleNCodec.Save(u, s);   // Welle N
@@ -693,6 +694,7 @@ public static class UniverseSerializer
         Simulation.WelleJCodec.Load(s, u);   // Welle J
         Simulation.ResearchAccessCodec.Load(s, u);   // Ausbau Punkt 7: Frühzugang
         Simulation.WelleKCodec.Load(s, u);   // Welle K
+        Simulation.BanditSurgeCodec.Load(s, u);   // Banditenwelle
         Simulation.WelleLCodec.Load(s, u);   // Welle L
         Simulation.WelleMCodec.Load(s, u);   // Welle M
         Simulation.WelleNCodec.Load(s, u);   // Welle N

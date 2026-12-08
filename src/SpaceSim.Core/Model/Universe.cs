@@ -249,6 +249,8 @@ public sealed class Universe
     public Simulation.ResearchAccessState? ResearchAccess { get; set; }
     /// <summary>Welle K: Revanchekriege (nur aus Spielerhandlungen; gespeichert/gehasht nur mit Spielerpolitik und wenn gesetzt).</summary>
     public Simulation.WelleKState? WelleK { get; set; }
+    /// <summary>Banditenwelle (Fonds, Zusammenschlüsse, Raubzüge, Strafexpeditionen); null = nie benutzt.</summary>
+    public Simulation.BanditSurgeState? BanditSurge { get; set; }
     /// <summary>Welle L: Händlerfonds und Büro-Sperren nach dem Ausweisen (null = nie gesetzt).</summary>
     public Simulation.WelleLState? WelleL { get; set; }
     /// <summary>Welle M: KI-Eingliederung, Koalition gegen den Spieler (additiv gespeichert, nur wenn vorhanden).</summary>
