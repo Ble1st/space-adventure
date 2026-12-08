@@ -53,7 +53,7 @@ public sealed class CombatSystem : ISimSystem
         // 1) Entscheidungen (alle auf demselben Stand; das aktive Spielerschiff entscheidet selbst — Phase 25)
         _decisions.Clear();
         foreach (var p in e.Participants)
-            _decisions.Add(p.Active ? TacticFor(u, p).Decide(u, e, p, u.Ships[p.Ship]) : default);
+            _decisions.Add(p.Active ? CombatManeuvers.Retarget(u, e, p, u.Ships[p.Ship], TacticFor(u, p).Decide(u, e, p, u.Ships[p.Ship])) : default);   // Lebhafte Manöver: Zielwechsel nach Bedrohung
         for (int i = 0; i < e.Participants.Count; i++)
         {
             var p = e.Participants[i];
@@ -162,7 +162,7 @@ public sealed class CombatSystem : ISimSystem
             else if (!d.Siege.IsNone && SiegeTargets.Resolve(u, d.Siege) is { } stRef) refPos = stRef.Position;   // Phase 28: Belagerung (Phase 31: Station oder Tor)
             else { _steps.Add(new CombatPilotStep(p.Pos, p.Dir, 0f)); continue; }
             var input = new CombatPilotInput(p.Pos, p.Dir, speed, refPos, d.Move, d.Distance, CombatSense.MaxRange(u, ship), (i % 2 == 0) ? 1f : -1f);
-            _steps.Add(CombatAutopilot.Step(input, seconds, u.Rules));
+            _steps.Add(CombatManeuvers.Step(u, e, p, ship, input, seconds));   // Lebhafte Manöver (ohne Regel = Autopilot)
         }
         for (int i = 0; i < e.Participants.Count; i++)
         {

@@ -108,9 +108,7 @@ public partial class SelfTest
 				return false;
 			}
 			case 45: Tap(_wrAt, false); return false;
-			case 75: Tap(_wrAt, true); return false;   // zweiter Tipp nach der Entprellzeit (KitConfirm)
-			case 76: Tap(_wrAt, false); return false;
-			case 77:
+			case 46:   // Kampf „Feuer sofort“: ein Tipp genügt
 			{
 				string t = hud.TestToastText;   // gleich nach dem Tipp (der erste Treffer meldet danach den Stationsalarm)
 				Check(t.Contains("Besitzer") && t.Contains("Verbrechen"), $"WR: Meldung nennt Besitzer und Verbrechen ({t})");
@@ -118,7 +116,7 @@ public partial class SelfTest
 			}
 			case 80:
 			{
-				Check(_m.TestFight.AtStation, "WR: Angriff scharf (zwei Tipps)");
+				Check(_m.TestFight.AtStation, "WR: Angriff scharf (ein Tipp)");
 				_m.TestFight.ClearTarget();
 				_m.TestFight.AutoFire = false;
 				// eine Bandenstation (Strafexpedition): straflos
