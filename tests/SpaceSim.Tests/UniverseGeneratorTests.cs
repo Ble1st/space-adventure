@@ -363,4 +363,77 @@ public class UniverseGeneratorTests
         foreach (var f in u.NpcFactionIds().Where(f => !Bandits.IsEstablished(u, f)).Select(id => u.Factions[id]))
             Assert.True(f.Territory.Count >= 1, f.Name);
     }
+    // ─── Export auf großen Karten (docs/ZUFALLSKARTE.md): Erz am Ort, Lieferanten neben Abnehmern, Maßstab der Vorlage, Schürfer-Zuschlag ───
+
+    public static IEnumerable<object[]> ExportMaps() => new[]
+    {
+        new object[] { 4UL, 16 }, new object[] { 9UL, 16 }, new object[] { 5UL, 32 }, new object[] { 12UL, 32 }, new object[] { 3UL, 48 }, new object[] { 2UL, 64 },
+    };
+
+    static int NearestMaker(Universe u, Station st, GoodId good)
+    {
+        int best = 99;
+        foreach (var o in u.Stations.Values)
+            if (o.Production.Any(r => r.Inputs.Count > 0 && r.Outputs.ContainsKey(good))) { int h = u.Hops(st.Sector, o.Sector); if (h >= 0 && h < best) best = h; }
+        return best;
+    }
+
+    [Theory]
+    [MemberData(nameof(ExportMaps))]
+    public void ExportKette_ErzAmOrt_LieferantenNahe_MassstabDerVorlage(ulong seed, int sectors)
+    {
+        var o = new UniverseGeneratorOptions { Seed = seed, Sectors = sectors, Empires = Math.Max(3, sectors / 8) };
+        var u = UniverseGenerator.Build(o);
+        string ctx = o.Describe();
+        var ores = u.Goods.Values.Where(g => g.Category == "ore").Select(g => g.Id).ToHashSet();
+        // jede Erzhütte hat ihr Erz im eigenen Sektor, sofern der Sektor nicht schon zwei Gürtel trägt
+        foreach (var st in u.Stations.Values.Where(s => s.Production.Count > 0 && u.FactionOf(s) is { } f && f.Value > 0 && !Bandits.IsEstablished(u, f)))
+        {
+            var sec = u.Sectors[st.Sector];
+            var local = sec.Fields.SelectMany(fl => u.AsteroidClasses[fl.ClassKey].Yields.Select(y => y.Good)).ToHashSet();
+            foreach (var ore in st.Production.SelectMany(r => r.Inputs.Keys).Where(ores.Contains).Distinct())
+                Assert.True(local.Contains(ore) || sec.Fields.Count >= 2, $"{ctx}: {st.Name} ohne {u.Goods[ore].Key} am Ort");
+        }
+        // Konsumgüterfabriken und Luxuswerkstätten: Stahl, Elektronik, Platin im Mittel höchstens 1,5 Sprünge entfernt
+        var steel = u.FindGood("steel")!.Id; var elec = u.FindGood("electronics")!.Id; var plat = u.FindGood("platinum")!.Id;
+        var gf = u.Stations.Values.Where(s => s.TypeKey == "goods_factory").ToList();
+        var lw = u.Stations.Values.Where(s => s.TypeKey == "luxury_workshop").ToList();
+        Assert.NotEmpty(gf); Assert.NotEmpty(lw);
+        double near = gf.Average(s => NearestMaker(u, s, steel) + NearestMaker(u, s, elec)) / 2 + lw.Average(s => NearestMaker(u, s, plat) + NearestMaker(u, s, elec)) / 2;
+        Assert.True(near / 2 <= 1.15, $"{ctx}: Zutaten im Mittel {near / 2:0.00} Sprünge entfernt");
+        // Kettenausgleich: Elektronik (Herstellung ÷ Verbrauch nach Rezeptraten, ohne Werften und Modulwerke) mindestens wie in der Standardwelt
+        Assert.True(Ratio(u, elec) >= Ratio(WorldBuilder.BuildDefault(), elec) - 0.01f, $"{ctx}: Elektronik {Ratio(u, elec):0.00}");
+        // Wirtschaftssektoren erben den Maßstab ihrer Vorlage (Standardwelt Ø ≈ 4,6) — im Mittel nicht größer als 5,3
+        var econSectors = u.Sectors.Values.Where(s => !JumpOnlySectors.Is(u, s) && s.Owner.Value > 0 && !Bandits.IsEstablished(u, s.Owner)).ToList();
+        Assert.True(econSectors.Average(s => s.Scale) <= 5.3f, $"{ctx}: Maßstab Ø {econSectors.Average(s => s.Scale):0.00}");
+    }
+
+    static float Ratio(Universe u, GoodId good)
+    {
+        float make = 0f, use = 0f;
+        foreach (var st in u.Stations.Values)
+        {
+            if (st.Owner.Value == u.PlayerActor.Value || st.Production.Any(r => r.Outputs.Keys.Any(g => u.Goods[g].Category is "module" or "kit"))) continue;
+            foreach (var r in st.Production.Where(r => r.Inputs.Count > 0 && r.Research is null))
+            {
+                make += r.Outputs.GetValueOrDefault(good) / r.TicksPerCycle;
+                use += r.Inputs.GetValueOrDefault(good) / r.TicksPerCycle;
+            }
+        }
+        return use > 0f ? make / use : 1f;
+    }
+
+    [Fact]
+    public void Schuerferzuschlag_WaechstMitDerKarte()
+    {
+        Assert.Equal(1f, UniverseGenerator.MinerTripFactor(11));
+        Assert.Equal(1f, UniverseGenerator.MinerTripFactor(20));
+        Assert.Equal(1.25f, UniverseGenerator.MinerTripFactor(40), 3);
+        Assert.Equal(1.5f, UniverseGenerator.MinerTripFactor(60), 3);
+        Assert.Equal(1.5f, UniverseGenerator.MinerTripFactor(64), 3);
+        // die Schürfergrenze der 64er-Karte liegt über dem reinen Stationsverhältnis, die Händlergrenze nicht
+        var big = UniverseGenerator.Build(new UniverseGeneratorOptions { Seed = 2, Sectors = 64, Empires = 8 });
+        var def = WorldBuilder.BuildDefault();
+        Assert.True(big.Rules.MaxMiners / (float)def.Rules.MaxMiners > 1.4f * big.Rules.MaxTraders / def.Rules.MaxTraders, $"{big.Rules.MaxMiners}/{big.Rules.MaxTraders}");
+    }
 }

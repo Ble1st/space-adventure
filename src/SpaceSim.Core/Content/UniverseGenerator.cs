@@ -87,11 +87,13 @@ public static class UniverseGenerator
         public int Asteroids = 25;
         public List<ShipGroupDef> Groups = new();
         public int EconCount;
+        /// <summary>Maßstab des Herkunftssektors der Standardwelt (0 = unbekannt); Wirtschaftssektoren erben ihn (Export auf großen Karten).</summary>
+        public float Scale;
 
         public Tpl Copy(string suffix) => new()
         {
             Origin = Origin + suffix, Stations = Stations.Select(Clone).ToList(), Fields = Fields.Select(Clone).ToList(), Planet = Planet, Nebula = Nebula,
-            Gas = Gas.Select(Clone).ToList(), Asteroids = Asteroids, Groups = Groups.Select(Clone).ToList(), EconCount = EconCount,
+            Gas = Gas.Select(Clone).ToList(), Asteroids = Asteroids, Groups = Groups.Select(Clone).ToList(), EconCount = EconCount, Scale = Scale,
         };
         public string BaseOrigin => Origin.TrimEnd('*');
         public bool HasYard => Stations.Any(s => s.Type == "shipyard");
@@ -115,6 +117,9 @@ public static class UniverseGenerator
         public List<Vec2> Ends = new();   // Tor- und Wurmlochenden
         public SectorDef Def = new();
     }
+
+    /// <summary>Zuschlag auf die Schürfergrenze großer Karten: 1 bis 20 Tor-Sektoren, linear bis 1,5 bei 60 und mehr.</summary>
+    public static float MinerTripFactor(int gatedSectors) => 1f + 0.5f * Math.Clamp((gatedSectors - 20) / 40f, 0f, 1f);
 
     static readonly string[] SectorNames =
     {
@@ -163,6 +168,7 @@ public static class UniverseGenerator
         readonly List<ShipGroupDef> _ships = new();
         readonly List<(string Key, Cell Cell)> _pirates = new();
         int _defaultEcon;
+        readonly List<string> _baseStationTypes = new();
         int _nextStation = 1;
         Cell _hub = null!;
 
@@ -191,6 +197,8 @@ public static class UniverseGenerator
             BuildFactions();
             FixTemplateCount();
             AssignTemplates();
+            ArrangeTemplates();
+            BalanceChain();
             EnsureOres();
             BuildSectors();
             ChooseWormholes();
@@ -218,7 +226,7 @@ public static class UniverseGenerator
                 foreach (var st in s.Stations) if (!_proto.ContainsKey(st.Type)) _proto[st.Type] = st;
                 var t = new Tpl
                 {
-                    Origin = s.Name, Fields = s.Fields.Select(Clone).ToList(), Planet = s.Planet, Nebula = s.Nebula,
+                    Origin = s.Name, Fields = s.Fields.Select(Clone).ToList(), Planet = s.Planet, Nebula = s.Nebula, Scale = s.Scale,
                     Gas = s.GasFields.Select(Clone).ToList(), Asteroids = s.Asteroids,
                 };
                 bySector[s.Id] = t;
@@ -240,6 +248,7 @@ public static class UniverseGenerator
                 _econ.Add(t);
             }
             _defaultEcon = _d.Sectors.SelectMany(s => s.Stations).Count(st => IsEcon(st.Type));
+            _baseStationTypes.AddRange(_d.Sectors.SelectMany(s => s.Stations).Where(st => IsEcon(st.Type)).Select(st => st.Type));
             // Schiffsgruppen zuordnen
             foreach (var gdef in _d.Ships)
             {
@@ -720,9 +729,182 @@ public static class UniverseGenerator
             foreach (var j in _jumpCells) j.Tpl = _jump!.Copy("");
         }
 
+        /// <summary>
+        /// Export auf großen Karten (docs/ZUFALLSKARTE.md): Vorlagen innerhalb jedes Reichs so auf die Sektoren legen, dass die Zutaten der Endwaren
+        /// (Stahl, Elektronik, Platin … — direkte Zutaten von Rezepten mit Endware, Gewicht 3) und deren Zutaten (Kupfer, Wafer …, Gewicht 1) nahe beim
+        /// Abnehmer hergestellt werden. Bewertung je Vorlage und benötigter Schlüsselware: Abstand zum nächsten Hersteller (gleicher Sektor 3, ein Sprung 2,
+        /// zwei Sprünge 1). Getauscht wird nur innerhalb eines Reichs, Werften bleiben auf Sektoren mit ≥ 2 Toren. Kein Zufall (Bergsteigen in fester
+        /// Reihenfolge, höchstens zehn Durchgänge).
+        /// </summary>
+        void ArrangeTemplates()
+        {
+            var cells = _econCells.Where(c => c.Tpl is not null).OrderBy(c => c.Id).ToList();
+            if (cells.Count < 2) return;
+            var weight = KeyGoodWeights();
+            var makes = new Dictionary<Tpl, HashSet<string>>();
+            var needs = new Dictionary<Tpl, List<(string Good, float W)>>();
+            foreach (var t in cells.Select(c => c.Tpl!).Distinct())
+            {
+                var m = new HashSet<string>(StringComparer.Ordinal); var n = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var st in t.Stations)
+                    if (_types.TryGetValue(st.Type, out var ty))
+                        foreach (var r in ty.Recipes)
+                        {
+                            if (r.In.Count == 0) continue;   // Grundversorgung (Solar) steht überall
+                            foreach (var g in r.Out.Keys) m.Add(g);
+                            foreach (var g in r.In.Keys) n.Add(g);
+                        }
+                makes[t] = m;
+                needs[t] = n.Where(weight.ContainsKey).OrderBy(g => g, StringComparer.Ordinal).Select(g => (g, weight[g])).ToList();
+            }
+            int idx = 0; var index = cells.ToDictionary(c => c, _ => idx++);
+            var hop = new int[cells.Count, cells.Count];
+            foreach (var c in cells)
+            {
+                var h = Hops(c);
+                foreach (var d in cells) hop[index[c], index[d]] = h.TryGetValue(d, out var v) ? v : 99;
+            }
+            float Score()
+            {
+                float s = 0f;
+                for (int i = 0; i < cells.Count; i++)
+                    foreach (var (g, w) in needs[cells[i].Tpl!])
+                    {
+                        int best = 99;
+                        for (int j = 0; j < cells.Count && best > 0; j++) if (hop[i, j] < best && makes[cells[j].Tpl!].Contains(g)) best = hop[i, j];
+                        s += w * Math.Max(0, 3 - best);
+                    }
+                return s;
+            }
+            bool YardOk(Cell c, Tpl t) => !t.HasYard || c.Links.Count >= 2;
+            float current = Score();
+            for (int pass = 0; pass < 10; pass++)
+            {
+                bool improved = false;
+                for (int i = 0; i < cells.Count; i++)
+                    for (int j = i + 1; j < cells.Count; j++)
+                    {
+                        var a = cells[i]; var b = cells[j];
+                        if (a.Owner != b.Owner) continue;
+                        var ta = a.Tpl!; var tb = b.Tpl!;
+                        if (ta == tb || !YardOk(a, tb) || !YardOk(b, ta)) continue;
+                        a.Tpl = tb; b.Tpl = ta;
+                        float after = Score();
+                        if (after > current + 0.01f) { current = after; improved = true; }
+                        else { a.Tpl = ta; b.Tpl = tb; }
+                    }
+                if (!improved) break;
+            }
+        }
+
+        /// <summary>
+        /// Export auf großen Karten: Kettenausgleich. Die Vorlagen sind die Sektoren der Standardwelt ohne Banditengebiet — dort fehlen die Werke der
+        /// Banditen (u. a. eine Elektronikfabrik), so dass ein Vorlagensatz nur ≈ 2/3 der Elektronik der Standardwelt je Abnehmer herstellt; die
+        /// Konsumgüterfabriken und Luxuswerkstätten stehen dann ohne Elektronik. Für jede Schlüsselware (Stahl, Elektronik, Platin …, danach deren
+        /// Zutaten Kupfer, Wafer …) werden Hersteller ergänzt, bis Herstellung ÷ Verbrauch (Rezeptraten, ohne Werften und Modulwerke) mindestens den
+        /// Wert der Standardwelt erreicht — in dem Reich mit dem größten Fehlbetrag, im Sektor mit den meisten Abnehmern (höchstens 11
+        /// Wirtschaftsstationen je Sektor). Kein Zufall.
+        /// </summary>
+        void BalanceChain()
+        {
+            var weight = KeyGoodWeights();
+            if (weight.Count == 0 || _econCells.Count == 0) return;
+            (Dictionary<string, float> Make, Dictionary<string, float> Use) Rates(string type)
+            {
+                var mk = new Dictionary<string, float>(StringComparer.Ordinal); var us = new Dictionary<string, float>(StringComparer.Ordinal);
+                if (!_types.TryGetValue(type, out var t) || t.ModuleFactory is not null || t.ShipDealer is not null) return (mk, us);
+                foreach (var r in t.Recipes)
+                {
+                    if (r.In.Count == 0 || r.Ticks <= 0) continue;
+                    foreach (var (g, a) in r.Out) mk[g] = mk.GetValueOrDefault(g) + a / r.Ticks;
+                    foreach (var (g, a) in r.In) us[g] = us.GetValueOrDefault(g) + a / r.Ticks;
+                }
+                return (mk, us);
+            }
+            var rateCache = new Dictionary<string, (Dictionary<string, float>, Dictionary<string, float>)>(StringComparer.Ordinal);
+            (Dictionary<string, float> Make, Dictionary<string, float> Use) R(string type) => rateCache.TryGetValue(type, out var v) ? v : rateCache[type] = Rates(type);
+            float Sum(IEnumerable<string> types, string g, bool make) => types.Sum(ty => (make ? R(ty).Make : R(ty).Use).GetValueOrDefault(g));
+            // Sollverhältnis aus der Standardwelt (alle Stationen der Inhaltsquelle, auch die der Banditen)
+            var baseTypes = _baseStationTypes;
+            // Hersteller je Ware: Typ mit Rezept (mit Zutaten), der die Ware macht und eine Vorlage in der Standardwelt hat
+            string? MakerOf(string g) => _types.Values.Where(t => _proto.ContainsKey(t.Key) && t.Government is null && !t.Hideout && R(t.Key).Make.ContainsKey(g))
+                .OrderBy(t => R(t.Key).Make.Count).ThenBy(t => t.Key, StringComparer.Ordinal).Select(t => t.Key).FirstOrDefault();
+            foreach (var level in new[] { 3f, 1f })
+                foreach (var g in weight.Where(kv => kv.Value == level).Select(kv => kv.Key).OrderBy(k => k, StringComparer.Ordinal))
+                {
+                    float baseUse = Sum(baseTypes, g, false);
+                    if (baseUse <= 0f) continue;
+                    float target = Sum(baseTypes, g, true) / baseUse;
+                    var maker = MakerOf(g);
+                    if (maker is null) continue;
+                    for (int guard = 0; guard < 4 * _econCells.Count; guard++)
+                    {
+                        var all = _econCells.SelectMany(c => c.Tpl!.Stations.Select(st => st.Type)).ToList();
+                        float use = Sum(all, g, false), make = Sum(all, g, true);
+                        if (use <= 0f || make >= target * use - 1e-4f) break;
+                        // Reich mit dem größten Fehlbetrag, dort der Sektor mit dem meisten Verbrauch (Platz vorausgesetzt)
+                        var byEmpire = _empireIds.Select(f =>
+                        {
+                            var types = Owned(f).SelectMany(c => c.Tpl!.Stations.Select(st => st.Type)).ToList();
+                            return (F: f, Gap: target * Sum(types, g, false) - Sum(types, g, true));
+                        }).OrderByDescending(x => x.Gap).ThenBy(x => x.F).ToList();
+                        Cell? cell = null;
+                        foreach (var (f, _) in byEmpire)
+                        {
+                            cell = Owned(f).Where(c => c.Tpl!.Stations.Count(st => IsEcon(st.Type)) < 11)
+                                .OrderByDescending(c => Sum(c.Tpl!.Stations.Select(st => st.Type), g, false) + 0.5f * c.Links.Where(x => x.Role == "econ" && x.Owner == f).Sum(x => Sum(x.Tpl!.Stations.Select(st => st.Type), g, false)))
+                                .ThenBy(c => c.Tpl!.Stations.Count).ThenBy(c => c.Id).FirstOrDefault();
+                            if (cell is not null) break;
+                        }
+                        if (cell is null) break;
+                        var st = Clone(_proto[maker]);
+                        st.Owner = null; st.Name = "";
+                        cell.Tpl!.Stations.Add(st);
+                        cell.Tpl.EconCount++;
+                    }
+                }
+        }
+
+        /// <summary>Schlüsselwaren der Endwaren-Kette: direkte Zutaten von Rezepten mit Endware 3, deren Zutaten 1 (ohne Erze und Grundversorgung).</summary>
+        Dictionary<string, float> KeyGoodWeights()
+        {
+            var end = _d.Goods.Where(g => g.Category == "end").Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
+            var ore = _d.Goods.Where(g => g.Category == "ore").Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
+            var basic = _d.StationTypes.SelectMany(t => t.Recipes).Where(r => r.In.Count == 0).SelectMany(r => r.Out.Keys).ToHashSet(StringComparer.Ordinal);
+            HashSet<string> InputsOf(IEnumerable<string> outs)
+            {
+                var set = outs.ToHashSet(StringComparer.Ordinal);
+                return _d.StationTypes.SelectMany(t => t.Recipes).Where(r => r.In.Count > 0 && r.Out.Keys.Any(set.Contains))
+                    .SelectMany(r => r.In.Keys).Where(g => !ore.Contains(g) && !basic.Contains(g) && !end.Contains(g)).ToHashSet(StringComparer.Ordinal);
+            }
+            var first = InputsOf(end);
+            var w = first.ToDictionary(g => g, _ => 3f, StringComparer.Ordinal);
+            foreach (var g in InputsOf(first)) w.TryAdd(g, 1f);
+            return w;
+        }
+
         /// <summary>Jedes Erz der Inhaltsquelle in mindestens zwei Tor-Sektoren (fehlt es, bekommt ein Sektor mit weniger als zwei Gürteln einen dazu).</summary>
         void EnsureOres()
         {
+            // Export auf großen Karten: jede Erzhütte bekommt ihr Erz im eigenen Sektor (fehlt es und hat der Sektor weniger als zwei Gürtel, kommt der
+            // Gürtel mit dem höchsten Anteil dieses Erzes dazu) — sonst fahren Schürfer über mehrere Tore und die Hütte steht ohne Erz.
+            var ores = _d.Goods.Where(g => g.Category == "ore").Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
+            foreach (var c in _econCells.OrderBy(c => c.Id))
+            {
+                var t = c.Tpl!;
+                foreach (var st in t.Stations)
+                {
+                    if (!_types.TryGetValue(st.Type, out var ty)) continue;
+                    foreach (var ore in ty.Recipes.SelectMany(r => r.In.Keys).Where(ores.Contains).Distinct().OrderBy(k => k, StringComparer.Ordinal))
+                    {
+                        if (t.Fields.Count >= 2) break;
+                        if (t.Fields.Any(f => _d.AsteroidClasses.FirstOrDefault(a => a.Key == f.Class)?.Yields.ContainsKey(ore) == true)) continue;
+                        var best = _d.AsteroidClasses.Where(a => a.Yields.TryGetValue(ore, out var w) && w > 0)
+                            .OrderByDescending(a => a.Yields[ore] / a.Yields.Values.Sum()).ThenBy(a => a.Key, StringComparer.Ordinal).FirstOrDefault();
+                        if (best is not null) t.Fields.Add(new FieldDef { Class = best.Key, Belt = 12, Respawn = 90 });
+                    }
+                }
+            }
             foreach (var cls in _d.AsteroidClasses.Select(a => a.Key))
             {
                 int want = Math.Max(2, _cells.Count / 8);
@@ -766,7 +948,9 @@ public static class UniverseGenerator
             {
                 var t = c.Tpl!;
                 c.Name = c.JumpOnly ? Suffixed(jnames, ji++) : Suffixed(names, ni++);
-                c.Scale = c.JumpOnly ? MathF.Round(Range(3f, 5f), 1) : MathF.Round(Range(3f, 8f), 1);
+                c.Scale = c.JumpOnly ? MathF.Round(Range(3f, 5f), 1)
+                    : c.Role == "econ" && t.Scale > 0f ? MathF.Round(Math.Clamp(t.Scale + Range(-0.5f, 0.5f), 3f, 8f), 1)   // Maßstab der Vorlage (Wege wie in der Standardwelt)
+                    : MathF.Round(Range(3f, 8f), 1);
                 var sd = new SectorDef
                 {
                     Id = c.Id, Name = "Sektor " + c.Name, Owner = c.Owner, Map = new float[] { c.X, c.Y }, Scale = c.Scale, Asteroids = t.Asteroids,
@@ -952,11 +1136,17 @@ public static class UniverseGenerator
             if (r is null) return;
             int econ = _cells.Sum(c => c.Pending.Count(x => IsEcon(x.St.Type)));
             float ratio = _defaultEcon > 0 ? econ / (float)_defaultEcon : 1f;
-            r.MaxStations = Math.Max(econ, r.MaxStations + econ - _defaultEcon);
+            // Export auf großen Karten: der Bauspielraum des Lebenszyklus (freie Plätze über den Startstationen) und sein Bautakt wachsen mit der
+            // Wirtschaft — sonst bleiben auf großen Karten (6 Plätze für die 6-fache Wirtschaft) Engpässe bei Kupfer/Elektronik/Stahl unbeantwortet.
+            int headroom = Math.Max(0, r.MaxStations - _defaultEcon);
+            r.MaxStations = Math.Max(econ, econ + (int)MathF.Round(headroom * Math.Max(1f, ratio)));
+            if (ratio > 1f) r.BuildCooldown = Math.Max(300, (int)MathF.Round(r.BuildCooldown / ratio));
             int maxPer = _cells.Max(c => c.Pending.Count(x => IsEcon(x.St.Type)));
             r.MaxStationsPerSector = Math.Max(r.MaxStationsPerSector, maxPer + 1);
             r.MaxTraders = Math.Max(10, (int)MathF.Round(r.MaxTraders * ratio));
-            r.MaxMiners = Math.Max(8, (int)MathF.Round(r.MaxMiners * ratio));
+            // Export auf großen Karten: Schürferfahrten werden mit der Kartengröße länger (Erz geht über mehr Tore), die Erzhütten stünden ohne Erz —
+            // ab 20 Tor-Sektoren wächst die Schürfergrenze bis × 1,5 bei 60 Sektoren (gemessen: 64 Sektoren +28 % Konsumgüter; mehr Händler schadeten).
+            r.MaxMiners = Math.Max(8, (int)MathF.Round(r.MaxMiners * ratio * MinerTripFactor(_cells.Count)));
             if (r.MaxCollectors > 0) r.MaxCollectors = MathF.Max(2f, MathF.Round(r.MaxCollectors * ratio));
             int factions0 = Math.Max(1, _empireProtos.Count);
             r.MaxBuilders = Math.Max(r.MaxBuilders, (int)MathF.Ceiling(r.MaxBuilders * _empireIds.Count / (float)factions0));
