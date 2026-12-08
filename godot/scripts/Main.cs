@@ -331,6 +331,10 @@ public partial class Main : Node3D
 		_hud.ShipMenu.OtherShipRequested += id => { _hud.ShipMenu.Ship = id; _hud.ShipMenu.Open(); };
 		_hud.CcDebug.AreaSelected += OpenCcArea;
 		_hud.CcDebug.BackToFlight += CloseCommand;
+		_hud.CcSquadrons.AreaSelected += OpenCcArea;   // Verbandsrunde: Mehrfachauswahl und Verbände
+		_hud.CcSquadrons.BackToFlight += CloseCommand;
+		_hud.CcSquadrons.Given += (id, text) => { if (id == _session.U.PlayerShip && !_session.U.PlayerOnFoot) SetSpectate(true, text); };
+		_hud.CcFleet.SquadronsRequested += sel => { _hud.CcSquadrons.Preselect(sel); OpenCcArea(CommandAreas.Squadrons); };
 		_hud.CcStats.AreaSelected += OpenCcArea;   // Lücken IP2: Statistik
 		_hud.CcStats.BackToFlight += CloseCommand;
 		_hud.CcPilots.AreaSelected += OpenCcArea;   // Piloten: Rangliste
@@ -1066,6 +1070,7 @@ public partial class Main : Node3D
 			CommandAreas.System => _hud.CcSystem,
 			CommandAreas.Debug => _hud.CcDebug,
 			CommandAreas.Stats => _hud.CcStats,
+			CommandAreas.Squadrons => _hud.CcSquadrons,
 			CommandAreas.Pilots => _hud.CcPilots,
 			CommandAreas.Help => _hud.CcHelp,
 			_ => _hud.CcUniverse,
@@ -2524,6 +2529,7 @@ public partial class Main : Node3D
 
 	void ContextAction()
 	{
+		if (OwnTargetForHail() is { } own) { OpenHailTo(SpaceSim.Core.Comms.HailTarget.OfShip(own)); return; }   // Verbandsrunde
 		var ctx = Context();
 		if (ctx.Kind == ContextKind.Dock) { _sfx.Play(SfxId.Click); Dock(new StationId(ctx.Id)); return; }
 		if (ctx.Kind == ContextKind.Jump) { _sfx.Play(SfxId.Click); Jump(new GateId(ctx.Id)); return; }
@@ -2990,7 +2996,7 @@ public partial class Main : Node3D
 	{
 		if (!_session.U.Ships.TryGetValue(picked, out var ps) || !TakeShipTarget(picked)) return false;
 		_sfx.Play(SfxId.Click);
-		_hud.Toast($"Ziel: {SpaceSim.Core.Combat.PlayerCombat.Describe(_session.U, ps)}");
+		_hud.Toast(OwnTargetForHail() is not null ? $"Eigenes Schiff {SpaceSim.Core.Model.ShipNames.Display(_session.U, ps)} gewählt — „Funk“: Befehl geben oder wechseln" : $"Ziel: {SpaceSim.Core.Combat.PlayerCombat.Describe(_session.U, ps)}");
 		UpdateHud();   // Zielkarte sofort
 		return true;
 	}
@@ -3480,8 +3486,14 @@ public partial class Main : Node3D
 
 		// Kontexttaste: nahe Station „Andocken“, am Gate „Springen“
 		// Runde 20: das gewählte Ziel hat Vorrang (Core: ContextChoice) — mit gewähltem Tor kein „Andocken“ an einer nahen Station
-		var ctx = Context();
-		if (ctx.Kind == ContextKind.Dock && u.Stations.TryGetValue(new StationId(ctx.Id), out var cst))
+		var ownHail = OwnTargetForHail();   // Verbandsrunde: eigenes Schiff als Ziel → Kontexttaste „Funk“ (Befehl geben, wechseln)
+		var ctx = ownHail is null ? Context() : (Kind: ContextKind.None, Id: 0);
+		if (ownHail is { } oh && u.Ships.TryGetValue(oh, out var ohs))
+		{
+			d.ContextVerb = "Funk";
+			d.ContextNameOptions = new[] { SpaceSim.Core.Model.ShipNames.Display(u, ohs), $"#{oh.Value}" };
+		}
+		else if (ctx.Kind == ContextKind.Dock && u.Stations.TryGetValue(new StationId(ctx.Id), out var cst))
 		{
 			d.ContextLabel = SpaceSim.Core.Simulation.Docking.Allows(u, cst, PlayerData) ? $"Andocken: {cst.Name}" : $"Zu klein: {cst.Name}";   // Phase 30
 			// Runde 44i (Handytest u19/u21: „Andocken: Hauptquartier – Födera…“): kürzere Namensformen, notfalls zweizeilig

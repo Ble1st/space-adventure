@@ -43,6 +43,8 @@ public partial class Main
 			_hud.Flight.Hail.SetReply(r.Message, r.Success);
 			_hud.Flight.Hail.SetView(Hail.View(_session.U, t));
 			if (r.OpenShipMenu && t.Ship.Value != 0) { CloseHail(); OpenShipMenu(t.Ship); }
+			else if (r.OpenCommands && t.Ship.Value != 0) { CloseHail(); _hud.CcFleet.Select(t.Ship); OpenCcArea(Ui.Screens.CommandAreas.Fleet); }   // Verbandsrunde: Befehlswahl für dieses Schiff
+			else if (r.SwitchShip && t.Ship.Value != 0) { CloseHail(); _fight.ClearTarget(); SwitchRemote(t.Ship); }   // gleicher Weg wie „Übernehmen“ in der Flotte
 		};
 	}
 
@@ -57,6 +59,15 @@ public partial class Main
 	{
 		if (_hailTarget is not { } t || !_hud.Flight.HailOpen) return;
 		_hud.Flight.Hail.SetView(Hail.View(_session.U, t));
+	}
+
+	/// <summary>Verbandsrunde: gewähltes Ziel ist ein eigenes (nicht aktives) Schiff → Funk statt Andocken/Springen; null = keins.</summary>
+	ShipId? OwnTargetForHail()
+	{
+		var u = _session.U;
+		var id = _fight.Target;
+		if (id.Value == 0 || id == u.PlayerShip || !u.Ships.TryGetValue(id, out var s) || !s.IsPlayer || s.Owner != u.PlayerActor) return null;
+		return id;
 	}
 
 	internal HailTarget? TestHailTarget => _hailTarget;

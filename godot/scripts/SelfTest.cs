@@ -2866,6 +2866,7 @@ public partial class SelfTest : Node
 			case 193: if (SkyFailStage(_frame - _stageStart)) Next(); break;
 			case 194: if (BanditSurgeStage(_frame - _stageStart)) Next(); break;   // Banditenwelle: Zusammenschluss-Alarm, Banditenzeile mit Fonds (SelfTest.BanditSurge.cs; Fall fehlte im Verteiler)
 			case 197: if (ScaleStage(_frame - _stageStart)) Next(); break;   // Maßstab (Handy-Test A15): große Stationen, gespreizte Klassen, Gefechtskamera am Schiff, gefährliche Sonne (SelfTest.Scale.cs)
+			case 199: if (VerbandStage(_frame - _stageStart)) Next(); break;   // Verbandsrunde: Mehrfachauswahl, Verband bilden, ein Befehl für alle, Begleiter springen nicht, Funk mit eigenem Schiff (SelfTest.Verband.cs)
 			case 196: if (BanditConquestStage(_frame - _stageStart)) Next(); break;   // Banditen-Eroberung: Alarm, Banditenzeile „erobert“, „an Banden verloren“, Rückeroberung möglich (SelfTest.BanditConquest.cs)
 			case 198: if (FireNowStage(_frame - _stageStart)) Next(); break;   // Kampf „Feuer sofort“: echter Tipp auf FEUER trifft die gewählte Station, Verteidiger kommen (SelfTest.FireNow.cs)
 			case 195: if (UniverseSettingsStage(_frame - _stageStart)) Next(); break;   // Ausbau Punkt 18 (Oberfläche): Universum einstellen, Vorschau, Weltcode, Start per Tipp (SelfTest.UniverseSettings.cs)   // kaputter Himmel: höchstens ein Ladeversuch, Farbhintergrund, Spiel läuft weiter (SelfTest.SkyFail.cs)

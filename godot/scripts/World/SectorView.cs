@@ -275,7 +275,8 @@ public partial class SectorView : Node3D
 	/// </summary>
 	public void UpdateShips(Universe u, double tick, Vector3? playerPos, float delta, Vec2? playerHeading = null)
 	{
-		var snaps = Materializer.Snapshot(u, _sector, tick, playerHeading);   // Runde 12: Begleiter des Spielers in Formation
+		var formHeading = FormationHeading(playerHeading, delta);   // Verbandsrunde: der Formationsbezug dreht langsam nach (Begleiter schwenken nicht starr)
+		var snaps = Materializer.Snapshot(u, _sector, tick, formHeading);   // Runde 12: Begleiter des Spielers in Formation
 		var neighbours = snaps.Select(x => (x.Id, x.Position)).ToList();
 		if (playerPos is { } pp) neighbours.Add((Avoidance.Player, new Vec2(pp.X, pp.Z)));
 		var seen = new HashSet<ShipId>();
@@ -328,7 +329,12 @@ public partial class SectorView : Node3D
 			}
 			SyncShipBody(u, m, ship, playerPos);
 
-			var desired = Avoidance.Desired(s.Id, s.Position, neighbours);
+			// Verbandsrunde: Begleiter des Spielers fliegen selbst zu ihrem Platz (Tempo, Wendigkeit, Abstand) — kein starres Mitschwenken
+			bool follower = !s.Mining && playerPos is { } fpp && FollowsPlayer(u, ship, out var fsq) && fsq is not null;
+			Vec2 followDir = default; bool followMoving = false;
+			if (follower) target = FollowStep(u, u.Squadrons[ship!.Squadron], s.Id, s.Position, playerPos!.Value, delta, out followDir, out followMoving);
+
+			var desired = follower ? default : Avoidance.Desired(s.Id, s.Position, neighbours);
 			m.Offset = m.Offset.Lerp(new Vector3(desired.X, 0, desired.Y), 1f - Mathf.Exp(-5f * delta));
 			m.Recoil = m.Recoil.Lerp(Vector3.Zero, 1f - Mathf.Exp(-6f * delta));
 			// Runde 43: der Anflug an den Fels läuft im Core in Schritten (Tempo je Tick) — Ansicht glättet nur die Anzeige dieser kurzen Strecke
@@ -339,7 +345,12 @@ public partial class SectorView : Node3D
 			Collision.Resolve(ref shown2, collideR, Obstacles, out _);   // Ausweichen führt nie in Hindernisse
 			m.Pivot.Position = new Vector3(shown2.X, 0, shown2.Y);
 			if (s.Mining) MiningShips.Add((s.Id, m.Pivot.Position));
-			if (s.Moving)
+			if (follower)
+			{
+				m.Yaw = Mathf.Atan2(-followDir.X, -followDir.Y);   // Wendigkeit begrenzt schon FormationFollow
+				m.Pivot.Rotation = new Vector3(0, m.Yaw, 0);
+			}
+			else if (s.Moving)
 			{
 				m.Yaw = Mathf.LerpAngle(m.Yaw, Mathf.Atan2(-s.Direction.X, -s.Direction.Y), 1f - Mathf.Exp(-10f * delta));
 				m.Pivot.Rotation = new Vector3(0, m.Yaw, 0);
@@ -353,7 +364,7 @@ public partial class SectorView : Node3D
 			if (m.Visual is { } vis && !m.Far)
 			{
 				// Runde 11: Schub nach Bewegung, Werkzeuge drehen bei Kontaktabbau (ContactMining.Spin), Türme zum Gefechtsziel
-				vis.SetEngine(m.Derelict ? 0f : s.Moving ? 1f : 0.15f);
+				vis.SetEngine(m.Derelict ? 0f : s.Moving || followMoving ? 1f : 0.15f);
 				if (ship is not null)
 				{
 					vis.Spin(SpaceSim.Core.Mining.ContactMining.Spin(ship.Stats, s.Mining && (contact || !ship.Stats.UsesContact) ? SpaceSim.Core.Mining.ContactState.Mining : SpaceSim.Core.Mining.ContactState.NoContact), delta);
@@ -362,6 +373,7 @@ public partial class SectorView : Node3D
 				}
 			}
 		}
+		ForgetFollowers(seen);
 		foreach (var id in _markers.Keys.Where(id => !seen.Contains(id)).ToList())
 		{
 			_markers[id].Pivot.QueueFree();

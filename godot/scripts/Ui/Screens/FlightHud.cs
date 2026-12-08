@@ -971,6 +971,7 @@ public partial class FlightHud : Control, IScreen
 		if (_hailPanel is null) return;
 		if (open) { _hailPanel.Invalidate(); if (_scanOpen) SetScanOpen(false); _shelfOpen = false; LayoutShelf(); }
 		_hailPanel.Visible = open;
+		if (open) _contextBtn.Visible = false;
 		_status.Visible = !open && !_scanOpen;
 		ApplyHidden();
 	}
@@ -1409,7 +1410,7 @@ public partial class FlightHud : Control, IScreen
 		_radar.HasTarget = d.TargetHasInfo && d.TargetDistance >= 0f;
 		_radar.Distance = d.TargetDistance;
 
-		_contextBtn.Visible = d.ContextLabel.Length > 0 || d.ContextVerb.Length > 0;
+		_contextBtn.Visible = (d.ContextLabel.Length > 0 || d.ContextVerb.Length > 0) && !_hailOpen;   // Verbandsrunde: offenes Funkgespräch verdeckt sonst die Kontexttaste (kompakt)
 		if (d.ContextVerb.Length > 0 && d.ContextNameOptions is { Count: > 0 } cno) SetContext(d.ContextVerb, cno);
 		else { _contextBtn.Text = d.ContextLabel; _contextBtn.Sub = ""; }
 		// Ausbau Punkt 1: „Verband greift an“ neben der Kontexttaste
