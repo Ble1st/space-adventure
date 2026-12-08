@@ -3,14 +3,32 @@ name: Android Debug APK
 on:
   push:
     branches:
+      - main
       - "vibe/**"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  # Schneller Prüfschritt: Core, Tests-Projekt und Godot-C# müssen ohne Fehler bauen, bevor die APK gebaut wird.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: dotnet build
+        run: dotnet build -c Debug
+
   apk:
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -87,3 +105,17 @@ jobs:
           path: build/space-adventure.apk
           archive: false
           retention-days: 14
+
+      # Auf main: jede APK als Vorab-Release auf GitHub (Tag debug-<Laufnummer>), damit sie sich am Handy direkt laden lässt.
+      - name: Publish debug release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="debug-${{ github.run_number }}"
+          short="$(git rev-parse --short HEAD)"
+          cp build/space-adventure.apk "build/space-adventure-debug-${{ github.run_number }}.apk"
+          gh release create "$tag" "build/space-adventure-debug-${{ github.run_number }}.apk" \
+            --target "${{ github.sha }}" --prerelease \
+            --title "Debug-Build ${{ github.run_number }} ($short)" \
+            --notes "Automatischer Debug-Build von main, Commit $short. Debug-signiert (fester Schlüssel aus dem Actions-Cache), nur zum Testen."
