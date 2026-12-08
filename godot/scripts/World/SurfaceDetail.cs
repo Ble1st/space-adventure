@@ -117,7 +117,7 @@ public static class SurfaceDetail
 			m.EmissionEnabled = true;
 			m.Emission = Colors.Black;   // Operator „Addieren“: Leuchten = (Farbe + Textur) × Stärke — nur die Textur soll leuchten
 			m.EmissionTexture = _lights;
-			m.EmissionEnergyMultiplier = 2.4f;
+			m.EmissionEnergyMultiplier = GfxVariant.P.WindowEmission;   // A: 2,4 wie bisher
 		}
 		m.Uv1Scale = Vector3.One * uv;
 		m.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps;
