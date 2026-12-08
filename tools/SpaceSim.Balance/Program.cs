@@ -7,7 +7,7 @@ using SpaceSim.Core.Events;
 using SpaceSim.Core.Model;
 using SpaceSim.Core.Simulation;
 
-// Headless-Balancing: lässt die Wirtschaft ohne Spieler laufen und gibt Kennzahlen als Tabelle/CSV aus.
+// Headless-Balancing: lässt die Wirtschaft ohne Spieler laufen und gibt Kennzahlen als Tabelle/CSV aus. Zufallsuniversum: --randomworld SAAT [--sectors N].
 //   dotnet run --project tools/SpaceSim.Balance -- [--ticks 40000] [--every 2000] [--seed N] [--world datei.json] [--csv out.csv] [--security off] [--research on|off] [--fuel on|off] [--retire on|off] [--strict on] [--gates "id:closed|open@tick,..."] [--gatelist on]
 // Exit-Codes: 1 Preise instabil (Durchschnitt), 2 Karte zerfallen, 3 nur mit --strict on: HINWEIS-Zeilen (Deckel, Waren ohne Fahrten, leere Kassen)
 
@@ -15,7 +15,12 @@ var opts = ParseArgs(args);
 int ticks = Int(opts, "ticks", 40_000), every = Int(opts, "every", 2_000);
 ulong? seed = opts.TryGetValue("seed", out var s) ? ulong.Parse(s, CultureInfo.InvariantCulture) : null;
 
-var worldDef = WorldBuilder.Parse(opts.TryGetValue("world", out var path) ? File.ReadAllText(path) : WorldBuilder.DefaultWorldJson());
+// Ausbau Punkt 18: --randomworld SAAT [--sectors N] erzeugt ein Zufallsuniversum (Inhalt aus der Standardwelt bzw. --world)
+var worldDef = opts.TryGetValue("randomworld", out var rwOpt)
+    ? UniverseGenerator.Generate(new UniverseGeneratorOptions { Seed = ulong.Parse(rwOpt, CultureInfo.InvariantCulture), Sectors = Int(opts, "sectors", UniverseGenerator.DefaultSectors) },
+        opts.TryGetValue("world", out var rwPath) ? File.ReadAllText(rwPath) : WorldBuilder.DefaultWorldJson())
+    : WorldBuilder.Parse(opts.TryGetValue("world", out var path) ? File.ReadAllText(path) : WorldBuilder.DefaultWorldJson());
+if (rwOpt is not null) Console.WriteLine($"Zufallsuniversum: Saat {rwOpt}, {worldDef.Sectors.Count} Sektoren ({worldDef.Gates.Count} Torpaare, {worldDef.Wormholes.Count} Wurmlöcher), {worldDef.Sectors.Sum(x => x.Stations.Count)} Stationen");
 worldDef.Rules ??= new EconomyRules();
 // Phase 13/14: --research on|off und --fuel on|off überschreiben die Regel der Weltdatei — vor dem Weltaufbau, denn abgeschaltete Systeme lassen
 // ihre Stationen (Forschungsstationen, Treibstoffraffinerien) in der Welt weg

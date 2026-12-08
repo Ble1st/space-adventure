@@ -110,23 +110,53 @@ public sealed partial class StartScreen : Control
 		scroll.AddChild(box);
 		float cw = pw - 44f;
 		// Hilfe und Tutorial: das Tutorial (Szenario mit tutorial = true) steht vorn bei den regulären Paketen, nicht unter den Testszenarien
-		var regular = def.Player.StartOptions.Where(o => o.Scenario is { Tutorial: true }).Concat(def.Player.StartOptions.Where(o => o.Scenario is null)).ToList();
-		var tests = def.Player.StartOptions.Where(o => o.Scenario is { Tutorial: false }).ToList();
+		// Ausbau Punkt 18: Universum wählen — feste Standardkarte oder Zufallsuniversum (Saat und Sektorzahl); Tutorial und Testszenarien nur auf der festen Karte
+		{
+			bool twoRows = Random && cw < 700f;
+			float sx = twoRows ? 12f : 244f, sy = twoRows ? 78f : 10f, ty0 = twoRows ? 148f : 80f;
+			string rowText = Random
+				? "Neue Karte aus der Saat: Sektoren, Tore, Stationen, Sonnen und 1–2 torlose Sprungsektoren. Gleiche Saat = gleiche Karte."
+				: "Die feste Karte mit elf Sektoren (dazu der Sprungsektor Leere).";
+			float rh = ty0 + Wrap(rowText, 14, cw - 32).Count * 18f + 12f;
+			var row = new Control { CustomMinimumSize = new Vector2(cw, rh), MouseFilter = MouseFilterEnum.Pass };
+			box.AddChild(row);
+			var rowCard = CardBg(row, 0, 0, cw, rh, new Color(0.04f, 0.08f, 0.16f, 0.9f), new Color(Cyan, 0.5f), 10, 1);
+			var tog = At(rowCard, new KitButton(Random ? "Zufallsuniversum" : "Feste Karte", new Vector2(220, 60)) { FontSize = 18, State = Random ? KitButtonState.On : KitButtonState.Normal, Sub = "tippen: wechseln" }, 12, 10);
+			tog.Pressed += () => { Random = !Random; _dirty = true; };
+			TestRandomToggle = tog;
+			if (Random)
+			{
+				var seedBtn = At(rowCard, new KitButton($"Saat {RandomSeed}", new Vector2(180, 60)) { FontSize = 17, Sub = "tippen: neue Saat" }, sx, sy);
+				seedBtn.Pressed += () => { RandomSeed = NewSeed(RandomSeed); _dirty = true; };
+				TestSeedButton = seedBtn;
+				var minus = At(rowCard, new KitButton("−", new Vector2(56, 60)) { FontSize = 22 }, sx + 192, sy);
+				minus.Pressed += () => { RandomSectors = Math.Max(SpaceSim.Core.Content.UniverseGenerator.MinSectors, RandomSectors - 1); _dirty = true; };
+				At(rowCard, Text($"{RandomSectors} Sektoren", 16, White), sx + 256, sy + 18, 120, 24);
+				var plus = At(rowCard, new KitButton("+", new Vector2(56, 60)) { FontSize = 22 }, sx + 372, sy);
+				plus.Pressed += () => { RandomSectors = Math.Min(SpaceSim.Core.Content.UniverseGenerator.MaxSectors, RandomSectors + 1); _dirty = true; };
+			}
+			else TestSeedButton = null;
+			WrappedText(rowCard, rowText, 16, ty0, cw - 32, 14, Dim, 18);
+		}
+		var regular = Random ? def.Player.StartOptions.Where(o => o.Scenario is null).ToList()
+			: def.Player.StartOptions.Where(o => o.Scenario is { Tutorial: true }).Concat(def.Player.StartOptions.Where(o => o.Scenario is null)).ToList();
+		var tests = Random ? new List<SpaceSim.Core.Content.StartOptionDef>() : def.Player.StartOptions.Where(o => o.Scenario is { Tutorial: false }).ToList();
 		void Card(SpaceSim.Core.Content.StartOptionDef o, bool test)
 		{
 			string titleText = $"{o.Name} · {ModelName(o.Model)} · {o.Credits:0} Cr";
-			int lines = Math.Max(2, Wrap(o.Description, 15, cw - 210f).Count);
+			string desc = Random && !test ? o.Key switch { "fighter" => "Kampfjäger an einer Werft nahe Grenze und Gesetzlosen.", "trader" => "Kleiner Frachter am Handelsplatz der Karte.", "miner" => "Kontaktschürfer an Metallgürteln mit Stahlwerk.", _ => o.Description } + " Startsektor wählt die Zufallskarte." : o.Description;
+			int lines = Math.Max(2, Wrap(desc, 15, cw - 210f).Count);
 			int tl = Math.Max(1, Wrap(titleText, 20, cw - 200f).Count);
 			float ch = Math.Max(96f, 44f + (tl - 1) * 26f + lines * 20f);
 			var holder = new Control { CustomMinimumSize = new Vector2(cw, ch), MouseFilter = MouseFilterEnum.Pass };
 			box.AddChild(holder);
 			var card = CardBg(holder, 0, 0, cw, ch, new Color(0.04f, 0.08f, 0.16f, 0.9f), new Color(Edge, 0.6f), 10, 1);
 			float ty = WrappedText(card, titleText, 16, 8, cw - 200, 20, test ? Dim : White, 26);
-			WrappedText(card, o.Description, 16, ty + 4, cw - 210, 15, Dim, 20);
+			WrappedText(card, desc, 16, ty + 4, cw - 210, 15, Dim, 20);
 			var b = At(card, new KitButton("Starten", new Vector2(160, 60)) { FontSize = 19, State = test ? KitButtonState.Normal : KitButtonState.Ready }, cw - 174, (ch - 60f) / 2f);
 			string key = o.Key;
 			_startButtons[key] = b;
-			b.Pressed += () => Action?.Invoke("new:" + key);
+			b.Pressed += () => Action?.Invoke(Random && !test ? $"newrand:{RandomSeed}:{RandomSectors}:{key}" : "new:" + key);
 		}
 		foreach (var o in regular) Card(o, false);
 		if (tests.Count > 0)
@@ -190,6 +220,20 @@ public sealed partial class StartScreen : Control
 		panel.CustomMinimumSize = new Vector2(pw - 24, y + 12);
 	}
 	readonly Dictionary<int, KitButton> _autosaveButtons = new();
+
+	/// <summary>Ausbau Punkt 18: Zufallsuniversum statt der festen Karte (Wahl bleibt für die Sitzung).</summary>
+	public bool Random { get; set; }
+	/// <summary>Saat des Zufallsuniversums (sechsstellig, angezeigt; die Ansicht würfelt sie aus der Uhr — die Karte selbst ist aus der Saat deterministisch).</summary>
+	public ulong RandomSeed { get; set; } = NewSeed((ulong)DateTime.UtcNow.Ticks);
+	public int RandomSectors { get; set; } = SpaceSim.Core.Content.UniverseGenerator.DefaultSectors;
+	static ulong NewSeed(ulong from)
+	{
+		ulong x = from * 0x9E3779B97F4A7C15UL + 0x632BE59BD9B4E019UL;
+		x ^= x >> 31; x *= 0xBF58476D1CE4E5B9UL; x ^= x >> 29;
+		return 100_000 + x % 900_000;
+	}
+	public KitButton? TestRandomToggle { get; private set; }
+	public KitButton? TestSeedButton { get; private set; }
 	/// <summary>Selbsttest: Taste des Autosave-Intervalls (Sekunden).</summary>
 	public KitButton? TestAutosave(int seconds) => Visible && _autosaveButtons.TryGetValue(seconds, out var b) && IsInstanceValid(b) && b.IsInsideTree() ? b : null;
 	public KitButton? TestLoad { get; private set; }

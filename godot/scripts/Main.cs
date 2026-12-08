@@ -457,7 +457,7 @@ public partial class Main : Node3D
 			case "continue": OnMenu("load"); break;
 			case "loadlist": _hud.Saves.Open(Ui.Screens.SavesScreen.Mode.Load); break;   // Mehrere Spielstände
 			case "quit": GetTree().Quit(); break;
-			default: if (a.StartsWith("new:", StringComparison.Ordinal)) OnMenu(a); break;
+			default: if (a.StartsWith("new:", StringComparison.Ordinal) || a.StartsWith("newrand:", StringComparison.Ordinal)) OnMenu(a); break;
 		}
 	}
 
@@ -857,6 +857,25 @@ public partial class Main : Node3D
 				break;
 			}
 			case "new": SaveService.BeginNewGame("", ""); LeaveStartMenu(); _session.Use(SpaceSim.Core.Content.WorldBuilder.BuildDefault()); _orbit.Reset(); AttachSession(); _hud.Toast("Neues Spiel"); break;   // Runde 19: neue Sitzung = Standardkamera
+			case var ra when ra.StartsWith("newrand:", StringComparison.Ordinal):   // Ausbau Punkt 18: Zufallsuniversum "newrand:<Saat>:<Sektoren>:<Paket>"
+			{
+				var parts = ra.Split(':');
+				ulong rseed = ulong.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture);
+				int rsec = int.Parse(parts[2], System.Globalization.CultureInfo.InvariantCulture);
+				string key = parts[3];
+				SpaceSim.Core.Model.Universe nu;
+				try { nu = SpaceSim.Core.Content.UniverseGenerator.Build(new SpaceSim.Core.Content.UniverseGeneratorOptions { Seed = rseed, Sectors = rsec }, key); }
+				catch (SpaceSim.Core.Content.WorldFormatException e) { _hud.Toast("Zufallsuniversum fehlgeschlagen: " + e.Message, 5f); return; }
+				var name = SpaceSim.Core.Content.WorldBuilder.DefaultStartOptions().FirstOrDefault(o => o.Key == key)?.Name ?? key;
+				SaveService.BeginNewGame(key, $"{name} · Zufall {rseed}");
+				if (TestKnowAll && !TestIntelOn) nu.Player.Intel = null;
+				LeaveStartMenu();
+				_session.Use(nu);
+				_orbit.Reset();
+				AttachSession();
+				_hud.Toast($"Neues Spiel – Zufallsuniversum (Saat {rseed}, {nu.Sectors.Count} Sektoren) – {name}");
+				break;
+			}
 			case var a when a.StartsWith("new:", StringComparison.Ordinal):   // Phase 5c: Startpaket (player.startOptions)
 			{
 				string key = a[4..];
