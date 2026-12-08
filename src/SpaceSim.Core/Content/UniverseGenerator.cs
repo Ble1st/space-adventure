@@ -32,12 +32,14 @@ public static class UniverseGenerator
     public static void ApplyBanditLevel(EconomyRules r, int level)
     {
         if (level <= 0) return;
-        if (BanditLevelHook is { } hook) { hook(r, level); return; }
+        if (BanditLevelHook is { } hook) { hook(r, level); return; } // Haken für Messungen/Tests: ersetzt beides
         r.BanditMaxRaiderUnits += level;
         r.BanditWarships += level;
         r.MaxRaiderUnitsPerActor += 0.5f * level;
         r.BanditRebuildCooldownTicks = Math.Max(600, r.BanditRebuildCooldownTicks / (1 + level));
         r.BanditExpansionAfterTicks /= 1 + level;
+        // Entfesselt-Regeln der Simulation (Banditenfonds, Ausdehnung, Raubzüge, Fusionen) zusätzlich zu den Grundwerten.
+        Simulation.BanditSurge.ApplyLevel(r, level);
     }
 
     /// <summary>Baut ein Zufallsuniversum direkt (Saat = Welt-Seed); <paramref name="startOption"/> wie bei <see cref="WorldBuilder.Build"/>.</summary>
