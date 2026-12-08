@@ -503,3 +503,43 @@ Sperrschwelle (8–11 Anstiege je Fraktion, fast alle ≤ 4 Tage nach einer Spen
 von 6–22 auf 1–4, beim Händler sinken blockierte Flottenrouten 1 864 → 297. Die Befehlsgrenze änderte an diesen Läufen nichts (der Bot war seit Welle H
 schon begrenzt, 0 Schiffe beim Sammeln abgewiesen; „an“ ist bitgleich mit Welle H „nach“). Spitze/Ende der Sektoren streut stark mit dem Pfad (Jäger und
 Händler mit Regeln besser, Schürfer ohne).
+
+## 20. Verbandsrunde: Begleiter fliegen selbst, Verbandsbildschirm mit Mehrfachauswahl, Funk mit eigenen Schiffen
+
+Handytest (Nutzer): „Bei Verband drehen des eigenen Schiffs zieht alle Verbandschiffe einfach mit. Eigener UI-Screen für Verbandbildung mit Befehl für
+ganzen Verband und Mehrfachauswahl eigener Schiffe. Wenn eigenes Schiff ausgewählt ist als Ziel: Kommunikation mit diesem (Befehl geben oder zu dem
+Schiff wechseln).“ Keine neue Simulationsregel: alles nutzt die bestehende Core-API, die Formation war schon immer nur Darstellung. NPC-Welt und
+Spielstand unverändert (Standardwelt 20000 Ticks Hash `39A0644E00D43706`).
+
+**Begleiter schwenken nicht mehr starr mit.** Ursache: `Materializer.Snapshot` setzte die Begleiter eines Verbands, den der Spieler führt, in jedem Bild an
+ihren Formationsplatz relativ zur *aktuellen* Blickrichtung des Spielers — eine schnelle Wende drehte alle Plätze sofort mit, die Schiffe sprangen.
+Jetzt (rein Darstellung, `SpaceSim.Core/Flight/FormationFollow.cs`, Ansicht `World/SectorView.Formation.cs`): der Formationsbezug dreht mit höchstens
+1,2 rad/s zur Blickrichtung nach (`SlotTurnRate`), und jeder Begleiter fliegt mit eigener Höchstgeschwindigkeit (60/s, der Spieler fliegt höchstens 45),
+Beschleunigung (55/s²) und Wendigkeit (2,6 rad/s) zu seinem Platz. Er hält mindestens 0,6 × Formationsabstand (mindestens 5) Abstand zum Spieler und
+0,8 davon zu anderen Begleitern (kein Durchfliegen). Weiter als 200 vom Platz (Sprung, Neuaufbau) steht er sofort dort. Nur Begleiter eines vom
+Spieler geführten Verbands (Person an Bord); alle anderen Schiffe unverändert. Gemessen (Selbsttest, Wende um 180°): größter Schritt je Bild 0,18
+(Grenze 1,0), kleinster Abstand zum Spieler 8,7 (Grenze 6), nach rund 2,6 s stehen die Begleiter hinter dem gewendeten Spieler.
+
+**Verbandsbildschirm** (Kommando → Besitz → „Verbände“, oder in der Flotte „Verbände & Mehrfachauswahl“, das gewählte Schiff samt Verband ist dann
+vorgewählt; `Ui/Screens/SquadronScreen.cs`, Regeln `SpaceSim.Core/Simulation/Orders/FleetSelection.cs`):
+- links die eigenen Schiffe zum Antippen (an/aus, Modell, Ort, Befehl, Hülle), oben „Alle“, „Keine“, „Freie“ (ohne Verband) und die bestehenden Verbände
+  als Schnellwahl (ein Tipp wählt alle Mitglieder samt Anführer und Formation);
+- rechts „Anführer“ (Tipp = nächstes gewähltes Schiff; vorgewählt: ein Anführer in der Auswahl, sonst das aktive Schiff, sonst das erste), „Formation“
+  (Linie/Keil/Stern/Block), „Verband bilden“ (mindestens zwei, keiner schon in einem Verband, höchstens acht, das aktive Schiff nur als Anführer, freier
+  Verbandsplatz — der Grund steht auf der gesperrten Taste), „Hinzufügen“ (freie gewählte Schiffe zum Verband des Anführers), „Entfernen“, „Auflösen“
+  (Runde 36: über der Befehlskapazität verweigert, mit Grund);
+- **ein Befehl an die ganze Auswahl**: Halten, Heimkehr, Fliegen, Streife, Bewachen, Begleiten, Folgen, Handel, Schürfen, Angreifen, Versorgen (mit
+  Ziel: Zielliste darunter). Ein Verband, dessen Anführer gewählt ist, bekommt ihn einmal über `Squadrons.Command` (zählt als ein Verbandsbefehl);
+  freie Schiffe bekommen ihn einzeln über `Commands.Give` — Befehlskapazität und die ehrliche Kapazität (Welle H2) gelten unverändert, verweigerte
+  Schiffe stehen mit Grund in der Meldung. Mitglieder ohne gewählten Anführer folgen weiter ihrem Verband („Anführer wählen“); das aktive Schiff mit
+  Person an Bord steuert der Spieler selbst (ausgenommen als Anführer: dann wie in der Flotte der Befehlsstand).
+
+**Funk mit eigenen Schiffen.** Ist ein eigenes (nicht aktives) Schiff Ziel — Tipp im Flug oder Scanliste —, heißt die Kontexttaste „Funk“ (das gewählte
+Ziel hat Vorrang vor Andocken/Springen, wie seit Runde 20). Das Gespräch (`Comms/Hail.cs`) bietet zuerst „Befehl geben“ (öffnet die Flotte mit diesem
+Schiff) und „Zu diesem Schiff wechseln“ (Fernwechsel `PlayerFleet.SwitchRemote`, derselbe Weg wie „Übernehmen“; gesperrt für Bordjäger), dann wie
+bisher Schiffsmenü, „Folge mir“, „Position halten“, „Zur Heimatbasis“. Eigene Schiffe hören den Flottenfunk in jedem Sektor (fremde nur im eigenen).
+Solange ein Funkgespräch offen ist, ist die Kontexttaste ausgeblendet (sie lag im kompakten HUD unter „Funk aus“). Die Funkthemen selbst ändern nichts am Zustand; Wechsel und Befehle führt die Ansicht über die vorhandenen Wege aus.
+
+Tests: `VerbandTests` (Wende ohne Sprung und ohne Durchfliegen, langsamer Bezug, Verband aus der Auswahl + Befehl an den Verband, Einzelbefehle mit
+Kapazität, Verweigerungsgründe, Funk „Befehl geben“/„Wechseln“ auch aus anderem Sektor); `HailTests` erwartet die neue Themenreihenfolge.
+Selbsttest-Stufe 199 (`SelfTest.Verband.cs`, echte Tipps); ui-check-Zustände `kz-squadrons`, `kz-verbaende-auswahl`, `flug-funk-eigen`.

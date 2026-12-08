@@ -139,7 +139,8 @@ public class HailTests
         var me = u.Ships[u.PlayerShip];
         var other = DebugSpawnHelper(u, me);
         var v = Hail.View(u, HailTarget.OfShip(other.Id));
-        Assert.Equal("menu", v.Topics[0].Key);
+        // Verbandsrunde: „Befehl geben“ und „Wechseln“ stehen jetzt vorn, das Schiffsmenü folgt
+        Assert.Equal(new[] { "command", "switch", "menu" }, v.Topics.Take(3).Select(t => t.Key));
         Assert.True(Hail.Execute(u, HailTarget.OfShip(other.Id), "menu").OpenShipMenu);
         var r = Hail.Execute(u, HailTarget.OfShip(other.Id), "follow");
         Assert.True(r.Success, r.Message);

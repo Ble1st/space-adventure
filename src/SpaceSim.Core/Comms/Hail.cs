@@ -19,8 +19,10 @@ public readonly record struct HailTopic(string Key, string Text, string Detail, 
 /// <param name="Captain">Piloten: Kapitänszeile in kürzer werdenden Formen (null = kein benannter Kapitän).</param>
 public sealed record HailView(string Who, string Greeting, IReadOnlyList<HailTopic> Topics, IReadOnlyList<string>? Captain = null);
 
-/// <summary>Funk: Ergebnis eines Themas. <see cref="OpenShipMenu"/> = die Ansicht soll das Schiffsmenü des angerufenen eigenen Schiffs öffnen.</summary>
-public readonly record struct HailResult(bool Success, string Message, bool OpenShipMenu = false);
+/// <summary>Funk: Ergebnis eines Themas. <see cref="OpenShipMenu"/> = die Ansicht soll das Schiffsmenü des angerufenen eigenen Schiffs öffnen;
+/// <see cref="OpenCommands"/> = die Ansicht soll die Befehlswahl (Flotte) für dieses Schiff öffnen; <see cref="SwitchShip"/> = die Ansicht wechselt in dieses
+/// Schiff (Fernwechsel <see cref="PlayerFleet.SwitchRemote"/>, gleicher Weg wie „Übernehmen“ in der Flotte — die Ansicht muss ihre Spielerdaten vorher abgleichen).</summary>
+public readonly record struct HailResult(bool Success, string Message, bool OpenShipMenu = false, bool OpenCommands = false, bool SwitchShip = false);
 
 /// <summary>Funk: der Spieler hat ein Thema ausgeführt (Anzeige/Statistik; nicht gespeichert).</summary>
 public sealed record HailPerformed(HailTarget Target, string Topic, bool Success, string Message) : SimEvent;
@@ -35,6 +37,8 @@ public sealed record HailPerformed(HailTarget Target, string Topic, bool Success
 /// <item>Polizei, die dich kontrollieren will: <c>submit</c> (= Ergeben bei der Polizei); jede Polizei: <c>news</c> (Lage im Sektor).</item>
 /// <item>Andere fremde Schiffe: <c>news</c>.</item>
 /// <item>Stationen: <c>dock</c> (Andockerlaubnis = Andockregel), <c>fine</c> (offene Strafe bei der Stationsfraktion per Funk zahlen, <see cref="FineAction"/>), <c>news</c>.</item>
+/// <item>Eigene Schiffe (Handytest „eigenes Schiff als Ziel: Befehl geben oder wechseln“; auch in anderen Sektoren erreichbar): <c>command</c> (Befehlswahl
+/// öffnen), <c>switch</c> (in dieses Schiff wechseln), <c>menu</c>, <c>follow</c>, <c>hold</c>, <c>home</c>.</item>
 /// <item>Herrenlose Schiffe: <c>claim</c> (übernehmen, <see cref="Derelicts.Claim"/>).</item>
 /// <item>Eigene Schiffe: <c>menu</c> (Schiffsmenü), <c>follow</c> (folge mir), <c>hold</c> (Position halten), <c>home</c> (zur Heimatbasis) — über <see cref="Commands.Give"/>.</item>
 /// </list>
@@ -102,7 +106,8 @@ public static class Hail
             string owner = ActorNames.Tagged(u, st.Owner, st.Name);
             return new HailView(owner, $"Hier {st.Name}. Was können wir für Sie tun?", list);
         }
-        if (!u.Ships.TryGetValue(t.Ship, out var s) || s.Id == me.Id || s.Sector != me.Sector)
+        // eigene Schiffe hören dich überall (Flottenfunk); fremde nur im selben Sektor
+        if (!u.Ships.TryGetValue(t.Ship, out var s) || s.Id == me.Id || (s.Sector != me.Sector && !(s.Owner == u.PlayerActor && s.IsPlayer)))
             return new HailView("—", "Keine Verbindung.", Array.Empty<HailTopic>());
         var topics = new List<HailTopic>();
         if (s.IsDerelict)   // herrenloses Schiff: niemand antwortet — nah genug heran und übernehmen
@@ -114,6 +119,9 @@ public static class Hail
         }
         if (s.Owner == u.PlayerActor)
         {
+            topics.Add(new HailTopic("command", "Befehl geben", "Befehlswahl für dieses Schiff öffnen.", true, null));
+            string? sw = SwitchIssue(u, s);
+            topics.Add(new HailTopic("switch", "Zu diesem Schiff wechseln", sw ?? "Du übernimmst es dort, wo es ist.", sw is null, sw));
             topics.Add(new HailTopic("menu", "Schiffsmenü", "Werte, Module, Fracht, Befehl.", true, null));
             foreach (var (key, text, cmd) in OwnCommands(u, me))
             {
@@ -162,6 +170,15 @@ public static class Hail
         return new HailView(Name(u, s), "Ja? Wir hören.", topics);
     }
 
+    /// <summary>Grund, warum der Spieler nicht in das eigene Schiff wechseln kann (gleiche Sperren wie <see cref="PlayerFleet.SwitchRemote"/>); null = möglich.</summary>
+    public static string? SwitchIssue(Universe u, Ship s)
+    {
+        if (s.Id == u.PlayerShip) return "Dieses Schiff ist bereits aktiv.";
+        if (!s.IsPlayer || s.Owner != u.PlayerActor) return "Das Schiff gehört dir nicht.";
+        if (s.CarrierHome.Value != 0) return "Bordjäger fliegt der Träger — erst „Jäger zurück“.";
+        return null;
+    }
+
     static string CmdText(string key) => key switch { "follow" => "folgt dir", "hold" => "hält Position", _ => "fliegt zur Heimatbasis" };
 
     static IEnumerable<(string Key, string Text, ShipCommand Cmd)> OwnCommands(Universe u, Ship me)
@@ -185,6 +202,8 @@ public static class Hail
             "dock" => new HailResult(true, topic.Detail),
             "fine" => Fine(u, t),
             "menu" => new HailResult(true, "Schiffsmenü geöffnet.", true),
+            "command" => new HailResult(true, "Befehlswahl geöffnet.", OpenCommands: true),
+            "switch" => new HailResult(true, $"Wechsel zu {Name(u, u.Ships[t.Ship])}.", SwitchShip: true),
             "claim" => Claim(u, t, me),
             "follow" or "hold" or "home" => Own(u, t, key, me),
             "bribe" => Bribe(u, t, me),

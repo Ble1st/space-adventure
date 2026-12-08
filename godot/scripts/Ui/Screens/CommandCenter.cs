@@ -38,6 +38,7 @@ public static class CommandAreas
 	public const string Factions = "factions";
 	public const string MyFaction = "myfaction";
 	public const string Fleet = "fleet";
+	public const string Squadrons = "squadrons";   // Verbandsrunde: Mehrfachauswahl und Verbände
 	public const string Assets = "assets";
 	public const string Build = "build";
 	public const string Comms = "comms";
@@ -55,6 +56,7 @@ public static class CommandAreas
 		(Factions, "Fraktionen", "Beziehungen"),
 		(MyFaction, "Meine Fraktion", "Kasse & Ruf"),
 		(Fleet, "Flotte", "Schiffe & Befehle"),
+		(Squadrons, "Verbände", "Mehrfachauswahl"),
 		(Assets, "Besitz", "Schiffe & Stationen"),
 		(Build, "Bauen", "Eigene Stationen"),
 		(Comms, "Comms", "Posteingang"),
@@ -70,7 +72,7 @@ public static class CommandAreas
 	public static readonly (string Key, string Label, (string Id, string Label)[] Subs)[] Groups =
 	{
 		("map", "Karte", new[] { (Universe, "Universum"), (Sector, "Sektor") }),
-		("own", "Besitz", new[] { (Fleet, "Schiffe & Befehle"), (Assets, "Übersicht"), (Build, "Bauen") }),
+		("own", "Besitz", new[] { (Fleet, "Schiffe & Befehle"), (Squadrons, "Verbände"), (Assets, "Übersicht"), (Build, "Bauen") }),
 		("politics", "Politik", new[] { (MyFaction, "Deine Fraktion"), (Factions, "Fraktionen"), (Stats, "Statistik"), (Pilots, "Rangliste") }),
 		("news", "Nachrichten", new[] { (Comms, "Posteingang & Diplomatie"), (Help, "Hilfe") }),   // Hilfe und Tutorial: Kodex
 		("dev", "Debug", new[] { (Debug, "Spawnen & Test"), (System, "System") }),
@@ -85,6 +87,7 @@ public static class CommandAreas
 		Factions => "Fraktionen",
 		MyFaction => "Meine Fraktion",
 		Fleet => "Flotte",
+		Squadrons => "Verbände",
 		Assets => "Besitz",
 		Build => "Bauen",
 		Comms => "Comms",

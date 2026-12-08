@@ -2865,6 +2865,7 @@ public partial class SelfTest : Node
 			case 190: if (WelleRStage(_frame - _stageStart)) Next(); break;   // Welle R: ehrliche Ausbauzeile und Wartungsersparnis, Besitzer/Verbrechen am Stationsangriff (SelfTest.WelleR.cs)
 			case 193: if (SkyFailStage(_frame - _stageStart)) Next(); break;
 			case 194: if (BanditSurgeStage(_frame - _stageStart)) Next(); break;   // Banditenwelle: Zusammenschluss-Alarm, Banditenzeile mit Fonds (SelfTest.BanditSurge.cs; Fall fehlte im Verteiler)
+			case 199: if (VerbandStage(_frame - _stageStart)) Next(); break;   // Verbandsrunde: Mehrfachauswahl, Verband bilden, ein Befehl für alle, Begleiter springen nicht, Funk mit eigenem Schiff (SelfTest.Verband.cs)
 			case 196: if (BanditConquestStage(_frame - _stageStart)) Next(); break;   // Banditen-Eroberung: Alarm, Banditenzeile „erobert“, „an Banden verloren“, Rückeroberung möglich (SelfTest.BanditConquest.cs)
 			case 195: if (UniverseSettingsStage(_frame - _stageStart)) Next(); break;   // Ausbau Punkt 18 (Oberfläche): Universum einstellen, Vorschau, Weltcode, Start per Tipp (SelfTest.UniverseSettings.cs)   // kaputter Himmel: höchstens ein Ladeversuch, Farbhintergrund, Spiel läuft weiter (SelfTest.SkyFail.cs)
 			case 172: if (WelleAStage(_frame - _stageStart)) Next(); break;   // Welle A: Angriffsbefehl per Tipp → ein Verbrechen je Angriff, Frieden beendet den Kriegsangriff (SelfTest.WelleA.cs)
@@ -2899,7 +2900,7 @@ public partial class SelfTest : Node
 
 	void Next() { _stage++; _stageStart = _frame; Ui.Screens.CommandScreen.TestHoldRebuild = false; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
-	const int LastStage = 196;
+	const int LastStage = 199;
 	string _p25RaiderEnd = "";
 	int _p25RaiderFight;
 	List<SectorId> _p8Sectors = new(); readonly HashSet<string> _p8Types = new(); int _p8Over;

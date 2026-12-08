@@ -35,6 +35,10 @@ public sealed partial class FleetScreen : CommandScreen, ISessionScreen
 	public event Action<ShipId>? SwitchRequested;
 	/// <summary>Kleines Schiffsmenü (Werte, Module, Inventar, Befehl, Verband).</summary>
 	public event Action<ShipId>? MenuRequested;
+	/// <summary>Verbandsrunde: „Verbände & Mehrfachauswahl“ — der Verbandsbildschirm mit dem gewählten Schiff (und seinem Verband) vorgewählt.</summary>
+	public event Action<IReadOnlyList<ShipId>>? SquadronsRequested;
+	/// <summary>Selbsttest: Taste zum Verbandsbildschirm.</summary>
+	public KitButton? TestSquadronsButton { get; private set; }
 
 	ShipId? _sel;
 	string? _pending;      // gewählter Befehl, der noch ein Ziel braucht
@@ -109,7 +113,7 @@ public sealed partial class FleetScreen : CommandScreen, ISessionScreen
 		At(inner, Text(KitButton.Fit(ThemeDB.FallbackFont, $"Einzelbefehle {Commands.Commanded(u, u.PlayerActor)}/{capShips}{(over ? " (zu viele)" : "")} · Verbände {Squadrons.Of(u, u.PlayerActor).Count}/{capSquads}{(Squadrons.Of(u, u.PlayerActor).Count > 0 ? " · Verband zählt als 1" : "")}", 13, 368), 13, over ? Red : Dim), 12, 32, Narrow(inner) ? InnerW(inner) - 24f : 368, 18);
 		bool narrow = Narrow(inner);   // Runde 35: schmal — Liste oben, Detail darunter
 		// Runde 35b (Prüfung: schmal stand eine große Lücke zwischen Liste und Detail): Listenhöhe nach Inhalt, höchstens 220, das Detail folgt direkt darunter
-		float listH = narrow ? MathF.Min(220f, MathF.Max(1, ships.Count) * 70f - 6f) : 456f;
+		float listH = narrow ? MathF.Min(220f, MathF.Max(1, ships.Count) * 70f - 6f) : 386f;   // Verbandsrunde: darunter die Taste zum Verbandsbildschirm
 		_groupButtons.Clear();
 		var scroll = At(inner, new KitScroll { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass }, 12, 56, narrow ? InnerW(inner) - 24f : 368, listH);
 		var list = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -150,6 +154,14 @@ public sealed partial class FleetScreen : CommandScreen, ISessionScreen
 			list.AddChild(row);
 		}
 
+		{
+			var bSq = At(inner, new KitButton("Verbände & Mehrfachauswahl", new Vector2(narrow ? InnerW(inner) - 24f : 368f, 64)) { FontSize = 16, Sub = "mehrere wählen · ein Befehl für alle" }, 12, 56 + listH + 6);
+			var pre = new List<ShipId> { ship.Id };
+			if (Squadrons.Get(u, ship) is { } psq) pre.AddRange(psq.Members.Where(m => m != ship.Id));
+			bSq.Pressed += () => SquadronsRequested?.Invoke(pre);
+			TestSquadronsButton = bSq;
+		}
+		listH += 70f;
 		// ── Rechts: Detail ──
 		var det = Narrow(inner) ? CardBg(inner, 12, 56 + listH + 10, MathF.Max(618f, InnerW(inner) - 24f), 506, Card) : CardBg(inner, 392, 6, 618, 506, Card);
 		bool isActive = ship.Id == u.PlayerShip;
