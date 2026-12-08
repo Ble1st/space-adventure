@@ -51,6 +51,17 @@ public sealed partial class DockMenu
 		}
 	}
 
+	/// <summary>Titelzeile: der Stationsname in der ersten Form, die (Schrift bis 16) passt — erst dann „…“.</summary>
+	void FitTitle(Label l, float w)
+	{
+		var font = ThemeDB.FallbackFont;
+		var names = new System.Collections.Generic.List<string> { Ctx.Station.Name, SpaceSim.Core.Model.StationNames.WithoutOwner(Ctx.U, Ctx.Station) };
+		foreach (int size in new[] { 22, 19, 16 })
+			foreach (var n in names)
+				if (font.GetStringSize(n, HorizontalAlignment.Left, -1, size).X <= w) { l.Text = n; l.AddThemeFontSizeOverride("font_size", size); return; }
+		l.Text = KitButton.Fit(font, names[^1], 16, w); l.AddThemeFontSizeOverride("font_size", 16);
+	}
+
 	KitButton UndockButton(bool onFoot, Vector2 size, int font)
 	{
 		var b = onFoot ? new KitButton("Zu Fuß", size) { FontSize = font, State = KitButtonState.Disabled, Sub = "erst Schiff betreten" }
@@ -85,7 +96,7 @@ public sealed partial class DockMenu
 		var card = CardBg(this, cr.X, cr.Y, cr.W, cr.H, new Color(PanelSolid, 0.55f), new Color(Edge, 0.45f), 14, 1);
 		float iw = cw - 24f;
 		var title = At(card, Text("", 22, Cyan), 12, 8, iw - 72, 30);
-		title.Text = KitButton.Fit(ThemeDB.FallbackFont, st.Name, 22, iw - 76);
+		FitTitle(title, iw - 76);
 		At(card, Text(KitButton.Fit(ThemeDB.FallbackFont, $"{sector} · Kasse {st.Credits:0} Cr", 14, iw - 76), 14, Dim), 12, 38, iw - 72, 20);
 		var menu = At(card, MenuIcon(), cw - 12 - 64, 6);
 		At(card, Text($"{docked} Schiff{(docked == 1 ? "" : "e")} angedockt", 12, new Color(Dim, 0.8f)), 12, 60, iw, 16);
@@ -118,7 +129,7 @@ public sealed partial class DockMenu
 		float leftW = MathF.Min(280f, cr.W * 0.26f), rightW = 176f;
 		// links: Station, Kasse, Schiffe, Fracht
 		var title = At(card, Text("", 22, Cyan), 12, 10, leftW, 30);
-		title.Text = KitButton.Fit(ThemeDB.FallbackFont, st.Name, 22, leftW - 4);
+		FitTitle(title, leftW - 4);
 		At(card, Text(KitButton.Fit(ThemeDB.FallbackFont, $"{sector} · Kasse {st.Credits:0} Cr", 14, leftW - 4), 14, Dim), 12, 40, leftW, 20);
 		At(card, Text($"{docked} Schiff{(docked == 1 ? "" : "e")} angedockt", 12, new Color(Dim, 0.8f)), 12, 62, leftW, 16);
 		if (!onFoot)
@@ -156,12 +167,17 @@ public sealed partial class DockMenu
 		// Titel als schwebende Zeile oben links (fast ohne Fläche)
 		var head = CardBg(this, a.X + 8, a.Y + 8, MathF.Min(420f, a.W * 0.4f), 62, new Color(PanelSolid, 0.3f), new Color(Edge, 0.25f), 12, 1);
 		var title = At(head, Text("", 22, Cyan), 12, 4, head.Size.X - 24, 30);
-		title.Text = KitButton.Fit(ThemeDB.FallbackFont, st.Name, 22, head.Size.X - 28);
+		FitTitle(title, head.Size.X - 28);
 		At(head, Text(KitButton.Fit(ThemeDB.FallbackFont, $"{sector} · Kasse {st.Credits:0} Cr · {docked} Schiff{(docked == 1 ? "" : "e")}", 13, head.Size.X - 28), 13, Dim), 12, 36, head.Size.X - 24, 18);
 		// Ring in der rechten Hälfte
 		float bw = 150f, bh = 64f;
 		var items = new List<KitButton>();
-		foreach (var def in defs) items.Add(AreaButton(def, new Vector2(bw, bh), 15, sub: false));
+		foreach (var def in defs)
+		{
+			var b = AreaButton(def, new Vector2(bw, bh), 15, sub: false);
+			if (def.Label.Contains(" & ")) { b.Sub = def.Label[(def.Label.IndexOf(" & ") + 1)..]; b.Text = def.Label[..def.Label.IndexOf(" & ")]; }   // „Reparatur“ / „& Tanken“ statt „Reparatur & Ta…“
+			items.Add(b);
+		}
 		if (!onFoot)
 		{
 			var band = new KitButton("Fracht", new Vector2(bw, bh)) { FontSize = 17, Sub = cargoLine.Replace("Fracht ", "") };

@@ -121,7 +121,8 @@ public partial class FlightHud
 		var s = layout[HudItem.Status];
 		_miniTap.Position = new Vector2(s.X, s.Y);
 		_miniTap.CustomMinimumSize = new Vector2(s.W, s.H); _miniTap.Size = new Vector2(s.W, s.H);
-		_mini.Position = Vector2.Zero; _mini.Size = new Vector2(s.W, s.H);
+		bool strip = Var == HudVariant.Cluster;   // V2: Balken in der 48 hohen Leiste, Tippfläche darunter verlängert
+		_mini.Position = new Vector2(0, strip ? 3f : 0f); _mini.Size = new Vector2(s.W, strip ? FlightHudLayout.StripH - 6f : s.H);
 		_mini.Heat = _layoutHeat;
 		if (!layout.Hidden(HudItem.Card))
 		{

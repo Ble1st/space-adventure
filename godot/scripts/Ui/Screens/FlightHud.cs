@@ -719,9 +719,9 @@ public partial class FlightHud : Control, IScreen
 		_credits.VerticalAlignment = VerticalAlignment.Center;
 		// UI-Umbau: „☰ Sektor“ unten links — öffnet die Scanliste
 		_scanBtn = At(this, new KitButton("", new Vector2(84, 68)), 10, 642);
-		_scanBtn.Symbol = g => { foreach (var yy in new[] { 12f, 20f, 28f }) g.DrawRect(new Rect2(28, yy, 28, 4), UiKit.White);
-			if (_scanHostile > 0) { g.DrawCircle(new Vector2(70, 12), 10, UiKit.Red); UiKit.DrawText(g, 11, ThemeDB.FallbackFont, new Vector2(60, 17), _scanHostile.ToString(), 13, UiKit.White, HorizontalAlignment.Center, 20); }
-			UiKit.DrawText(g, 10, ThemeDB.FallbackFont, new Vector2(2, 58), _scanOpen || _shelfOpen || _hailOpen ? "Schließen" : "Menü", 14, UiKit.White, HorizontalAlignment.Center, 80); };
+		_scanBtn.Symbol = g => { foreach (var yy in new[] { 12f, 20f, 28f }) g.DrawRect(new Rect2((g.Size.X - 28f) / 2f, yy, 28, 4), UiKit.White);
+			if (_scanHostile > 0) { g.DrawCircle(new Vector2(g.Size.X - 14f, 12), 10, UiKit.Red); UiKit.DrawText(g, 11, ThemeDB.FallbackFont, new Vector2(g.Size.X - 24f, 17), _scanHostile.ToString(), 13, UiKit.White, HorizontalAlignment.Center, 20); }
+			UiKit.DrawText(g, 10, ThemeDB.FallbackFont, new Vector2(2, 58), _scanOpen || _shelfOpen || _hailOpen ? "Schließen" : "Menü", 14, UiKit.White, HorizontalAlignment.Center, g.Size.X - 4f); };
 		// Nutzerwunsch: „☰“ unten links ist ein Regal — ein Tipp klappt darüber Scan, Nachrichten, Karte und Kamera auf
 		_scanBtn.Pressed += () =>
 		{

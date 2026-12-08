@@ -106,8 +106,35 @@ die Mitte über dem Schiff; der senkrechte Regler braucht die linke Randspalte; 
 
 ## Ergebnisse ui-check
 
-(wird nach den Läufen ergänzt)
+Läufe mit `--ui-variant=N --ui-check <ordner> --ui-check-flight` (A15 mit Aussparung `2340x1080a` und `1280x720`, Faktor 1 und 1,15) und
+`--ui-check-noflight` (A15, Faktor 1,15; Dock-Menüs an Werft, Lagerhaus, Sektor-HQ, Handelsstation und Piratenversteck). Protokolle und Bilder:
+`/home/user/space-adventure-scratch-archiv/ui-vorschlaege/uicheck/` (`flug-vN`, `flug2-vN` = Nachlauf nach den Korrekturen, `dock-vN`).
+
+- **Heute (V0)**: Flug ohne Befund (Überlappung, außerhalb, Text über Text 0).
+- **V3**: Flug `UI-CHECK OK` (alle 84 Messungen). Dock-Menü: Überlappung/außerhalb 0; die eine Kürzung („Reparatur & Ta…“ im Ring) ist behoben
+  (zweizeilig „Reparatur“ / „& Tanken“).
+- **V1**: Überlappung/außerhalb/Text über Text 0. Erster Lauf: gekürzte Schachtnamen in der aufgeklappten Leviathan-Leiste (Zellen 138 breit) und ein
+  Zähler am Menüknopf über „◀“ — beides behoben (Zellen ≥ 150, sonst senkt `FitFactor` den Faktor; Zähler rechnet mit der Tastenbreite).
+  „instabil“ beim Träger: das kontextuelle Ein-/Ausblenden der Kampftasten wechselt während der Messung (Jäger starten) — gewollt.
+- **V2**: Überlappung/außerhalb/Text über Text 0. Erster Lauf: die Statustaste in der Infoleiste war nur 42 hoch (4,6 mm) — jetzt 64 (Balken in der
+  Leiste, Tippfläche darunter verlängert). Dock-Menü ohne Befund.
+- **Dock-Menüs V1/V2**: ein langer Stationsname („Versteck – Rostige Korsaren“) war gekürzt — jetzt erst kleinere Schrift bzw. Name ohne Besitzer.
+
+Ergebnis des Nachlaufs: siehe Abschlussbericht/Protokolle `flug2-v1.log`, `flug2-v2.log`.
 
 ## Empfehlung
 
-(wird nach den Bildern ergänzt)
+**V2 „Kompakt-Cluster“ als Grundlage**, ergänzt um zwei Ideen aus V1 und eine aus V3:
+
+1. Aus V2: zwei Daumen-Inseln (links bewegen, rechts handeln) und die schmale Infoleiste — das passt am besten zum Querformat-Halten des A15 und
+   verkürzt die Griffwege; die Werte bleiben als Zahlen lesbar; nichts ist hinter einem zusätzlichen Tipp versteckt.
+2. Aus V1: Zielkarte nur mit Ziel und die Kampftasten (Gegner, folgen, Dauer, Ergeben, Angriff) nur im Gefecht — spart in Ruhe die halbe rechte Seite.
+   Das Ausblenden nach einigen Sekunden würde ich **nicht** übernehmen (am Gerät eher irritierend, Tasten „verschwinden“ unter dem Daumen).
+3. Aus V3: durchsichtigere Flächen (Glas ~40 % statt 72–78 %) — der Weltraum bleibt sichtbar, ohne dass Texte schlechter lesbar werden.
+
+V3 (Ring) ist das ruhigste Bild, kostet aber für Autopilot/Auto-Mining und Pause einen Tipp mehr und deckt beim Öffnen die Mitte; als
+Zusatz (z. B. lange auf „☰“ drücken öffnet einen Ring) später denkbar. Beim Dock-Menü empfehle ich die Leiste unten aus V2 (Station bleibt sichtbar,
+alle Dienste auf einen Blick) oder die schmale Spalte aus V1 (näher am heutigen Menü).
+
+Nächster Schritt nach der Wahl: gewählte Variante zur Vorgabe machen, Selbsttest-Stufen auf die neue Anordnung umstellen, ui-check aller Bildschirme,
+Handytest am A15.

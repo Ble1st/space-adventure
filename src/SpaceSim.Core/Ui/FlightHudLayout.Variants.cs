@@ -73,7 +73,8 @@ public sealed partial class FlightHudLayout
         int rows = Math.Max(1, (int)MathF.Floor((r.H + 8f) / CellStepY));
         int cols = (int)MathF.Ceiling(bays / (float)rows);
         float cellW = MathF.Min(CellW, (r.W - (cols - 1) * 8f) / Math.Max(1, cols));
-        if (cellW < 120f) { Overflow++; cellW = 120f; }
+        // schmaler als 150 kürzt die Schachtzeilen („Las…“, „Turm ·…“, ui-check) — dann lieber kleinerer Faktor (FitFactor)
+        if (cellW < 150f) { Overflow++; cellW = 150f; }
         for (int b = 0; b < MaxBays; b++)
         {
             if (b >= bays) { Hide(HudItem.Bay0 + b); continue; }
@@ -168,8 +169,8 @@ public sealed partial class FlightHudLayout
         }
         if (fireR is { } fr) minX = MathF.Min(minX, fr.X);
         // Waffen-/Gerätegruppen: Spalte links der Symbolspalten, von unten nach oben (ohne Gefecht nur die Geräte, d. h. bei fire = false)
-        var gcol = new UiRect(minX - 8 - 120, top, 120, ay - 8 - top);
-        var gp = new Packer(gcol, 120, SlimTap, down: false);
+        var gcol = new UiRect(minX - 8 - 128, top, 128, ay - 8 - top);
+        var gp = new Packer(gcol, 128, SlimTap, down: false);
         bool showGroups = !fire || ctx.Combat;
         float gLeft = minX;
         for (int g = 0; g < MaxGroups; g++)
@@ -198,8 +199,9 @@ public sealed partial class FlightHudLayout
         Set(HudItem.Chip, x0 + 8, y0 + 3, chipW, StripH - 6);
         Set(HudItem.Credits, barR - 8 - 140, y0 + 9, 140, 30);
         float stX = x0 + 8 + chipW + 8, stW = MathF.Max(0f, _rects[HudItem.Credits].X - 8 - stX);
-        Set(HudItem.Status, stX, y0 + 3, stW, StripH - 6);
-        Lines(x0 + 10, y0 + StripH + 6, MathF.Min(380f, a.W * 0.34f));
+        // Tippfläche (Inventar) 64 hoch — die Balken stehen in den oberen 42 (der Leiste), darunter ist die Fläche durchsichtig
+        Set(HudItem.Status, stX, y0, stW, SlimTap);
+        Lines(x0 + 10, y0 + SlimTap + 6, MathF.Min(380f, a.W * 0.34f));
         // Zielkarte rechts unter den Symboltasten — eingeklappt nur eine Zeile, angetippt voll
         float cardTop = y0 + 2 + SlimTap + 6;
         if (ctx.Target) Set(HudItem.Card, x1 - 10 - 300, cardTop, 300, ctx.CardOpen ? 118 : SlimTap); else Hide(HudItem.Card);
@@ -278,9 +280,10 @@ public sealed partial class FlightHudLayout
         Set(HudItem.Credits, x1 - 10 - 170, y0 + 6, 170, 28);
         // Statusring oben links, Lagezeilen rechts daneben
         Set(HudItem.Status, x0 + 10, y0 + 38, RingSize, RingSize);
-        Lines(x0 + 10 + RingSize + 8, y0 + 40, MathF.Min(340f, a.W * 0.3f));
-        // Zielkarte schwebend oben Mitte, nur mit Ziel
         float cw0 = MathF.Min(330f, a.W - 2 * 360f);
+        float lx = x0 + 10 + RingSize + 8;
+        Lines(lx, y0 + 40, MathF.Max(160f, MathF.Min(340f, (x0 + x1) / 2f - cw0 / 2f - 8f - lx)));
+        // Zielkarte schwebend oben Mitte, nur mit Ziel
         if (ctx.Target) Set(HudItem.Card, (x0 + x1) / 2f - cw0 / 2f, y0 + 36, cw0, 62); else Hide(HudItem.Card);
         // links: senkrechter Regler; unten links ☰ ◀ ▶ RÜCK
         float by = y1 - 10 - SlimTap;
