@@ -698,8 +698,8 @@ public partial class FlightHud : Control, IScreen
 			UiKit.DrawText(g, 10, ThemeDB.FallbackFont, new Vector2(2, 56), "Karte", 13, UiKit.Dim, HorizontalAlignment.Center, 68); };
 		_mapBtn.Pressed += () => MapPressed?.Invoke();
 		_hamburger = At(this, new KitButton("", new Vector2(72, 64)), 1208, 8);
-		_hamburger.Symbol = g => { g.DrawRect(new Rect2(26, 12, 7, 26), UiKit.White); g.DrawRect(new Rect2(39, 12, 7, 26), UiKit.White);
-			UiKit.DrawText(g, 10, ThemeDB.FallbackFont, new Vector2(2, 56), "Pause", 13, UiKit.Dim, HorizontalAlignment.Center, 68); };   // UI-Umbau: Pause-Menü
+		_hamburger.Symbol = g => { IconOffset(g); g.DrawRect(new Rect2(26, 12, 7, 26), UiKit.White); g.DrawRect(new Rect2(39, 12, 7, 26), UiKit.White);
+			IconLabel(g, "Pause"); };   // UI-Umbau: Pause-Menü
 		_hamburger.Pressed += () => HamburgerPressed?.Invoke();
 		// UI-Umbau: Kopfleiste — Nachrichten (Zähler), Befehle (Kommandozentrale), Zeitraffer; Kasse links davon
 		_commsBtn = At(this, new KitButton("", new Vector2(72, 64)), 900, 3);
@@ -708,12 +708,12 @@ public partial class FlightHud : Control, IScreen
 			UiKit.DrawText(g, 10, ThemeDB.FallbackFont, new Vector2(2, 56), "Nachr.", 13, UiKit.Dim, HorizontalAlignment.Center, 68); };
 		_commsBtn.Pressed += () => CommsPressed?.Invoke();
 		_commandBtn = At(this, new KitButton("", new Vector2(72, 64)), 980, 3);
-		_commandBtn.Symbol = g => { g.DrawColoredPolygon(new[] { new Vector2(36, 8), new Vector2(52, 22), new Vector2(20, 22) }, UiKit.White); g.DrawRect(new Rect2(24, 22, 24, 14), UiKit.White, false, 2.5f);
-			UiKit.DrawText(g, 10, ThemeDB.FallbackFont, new Vector2(2, 56), "Befehle", 13, UiKit.Dim, HorizontalAlignment.Center, 68); };
+		_commandBtn.Symbol = g => { IconOffset(g); g.DrawColoredPolygon(new[] { new Vector2(36, 8), new Vector2(52, 22), new Vector2(20, 22) }, UiKit.White); g.DrawRect(new Rect2(24, 22, 24, 14), UiKit.White, false, 2.5f);
+			IconLabel(g, "Befehle"); };
 		_commandBtn.Pressed += () => CommandPressed?.Invoke();
 		_fastBtn = At(this, new KitButton("", new Vector2(72, 64)), 1060, 3);
-		_fastBtn.Symbol = g => { UiKit.DrawText(g, 12, ThemeDB.FallbackFont, new Vector2(2, 34), _fastOn ? "×10" : "×1", 22, _fastOn ? UiKit.Green : UiKit.White, HorizontalAlignment.Center, 68);
-			UiKit.DrawText(g, 10, ThemeDB.FallbackFont, new Vector2(2, 56), "Zeit", 13, UiKit.Dim, HorizontalAlignment.Center, 68); };
+		_fastBtn.Symbol = g => { IconOffset(g); UiKit.DrawText(g, 12, ThemeDB.FallbackFont, new Vector2(2, 34), _fastOn ? "×10" : "×1", 22, _fastOn ? UiKit.Green : UiKit.White, HorizontalAlignment.Center, 68);
+			IconLabel(g, "Zeit"); };
 		_fastBtn.Pressed += () => FastPressed?.Invoke();
 		_credits = At(this, _credits, 700, 14, 170, 42);
 		_credits.VerticalAlignment = VerticalAlignment.Center;
@@ -868,6 +868,7 @@ public partial class FlightHud : Control, IScreen
 		for (int i = 0; i < _groupButtons.Count; i++) _items[HudItem.Group0 + i] = _groupButtons[i];
 		for (int i = 0; i < _bayButtons.Count; i++) _items[HudItem.Bay0 + i] = _bayButtons[i];
 		foreach (var (item, c) in _items) c.Name = item.ToString();   // Eingabe-Protokoll: lesbare Knotennamen („Hamburger“ statt „@Control@150“)
+		SetupVariant();   // UI-Vorschläge: nur mit --ui-variant=1|2|3
 		Relayout();
 	}
 
@@ -886,6 +887,7 @@ public partial class FlightHud : Control, IScreen
 	bool _fireLong;
 	public override void _Process(double delta)
 	{
+		ProcessVariant(delta);
 		if (_allFire is not null && _allFire.Held) _fireHeld += delta;
 		if (_allFire is not null && _allFire.Held && !_fireLong && _fireHeld * 1000.0 >= LongPressMs)
 		{
@@ -1068,7 +1070,7 @@ public partial class FlightHud : Control, IScreen
 	{
 		_wantFactor = factor; _viewport = viewport;
 		// nie zwei Tasten übereinander — der Faktor sinkt (Core: FitFactor), bis Gruppen, FEUER und die aufgeklappten Schächte ihren Platz haben
-		factor = FlightHudLayout.FitFactor(viewport.X, viewport.Y, SafeInsets1(), Math.Max(0, _layoutGroups), Math.Max(0, _layoutBays), factor, _layoutHeat, _layoutShield);
+		factor = FlightHudLayout.FitFactor(viewport.X, viewport.Y, SafeInsets1(), Math.Max(0, _layoutGroups), Math.Max(0, _layoutBays), factor, _layoutHeat, _layoutShield, Var);
 		var size = viewport / factor;
 		var insets = SafeInsets1();
 		if (Mathf.Abs(Scale.X - factor) < 1e-4f && (Size - size).LengthSquared() < 0.01f && Position == Vector2.Zero && insets == _laidInsets) return;
@@ -1083,7 +1085,7 @@ public partial class FlightHud : Control, IScreen
 	/// <summary>HUD-Neu: Lagen aus <see cref="FlightHudLayout"/> (Core) — Gruppen, FEUER und aufgeklappte Schächte nach den aktuellen Daten.</summary>
 	void Relayout()
 	{
-		var layout = FlightHudLayout.Compute(Size.X, Size.Y, SafeInsets(), Math.Max(0, _layoutGroups), Math.Max(0, _layoutBays), _expanded, _layoutFire, _layoutHeat, _layoutShield);
+		var layout = FlightHudLayout.Compute(Size.X, Size.Y, SafeInsets(), Math.Max(0, _layoutGroups), Math.Max(0, _layoutBays), _expanded, _layoutFire, _layoutHeat, _layoutShield, Var, _layoutCtx);
 		Layout = layout;
 		foreach (var (item, c) in _items)
 		{
@@ -1099,10 +1101,11 @@ public partial class FlightHud : Control, IScreen
 		_shieldFocus.Visible = !layout.Hidden(HudItem.ShieldFocus);
 		_shieldDiamond.Position = new Vector2((_shieldFocus.Size.X - _shieldDiamond.Size.X) / 2f, 5f);
 		_chipRow.CustomMinimumSize = Vector2.Zero;
-		_chipRow.Size = new Vector2(MathF.Max(0f, layout[HudItem.Chip].W - 28f), 42f);
+		_chipRow.Size = new Vector2(MathF.Max(0f, layout[HudItem.Chip].W - 28f), layout[HudItem.Chip].H);
 		_gateAttack.Position = _stationAttack.Position = new Vector2(layout[HudItem.Attack].X, layout[HudItem.Attack].Y);
 		var sp = layout[HudItem.ScanPanel];
 		_hailPanel.Position = new Vector2(sp.X, sp.Y); _hailPanel.Size = new Vector2(sp.W, sp.H);
+		RelayoutVariant(layout);
 		ApplyHidden();
 	}
 
@@ -1184,6 +1187,7 @@ public partial class FlightHud : Control, IScreen
 		_allFire.Visible = !l.Hidden(HudItem.FireBtn) && _d.HasWeapons;
 		for (int i = 0; i < _groupButtons.Count; i++) if (l.Hidden(HudItem.Group0 + i)) _groupButtons[i].Visible = false;
 		for (int i = 0; i < _bayButtons.Count; i++) if (l.Hidden(HudItem.Bay0 + i)) _bayButtons[i].Visible = false;
+		ApplyHiddenVariant(l);
 	}
 
 	/// <summary>Neu legen, wenn sich Zahl der Gruppen/Schächte, FEUER oder der Aufklappzustand ändert (im Gefecht bleibt die Zahl stehen).</summary>
@@ -1195,7 +1199,9 @@ public partial class FlightHud : Control, IScreen
 		bool fire = _d.HasWeapons;
 		bool heat = _d.HeatActive;
 		bool shield = _d.ShieldSectors is not null;
-		if (!force && groups == _layoutGroups && bays == _layoutBays && fire == _layoutFire && heat == _layoutHeat && shield == _layoutShield) return;
+		var ctx = VariantContext();
+		if (!force && groups == _layoutGroups && bays == _layoutBays && fire == _layoutFire && heat == _layoutHeat && shield == _layoutShield && ctx == _layoutCtx) return;
+		_layoutCtx = ctx;
 		_layoutGroups = groups; _layoutBays = bays; _layoutFire = fire; _layoutHeat = heat; _layoutShield = shield;
 		if (bays < 2 && _expanded) { _expanded = false; _expand.On = false; }
 		if (_viewport != Vector2.Zero) { Scale = Vector2.Zero; ApplyScale(_viewport, _wantFactor); }
@@ -1527,6 +1533,7 @@ public partial class FlightHud : Control, IScreen
 		TestTargetCaptain = captain ? odds : "";
 		_escape.Text = FitEscape(d.EscapeStatus);
 		_escape.Visible = d.EscapeStatus.Length > 0;
+		ApplyVariant(d);
 		ApplyHidden();
 	}
 

@@ -351,7 +351,7 @@ public partial class Main : Node3D
 		bool selftest = args.Contains("--selftest");
 		// Ausbau Punkt 16: Prüfläufe (Selbsttest, Bildschirmfotos, ui-check) beginnen neue Spiele mit vollem Wissen, damit ältere Stufen unverändert laufen;
 		// die Erkundungs-Stufe schaltet es mit TestIntelOn für sich ein
-		TestKnowAll = args.Any(a => a is "--selftest" or "--ui-shots" or "--ui-check" or "--phone-shots" or "--model-shots");
+		TestKnowAll = args.Any(a => a is "--selftest" or "--ui-shots" or "--ui-check" or "--phone-shots" or "--model-shots" or "--variant-shots");
 		_camDebug = args.Contains("--camdebug");   // Runde 16: Diagnosezeile der Gefechtskamera
 		int shotIdx = Array.IndexOf(args, "--ui-shots");
 		string? shotDir = shotIdx >= 0 && shotIdx + 1 < args.Length ? args[shotIdx + 1] : null;
@@ -363,6 +363,7 @@ public partial class Main : Node3D
 		}
 		// Mehrere Spielstände: ui-check und Handyfotos nutzen eigene Verzeichnisse schon vor dem Start der Sitzung (vorher lud ihr Start den echten Stand)
 		if (args.Contains("--ui-check")) { SaveService.UseFile("ui-check.json"); SaveService.ClearDir(); }
+		if (args.Contains("--variant-shots")) { SaveService.UseFile("variant-shots.json"); SaveService.ClearDir(); }
 		if (args.Contains("--phone-shots")) { SaveService.UseFile("phone-shots.json"); SaveService.ClearDir(); }
 		// Oberflächen-Texturen: --no-surface-detail = Modelle ohne die gemeinsamen Texturen (Vergleichsbilder)
 		if (args.Contains("--no-surface-detail")) World.SurfaceDetail.Enabled = false;
@@ -394,6 +395,8 @@ public partial class Main : Node3D
 			AddChild(check);
 		}
 		int phoneIdx = Array.IndexOf(args, "--phone-shots");
+		int varShotIdx = Array.IndexOf(args, "--variant-shots");   // UI-Vorschläge: gleiche Szenen je Variante im Handyformat
+		if (varShotIdx >= 0 && varShotIdx + 1 < args.Length) AddChild(new VariantShots(this, args[varShotIdx + 1]));
 		if (phoneIdx >= 0 && phoneIdx + 1 < args.Length) { AddChild(new PhoneShots(this, args[phoneIdx + 1]) { Mining = Array.IndexOf(args, "--phone-mining") >= 0 }); }
 		if (shotDir != null)
 		{

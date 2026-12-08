@@ -68,7 +68,7 @@ public sealed partial class DockMenu : Control, IScreen, ISessionScreen, IMessag
 		if (!Visible) return;
 		// Runde 45: der Hintergrund zeigt die angedockte Station (Kamera rotiert) — links kaum Abdunklung, zur Karte (rechts) dichter
 		var from = new Color(0.01f, 0.02f, 0.05f, 0.10f);
-		var to = new Color(0.01f, 0.02f, 0.05f, 0.68f);
+		var to = new Color(0.01f, 0.02f, 0.05f, UiVariant.Slim ? 0.3f : 0.68f);   // UI-Vorschläge: Station heller sichtbar
 		DrawPolygon(new[] { new Vector2(0, 0), new Vector2(Size.X, 0), new Vector2(Size.X, Size.Y), new Vector2(0, Size.Y) },
 			new[] { from.Lerp(to, 0.4f), to, to, from });
 	}
@@ -93,6 +93,7 @@ public sealed partial class DockMenu : Control, IScreen, ISessionScreen, IMessag
 		_builtTick = Ctx.U.Tick;
 		_sig = Signature();
 		foreach (var c in GetChildren()) { RemoveChild(c); c.QueueFree(); }
+		if (UiVariant.Slim) { RebuildVariant(); return; }   // UI-Vorschläge (--ui-variant=1|2|3)
 
 		var u = Ctx.U; var st = Ctx.Station; var ship = Ctx.Ship;
 		string type = u.StationTypes.TryGetValue(st.TypeKey, out var t) ? t.Name : st.TypeKey;

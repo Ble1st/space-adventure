@@ -37,6 +37,8 @@ public enum HudItem
     Route,
     /// <summary>Richtungsschilde: Taste „Schild ausrichten“ mit Rautenanzeige in der rechten Spalte unter ⚡ (nur mit Sektoren und Schild).</summary>
     ShieldFocus,
+    /// <summary>UI-Vorschlag 3 („Radial“): zentrale Aktionstaste, die den Ring der übrigen Tasten aufklappt (in der heutigen Oberfläche verborgen).</summary>
+    Radial,
 }
 
 /// <summary>
@@ -46,7 +48,7 @@ public enum HudItem
 /// Regler, oben rechts Karte/Menü und Zielkarte, unten rechts der Daumenbogen); die aufgeklappten Einzelschächte füllen ein Raster von rechts nach links
 /// zwischen Zielkarte und Daumenbogen und verdecken solange Autopilot, Auto-Mining und Kontexttaste.
 /// </summary>
-public sealed class FlightHudLayout
+public sealed partial class FlightHudLayout
 {
     public const float BaseW = UiLayout.BaseWidth, BaseH = UiLayout.BaseHeight;
     /// <summary>Mindestmaß einer Taste (logisch).</summary>
@@ -89,11 +91,17 @@ public sealed class FlightHudLayout
     /// (ohne FEUER), <paramref name="bays"/> Einzelschächten und dem Zustand der Leiste (<paramref name="expanded"/>). <paramref name="fire"/>: FEUER sichtbar
     /// (Schiff hat Kampfwaffen). <paramref name="heat"/>: Hitzezeile im Status (Schalter <c>shipHeat</c>; der Status wird um <see cref="HeatRowH"/> höher).
     /// </summary>
-    public static FlightHudLayout Compute(float w, float h, UiInsets safe, int groups, int bays, bool expanded, bool fire = true, bool heat = false, bool shield = false)
+    public static FlightHudLayout Compute(float w, float h, UiInsets safe, int groups, int bays, bool expanded, bool fire = true, bool heat = false, bool shield = false,
+        HudVariant variant = HudVariant.Current, HudContext ctx = default)
     {
         var area = new UiRect(safe.Left, safe.Top, MathF.Max(0f, w - safe.Left - safe.Right), MathF.Max(0f, h - safe.Top - safe.Bottom));
-        var l = new FlightHudLayout { Compact = area.W < BaseW - 0.5f || area.H < BaseH - 0.5f, Area = area, Expanded = expanded };
-        l.Fill(area, Math.Clamp(groups, 0, MaxGroups), Math.Clamp(bays, 0, MaxBays), expanded, fire, heat, shield);
+        var l = new FlightHudLayout { Compact = area.W < BaseW - 0.5f || area.H < BaseH - 0.5f, Area = area, Expanded = expanded, Variant = variant };
+        if (variant == HudVariant.Current)
+        {
+            l.Set(HudItem.Radial, 0, 0, 0, 0); l._hidden.Add(HudItem.Radial);
+            l.Fill(area, Math.Clamp(groups, 0, MaxGroups), Math.Clamp(bays, 0, MaxBays), expanded, fire, heat, shield);
+        }
+        else l.FillVariant(variant, area, Math.Clamp(groups, 0, MaxGroups), Math.Clamp(bays, 0, MaxBays), expanded, fire, heat, shield, ctx);
         return l;
     }
 
@@ -241,7 +249,12 @@ public sealed class FlightHudLayout
         else
             for (int b = 0; b < MaxBays; b++) { Set(HudItem.Bay0 + b, 0, 0, 0, 0); _hidden.Add(HudItem.Bay0 + b); }
 
-        // Überlauf: sichtbare Tasten, die sich überlappen oder aus der Fläche ragen (Scanliste ist eine Überlagerung und zählt nicht)
+        CountOverflow(a);
+    }
+
+    /// <summary>Überlauf: sichtbare Tasten, die sich überlappen oder aus der Fläche ragen (Scanliste ist eine Überlagerung und zählt nicht).</summary>
+    void CountOverflow(UiRect a)
+    {
         var vis = _rects.Where(kv => !_hidden.Contains(kv.Key) && kv.Value.W > 0f && kv.Key != HudItem.ScanPanel).ToList();
         for (int i = 0; i < vis.Count; i++)
         {
@@ -256,8 +269,10 @@ public sealed class FlightHudLayout
     /// Größter UI-Faktor ≤ <paramref name="wanted"/>, bei dem auf der Fläche <paramref name="w1"/> × <paramref name="h1"/> (logisch bei Faktor 1) mit den Rändern
     /// <paramref name="safe1"/> jede Taste ihren Platz hat — geprüft im ungünstigsten Fall (Einzelschächte aufgeklappt). Schritte 0,01, nie unter 1.
     /// </summary>
-    public static float FitFactor(float w1, float h1, UiInsets safe1, int groups, int bays, float wanted, bool heat = false, bool shield = false)
+    public static float FitFactor(float w1, float h1, UiInsets safe1, int groups, int bays, float wanted, bool heat = false, bool shield = false,
+        HudVariant variant = HudVariant.Current)
     {
+        if (variant != HudVariant.Current) return FitFactorVariant(w1, h1, safe1, groups, bays, wanted, heat, shield, variant);
         if (wanted <= 1f) return MathF.Max(1f, wanted <= 0f ? 1f : wanted);
         for (int k = (int)MathF.Round(wanted * 100f); k > 100; k--)
         {
