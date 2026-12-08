@@ -2861,6 +2861,7 @@ public partial class SelfTest : Node
 			case 187: if (WelleOStage(_frame - _stageStart)) Next(); break;   // Welle O: Stationsausbau, Prestigebau, Anschluss per Vertrag mit echten Tipps (SelfTest.WelleO.cs)
 			case 188: if (WellePStage(_frame - _stageStart)) Next(); break;   // Welle P: Ausbau mit Lager/Hülle, Vertrag mit drei Sektoren, Hinweis „ohne Behörde“ (SelfTest.WelleP.cs)
 			case 189: if (WelleQStage(_frame - _stageStart)) Next(); break;   // Welle Q: Ausbau mit Kosten/Ertrag, Vertrag ohne sofortige Koalition (SelfTest.WelleQ.cs)
+			case 192: if (RandomWorldStage(_frame - _stageStart)) Next(); break;   // Ausbau Punkt 18: Zufallsuniversum per Tipp starten, Karte und Sprungsektoren prüfen (SelfTest.RandomWorld.cs)
 			case 190: if (WelleRStage(_frame - _stageStart)) Next(); break;   // Welle R: ehrliche Ausbauzeile und Wartungsersparnis, Besitzer/Verbrechen am Stationsangriff (SelfTest.WelleR.cs)
 			case 193: if (SkyFailStage(_frame - _stageStart)) Next(); break;   // kaputter Himmel: höchstens ein Ladeversuch, Farbhintergrund, Spiel läuft weiter (SelfTest.SkyFail.cs)
 			case 172: if (WelleAStage(_frame - _stageStart)) Next(); break;   // Welle A: Angriffsbefehl per Tipp → ein Verbrechen je Angriff, Frieden beendet den Kriegsangriff (SelfTest.WelleA.cs)

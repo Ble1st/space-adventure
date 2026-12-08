@@ -194,7 +194,7 @@ Nutzerwunsch (2026-12-07): ein Sektor ganz ohne Tore, nur per Sprungantrieb erre
   (`GateAccess.BlockReason`). Die Sternenkarte im Sprungmodus bietet ihn wie jedes Ziel in Reichweite an.
 - **Prüfregel für jede Weltquelle** (`JumpOnlySectors.Validate`, im `WorldBuilder`): ein torloser Sektor braucht mindestens einen Kartennachbarn mit
   Toren, und kein zweiter Sektor liegt auf demselben Kartenplatz — sonst `WorldFormatException`. Dieselbe Regel gilt für ein späteres
-  **Zufallsuniversum** (docs/TODO-AUSBAU.md Punkt 18): der Generator erzeugt dort ebenfalls 1–2 torlose Sprungsektoren und schickt die Welt durch
+  **Zufallsuniversum** (docs/TODO-AUSBAU.md Punkt 18, docs/ZUFALLSKARTE.md, umgesetzt): der Generator erzeugt dort ebenfalls 1–2 torlose Sprungsektoren und schickt die Welt durch
   `WorldBuilder.Build`.
 - **Regel aus:** Der Weltaufbau lässt torlose Sektoren in Welten mit Toren weg (Welt bitgleich zu davor); die Migrationsbasis entfernt Regel und Sektor.
 - Tests `SprungsektorTests` (7); Selbsttest Stufe 49 (12 Sektoren, drei Sprunglinien, Routentext).
