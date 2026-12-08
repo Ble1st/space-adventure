@@ -2274,9 +2274,10 @@ base strips the keys.
   at ≥ 1 hull; the body stays a hard player-collision obstacle. View: brighter body/corona/atmosphere/light (`SunView` constants). The four planet skyboxes
   were shrunk (`tools/skybox/shrink_planet.py`: radial warp 25.5° → 8°, close planet 48.5° → 10°, gap filled from a planet-free sky region; manifest
   elevation −38°/−36°) so no planet looks bigger than the sun (from the sector centre the sun is 11–12°).
-- **Measured** (Release balance, default world; before = main a4a4e5f): 20000 ticks hash 39A0644E00D43706 → 790FCE1202D914A1, 60000 C6A0A53C1BF98F19 →
-  984ADAFB0CD9B16C; prices in range both; NPC trips 9–13 % longer (detours around larger stations), trade revenue −10 %/−4 %, exports CG/luxury at 60000
-  13274/3529 → 10984/2861, food unchanged, loss rate 0.42 → 0.45 % / 0.30 → 0.34 %, 2 early trader bankruptcies (20000).
+- **Measured** (Release balance, default world; before = main a4a4e5f): 20000 ticks hash 39A0644E00D43706 → E9C9D0D8D73D554E, 60000 C6A0A53C1BF98F19 →
+  7B585D4B1801C014; prices in range both; NPC trader trips Ø 167 → 177 ticks (20000) / 158 → 167 (60000) (detours around larger stations); trade revenue
+  8.10 → 8.04 M (20000) / 21.95 → 22.48 M (60000); exports at 60000 food/CG/luxury/medicine 71034/13274/3529/2041 → 70804/13204/3438/4190; loss rate
+  0.42 → 0.32 % / 0.30 → 0.34 %; 2 trader bankruptcies in the first 5000 ticks (before 0).
 - Tests `SkalierungTests` (7); adjusted with reasons: Phase28/Phase30/Phase26/EigeneStationen/FahrgastTests/WelleATests/SonnenTests (radius-relative or old-scale
   reference). Selftest stage 197 (`SelfTest.Scale.cs`, `LastStage` 197): station vs ship size and model radii, class spread = Core reach, sun angular size vs
   every skybox planet, combat camera keeps the ship centred, a real throttle tap flies into the sun → body never entered, ship burns up in ≈ 6 s with the loss
