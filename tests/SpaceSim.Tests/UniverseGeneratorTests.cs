@@ -101,7 +101,7 @@ public class UniverseGeneratorTests
         foreach (var key in new[] { "fighter", "trader", "miner" })
         {
             var u = UniverseGenerator.Build(new UniverseGeneratorOptions { Seed = 4242 }, key);
-            Assert.NotNull(u.PlayerShip);
+            Assert.True(u.Ships.ContainsKey(u.PlayerShip));
             var sector = u.Sectors[u.PlayerSector];
             if (key == "fighter") Assert.Contains(sector.Stations, id => u.Stations[id].TypeKey == "shipyard");
             if (key == "miner") Assert.Contains(sector.Fields, f => f.ClassKey == "metal_rock");
