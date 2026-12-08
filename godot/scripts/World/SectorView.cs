@@ -16,7 +16,7 @@ public readonly record struct PickTarget(string Kind, int Id, Vector3 Position, 
 public partial class SectorView : Node3D
 {
 	/// <summary>NPC-Schiff in der Szene. Runde 11: <see cref="Visual"/> = Schiffsmodell (ShipModels), <see cref="Simple"/> = Grundkörper (ohne Modell oder weit weg).</summary>
-	sealed class Marker { public Node3D Pivot = null!; public float Yaw; public Vector3 Offset; public Vector3 Recoil; public ShipVisual? Visual; public Node3D? Simple; public MeshInstance3D? Ring; public string ModelKey = ""; public Color Color; public bool Far; public Vector3? Base; public bool Cloaked; }
+	sealed class Marker { public Node3D Pivot = null!; public float Yaw; public Vector3 Offset; public Vector3 Recoil; public ShipVisual? Visual; public Node3D? Simple; public string ModelKey = ""; public Color Color; public bool Far; public Vector3? Base; public bool Cloaked; }
 
 	Universe? _u;
 	SectorId _sector;
@@ -303,11 +303,9 @@ public partial class SectorView : Node3D
 					_ => new Color(1f, 0.7f, 0.2f),
 				};
 				var pivot = new Node3D { Position = target };
-				// Gerätetest: flacher, leuchtender Ring unter jedem fremden Schiff — auch bei weiter Kamera gut sichtbar (vorher nur kleine Pfeile)
-				var ring = Gfx.Mesh(new TorusMesh { InnerRadius = 2.6f, OuterRadius = 3.1f, Rings = 24, RingSegments = 6 }, Gfx.Mat(color, 1.2f, 0f), new Vector3(0, -0.3f, 0), pivot);
-				ring.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+				// Grafik (Handy-Test A15): kein leuchtender Ring mehr unter fremden Schiffen — das Tippen trifft weiter über die Markerposition (PickScreen)
 				_root.AddChild(pivot);
-				_markers[s.Id] = m = new Marker { Pivot = pivot, Color = color, Ring = ring };
+				_markers[s.Id] = m = new Marker { Pivot = pivot, Color = color };
 			}
 			SyncShipBody(u, m, ship, playerPos);
 
@@ -445,13 +443,6 @@ public partial class SectorView : Node3D
 	public void SnapJaws(ShipId id) { if (_markers.TryGetValue(id, out var m)) m.Visual?.SnapJaws(); }
 
 	/// <summary>Selbsttest: Schiffsmodell eines Markers (null = Grundkörper).</summary>
-	/// <summary>Runde 17 (Prüfung: Ringe rechts über den Laser-/Geschütztasten): Ringe von Schiffen unter HUD-Flächen ausblenden.</summary>
-	public void HideRingsUnder(System.Func<Vector3, bool> covered)
-	{
-		foreach (var m in _markers.Values) if (m.Ring is { } r) r.Visible = !covered(m.Pivot.GlobalPosition);
-	}
-	/// <summary>Selbsttest: sichtbare Ringe.</summary>
-	public int TestVisibleRings => _markers.Values.Count(m => m.Ring is { Visible: true });
 	public ShipVisual? TestVisual(ShipId id) => _markers.TryGetValue(id, out var m) ? m.Visual : null;
 	/// <summary>Phase 32: Körper eines NPC-Markers (Modell, sonst der Drehpunkt) für die Ankertrossen; null = nicht im Bild.</summary>
 	public (ShipVisual? Visual, Node3D Body)? BodyOf(ShipId id) =>

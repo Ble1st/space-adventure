@@ -107,6 +107,7 @@ public partial class Main : Node3D
 	{
 		Ui.InputLog.Init();
 		AddChild(new Ui.InputLogNode());   // zweiter Handytest A15: Eingabe-Protokoll „[input]“ (Debug-Build)
+		World.GfxVariant.FromArgs(OS.GetCmdlineUserArgs());   // Grafik-Varianten zum Vergleichen (docs/GRAFIK.md)
 		BuildEnvironment();
 		BuildStars();
 
@@ -119,6 +120,7 @@ public partial class Main : Node3D
 		_combat.MuzzleDirOf = (id, slot) => id == _session.U.PlayerShip ? _player.Visual?.Hardpoints.Direction(slot) : _view.MuzzleDirection(id, slot);
 		_combat.StationMuzzleOf = _view.StationMuzzle;
 		_combat.StationMuzzleDirOf = _view.StationMuzzleDirection;
+		_combat.RadiusOf = ShipHalfLength;   // Grafik-Varianten: Größe der Schildschale
 		_player = new PlayerShip(); AddChild(_player);
 		_fx = new Fx(); AddChild(_fx);
 		_anchors = new AnchorView { Name = "Anchors", Fx = _fx }; AddChild(_anchors);
@@ -351,7 +353,7 @@ public partial class Main : Node3D
 		bool selftest = args.Contains("--selftest");
 		// Ausbau Punkt 16: Prüfläufe (Selbsttest, Bildschirmfotos, ui-check) beginnen neue Spiele mit vollem Wissen, damit ältere Stufen unverändert laufen;
 		// die Erkundungs-Stufe schaltet es mit TestIntelOn für sich ein
-		TestKnowAll = args.Any(a => a is "--selftest" or "--ui-shots" or "--ui-check" or "--phone-shots" or "--model-shots");
+		TestKnowAll = args.Any(a => a is "--selftest" or "--ui-shots" or "--ui-check" or "--phone-shots" or "--model-shots" or "--gfx-shots");
 		_camDebug = args.Contains("--camdebug");   // Runde 16: Diagnosezeile der Gefechtskamera
 		int shotIdx = Array.IndexOf(args, "--ui-shots");
 		string? shotDir = shotIdx >= 0 && shotIdx + 1 < args.Length ? args[shotIdx + 1] : null;
@@ -364,6 +366,7 @@ public partial class Main : Node3D
 		// Mehrere Spielstände: ui-check und Handyfotos nutzen eigene Verzeichnisse schon vor dem Start der Sitzung (vorher lud ihr Start den echten Stand)
 		if (args.Contains("--ui-check")) { SaveService.UseFile("ui-check.json"); SaveService.ClearDir(); }
 		if (args.Contains("--phone-shots")) { SaveService.UseFile("phone-shots.json"); SaveService.ClearDir(); }
+		if (args.Contains("--gfx-shots")) { SaveService.UseFile("gfx-shots.json"); SaveService.ClearDir(); }   // Grafik-Varianten: Vergleichsfotos
 		// Oberflächen-Texturen: --no-surface-detail = Modelle ohne die gemeinsamen Texturen (Vergleichsbilder)
 		if (args.Contains("--no-surface-detail")) World.SurfaceDetail.Enabled = false;
 		if (args.Contains("--model-shots")) { SaveService.UseFile("model-shots.json"); UiScale.PinnedFactor = 1f; }   // eigener Spielstand, nie der echte
@@ -395,6 +398,8 @@ public partial class Main : Node3D
 		}
 		int phoneIdx = Array.IndexOf(args, "--phone-shots");
 		if (phoneIdx >= 0 && phoneIdx + 1 < args.Length) { AddChild(new PhoneShots(this, args[phoneIdx + 1]) { Mining = Array.IndexOf(args, "--phone-mining") >= 0 }); }
+		int gfxIdx = Array.IndexOf(args, "--gfx-shots");
+		if (gfxIdx >= 0 && gfxIdx + 1 < args.Length) AddChild(new GfxShots(this, args[gfxIdx + 1]));
 		if (shotDir != null)
 		{
 			if (!System.IO.Path.IsPathRooted(shotDir)) shotDir = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), shotDir);
@@ -624,8 +629,6 @@ public partial class Main : Node3D
 		if (_labelCheck > 0f) return;
 		_labelCheck = 0.2f;
 		var rects = _hud.Flight.OccupiedRects();
-		// Runde 17: Schiffsringe nicht unter/über HUD-Tasten
-		_view.HideRingsUnder(w => !_cam.IsPositionBehind(w) && rects.Any(r => r.Intersects(new Rect2(_cam.UnprojectPosition(w) - new Vector2(30f, 30f), new Vector2(60f, 60f)))));
 		var shown = new List<Rect2>();
 		// Runde 12 (Handy-Test: „[LTR] Elektronikfab…“ über „Wasserwerk Borealis“): nähere Schilder zuerst; ein Schild, das ein näheres überdeckt, wird ausgeblendet
 		foreach (var l in _view.Labels().Where(x => x.IsInsideTree()).OrderBy(x => x.GlobalPosition.DistanceSquaredTo(_cam.GlobalPosition)))
@@ -1664,7 +1667,8 @@ public partial class Main : Node3D
 				if (sf.Target == _session.U.PlayerShip && sf.Hit) { _hud.Flash(new Color(1f, 0.25f, 0.15f), 0.25f); _sfx.Play(SfxId.Hit); _sinceHit = 0f; }
 				if (sf.Target == _session.U.PlayerShip) Danger("du wirst beschossen");
 				_combat.Shot(sf.Shooter, sf.Slot, default, -1, sf.Target, null, null, sf.Type, sf.Hit, Time.GetTicksMsec() / 1000.0, sf.Shooter.Value * 37 + _combat.ShotsSeen * 53);
-				if (sf.Hit && _view.ShipPosition(sf.Target) is { } hp) _fx.Burst(hp, sf.Type == DamageType.Energy ? new Color(1f, 0.4f, 0.3f) : new Color(1f, 0.85f, 0.4f), 4, 5f, 0.3f);
+				if (sf.Hit && _view.ShipPosition(sf.Target) is { } hp) _fx.Burst(hp, sf.Type == DamageType.Energy ? new Color(1f, 0.4f, 0.3f) : new Color(1f, 0.85f, 0.4f), World.GfxVariant.P.ImpactSparks, 5f * (World.GfxVariant.Enhanced ? 1.6f : 1f), 0.3f);   // A: 4 Funken
+				if (sf.Hit && sf.ShieldDamage > 0f) _combat.ShieldHit(sf.Shooter, sf.Target, Time.GetTicksMsec() / 1000.0);   // Grafik-Varianten B/C: Schildsektor leuchtet
 				break;
 			// Phase 28: Stationsgeschütze, Schüsse auf Stationen, Raketen, Fall einer Station, Krieg und Frieden
 			case StationShot sts when sts.Sector == _session.U.PlayerSector && _session.U.Stations.TryGetValue(sts.Station, out var sst):
@@ -1784,6 +1788,11 @@ public partial class Main : Node3D
 			case StationDeparted mine when _docked is { } dk && mine.Station == dk:
 				_lostStationMessage = (SpaceSim.Core.Simulation.Departures.StationToast(mine) ?? "Die Station wurde aufgegeben.") + " Du bist abgedockt und wieder im Flug.";
 				break;
+			// Grafik-Varianten B/C: zerstörtes Schiff im Spielersektor explodiert sichtbar (A: wie bisher ohne Effekt)
+			case ShipDeparted sdx when World.GfxVariant.P.ShipExplosion && sdx.Reason == SpaceSim.Core.Model.DepartureReason.Destroyed && sdx.Sector == _session.U.PlayerSector && sdx.Ship != _session.U.PlayerShip && _view.ShipPosition(sdx.Ship) is { } xp:
+				_fx.Explosion(xp, ShipHalfLength(sdx.Ship) / World.ShipModels.BaseHalfLength);
+				_sfx.Play(SfxId.Explosion);
+				break;
 			case StationDeparted sd when sd.Sector == _session.U.PlayerSector && SpaceSim.Core.Simulation.Departures.StationToast(sd) is { } departed:
 				LastDepartureMessage = departed; _hud.Info(departed, 3.5f); break;
 			case ActiveShipChanged changed: OnActiveShipChanged(changed); break;
@@ -1797,7 +1806,8 @@ public partial class Main : Node3D
 				SetSpectate(false); _hud.Toast("Befehl beendet — du hast die Steuerung.", 3.5f); break;
 			// Phase 25: Verlust des aktiven Schiffs — Explosion, Meldung; die Ansicht setzt im nächsten Frame in das neue Schiff um (EnterActiveShip)
 			case PlayerShipLost lost when Sting("sting_loss"):
-				_fx.Burst(_player.Position, new Color(1f, 0.5f, 0.2f), 60, 28f, 1.2f);
+				if (World.GfxVariant.Enhanced) _fx.Explosion(_player.Position, 1.5f);   // Grafik-Varianten B/C: Blitz und Druckwelle
+				else _fx.Burst(_player.Position, new Color(1f, 0.5f, 0.2f), 60, 28f, 1.2f);
 				_sfx.Play(SfxId.Explosion);
 				Danger("Schiff verloren", lost.Message, 10f, sticky: true);   // Gerätetest Phase 28: bleibt über dem Dock-Menü, bis angetippt
 				LastLossMessage = lost.Message;
@@ -3865,6 +3875,9 @@ public partial class Main : Node3D
 	World.NebulaView? _nebula;
 	internal World.NebulaView? TestNebula => _nebula;
 
+	/// <summary>Grafik-Varianten: halbe Schiffslänge aus dem Modell (Schildschale, Explosionsgröße).</summary>
+	float ShipHalfLength(ShipId id) => _session?.U.Ships.TryGetValue(id, out var sh) == true && sh.ModelKey.Length > 0 ? World.ShipModels.ScaleOf(sh.ModelKey) : World.ShipModels.BaseHalfLength;
+
 	void BuildEnvironment()
 	{
 		var env = new Godot.Environment
@@ -3876,11 +3889,11 @@ public partial class Main : Node3D
 		AddChild(new WorldEnvironment { Environment = env });
 		AddChild(new World.SkyboxView(env, () => _session?.U, ChaseSkyForward));
 		AddChild(_nebula = new World.NebulaView(env, () => _session?.U));   // Gasernte: Nebelsektor (Tiefennebel) und Gasfelder   // Himmelskugel je Sektor (eigene Komponente, folgt dem Spielersektor; in der Rückansicht dreht sie mit der Kamera)
-		var mainLight = new DirectionalLight3D { RotationDegrees = new Vector3(-50, 30, 0), LightEnergy = 1.3f };
+		var mainLight = new DirectionalLight3D { RotationDegrees = new Vector3(-50, 30, 0), LightEnergy = World.GfxVariant.P.MainLight };   // A: 1,3; folgt der Sonnenrichtung (SunView)
 		AddChild(mainLight);
 		AddChild(_sunView = new World.SunView(() => _session?.U, mainLight));   // Sonnen: Kugel, Korona, Atmosphäre, Licht (eigene Komponente)
 		// Runde 8: schwaches, kühles Fülllicht von der Gegenseite (ohne Schatten, mobil billig) — die abgewandten Seiten der Modelle versinken sonst
-		AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-25, 210, 0), LightEnergy = 0.45f, LightColor = new Color(0.7f, 0.8f, 1f), ShadowEnabled = false });
+		AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-25, 210, 0), LightEnergy = World.GfxVariant.P.FillLight, LightColor = new Color(0.7f, 0.8f, 1f), ShadowEnabled = false });
 	}
 
 	/// <summary>Runde 44: Kantenlänge einer Sternkachel; 3 × 3 Kacheln folgen der Kamera auf diesem Raster (das Muster wiederholt sich lückenlos).</summary>
@@ -4250,6 +4263,7 @@ public partial class Main : Node3D
 	internal void TestFireWeapon() => _fireRequested = true;
 	// Phase 25: Spielerkampf
 	internal CombatController TestFight => _fight;
+	internal World.Fx TestFx => _fx;
 	/// <summary>Zweiter Gerätetest Phase 28: Blickrichtung des Spielerschiffs als Peilung in Grad (wie FiringArc.Bearing).</summary>
 	internal float TestHeadingDeg => Mathf.RadToDeg(_player.Heading);
 	/// <summary>Zweiter Gerätetest Phase 28: Dock-Bereich schließen, zurück ins Dock-Menü.</summary>

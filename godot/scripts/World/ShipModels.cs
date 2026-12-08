@@ -664,7 +664,7 @@ public static class ShipModels
 			float k = level / (float)(EngineLevels - 1);
 			b.EmissionEnabled = true;
 			if (b.Emission.Luminance < 0.05f) b.Emission = new Color(1f, 0.55f, 0.2f);
-			b.EmissionEnergyMultiplier = Mathf.Lerp(0.3f, 4f, k);
+			b.EmissionEnergyMultiplier = Mathf.Lerp(0.3f, 4f, k) * GfxVariant.P.EngineBoost;   // Grafik-Varianten: B/C glühen stärker
 		}
 		_overrides[key] = m;
 		return m;

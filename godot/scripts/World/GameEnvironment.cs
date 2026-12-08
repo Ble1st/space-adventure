@@ -25,5 +25,18 @@ public static class GameEnvironment
 		env.GlowIntensity = 0.9f;
 		// Schritt 3b: GlowHdrThreshold gesenkt (Default 1.0) — etwas mehr Flächen fangen an zu leuchten, nicht nur reine HDR-Spitzen.
 		env.GlowHdrThreshold = 0.85f;
+		// Grafik-Varianten (docs/GRAFIK.md, --gfx-variant=b|c): dunklere Umgebung, mehr Glühen/Bloom und Kontrast; A bleibt genau wie oben
+		if (!GfxVariant.Enhanced) return;
+		var p = GfxVariant.P;
+		env.AmbientLightColor = p.Ambient;
+		env.AmbientLightEnergy = p.AmbientEnergy;
+		env.TonemapExposure = p.Exposure;
+		env.GlowIntensity = p.GlowIntensity;
+		env.GlowHdrThreshold = p.GlowThreshold;
+		env.GlowBloom = p.GlowBloom;
+		env.GlowStrength = p.GlowStrength;
+		env.AdjustmentEnabled = true;
+		env.AdjustmentContrast = p.Contrast;
+		env.AdjustmentSaturation = p.Saturation;
 	}
 }
