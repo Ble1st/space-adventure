@@ -50,7 +50,9 @@ public sealed class BanditSystem : ISimSystem
         // Kauf am Sitz (kein Materialverbrauch — die Bande kauft fertig, Muster PirateSystem.Book); teilt sich die Bremse
         // LastForceTick mit dem Kaperneubau (eine Kasse, ein Einkauf je Abklingzeit)
         // Banditenwelle: mehr und schwerere Schiffe mit dem Vermögen (Kasse + Fonds); ohne Welle BanditWarships und BanditWarshipModel wie bisher
-        if (warships.Count < r.BanditWarships + BanditSurge.ExtraWarships(u, a) && u.Tick - a.LastForceTick >= r.BanditFleetCooldownTicks
+        BanditConquest.Refit(u, a, warships);   // Eroberung: beim Sparen leichte gegen schwere Schiffe tauschen (ohne Regel nichts)
+        if (warships.Count < BanditConquest.WantedWarships(u, a) &&   // Eroberung: Kriegskasse rüstet auf (ohne Regel wie vorher)
+             u.Tick - a.LastForceTick >= r.BanditFleetCooldownTicks
             && u.ShipModels.TryGetValue(BanditSurge.WarshipModel(u, a), out var model) && u.ShipClasses.TryGetValue(model.ClassKey, out var cls))
         {
             float cost = CombatModels.MaterialValue(u, model) * r.StationBuildCostFactor;
@@ -86,7 +88,8 @@ public sealed class BanditSystem : ISimSystem
                              || (BanditSurge.Active(u) && NavySystem.NeedsBase(u, s));   // Banditenwelle: schwere Schiffe holen am Sitz auch Raketen
             if (needsBase) { Commands.Give(u, s, new ReturnCommand(), out _, ignoreCapacity: true); continue; }
             // sonst eigener Sektor mit der höchsten Bedrohung, sonst der Sitzsektor
-            var target = u.Sectors.Values.Where(x => x.Owner == fid).OrderByDescending(x => x.Threat).ThenBy(x => x.Id.Value).FirstOrDefault()
+            var target = (BanditConquest.PatrolSector(u, a, warships.Count, seat) is { } keep ? u.Sectors[keep] : null)   // Eroberung: kleine Flotte bleibt am Sitz
+                         ?? u.Sectors.Values.Where(x => x.Owner == fid).OrderByDescending(x => x.Threat).ThenBy(x => x.Id.Value).FirstOrDefault()
                          ?? u.Sectors[seat.Sector];
             if (s.Command is PatrolCommand pc && pc.Sectors.Count == 1 && pc.Sectors[0] == target.Id) continue;
             Commands.Give(u, s, new PatrolCommand(new[] { target.Id }), out _, ignoreCapacity: true);

@@ -4,7 +4,7 @@ using SpaceSim.Core.Simulation;
 
 namespace SpaceAdventure;
 
-/// <summary>Banditenwelle (docs/BANDITEN.md „Banditenwelle“): Meldungen zu Ausbau, Zusammenschluss, Raubzug und Strafexpedition.</summary>
+/// <summary>Banditenwelle (docs/BANDITEN.md „Banditenwelle“): Meldungen zu Ausbau, Zusammenschluss, Raubzug, Strafexpedition und Eroberung/Rückeroberung.</summary>
 public partial class Main
 {
 	/// <summary>Selbsttest: zuletzt gezeigte Meldung der Banditenwelle.</summary>
@@ -30,6 +30,30 @@ public partial class Main
 			case BanditExpanded be:
 				if (SpaceSim.Core.Intel.Knowledge.KnowsSector(u, be.Sector)) ShowBanditSurge(be.Text, alert: be.Taken);
 				return true;
+			case BanditConquestStarted bq:
+			{
+				bool mine = u.IsPlayerFaction(bq.Faction);
+				if (mine) ShowBanditSurge(bq.Text + " Dein Sektor wird angegriffen!", alert: true);
+				else if (SpaceSim.Core.Intel.Knowledge.KnowsSector(u, bq.Sector)) ShowBanditSurge(bq.Text, alert: false);
+				return true;
+			}
+			case BanditSectorConquered sq:
+			{
+				bool mine = u.IsPlayerFaction(sq.Faction);
+				if (mine) ShowBanditSurge(sq.Text + " Greif die Stationen an — sie kapitulieren vor dir.", alert: true);
+				else if (SpaceSim.Core.Intel.Knowledge.KnowsSector(u, sq.Sector)) ShowBanditSurge(sq.Text, alert: sq.Taken);
+				return true;
+			}
+			case BanditConquestFailed bf:
+				if (u.IsPlayerFaction(bf.Faction) || SpaceSim.Core.Intel.Knowledge.KnowsSector(u, bf.Sector)) { _hud.Info(bf.Text); TestBanditSurgeText = bf.Text; }
+				return true;
+			case BanditSectorRetaken br:
+			{
+				bool mine = u.IsPlayerFaction(br.NewOwner) || u.IsPlayerFaction(br.Former);
+				if (mine) ShowBanditSurge(br.Text, alert: u.IsPlayerFaction(br.NewOwner));
+				else if (SpaceSim.Core.Intel.Knowledge.KnowsSector(u, br.Sector)) ShowBanditSurge(br.Text, alert: false);
+				return true;
+			}
 			case BanditCounterStrike cs:
 				_hud.Info(cs.Text);
 				TestBanditSurgeText = cs.Text;

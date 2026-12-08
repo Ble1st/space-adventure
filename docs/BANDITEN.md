@@ -1141,3 +1141,77 @@ mehr herrenlosen Sektoren mehr). Raubzüge laufen oft gegen dieselbe gut verteid
 halten stand“). Strafexpeditionen kaufen über die Marine-Wahl auch Träger; deren Bordjäger-Landungen erscheinen im Balance-Werkzeug als
 „Abgänge ohne Grund“ (Hangar außerhalb `Universe.Ships`, keine echten Abgänge). Ein Raubzug gegen den Spieler wurde nur im Test
 geprüft (das Balance-Werkzeug hat keine Spielerstationen).
+
+## 18. Eroberung (Banditenwelle Stufe 1/2)
+
+Wunsch: „Banditen können auch einen Sektor übernehmen / einnehmen“ — mit Gewalt, nicht nur durch Bauen in herrenlosen oder schwachen
+Sektoren. Umgesetzt in `Simulation/BanditConquest.cs`, Regeln in `Model/EconomyRules.BanditConquest.cs` (Hauptschalter `BanditConquest`,
+Code-Vorgabe aus), eingeschaltet über `BanditSurge.ApplyLevel` (Stufe 1 mild, Stufe 2 stark). **Die Standardwelt bleibt auf Stufe 0**
+(Hash 20 000 Ticks unverändert 39A0644E00D43706). Kein Zufall außer den bestehenden Kapitulationszügen; Id-Reihenfolge.
+
+**Ziel.** Ein Nachbarsektor (Stufe 1: 1 Sprung, Stufe 2: 2 Sprünge vom Bandengebiet) einer kriegsfähigen KI-Fraktion oder des Spielers,
+Einflussgewicht des Besitzers höchstens 18/24. Nie: herrenlose Sektoren (dort baut der Ausbau), Bandensektoren, torlose Sprungsektoren,
+Sektoren mit einem Hauptquartier des Besitzers (der Not-Sitz käme sonst in eine Schleife), Sektoren, die eben umkämpft waren (Sperre
+`ConquestBlocked`, 40 000/20 000 Ticks nach jedem Zug und jeder Rückeroberung — kein Hin-und-her). **Entscheidung: nie der letzte Sektor
+einer Fraktion** (`BanditConquestLastSector` aus): Banden schaffen keine Rumpffraktionen; das Auslöschen bleibt Kriegen und Anschlüssen
+(Wellen I/J/M) vorbehalten. Gewählt wird der schwächste erreichbare Sektor nach `BanditConquest.Defence` (jede Behörde wie die
+Belagerungsschätzung: Geschütze als Waffenkraft, Schild ÷ 20, Hülle ÷ 50, Panzerung ÷ 5, × 0,6; dazu Polizei/Kriegsschiffe vor Ort).
+
+**Kriegskasse.** Gibt es ein Ziel, aber noch keine starke genug Flotte, „spart“ die Bande (`BanditConquest.Saving`) höchstens
+`BanditConquestSaveTicks` (30 000/20 000) nach dem letzten Raubzug/Zug: kein Raubzug, kein Ausbau in fremde (besetzte) Sektoren, Sollflotte
+mindestens 6/8 Kriegsschiffe, gekauft wird nur das schwere Modell (Bollwerk; der Kauf wartet, bis es bezahlbar ist — leichte Wächter
+kratzen an gepanzerten Behörden kaum, gemessen: 3 Wächter scheitern, 6 Bollwerke nehmen Delta), leichte Schiffe werden abgemustert
+(`Refit`, Abgang Grund c „refit“), sobald ein schweres bezahlbar ist. Kleine Flotten (weniger Schiffe als ein Zug braucht) bleiben am
+Sitz, statt einzeln in den umkämpften eroberten Sektor zu fliegen.
+
+**Zug.** Gestartet wird nur, wenn die Stärke der ausziehenden Schiffe (`CombatRules.Strength`, die stärksten zuerst, eine Wache bleibt)
+mindestens 3/2,5 × die Verteidigung ist. Höchstens 5/6 Schiffe, Abklingzeit je Bande 40 000/15 000 Ticks, frühestens ab Tick 40 000/12 000,
+höchstens `BanditSurgeMaxSectors` Bandensektoren. Die Schiffe belagern nacheinander die Behörden des Besitzers im Sektor
+(Kleinstationen zuerst, dann nach Stärke; gewöhnlicher `AssaultCommand` über die Belagerungsmaschine — Alarm, Verteidiger, Notschild;
+Gesetzlose erobern Behörden nie, sie werden bei Hülle 0 zerstört). Schiffe, die zur Versorgung heim müssen, bleiben im Zug und kehren
+zurück. Steht keine Behörde mehr und ist ein Schiff der Bande im Sektor, **kapitulieren alle Wirtschaftsstationen des Besitzers dort vor
+der Bande** (`Capitulation.Capitulate`: Besitz, Kasse, Lager gehen über — kein neues Geld; Kriegsverlust, Kapitulationssperre); dazu ein
+Vorposten bzw. (Stufe 2, reich) ein Sitz aus Fonds und Kasse; der Sektor kippt über den Einfluss sofort. Der Zug scheitert nach
+12 000/20 000 Ticks oder ohne Schiffe. Der Raubzug-Zähler des Opfers springt auf den Anlass einer Strafexpedition.
+
+**Rückeroberung.** Von der Bande übernommene Stationen (`Captured`) kapitulieren vor dem **früheren Besitzer** (KI-Fraktion) bzw. dem
+**Spieler** (`BanditConquest.RetakeTaker` in `Capitulation.TakerFor`); eine dritte Fraktion kann sie nur zerstören. Für den Spieler ist
+das Zurückholen kein Verbrechen. Solange eine Bande einen Sektor hält, bleibt die Strafexpedition des früheren Besitzers wach, ihre
+Strafschiffe greifen zuerst Bandenstationen im verlorenen Sektor an, und sie kauft Ersatz (bis zur Expeditionsgrenze lebender Schiffe,
+höchstens alle 6 000/4 000 Ticks). Kippt der Sektor zurück, baut die KI-Fraktion eine fertige Sektor-Behörde aus verfügbarem Geld
+(`TreasuryUpkeep` „conquest_rebuild“; sonst keine). Welle G (Sitz fällt) gilt unverändert.
+
+**Anzeige.** Alarm bei Eroberung (bekannter Sektor) und bei einem Zug gegen einen eigenen Sektor, Hinweis bei Start/Scheitern, Meldung
+bei Rückeroberung (`Main.BanditSurge.cs`); Bandenzeile „· Eroberungszug gegen X · erobert: A, B“, beim Reich „an Banden verloren: …“
+(Fraktionen-Detail). Balance-Zeile „Banditenwelle“ mit „Eroberung: Züge … erobert … zurück …“ und im Verlauf „/E n“ (gehaltene eroberte
+Sektoren); Bandenkriegsschiffe weg je Grund.
+
+**Speichern/Hash.** Additiv in `SaveGame.BanditSurge` (`Conquered`, `Captured`, `LastConquest`, `ConquestBlocked`, `RetakeBuy`,
+Zug-Sektor/-Fraktion), gehasht nur wenn gesetzt. Rücknahme über `BanditSurgeTests.RevertBanditSurge` (Stufe 0 schaltet auch die
+Eroberung ab).
+
+**Tests.** `tests/SpaceSim.Tests/BanditConquestTests.cs` (8); Selbsttest Stufe 196 (`godot/scripts/SelfTest.BanditConquest.cs`;
+dabei fiel auf, dass Stufe 194 im Verteiler fehlte — nachgetragen), `LastStage` 196.
+
+**Messung (Release, Saaten 0–2 Standardwelt mit `--bandits-level N`; Zufallswelten 16 Sektoren, 2 Banditenfraktionen, `--banditlevel normal|super`).**
+
+| | Stufe 1 | Stufe 2 |
+|---|---|---|
+| 60 000 Ticks: Eroberungszüge / erobert | 0–1 / 0 | 1 je Saat / 0 (zwei gescheitert, einer lief noch) |
+| 200 000 Ticks: Züge / erobert / zurückerobert | 0, 3, 0 / 0, 2, 0 / 0, 1, 0 | 4, 2, 1 / 2, 2, 0 / 1, 1, 0 |
+| 200 000 Ticks: eroberte Sektoren am Ende gehalten | 0 / 1 (Hephaistos) / 0 | 1 (Borealis) / 1 (Kalypso) / 0 |
+| Verlustquote 200 000 (Stufe 0: 0,22–0,24 %) | 0,19–0,25 % | 0,12–0,22 % |
+| Export Nahrung/Konsumgüter/Luxus 200 000 (Stufe 0: 262–270 k / 50–52 k / 14,0–14,4 k) | 261–285 k / 50,7–51,1 k / 13,9 k | 258–335 k / 50,1–51,6 k / 12,0–14,5 k |
+
+Zufallswelten (200 000 Ticks): Saat 11 entfesselt 9 Züge, 5 Eroberungen (27 Stationen kapituliert), alle 5 Sektoren zurückerobert, zeitweise
+3 eroberte Sektoren gleichzeitig, am Ende 6 Bandensektoren (normal: 2); Saat 23 entfesselt 6 Züge, 4 Eroberungen, 2 zurückerobert, ab
+Tick 100 000 durchgehend 2 eroberte Sektoren gehalten, 7 Bandensektoren (normal: 3). Verlustquote 0,38/0,45 % (normal 0,23/0,28 %). Alle
+Läufe „Preise im Zielbereich“ außer drei Läufen der Standardwelt Stufe 2 mit einem ungenutzten Modulregal bei 0,28–0,29× (Fusionsreaktor Mk3
+bzw. Spaltlaser — dieselbe bekannte Klasse wie vor der Eroberung); alle Fraktionen handlungsfähig (höchstens 0,4 % der Proben).
+
+**Schwächen.** In der Standardwelt erobern Banden selten (Abgrund ist eine Sackgasse, die Bandenkasse trägt Stufe 2 kaum eine schwere
+Flotte, die Reiche räumen mit Strafschiffen); in Saat 2 scheitert Stufe 2 dauerhaft (zu arm). Gehaltene Eroberungen sind teuer: die Bande
+verliert dort viele Kriegsschiffe (bis 54 in 200 000 Ticks) gegen die Strafexpedition — ein Abnutzungskrieg, den in den Zufallswelten meist
+das Reich gewinnt. In Zufallswelt 11 entfesselt halbiert sich der Nahrungsexport (Farmen in eroberten Sektoren arbeiten für die Bande und
+wechseln mehrfach den Besitzer). Spielerstationen werden nur erobert, wenn der Spieler mindestens zwei Sektoren hält; das Balance-Werkzeug
+misst das nicht (nur Tests). Die Stärke-Schätzung kennt keine Panzerung gegen Laser — daher der hohe Faktor 3/2,5.

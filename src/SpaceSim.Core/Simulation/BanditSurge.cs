@@ -23,6 +23,17 @@ public sealed class BanditCampaign
     public int Target;
     public long Since;
     public List<int> Ships = new();
+    /// <summary>Eroberung: Zielsektor (0 = gewöhnlicher Raubzug) und die Fraktion, der er gehörte.</summary>
+    public int Sector;
+    public int Faction;
+}
+
+/// <summary>Eroberter Sektor: frühere Fraktion, Bande, Tick.</summary>
+public sealed class ConqueredSector
+{
+    public int Faction;
+    public int Bandit;
+    public long Since;
 }
 
 /// <summary>Zustand der Banditenwelle (gespeichert additiv, gehasht nur wenn vorhanden).</summary>
@@ -45,11 +56,19 @@ public sealed class BanditSurgeState
     public SortedDictionary<int, int> Built { get; } = new();
     /// <summary>Strafschiffe der Reiche (Schiff-Ids).</summary>
     public SortedSet<int> Punitive { get; } = new();
+    /// <summary>Eroberung: Sektor → (frühere Fraktion, Tick); von der Bande übernommene Station → frühere Fraktion; Bande → letzter Eroberungszug;
+    /// Sektor → gesperrt bis (kein Hin-und-her); Fraktion → letzter Ersatzkauf eines Strafschiffs zur Rückeroberung.</summary>
+    public SortedDictionary<int, ConqueredSector> Conquered { get; } = new();
+    public SortedDictionary<int, int> Captured { get; } = new();
+    public SortedDictionary<int, long> LastConquest { get; } = new();
+    public SortedDictionary<int, long> ConquestBlocked { get; } = new();
+    public SortedDictionary<int, long> RetakeBuy { get; } = new();
 
     public static BanditSurgeState Of(Universe u) => u.BanditSurge ??= new BanditSurgeState();
 
     public bool IsEmpty => Fund.Count == 0 && Merged.Count == 0 && LastExpand.Count == 0 && LastSiege.Count == 0 && LastMerge == 0
-                           && Campaigns.Count == 0 && Besieged.Count == 0 && Punitive.Count == 0 && BesiegedCount.Count == 0 && CounterBought.Count == 0 && Built.Count == 0;
+                           && Campaigns.Count == 0 && Besieged.Count == 0 && Punitive.Count == 0 && BesiegedCount.Count == 0 && CounterBought.Count == 0 && Built.Count == 0
+                           && Conquered.Count == 0 && Captured.Count == 0 && LastConquest.Count == 0 && ConquestBlocked.Count == 0 && RetakeBuy.Count == 0;
 }
 
 /// <summary>
@@ -67,7 +86,7 @@ public static class BanditSurge
         level = Math.Clamp(level, 0, 2);
         rules.BanditSurgeLevel = level;
         rules.BanditSurgeActive = level > 0;
-        if (level == 0) return;
+        if (level == 0) { rules.BanditConquest = false; return; }
         bool two = level == 2;
         rules.BanditFundShare = two ? 0.8f : 0.5f;
         rules.BanditFundKeep = two ? 8000f : 15000f;
@@ -107,6 +126,24 @@ public static class BanditSurge
         rules.BanditSurgeMergeCooldownTicks = two ? 15000 : 30000;
         rules.BanditSurgeMergeJumps = two ? 1 : 0;
         rules.BanditSurgeMergeRatio = 1.5f;
+        // Eroberung (docs/BANDITEN.md „Eroberung“): Stufe 1 gelegentlich, Stufe 2 oft und weiter
+        rules.BanditConquest = true;
+        rules.BanditConquestAfterTicks = two ? 12000 : 40000;
+        rules.BanditConquestCooldownTicks = two ? 15000 : 40000;
+        rules.BanditConquestJumps = two ? 2 : 1;
+        rules.BanditConquestMaxWeight = two ? 24f : 18f;
+        rules.BanditConquestFleet = two ? 8 : 6;
+        rules.BanditConquestPowerRatio = two ? 2.5f : 3f;
+        rules.BanditConquestSaveTicks = two ? 20000 : 30000;
+        rules.BanditConquestMinShips = 3;
+        rules.BanditConquestShips = two ? 6 : 5;
+        rules.BanditConquestMaxTicks = two ? 20000 : 12000;
+        rules.BanditConquestPlayer = true;
+        rules.BanditConquestLastSector = false;
+        rules.BanditConquestRetryTicks = two ? 20000 : 40000;
+        rules.BanditConquestRetake = true;
+        rules.BanditConquestRetakeBuyTicks = two ? 4000 : 6000;
+        rules.BanditConquestRebuildAuthority = true;
     }
 
     public static bool Active(Universe u) => u.Rules.BanditSurgeActive && u.Rules.BanditFactions;
@@ -137,7 +174,7 @@ public static class BanditSurge
         return fromTreasury;
     }
 
-    static void AddFund(Universe u, ActorId id, float amount, string purpose)
+    internal static void AddFund(Universe u, ActorId id, float amount, string purpose)
     {
         if (amount <= 0f) return;
         var s = BanditSurgeState.Of(u);
@@ -163,6 +200,10 @@ public static class BanditSurge
     {
         var r = u.Rules;
         if (Active(u) && r.BanditSurgeHeavyModel.Length > 0 && Wealth(u, a) >= r.BanditSurgeHeavyWealth && u.ShipModels.ContainsKey(r.BanditSurgeHeavyModel))
+            return r.BanditSurgeHeavyModel;
+        // Eroberung: beim Sparen das schwere Modell, sobald es bezahlbar ist (Stationen der Behörden sind gepanzert — leichte Schiffe kratzen kaum)
+        // (auch wenn noch nicht bezahlbar: dann wartet der Kauf, statt Geld in leichte Schiffe zu stecken, die vor den Behörden nur fallen)
+        if (Active(u) && r.BanditSurgeHeavyModel.Length > 0 && u.ShipModels.ContainsKey(r.BanditSurgeHeavyModel) && BanditConquest.Saving(u, a))
             return r.BanditSurgeHeavyModel;
         return r.BanditWarshipModel;
     }
@@ -245,8 +286,8 @@ public static class BanditSurge
     {
         if (!Active(u)) return "";
         int n = u.Sectors.Values.Count(s => s.Owner.Value == id.Value);
-        string raid = u.BanditSurge is { } st && st.Campaigns.TryGetValue(id.Value, out var c) && u.Stations.TryGetValue(new StationId(c.Target), out var t) ? $" · Raubzug gegen {t.Name}" : "";
-        return $" · Fonds {Fund(u, id):0} Cr · {n} Sektor{(n == 1 ? "" : "en")}{raid}";
+        string raid = u.BanditSurge is { } st && st.Campaigns.TryGetValue(id.Value, out var c) && c.Sector == 0 && u.Stations.TryGetValue(new StationId(c.Target), out var t) ? $" · Raubzug gegen {t.Name}" : "";
+        return $" · Fonds {Fund(u, id):0} Cr · {n} Sektor{(n == 1 ? "" : "en")}{raid}" + BanditConquest.Line(u, id);
     }
 
     // ───────────────────────── Schritt ─────────────────────────
@@ -264,6 +305,7 @@ public static class BanditSurge
             Expand(u, a);
         }
         Merge(u);
+        BanditConquest.Housekeeping(u);   // Eroberung: Rückeroberungen erkennen, Behörde neu bauen, Strafexpedition wach halten
         CounterStrike(u, dt);
     }
 
@@ -306,7 +348,7 @@ public static class BanditSurge
 
     static Station? Hideout(Universe u, Actor a) => u.StationsById().FirstOrDefault(st => st.Owner == a.Id && StationProtection.IsHideout(u, st));
 
-    static bool Ready(Universe u, Ship s) =>
+    public static bool Ready(Universe u, Ship s) =>
         u.Ships.ContainsKey(s.Id) && !u.Fights.IsEngaged(s.Id) && !s.Emergency && s.Command is not ReturnCommand && s.Hull >= 0.7f * s.MaxHull && !NavySystem.NeedsBase(u, s);
 
     // ── Raubzug ──
@@ -316,6 +358,7 @@ public static class BanditSurge
         var state = BanditSurgeState.Of(u);
         if (state.Campaigns.TryGetValue(a.Id.Value, out var c))
         {
+            if (c.Sector != 0) { BanditConquest.StepCampaign(u, a, c); return; }   // Eroberungszug
             bool targetOk = u.Stations.TryGetValue(new StationId(c.Target), out var t) && !t.IsBuildSite && !StationCombat.IsDown(u, t) && IsPrey(u, t);
             c.Ships.RemoveAll(id => !u.Ships.TryGetValue(new ShipId(id), out var s) || s.Owner != a.Id || NavySystem.NeedsBase(u, s));
             if (!targetOk || c.Ships.Count == 0 || u.Tick - c.Since >= r.BanditSurgeSiegeMaxTicks)
@@ -335,6 +378,8 @@ public static class BanditSurge
             }
             return;
         }
+        if (BanditConquest.TryStart(u, a)) return;   // Eroberung geht dem Raubzug vor (ohne Regel nichts)
+        if (BanditConquest.Saving(u, a)) return;   // Kriegskasse: kein Raubzug, solange für eine Eroberung gespart wird
         if (u.Tick < r.BanditSurgeAfterTicks || u.Tick - state.LastSiege.GetValueOrDefault(a.Id.Value, long.MinValue / 2) < r.BanditSurgeSiegeTicks) return;
         var ready = u.ShipsById().Where(s => Wars.IsWarship(s) && s.Owner == a.Id && Ready(u, s)).ToList();
         if (ready.Count < Math.Max(1, r.BanditSurgeSiegeMinShips)) return;
@@ -399,6 +444,7 @@ public static class BanditSurge
         Sector? target = null;
         float targetScore = float.MaxValue;
         var fid = new FactionId(a.Id.Value);
+        bool saving = BanditConquest.Saving(u, a) || (state.Campaigns.TryGetValue(a.Id.Value, out var cc) && cc.Sector != 0);   // Eroberung: Sparen bzw. laufender Zug
         foreach (var (sid, h) in hops.OrderBy(kv => kv.Key.Value))
         {
             if (!u.Sectors.TryGetValue(sid, out var sec) || sec.Owner == fid || JumpOnlySectors.Is(u, sec)) continue;
@@ -417,6 +463,7 @@ public static class BanditSurge
             else
             {
                 if (h > r.BanditSurgeWeakJumps || Bandits.IsEstablished(u, sec.Owner)) continue;
+                if (saving) continue;   // Eroberung: beim Sparen kein teurer Ausbau in fremde Sektoren
                 if (ownSectors.Count >= r.BanditSurgeMaxSectors && mine == 0) continue;
                 // schwach: der Besitzer hat höchstens so viel Einfluss, wie die Bande mit ihren noch erlaubten Bauten dort erreichen kann
                 float w = OwnerWeight(u, sec, sec.Owner);
@@ -449,7 +496,7 @@ public static class BanditSurge
         u.Events.Publish(new BanditExpanded(a.Id, target.Id, stId, taken, text));
     }
 
-    static StationType? TypeFor(Universe u, Actor a, Sector target, int ownSectors)
+    internal static StationType? TypeFor(Universe u, Actor a, Sector target, int ownSectors)
     {
         var r = u.Rules;
         bool first = !target.Stations.Any(i => u.Stations.TryGetValue(i, out var st) && st.Owner == a.Id);
@@ -568,12 +615,18 @@ public static class BanditSurge
                 var f = new FactionId(fv);
                 if (u.Tick - since > r.BanditSurgeCounterTicks || !u.IsNpcFaction(f) || !Wars.CanWage(u, f)) continue;
                 if (state.BesiegedCount.GetValueOrDefault(fv) < Math.Max(1, r.BanditSurgeCounterSieges)) continue;   // erst nach wiederholten Raubzügen
-                if (state.CounterBought.GetValueOrDefault(fv) >= r.BanditSurgeCounterShips) continue;   // je Strafexpedition höchstens so viele Käufe
                 var have = byFaction.GetValueOrDefault(fv) ?? new List<Ship>();
-                var anyBandit = BanditTargetFrom(u, u.Factions.TryGetValue(f, out var fac0) ? fac0.Territory : new HashSet<SectorId>(), new ActorId(state.BesiegedBy.GetValueOrDefault(fv)));
+                bool retakeBuy = false;
+                if (state.CounterBought.GetValueOrDefault(fv) >= r.BanditSurgeCounterShips)   // je Strafexpedition höchstens so viele Käufe
+                {
+                    if (!BanditConquest.RetakeBuyAllowed(u, f, have.Count)) continue;   // Eroberung: Ersatz, solange der Sektor gehalten wird (mit Abklingzeit)
+                    retakeBuy = true;
+                }
+                var anyBandit = BanditTargetFrom(u, u.Factions.TryGetValue(f, out var fac0) ? fac0.Territory.Concat(BanditConquest.LostSectors(u, f)) : BanditConquest.LostSectors(u, f), new ActorId(state.BesiegedBy.GetValueOrDefault(fv)), f);
                 if (anyBandit is null) continue;   // nichts mehr anzugreifen — kein Kauf
                 if (NavySystem.Commission(u, f) is not { } ship) continue;
                 state.CounterBought[fv] = state.CounterBought.GetValueOrDefault(fv) + 1;
+                if (retakeBuy || BanditConquest.HeldFrom(u, f)) state.RetakeBuy[fv] = u.Tick;
                 state.Punitive.Add(ship.Id.Value);
                 have.Add(ship);
                 byFaction[fv] = have;
@@ -596,7 +649,7 @@ public static class BanditSurge
             foreach (var s in ships)
             {
                 if (u.Fights.IsEngaged(s.Id) || s.Emergency) continue;
-                var target = active ? BanditTargetFrom(u, new[] { s.Sector }, bandit) : null;
+                var target = active ? BanditTargetFrom(u, new[] { s.Sector }, bandit, f) : null;
                 if (target is null)
                 {
                     state.Punitive.Remove(s.Id.Value);
@@ -620,16 +673,17 @@ public static class BanditSurge
     /// Ziel der Strafexpedition: nächste angreifbare Bandenstation (die genannte Bande zuerst), Vorposten und Werke vor dem Sitz — die Reiche drängen die
     /// Ausdehnung zurück, der Sitz fällt zuletzt; dann Sprünge von <paramref name="from"/>, dann Id.
     /// </summary>
-    static Station? BanditTargetFrom(Universe u, IEnumerable<SectorId> from, ActorId bandit)
+    static Station? BanditTargetFrom(Universe u, IEnumerable<SectorId> from, ActorId bandit, FactionId f = default)
     {
         var hops = Hops(u, from, 99);
         Station? best = null;
-        (int pri, int seat, int h, int id) bestKey = (int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue);
+        var lost = f.Value != 0 ? BanditConquest.LostSectors(u, f) : new List<SectorId>();   // Eroberung: Stationen im verlorenen Sektor zuerst (Rückeroberung)
+        (int lost, int pri, int seat, int h, int id) bestKey = (int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue);
         foreach (var st in u.StationsById())
         {
             if (st.IsBuildSite || StationCombat.IsDown(u, st) || !Bandits.IsEstablished(u, st.Owner) || !hops.TryGetValue(st.Sector, out var h)) continue;
             bool seat = Bandits.Seat(u, st.Owner)?.Id == st.Id;
-            var key = (st.Owner == bandit ? 0 : 1, seat ? 1 : 0, h, st.Id.Value);
+            var key = (lost.Contains(st.Sector) ? 0 : 1, st.Owner == bandit ? 0 : 1, seat ? 1 : 0, h, st.Id.Value);
             if (key.CompareTo(bestKey) < 0) { bestKey = key; best = st; }
         }
         return best;
@@ -658,6 +712,12 @@ public sealed class BanditSurgeSave
     public Dictionary<int, int>? CounterBought { get; set; }
     public Dictionary<int, int>? Built { get; set; }
     public List<int>? Punitive { get; set; }
+    /// <summary>Eroberung (additiv): Sektor → [Fraktion, Bande, Tick]; Station → Fraktion; Bande → Tick; Sektor → gesperrt bis; Fraktion → Tick.</summary>
+    public Dictionary<int, long[]>? Conquered { get; set; }
+    public Dictionary<int, int>? Captured { get; set; }
+    public Dictionary<int, long>? LastConquest { get; set; }
+    public Dictionary<int, long>? ConquestBlocked { get; set; }
+    public Dictionary<int, long>? RetakeBuy { get; set; }
 }
 
 public sealed class BanditCampaignSave
@@ -666,6 +726,8 @@ public sealed class BanditCampaignSave
     public int Target { get; set; }
     public long Since { get; set; }
     public List<int>? Ships { get; set; }
+    public int Sector { get; set; }
+    public int Faction { get; set; }
 }
 
 public static class BanditSurgeCodec
@@ -680,13 +742,18 @@ public static class BanditSurgeCodec
             LastExpand = c.LastExpand.Count > 0 ? new Dictionary<int, long>(c.LastExpand) : null,
             LastSiege = c.LastSiege.Count > 0 ? new Dictionary<int, long>(c.LastSiege) : null,
             LastMerge = c.LastMerge,
-            Campaigns = c.Campaigns.Count > 0 ? c.Campaigns.Select(kv => new BanditCampaignSave { Bandit = kv.Key, Target = kv.Value.Target, Since = kv.Value.Since, Ships = kv.Value.Ships.ToList() }).ToList() : null,
+            Campaigns = c.Campaigns.Count > 0 ? c.Campaigns.Select(kv => new BanditCampaignSave { Bandit = kv.Key, Target = kv.Value.Target, Since = kv.Value.Since, Ships = kv.Value.Ships.ToList(), Sector = kv.Value.Sector, Faction = kv.Value.Faction }).ToList() : null,
             Besieged = c.Besieged.Count > 0 ? new Dictionary<int, long>(c.Besieged) : null,
             BesiegedBy = c.BesiegedBy.Count > 0 ? new Dictionary<int, int>(c.BesiegedBy) : null,
             BesiegedCount = c.BesiegedCount.Count > 0 ? new Dictionary<int, int>(c.BesiegedCount) : null,
             CounterBought = c.CounterBought.Count > 0 ? new Dictionary<int, int>(c.CounterBought) : null,
             Built = c.Built.Count > 0 ? new Dictionary<int, int>(c.Built) : null,
             Punitive = c.Punitive.Count > 0 ? c.Punitive.ToList() : null,
+            Conquered = c.Conquered.Count > 0 ? c.Conquered.ToDictionary(kv => kv.Key, kv => new[] { (long)kv.Value.Faction, kv.Value.Bandit, kv.Value.Since }) : null,
+            Captured = c.Captured.Count > 0 ? new Dictionary<int, int>(c.Captured) : null,
+            LastConquest = c.LastConquest.Count > 0 ? new Dictionary<int, long>(c.LastConquest) : null,
+            ConquestBlocked = c.ConquestBlocked.Count > 0 ? new Dictionary<int, long>(c.ConquestBlocked) : null,
+            RetakeBuy = c.RetakeBuy.Count > 0 ? new Dictionary<int, long>(c.RetakeBuy) : null,
         };
     }
 
@@ -700,13 +767,18 @@ public static class BanditSurgeCodec
         if (w.LastSiege is { } ls) foreach (var (k, v) in ls) c.LastSiege[k] = v;
         c.LastMerge = w.LastMerge;
         if (w.Campaigns is { } cs)
-            foreach (var x in cs) c.Campaigns[x.Bandit] = new BanditCampaign { Target = x.Target, Since = x.Since, Ships = x.Ships?.ToList() ?? new List<int>() };
+            foreach (var x in cs) c.Campaigns[x.Bandit] = new BanditCampaign { Target = x.Target, Since = x.Since, Ships = x.Ships?.ToList() ?? new List<int>(), Sector = x.Sector, Faction = x.Faction };
         if (w.Besieged is { } b) foreach (var (k, v) in b) c.Besieged[k] = v;
         if (w.BesiegedBy is { } bb) foreach (var (k, v) in bb) c.BesiegedBy[k] = v;
         if (w.BesiegedCount is { } bc) foreach (var (k, v) in bc) c.BesiegedCount[k] = v;
         if (w.CounterBought is { } cb) foreach (var (k, v) in cb) c.CounterBought[k] = v;
         if (w.Built is { } bu) foreach (var (k, v) in bu) c.Built[k] = v;
         if (w.Punitive is { } p) foreach (var k in p) c.Punitive.Add(k);
+        if (w.Conquered is { } cq) foreach (var (k, v) in cq) if (v.Length >= 3) c.Conquered[k] = new ConqueredSector { Faction = (int)v[0], Bandit = (int)v[1], Since = v[2] };
+        if (w.Captured is { } ca) foreach (var (k, v) in ca) c.Captured[k] = v;
+        if (w.LastConquest is { } lc) foreach (var (k, v) in lc) c.LastConquest[k] = v;
+        if (w.ConquestBlocked is { } cbk) foreach (var (k, v) in cbk) c.ConquestBlocked[k] = v;
+        if (w.RetakeBuy is { } rb) foreach (var (k, v) in rb) c.RetakeBuy[k] = v;
         u.BanditSurge = c;
     }
 
@@ -719,12 +791,21 @@ public static class BanditSurgeCodec
         foreach (var (k, v) in c.LastExpand) { mix((ulong)k); mix((ulong)v); }
         foreach (var (k, v) in c.LastSiege) { mix((ulong)k + 7); mix((ulong)v); }
         mix((ulong)c.LastMerge);
-        foreach (var (k, v) in c.Campaigns) { mix((ulong)k); mix((ulong)v.Target); mix((ulong)v.Since); foreach (var sh in v.Ships) mix((ulong)sh); }
+        foreach (var (k, v) in c.Campaigns)
+        {
+            mix((ulong)k); mix((ulong)v.Target); mix((ulong)v.Since); foreach (var sh in v.Ships) mix((ulong)sh);
+            if (v.Sector != 0) { mix(0xB5C1u); mix((ulong)v.Sector); mix((ulong)v.Faction); }   // Eroberung: nur wenn gesetzt
+        }
         foreach (var (k, v) in c.Besieged) { mix((ulong)k + 11); mix((ulong)v); }
         foreach (var (k, v) in c.BesiegedBy) { mix((ulong)k + 13); mix((ulong)v); }
         foreach (var (k, v) in c.BesiegedCount) { mix((ulong)k + 17); mix((ulong)v); }
         foreach (var (k, v) in c.CounterBought) { mix((ulong)k + 19); mix((ulong)v); }
         foreach (var (k, v) in c.Built) { mix((ulong)k + 23); mix((ulong)v); }
         foreach (var k in c.Punitive) mix((ulong)k + 0xB5A3u);
+        foreach (var (k, v) in c.Conquered) { mix((ulong)k + 0xB5C2u); mix((ulong)v.Faction); mix((ulong)v.Bandit); mix((ulong)v.Since); }
+        foreach (var (k, v) in c.Captured) { mix((ulong)k + 0xB5C3u); mix((ulong)v); }
+        foreach (var (k, v) in c.LastConquest) { mix((ulong)k + 0xB5C4u); mix((ulong)v); }
+        foreach (var (k, v) in c.ConquestBlocked) { mix((ulong)k + 0xB5C5u); mix((ulong)v); }
+        foreach (var (k, v) in c.RetakeBuy) { mix((ulong)k + 0xB5C6u); mix((ulong)v); }
     }
 }
