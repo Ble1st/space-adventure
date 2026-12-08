@@ -113,30 +113,35 @@ public sealed partial class StartScreen : Control
 		// Ausbau Punkt 18: Universum wählen — feste Standardkarte oder Zufallsuniversum (Saat und Sektorzahl); Tutorial und Testszenarien nur auf der festen Karte
 		{
 			bool twoRows = Random && cw < 700f;
-			float sx = twoRows ? 12f : 244f, sy = twoRows ? 78f : 10f, ty0 = twoRows ? 148f : 80f;
+			float sx = twoRows ? 12f : 244f, sy = twoRows ? 78f : 10f;
+			float setY = sy + 70f, ty0 = Random ? setY + 70f : 80f;
 			string rowText = Random
-				? "Neue Karte aus der Saat: Sektoren, Tore, Stationen, Sonnen und 1–2 torlose Sprungsektoren. Gleiche Saat = gleiche Karte."
+				? (RandomOptions.Issue() is { } iss ? "Ungültig: " + iss : "Neue Karte: " + Summary(RandomOptions) + ". Gleiche Saat und Werte = gleiche Karte.")
 				: "Die feste Karte mit elf Sektoren (dazu der Sprungsektor Leere).";
 			float rh = ty0 + Wrap(rowText, 14, cw - 32).Count * 18f + 12f;
 			var row = new Control { CustomMinimumSize = new Vector2(cw, rh), MouseFilter = MouseFilterEnum.Pass };
 			box.AddChild(row);
 			var rowCard = CardBg(row, 0, 0, cw, rh, new Color(0.04f, 0.08f, 0.16f, 0.9f), new Color(Cyan, 0.5f), 10, 1);
 			var tog = At(rowCard, new KitButton(Random ? "Zufallsuniversum" : "Feste Karte", new Vector2(220, 60)) { FontSize = 18, State = Random ? KitButtonState.On : KitButtonState.Normal, Sub = "tippen: wechseln" }, 12, 10);
-			tog.Pressed += () => { Random = !Random; _dirty = true; };
+			tog.Pressed += () => { Random = !Random; SaveUniverse(); _dirty = true; };
 			TestRandomToggle = tog;
 			if (Random)
 			{
 				var seedBtn = At(rowCard, new KitButton($"Saat {RandomSeed}", new Vector2(180, 60)) { FontSize = 17, Sub = "tippen: neue Saat" }, sx, sy);
-				seedBtn.Pressed += () => { RandomSeed = NewSeed(RandomSeed); _dirty = true; };
+				seedBtn.Pressed += () => { RandomSeed = NewSeed(RandomSeed); SaveUniverse(); _dirty = true; };
 				TestSeedButton = seedBtn;
 				var minus = At(rowCard, new KitButton("−", new Vector2(56, 60)) { FontSize = 22 }, sx + 192, sy);
-				minus.Pressed += () => { RandomSectors = Math.Max(SpaceSim.Core.Content.UniverseGenerator.MinSectors, RandomSectors - 1); _dirty = true; };
+				minus.Pressed += () => { RandomSectors = Math.Max(SpaceSim.Core.Content.UniverseGenerator.MinSectors, RandomSectors - 1); SaveUniverse(); _dirty = true; };
 				At(rowCard, Text($"{RandomSectors} Sektoren", 16, White), sx + 256, sy + 18, 120, 24);
 				var plus = At(rowCard, new KitButton("+", new Vector2(56, 60)) { FontSize = 22 }, sx + 372, sy);
-				plus.Pressed += () => { RandomSectors = Math.Min(SpaceSim.Core.Content.UniverseGenerator.MaxSectors, RandomSectors + 1); _dirty = true; };
+				plus.Pressed += () => { RandomSectors = Math.Min(SpaceSim.Core.Content.UniverseGenerator.MaxSectors, RandomSectors + 1); SaveUniverse(); _dirty = true; };
+				// Ausbau Punkt 18 (Oberfläche): alle Werte, Vorschau und Weltcode auf eigener Seite
+				var set = At(rowCard, new KitButton("Universum einstellen", new Vector2(MathF.Min(300f, cw - 24f), 60)) { FontSize = 18, State = KitButtonState.Ready, Sub = "Reiche · Banditen · Vorschau · Code" }, 12, setY);
+				set.Pressed += () => Action?.Invoke("universe");
+				TestUniverseButton = set;
 			}
-			else TestSeedButton = null;
-			WrappedText(rowCard, rowText, 16, ty0, cw - 32, 14, Dim, 18);
+			else { TestSeedButton = null; TestUniverseButton = null; }
+			WrappedText(rowCard, rowText, 16, ty0, cw - 32, 14, Random && RandomOptions.Issue() is not null ? Orange : Dim, 18);
 		}
 		var regular = Random ? def.Player.StartOptions.Where(o => o.Scenario is null).ToList()
 			: def.Player.StartOptions.Where(o => o.Scenario is { Tutorial: true }).Concat(def.Player.StartOptions.Where(o => o.Scenario is null)).ToList();
@@ -156,7 +161,7 @@ public sealed partial class StartScreen : Control
 			var b = At(card, new KitButton("Starten", new Vector2(160, 60)) { FontSize = 19, State = test ? KitButtonState.Normal : KitButtonState.Ready }, cw - 174, (ch - 60f) / 2f);
 			string key = o.Key;
 			_startButtons[key] = b;
-			b.Pressed += () => Action?.Invoke(Random && !test ? $"newrand:{RandomSeed}:{RandomSectors}:{key}" : "new:" + key);
+			b.Pressed += () => { if (Random && !test) { if (RandomOptions.Issue() is not null) return; Package = key; SaveUniverse(); Action?.Invoke($"newcode:{RandomOptions.Normalized().ToCode()}:{key}"); } else Action?.Invoke("new:" + key); };
 		}
 		foreach (var o in regular) Card(o, false);
 		if (tests.Count > 0)
@@ -221,17 +226,35 @@ public sealed partial class StartScreen : Control
 	}
 	readonly Dictionary<int, KitButton> _autosaveButtons = new();
 
-	/// <summary>Ausbau Punkt 18: Zufallsuniversum statt der festen Karte (Wahl bleibt für die Sitzung).</summary>
-	public bool Random { get; set; }
-	/// <summary>Saat des Zufallsuniversums (sechsstellig, angezeigt; die Ansicht würfelt sie aus der Uhr — die Karte selbst ist aus der Saat deterministisch).</summary>
-	public ulong RandomSeed { get; set; } = NewSeed((ulong)DateTime.UtcNow.Ticks);
-	public int RandomSectors { get; set; } = SpaceSim.Core.Content.UniverseGenerator.DefaultSectors;
-	static ulong NewSeed(ulong from)
+	/// <summary>Ausbau Punkt 18: Zufallsuniversum statt der festen Karte (Wahl, Werte und Paket stehen in den Einstellungen, <see cref="Game.UniverseSettings"/>).</summary>
+	public bool Random { get { LoadUniverse(); return _random; } set { LoadUniverse(); _random = value; } }
+	bool _random;
+	/// <summary>Alle Werte des Zufallsuniversums (dasselbe Objekt bearbeitet die Seite „Universum einstellen“).</summary>
+	public SpaceSim.Core.Content.UniverseGeneratorOptions RandomOptions { get { LoadUniverse(); return _options!; } set { LoadUniverse(); _options = value; } }
+	SpaceSim.Core.Content.UniverseGeneratorOptions? _options;
+	/// <summary>Zuletzt gewähltes Startpaket der Zufallskarte.</summary>
+	public string Package { get { LoadUniverse(); return _package; } set { LoadUniverse(); _package = value; } }
+	string _package = Game.UniverseSettings.DefaultPackage;
+	bool _loaded;
+	void LoadUniverse()
 	{
-		ulong x = from * 0x9E3779B97F4A7C15UL + 0x632BE59BD9B4E019UL;
-		x ^= x >> 31; x *= 0xBF58476D1CE4E5B9UL; x ^= x >> 29;
-		return 100_000 + x % 900_000;
+		if (_loaded) return;
+		_loaded = true;
+		var (r, o, pkg) = Game.UniverseSettings.Load();
+		_random = r;
+		_options = o ?? new SpaceSim.Core.Content.UniverseGeneratorOptions { Seed = NewSeed((ulong)DateTime.UtcNow.Ticks) };
+		_package = pkg;
 	}
+	/// <summary>Selbsttest: gespeicherte Wahl neu lesen (andere Einstellungsdatei).</summary>
+	public void ReloadUniverse() { _loaded = false; _dirty = true; }
+	public void SaveUniverse() => Game.UniverseSettings.Save(Random, RandomOptions, Package);
+	/// <summary>Saat des Zufallsuniversums (sechsstellig, angezeigt; „Neu würfeln“ leitet die nächste aus der vorigen ab — die Karte selbst ist aus der Saat deterministisch).</summary>
+	public ulong RandomSeed { get => RandomOptions.Seed; set => RandomOptions.Seed = value; }
+	public int RandomSectors { get => RandomOptions.Sectors; set => RandomOptions.Sectors = value; }
+	static ulong NewSeed(ulong from) => UniverseSettingsScreen.NewSeed(from);
+	static string Summary(SpaceSim.Core.Content.UniverseGeneratorOptions o) =>
+		$"Saat {o.Seed}, {o.Sectors} Sektoren, {o.Empires} Reiche, {o.BanditFactions} Banditen, {o.PirateGroups} Piratengruppen";
+	public KitButton? TestUniverseButton { get; private set; }
 	public KitButton? TestRandomToggle { get; private set; }
 	public KitButton? TestSeedButton { get; private set; }
 	/// <summary>Selbsttest: Taste des Autosave-Intervalls (Sekunden).</summary>

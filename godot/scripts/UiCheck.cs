@@ -359,6 +359,20 @@ public partial class UiCheck : Node
 			}, 12);
 			Add("speichern-unter", () => _m.HudRef.Saves.Open(SpaceAdventure.Ui.Screens.SavesScreen.Mode.SaveAs, "Sektor Beta 24.11. 16:24"), 12);
 			Add("start-einstellungen", () => { _m.HudRef.Saves.Close(); _m.TestShowStart(); _m.HudRef.Start.ShowSettings(); }, 12);
+			// Ausbau Punkt 18 (Oberfläche): Zufallsuniversum auf dem Startbildschirm, Seite „Universum einstellen“ (gültig/ungültig) und Vorschau (16 und 64 Sektoren)
+			Add("startpakete-zufall", () => { _m.HudRef.Start.Random = true; _m.HudRef.Start.RandomOptions = SpaceSim.Core.Content.UniverseGeneratorOptions.Preset(SpaceSim.Core.Content.UniversePreset.Mittel, 424242); _m.TestShowStart(); }, 12);
+			Add("universum-einstellungen", () => _m.HudRef.Universe.Open(SpaceSim.Core.Content.UniverseGeneratorOptions.Preset(SpaceSim.Core.Content.UniversePreset.Mittel, 424242), "trader"), 12);
+			Add("universum-ungueltig", () => _m.HudRef.Universe.Open(new SpaceSim.Core.Content.UniverseGeneratorOptions { Seed = 424242, Sectors = 8, Empires = 10, EmpireSectorsMax = 12, JumpOnly = 4, WormholePairs = 8 }, "fighter"), 12);
+			Add("universum-vorschau", () => _m.HudRef.Universe.Open(SpaceSim.Core.Content.UniverseGeneratorOptions.Preset(SpaceSim.Core.Content.UniversePreset.Mittel, 424242), "trader", SpaceAdventure.Ui.Screens.UniverseSettingsScreen.Page.Preview), 12);
+			Add("universum-vorschau-64", () =>
+			{
+				var o = SpaceSim.Core.Content.UniverseGeneratorOptions.Preset(SpaceSim.Core.Content.UniversePreset.Chaos, 424242);
+				o.Sectors = 64; o.Empires = 10; o.BanditFactions = 4; o.PirateGroups = 8; o.WormholePairs = 8;
+				_m.HudRef.Universe.Open(o, "miner", SpaceAdventure.Ui.Screens.UniverseSettingsScreen.Page.Preview);
+				_m.HudRef.Universe.TestSelectSector(5);
+			}, 12);
+			Add("universum-vorschau-zoom", () => _m.HudRef.Universe.TestSetZoom(2.25f), 12);
+			Add("universum-zu", () => { _m.HudRef.Universe.Close(); _m.HudRef.Start.Random = false; }, 6);
 			Add("startpakete", () => { u().Player.Intel = null; _m.TestCloseCommand(); _m.TestShowStart(); }, 12);   // UI-Umbau: eigener Startbildschirm
 		}
 		if (NoFlight) { Add("ende", () => { _m.TestLeaveStart(); _m.TestCloseCommand(); _m.HudRef.HideAlert(); _m.HudRef.Toast("", 0.01f); }, 5); return; }   // Runde 37b: der lange Prüfhinweis des Menüs gehört nicht in den Flug
@@ -666,6 +680,7 @@ public partial class UiCheck : Node
 	Control? Modal()
 	{
 		if (_m.HudRef.Saves.Visible) return _m.HudRef.Saves;   // Mehrere Spielstände: liegt über Startbildschirm bzw. Spiel
+		if (_m.HudRef.Universe.Visible) return _m.HudRef.Universe;   // Ausbau Punkt 18: Seite „Universum einstellen“ über dem Startbildschirm
 		if (_m.HudRef.Map.Visible) return _m.HudRef.Map;
 		return _m.HudRef.Screens.Current is Control sc && sc.IsVisibleInTree() && sc != (Control)_m.HudRef.Flight ? sc : null;
 	}

@@ -189,6 +189,8 @@ public partial class Main : Node3D
 		// Mehrere Spielstände: Laden / Speichern unter
 		_hud.Saves.LoadRequested += id => OnMenu("loadslot:" + id);
 		_hud.Saves.SaveRequested += SaveAs;
+		_hud.Universe.StartRequested += (code, pkg) => { _sfx.Play(SfxId.Click); OnMenu($"newcode:{code}:{pkg}"); };   // Ausbau Punkt 18: Zufallsuniversum aus der Einstellseite
+		_hud.Universe.Closed += () => _hud.Start.Invalidate();
 		_hud.Spectate.ExitPressed += ExitSpectate;   // Runde 45: X des Befehlsstands
 		_hud.Map.SectorSelected += sector => SetTarget(Navigator.ForSector(_session.U, sector, _session.U.PlayerShip), null);
 		_hud.Map.JumpSelected += StartJumpTo;   // Sprungantrieb: Ziel auf der Karte
@@ -438,6 +440,7 @@ public partial class Main : Node3D
 		_hud.Flight.Visible = false;
 		_hud.HideAlert();
 		_hud.Saves.Close();
+		_hud.Universe.Close();
 		_hud.Start.Open();
 	}
 
@@ -456,8 +459,9 @@ public partial class Main : Node3D
 		{
 			case "continue": OnMenu("load"); break;
 			case "loadlist": _hud.Saves.Open(Ui.Screens.SavesScreen.Mode.Load); break;   // Mehrere Spielstände
+			case "universe": _hud.Universe.Open(_hud.Start.RandomOptions, _hud.Start.Package); break;   // Ausbau Punkt 18: Universum einstellen
 			case "quit": GetTree().Quit(); break;
-			default: if (a.StartsWith("new:", StringComparison.Ordinal) || a.StartsWith("newrand:", StringComparison.Ordinal)) OnMenu(a); break;
+			default: if (a.StartsWith("new:", StringComparison.Ordinal) || a.StartsWith("newrand:", StringComparison.Ordinal) || a.StartsWith("newcode:", StringComparison.Ordinal)) OnMenu(a); break;
 		}
 	}
 
@@ -857,6 +861,25 @@ public partial class Main : Node3D
 				break;
 			}
 			case "new": SaveService.BeginNewGame("", ""); LeaveStartMenu(); _session.Use(SpaceSim.Core.Content.WorldBuilder.BuildDefault()); _orbit.Reset(); AttachSession(); _hud.Toast("Neues Spiel"); break;   // Runde 19: neue Sitzung = Standardkamera
+			case var rc when rc.StartsWith("newcode:", StringComparison.Ordinal):   // Ausbau Punkt 18 (Oberfläche): Zufallsuniversum aus Weltcode "newcode:<Code>:<Paket>"
+			{
+				int cut = rc.LastIndexOf(':');
+				string code = rc["newcode:".Length..cut], key = rc[(cut + 1)..];
+				if (!SpaceSim.Core.Content.UniverseGeneratorOptions.TryFromCode(code, out var opts, out var cerr) || opts is null) { _hud.Toast("Weltcode ungültig: " + cerr, 5f); return; }
+				SpaceSim.Core.Model.Universe nu;
+				try { nu = SpaceSim.Core.Content.UniverseGenerator.Build(opts, key); }
+				catch (SpaceSim.Core.Content.WorldFormatException e) { _hud.Toast("Zufallsuniversum fehlgeschlagen: " + e.Message, 5f); return; }
+				var name = SpaceSim.Core.Content.WorldBuilder.DefaultStartOptions().FirstOrDefault(o => o.Key == key)?.Name ?? key;
+				SaveService.BeginNewGame(key, $"{name} · Zufall {opts.Seed}");
+				if (TestKnowAll && !TestIntelOn) nu.Player.Intel = null;
+				_hud.Universe.Close();
+				LeaveStartMenu();
+				_session.Use(nu);
+				_orbit.Reset();
+				AttachSession();
+				_hud.Toast($"Neues Spiel – Zufallsuniversum (Saat {opts.Seed}, {nu.Sectors.Count} Sektoren, {opts.Empires} Reiche) – {name}");
+				break;
+			}
 			case var ra when ra.StartsWith("newrand:", StringComparison.Ordinal):   // Ausbau Punkt 18: Zufallsuniversum "newrand:<Saat>:<Sektoren>:<Paket>"
 			{
 				var parts = ra.Split(':');
@@ -1096,6 +1119,7 @@ public partial class Main : Node3D
 		// Runde 37c: innerste Ebene zuerst — offene Meldung, Fraktionsdetail (→ Liste), Startpaket-Auswahl, offene Handelszeile
 		if (_hud.TestAlert.Length > 0) { _hud.HideAlert(); return "meldung"; }
 		if (_hud.Saves.Visible) { _sfx.Play(SfxId.Click); _hud.Saves.Close(); return "spielstände"; }   // Mehrere Spielstände
+		if (_hud.Universe.Visible) { _sfx.Play(SfxId.Click); return _hud.Universe.Back() ? "universum" : "universumsvorschau"; }   // Ausbau Punkt 18: Vorschau → Einstellungen → zu
 		if (_startMenu) return "hauptmenü";
 		if (_hud.Flight.HailOpen && _hud.Flight.IsVisibleInTree()) { CloseHail(); return "funk"; }   // Funk: innerste Ebene im Flug
 		if (_hud.Flight.ScanOpen && _hud.Flight.IsVisibleInTree()) { _hud.Flight.SetScanOpen(false); return "scan"; }   // UI-Umbau: der Startbildschirm bleibt (die App beendet sich nie über Zurück)
