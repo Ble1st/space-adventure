@@ -360,6 +360,9 @@ public class Phase23Tests
         // 0 Fahrten“ gibt es mit und ohne die Regel); geprüft werden Schilde und Munitionslieferung, darum ohne die Werftziele
         var def = TestWorlds.Def(fuel: false, research: false);
         def.Rules!.YardLargeModuleTarget = 0;
+        // Lebhafte Manöver (Handy-Test): die räumlichen Gefechte im Spielersektor verschieben den Weltpfad so, dass in 20 000 Ticks kein Händler Munition
+        // fährt — geprüft werden Schilde und Munitionslieferung, nicht die Manöver (KampfTests), darum ohne sie
+        def.Rules.CombatManeuvers = false;
         var u = WorldBuilder.Build(def);
         var ev = new List<SimEvent>();
         u.Events.Raised += ev.Add;

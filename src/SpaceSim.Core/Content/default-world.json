@@ -52,6 +52,8 @@
   "economicEmergencyShieldTicks": 600,
   "economicStationPointDefense": [0, 0.2, 0.3],
   "economicStationAlarm": true,
+  "combatManeuvers": true,
+  "factionDefendsStations": true,
   "navalBattles": true,
   "warDefense": true,
   "warEscorts": true,

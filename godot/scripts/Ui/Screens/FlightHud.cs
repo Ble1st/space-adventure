@@ -299,7 +299,7 @@ public partial class FlightHud : Control, IScreen
 	KitButton _wingAttack = null!;
 	/// <summary>Selbsttest: Taste „Verband greift an“.</summary>
 	public KitButton TestWingAttack => _wingAttack;
-	/// <summary>Phase 28: „Station angreifen“ (zwei Tipps über <see cref="KitConfirm"/>).</summary>
+	/// <summary>Phase 28: „Station angreifen“ (seit „Feuer sofort“ ein Tipp).</summary>
 	KitButton _stationAttack = null!, _gateAttack = null!;
 	public bool TestGateAttackVisible => _gateAttack.Visible;
 	public bool TestGateAttackDisabled => _gateAttack.State == KitButtonState.Disabled;
@@ -808,11 +808,12 @@ public partial class FlightHud : Control, IScreen
 		_surrender = At(this, new KitButton("⚑", new Vector2(64, 64)) { FontSize = 24, Sub = "Ergeben", State = KitButtonState.Warn }, 1140, 224);
 		_surrender.Pressed += () => SurrenderPressed?.Invoke();
 		_surrender.Visible = false;
-		_stationAttack = At(this, _attackConfirm.Wire(new KitButton("", new Vector2(64, 64)) { FontSize = 15 }, "station_attack", "Angriff",
-			() => StationAttackPressed?.Invoke()), 1208, 224);
+		// Kampf (Feuer sofort): ein Tipp genügt — keine Zweitippbestätigung mehr beim Angriff auf Station/Tor
+		_stationAttack = At(this, new KitButton("Angriff", new Vector2(64, 64)) { FontSize = 15, State = KitButtonState.Warn }, 1208, 224);
+		_stationAttack.Pressed += () => StationAttackPressed?.Invoke();
 		_stationAttack.Visible = false;
-		_gateAttack = At(this, _attackConfirm.Wire(new KitButton("", new Vector2(64, 64)) { FontSize = 15 }, "gate_attack", "Angriff",
-			() => GateAttackPressed?.Invoke()), 1208, 224);
+		_gateAttack = At(this, new KitButton("Angriff", new Vector2(64, 64)) { FontSize = 15, State = KitButtonState.Warn }, 1208, 224);
+		_gateAttack.Pressed += () => GateAttackPressed?.Invoke();
 		_gateAttack.Visible = false;
 
 		// ── links: senkrechter Schubregler, ◀ ▶ und RÜCK unten ──

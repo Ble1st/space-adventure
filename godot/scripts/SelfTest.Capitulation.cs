@@ -7,7 +7,7 @@ namespace SpaceAdventure;
 
 /// <summary>
 /// Selbsttest-Stufe 140 (Kapitulation, docs/KAMPF.md „Kapitulation“): Kriegstest (Bollwerk vor dem Sektor-HQ Beta), Station antippen, „Station angreifen“
-/// über zwei echte Tipps (KitConfirm); Hinweis „Kapitulation möglich ab 25 % Hülle“; die Hülle steht knapp über der Schwelle und die Chance ist erzwungen
+/// über einen echten Tipp (seit „Feuer sofort“); Hinweis „Kapitulation möglich ab 25 % Hülle“; die Hülle steht knapp über der Schwelle und die Chance ist erzwungen
 /// (Regeldaten, kein Haken im Code) → der nächste Treffer der eigenen Waffen lässt die Station kapitulieren: Besitzer = Spieler, Angriff aus, Meldung
 /// „kapituliert … gehört jetzt dir“, Andocken an der eigenen Station möglich (Dockmenü).
 /// </summary>
@@ -46,10 +46,8 @@ public partial class SelfTest
 				_capAt = hud.Flight.TestStationAttackRect.GetCenter();
 				Tap(_capAt, true); return false;
 			case 11: Tap(_capAt, false); return false;
-			case 40: Tap(_capAt, true); return false;   // zweiter Tipp nach der Entprellzeit (KitConfirm)
-			case 41: Tap(_capAt, false); return false;
 			case 44:
-				Check(!hud.Flight.TestStationAttackVisible && _m.TestFight.AtStation, "Kapitulation: Angriff scharf (zwei Tipps)");
+				Check(!hud.Flight.TestStationAttackVisible && _m.TestFight.AtStation, "Kapitulation: Angriff scharf (ein Tipp, Feuer sofort)");
 				_capWaitFrom = f;
 				return false;
 			default:

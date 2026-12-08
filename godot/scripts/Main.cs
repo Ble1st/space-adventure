@@ -3642,7 +3642,13 @@ public partial class Main : Node3D
 				: "Bohrer: mit dem Bug an den Asteroiden fliegen – der Abbau läuft bei Kontakt von selbst.");
 			return;
 		}
-		if (SpaceSim.Core.Combat.PlayerGunnery.SlotOf(bays[index].Key) is int ws and >= 0) { FireWeapon(ws, quiet: false); return; }
+		if (SpaceSim.Core.Combat.PlayerGunnery.SlotOf(bays[index].Key) is int ws and >= 0)
+		{
+			bool armedNow = ArmSelectionForFire();   // Kampf „Feuer sofort“: gewählte Station/gewähltes Tor ist sofort Ziel
+			bool fired = FireWeapon(ws, quiet: false);
+			if (armedNow) FinishSelectionFire(fired);
+			return;
+		}
 		if (bays[index].Key == "tractor")
 		{
 			_tractorOn = !_tractorOn;
@@ -3703,10 +3709,12 @@ public partial class Main : Node3D
 		var g = _groups[index];
 		if (!g.Combat) { OnBayDown(g.Members[0]); return; }
 		if (_docked != null || _hud.AnyModalOpen) return;
+		bool armedNow = ArmSelectionForFire();
 		var members = new HashSet<int>(g.Members);
 		bool any = false;
 		foreach (int i in WeaponBays.ReadyToFire(_bays, _bayStates))
 			if (members.Contains(i) && SpaceSim.Core.Combat.PlayerGunnery.SlotOf(_bays[i].Key) is int ws and >= 0 && FireWeapon(ws, quiet: true)) any = true;
+		if (armedNow) FinishSelectionFire(any);
 		if (!any) Hint($"{g.Label}: keine Waffe bereit und im Winkel");
 		LastGroupFired = any ? g.Label : "";
 	}
@@ -3719,6 +3727,7 @@ public partial class Main : Node3D
 	/// <summary>„Alle Feuer“: löst nur bereite Waffen im Winkel aus (hier: der Laser).</summary>
 	void FireReadyBays(int from = 0)
 	{
+		bool armedNow = ArmSelectionForFire();
 		var bays = _bays;
 		bool any = false;
 		// Runde 34b (Prüfung B8): eine Kernregel für „Alle Feuer“ und die Sammeltaste (bereit = geladen, im Feuerwinkel, mit Ziel)
@@ -3727,6 +3736,7 @@ public partial class Main : Node3D
 			if (SpaceSim.Core.Combat.PlayerGunnery.SlotOf(bays[i].Key) is int ws and >= 0) { if (FireWeapon(ws, quiet: true)) any = true; }
 			else { _fireRequested = true; any = true; }
 		}
+		if (armedNow) FinishSelectionFire(any);
 		if (!any) Hint("Keine Waffe bereit und im Winkel");
 	}
 
@@ -3771,12 +3781,19 @@ public partial class Main : Node3D
 		if (SpaceSim.Core.Combat.PlayerGunnery.StationIssue(_session.U, PlayerData, st) is { } issue) { _hud.Toast(issue, 3f); return; }
 		_fight.ClearTarget();
 		_fight.ArmStation(sid);
-		bool hopeless = SpaceSim.Core.Combat.WarInfo.SiegeHopeless(_session.U, st, PlayerData);
 		// Gerätetest Phase 28 (Runde 4): der Angriff schaltet Dauerfeuer und „Ziel folgen“ ein (vorher feuerte nichts, bis Dauerfeuer an war)
 		_fight.AutoFire = true;
 		EnableAimAssist();
-		_hud.Toast($"Angriff auf {st.Name}: Dauerfeuer an — „Ziel folgen“ fliegt auf Reichweite deiner Geschütze heran und hält (Regler übersteuert). " + SpaceSim.Core.Simulation.AttackVerdict.Sentence(_session.U, st)
-			+ (hopeless ? $" {SpaceSim.Core.Combat.WarInfo.SiegeOddsText(_session.U, st, PlayerData)}!" : "") + " " + CapitulationHint(st), 5f);
+		AttackCrimeHint(st);
+	}
+
+	/// <summary>
+	/// Kampf „Feuer sofort“ (docs/KAMPF.md): höchstens ein kurzer Hinweis — nur wenn der Angriff ein Verbrechen ist (Besitzer und fahndende Fraktionen);
+	/// Gegenwehr, Kräfte und Kapitulationsschwelle stehen auf der Zielkarte.
+	/// </summary>
+	void AttackCrimeHint(Station st)
+	{
+		if (SpaceSim.Core.Simulation.AttackVerdict.Crime(_session.U, st)) _hud.Toast(LastAttackHint = SpaceSim.Core.Simulation.AttackVerdict.Sentence(_session.U, st), 4f);
 	}
 
 	/// <summary>Kapitulation (docs/KAMPF.md): Hinweis beim Angriff — ab welcher Hülle die Station aufgeben kann, sonst wird sie bei 0 zerstört.</summary>
@@ -3805,9 +3822,15 @@ public partial class Main : Node3D
 		_fight.ArmGate(gid);
 		_fight.AutoFire = true;
 		EnableAimAssist();
-		_hud.Toast($"Angriff auf {SpaceSim.Core.Combat.GateCombat.NameOf(u, g)}: Dauerfeuer an — schweres Verbrechen bei {GateDefendersText(u, g)}. Fällt das Tor aus, ist die Route gesperrt.", 5f);
+		GateCrimeHint(g);
 	}
 	internal void TestArmGate(GateId id) { _targetGate = id; ArmGateAttack(); }
+	/// <summary>Kampf „Feuer sofort“: ein Torangriff ist bei jeder Endfraktion ein schweres Verbrechen — ein kurzer Hinweis (herrenlos: keiner).</summary>
+	void GateCrimeHint(Gate g)
+	{
+		var u = _session.U;
+		if (SpaceSim.Core.Combat.GateCombat.DefendersOf(u, g).Any()) _hud.Toast(LastAttackHint = $"Torangriff: schweres Verbrechen bei {GateDefendersText(u, g)}.", 4f);
+	}
 	internal bool TestAtGate => _fight.AtGate;
 
 	static string GateDefendersText(Universe u, Gate g)
