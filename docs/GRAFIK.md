@@ -1,4 +1,4 @@
-# Grafik: Ringe entfernt, Varianten für Licht und Kampfeffekte
+# Grafik: Ringe entfernt, Licht und Kampfeffekte (Variante B), Asteroiden, Anker
 
 Stand nach dem Handy-Test (Samsung A15). Reine Darstellung — die Simulation ist unverändert (Balance 20000 Ticks weiter `39A0644E00D43706`).
 
@@ -15,8 +15,8 @@ Nutzerwunsch „Den Ring um Schiffe weg“:
 
 ## B) Licht/Schatten und Kampfeffekte: erst messen
 
-Noch kein endgültiger Umbau. Drei umschaltbare Varianten, Startargument `--gfx-variant=a|b|c` (ohne Angabe = A = heutiger Look, bitgleich wie
-bisher). Werte in `godot/scripts/World/GfxVariant.cs`.
+**Entscheidung des Nutzers nach dem Vergleich: Variante B ist der Standard.** Der Schalter bleibt: `--gfx-variant=a` = alter Look zum Vergleichen,
+`b` = Standard (auch ohne Angabe), `c` = kräftig. Werte in `godot/scripts/World/GfxVariant.cs`.
 
 | | A (heute) | B „mild“ | C „kräftig“ |
 |---|---|---|---|
@@ -69,3 +69,42 @@ B „mild“: sichtbar plastischere Stationen (hellere Sonnenseite, dunklere Sch
 Schildschale, sichtbare Explosion), ohne dass Weißflächen ausbrennen. C brennt helle Stationsflächen (weiße Rümpfe) und Einschläge zu weißen Flecken
 aus; als Ausgangspunkt nur, wenn es am Gerät (OLED, Helligkeit) zu blass wirkt. Nach der Wahl: Variante zum Standard machen (Werte in A übernehmen)
 und den Schalter behalten oder entfernen.
+
+## C) Realistischere Asteroiden (umgesetzt)
+
+Nutzerwunsch „realistischere Asteroiden“. `godot/scripts/World/RockMeshes.cs`, benutzt von `SectorView.SyncAsteroids`. Nur Darstellung.
+
+- **Form:** statt der 8-Segment-Kugel acht geteilte Netzvarianten (fest je Asteroiden-Id), je ein Icosaeder mit deterministischer Verformung: zwölf Beulen,
+  4–6 Krater mit Rand, feines Rauschen, flach gedrückte Höhe (0,62–0,9). Felsen ab Radius 3 nutzen das feinere Netz (3 Unterteilungen, 1280 Dreiecke),
+  kleinere 2 Unterteilungen (320). Insgesamt 16 Netze für alle Felsen.
+- **Größe = Kollisionsradius:** die Unregelmäßigkeit sitzt oben und unten (Kamera schaut schräg von oben). Im Äquatorband (Spielebene) liegt die
+  Oberfläche zwischen 0,965 und 1,035 des Radius, die waagerechte Ausdehnung jedes Punkts ist ≤ 1,035 (`RockMeshes.MaxHorizontal`). Von oben gesehen
+  deckt sich der Fels also mit `Obstacle.Radius`; Bohrer, Anker und Seile (Kernradius) liegen am sichtbaren Fels an. Maßstab = Radius × 1,01
+  (`SectorView.RockFacetFactor`, vorher 1,082 für die Facettenkugel). Felsen drehen nur langsam um die Hochachse (0,03–0,12 rad/s, vorher auch kippend).
+  Konstanter Radius (Runde 43) und das Zerbrechen beim Leerabbau bleiben.
+- **Material:** geteilt je Erzklasse und Größenstufe (höchstens 5 × 3 Materialien): Rauschtextur (zellular) und Normalmap aus `NoiseTexture2D`, triplanar
+  (keine UV nötig); Vertexfarbe dunkelt Krater und Unterseite ab, Kraterränder heller. Klassen: Metall graubraun mit Rost (leicht metallisch), Eis hell
+  und glatt, Silikat neutral grau, selten dunkel mit Violettstich, unbeladene Felsen dunkelgrau. Die Datenfarbe der Klasse tönt nur leicht ein (15–25 %).
+  Kein Eigenleuchten mehr: schon 0,06 der Erzfarbe färbte den ganzen Fels braun.
+- **Kosten:** Zeichenaufrufe unverändert (ein Aufruf je Fels wie vorher; vorher hatte jeder Fels eigenes Netz und Material, jetzt geteilt).
+  Dreiecke im Gürtelbild 22 623 → 34 101 (Bergbautest Alpha). Auf dem Gerät messen; bei Bedarf `FineRadius` anheben.
+
+## D) Ankerpunkte der Bergbauschiffe (umgesetzt)
+
+Nutzerwunsch „Ankerpunkte der Miningschiffe“ realistisch. `World/AnchorView.cs`, `World/ShipModels.cs`. Regeln unverändert (Seil ≤ 25 % der
+Schiffslänge, Start im vorderen Drittel; Selbsttest-Stufen 96/122/125).
+
+- **Werfer sichtbar:** an jedem `Harpoon_*`-Knoten ein Werfergehäuse (Kasten, Lauf bis zur Mündung, gelber Ring) als eigener Knoten `Launcher_n` am
+  Modell (`ShipModels.AddHarpoonLaunchers`, ein geteiltes Netz und Material). Es bleibt sichtbar, auch wenn die Harpune fliegt; die Trosse beginnt an der
+  Mündung (wie bisher `AnchorStart`).
+- **Harpune:** Kopf aus Spitze, Schaft und drei Widerhaken (Stahl, schwacher Warnschimmer); im Flug angelegt, beim Halten abgespreizt (Kralle im Fels).
+- **Trosse:** Röhre entlang einer durchhängenden Kurve (`ImmediateMesh`, ein Zeichenaufruf je Trosse, 8 Abschnitte × 4 Seiten): im Flug locker (16 % der
+  Länge), strafft sich zum Einschlag, gehalten fast gerade (2,5 %), beim Zurückschnappen wieder locker. Die Seillänge der Prüfungen bleibt der gerade
+  Abstand Mündung → Kopf.
+- **Einschlag:** beim ersten Halten einmal Staub (Felsfarbe) und Funken je Einschlagpunkt (`AnchorView.Landings`).
+
+### Vorher/nachher
+
+`--gfx-shots <ordner> --gfx-shots-mining` (`GfxShots.Mining.cs`): Ankertest (Anker fliegt, verankert seitlich/hinten, Nahaufnahme), Gürtel von oben,
+Bergbautest (KI-Spitzhacke und KI-Maulwurf verankert), zerbrechender Fels. Bilder: `/home/user/space-adventure-scratch-archiv/grafik/asteroiden/vorher/`,
+`…/nachher/`, Gegenüberstellungen `…/vergleich/*.png` (links vorher, rechts nachher). „Vorher“ ist der Stand mit Variante B, aber alten Felsen und Ankern.

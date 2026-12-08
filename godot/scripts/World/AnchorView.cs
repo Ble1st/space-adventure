@@ -17,7 +17,8 @@ namespace SpaceAdventure.World;
 /// </summary>
 public partial class AnchorView : Node3D
 {
-	sealed class Tether { public MeshInstance3D Line = null!; public MeshInstance3D Head = null!; }
+	// Grafik (Anker): Trosse als durchhängende Röhre (ImmediateMesh, eine Zeichnung je Trosse), Harpunenkopf mit Schaft, Spitze und Widerhaken
+	sealed class Tether { public MeshInstance3D Line = null!; public ImmediateMesh Rope = null!; public MeshInstance3D Head = null!; public bool Open; }
 	sealed class Entry
 	{
 		public ShipId Ship; public int Rock; public float Thick = 1f;   // Runde 46: Seildicke nach Schiffsgröße
@@ -30,9 +31,10 @@ public partial class AnchorView : Node3D
 		public Vector3[] Impacts = Array.Empty<Vector3>();
 		public List<Node3D> Hidden = new();
 		public float PuffClock; public int PuffSide = 1;
+		public bool Landed;                 // Grafik (Anker): Einschlag (Staub/Funken) einmal gezeigt
 	}
 
-	const float SnapSeconds = 0.35f, TetherRadius = 0.08f;
+	const float SnapSeconds = 0.35f, TetherRadius = 0.09f;
 	/// <summary>Runde 44h: Spitzen stecken so tief in der Oberfläche (Anteil des Felsradius).</summary>
 	public const float ImpactDepth = 0.97f;
 	/// <summary>Runde 44h: zusätzliche Spreizung der Einschläge nach außen (Modellraum, mal Modellmaßstab).</summary>
@@ -49,6 +51,13 @@ public partial class AnchorView : Node3D
 	readonly Stack<Tether> _tetherPool = new();
 	readonly Stack<(CpuParticles3D Plume, CpuParticles3D Puff, CpuParticles3D Chunks)> _fxPool = new();
 	static StandardMaterial3D? _lineMat, _headMat, _plumeMat, _puffMat, _chunkMat;
+	static ArrayMesh? _headClosed, _headOpen;
+	/// <summary>Grafik (Anker): Durchhang der Trosse (Anteil der Länge) — straff gehalten, locker im Flug und beim Zurückschnappen.</summary>
+	public const float SagHeld = 0.025f, SagFlying = 0.16f, SagSnap = 0.12f;
+	/// <summary>Selbsttest: Zahl der gezeigten Einschläge (Staub/Funken).</summary>
+	public int Landings { get; private set; }
+	/// <summary>Selbsttest: geöffnete Widerhaken (gehaltene Anker).</summary>
+	public int OpenClaws => _live.Values.Sum(e => e.Tethers.Count(t => t.Open && t.Head.Visible));
 
 	/// <summary>Effekte für Funken beim Riss (setzt Main).</summary>
 	public Fx? Fx { get; set; }
@@ -130,7 +139,7 @@ public partial class AnchorView : Node3D
 			{
 				var a = t < muzzles.Length ? muzzles[t] : e.Muzzles[Math.Min(t, e.Muzzles.Length - 1)];
 				var tip = e.Impacts[t].Lerp(a, 1f - (1f - k) * (1f - k));   // schnappt schnell zurück
-				Place(e.Tethers[t], a, tip, e.Thick);
+				Place(e.Tethers[t], a, tip, e.Thick, SagSnap * (1f - k), false);
 			}
 			if (k >= 1f) { _snapping.RemoveAt(i); Recycle(e); }
 		}
@@ -183,7 +192,16 @@ public partial class AnchorView : Node3D
 			}
 		}
 		e.Thick = Thickness(body.Visual);
-		for (int t = 0; t < e.Tethers.Count; t++) Place(e.Tethers[t], e.Muzzles[t], e.Muzzles[t].Lerp(e.Impacts[t], e.Shown), e.Thick);
+		// Grafik (Anker): im Flug hängt die Trosse durch (strafft sich zum Einschlag), gehalten fast gerade; Widerhaken öffnen beim Einschlag
+		bool held = e.Shown >= 0.99f;
+		float sag = held ? SagHeld : Mathf.Lerp(SagFlying, SagHeld, e.Shown * e.Shown);
+		for (int t = 0; t < e.Tethers.Count; t++) Place(e.Tethers[t], e.Muzzles[t], e.Muzzles[t].Lerp(e.Impacts[t], e.Shown), e.Thick, sag, held);
+		if (held && !e.Landed)
+		{
+			e.Landed = true;
+			Landings++;
+			if (Fx is { } fx) foreach (var p in e.Impacts) { fx.Burst(p, new Color(0.55f, 0.5f, 0.44f), 10, 3.5f, 0.9f); fx.Burst(p, new Color(1f, 0.75f, 0.35f), 5, 8f, 0.25f); }
+		}
 		// Abbau: Abraumfahne am Kontaktpunkt (nach hinten-seitlich weg vom Schiff), Stöße der Manövrierdüsen gegen die Werkzeugdrehung
 		var shipPos = body.Body.GlobalPosition;
 		var toShip = (shipPos - center); toShip.Y = 0f;
@@ -250,7 +268,12 @@ public partial class AnchorView : Node3D
 	/// <summary>Runde 46 (Gerätetest: beim Maulwurf keine Anker zu sehen): Seildicke und Harpunenkopf wachsen mit der Schiffsgröße (S = 1).</summary>
 	static float Thickness(ShipVisual? v) => v is null ? 1f : Mathf.Max(1f, v.Root.Scale.X / ShipModels.BaseHalfLength);
 
-	static void Place(Tether t, Vector3 a, Vector3 b, float thick = 1f)
+	/// <summary>
+	/// Grafik (Anker): Trosse von <paramref name="a"/> (Werfermündung) zum Harpunenkopf bei <paramref name="b"/> als Röhre entlang einer durchhängenden Kurve
+	/// (quadratische Bézierkurve, Mittelpunkt um <paramref name="sag"/> × Länge nach unten versetzt); der Kopf zeigt in Flugrichtung, Widerhaken offen,
+	/// wenn der Anker hält. Die Seillänge für die Prüfungen bleibt der gerade Abstand Mündung → Kopf.
+	/// </summary>
+	void Place(Tether t, Vector3 a, Vector3 b, float thick = 1f, float sag = SagHeld, bool open = false)
 	{
 		var d = b - a;
 		float len = d.Length();
@@ -259,14 +282,96 @@ public partial class AnchorView : Node3D
 		if (len <= 0.05f) return;
 		var y = d / len;
 		var q = Mathf.Abs(y.Dot(Vector3.Up)) > 0.9999f ? (y.Y > 0 ? Quaternion.Identity : new Quaternion(Vector3.Right, Mathf.Pi)) : new Quaternion(Vector3.Up, y);
-		t.Line.GlobalTransform = new Transform3D(new Basis(q) * Basis.FromScale(new Vector3(thick, len, thick)), (a + b) * 0.5f);
+		if (t.Open != open) { t.Open = open; t.Head.Mesh = open ? _headOpen : _headClosed; }
 		t.Head.GlobalTransform = new Transform3D(new Basis(q) * Basis.FromScale(new Vector3(thick, thick, thick)), b);
+		// Röhre: Seil endet am Schaftende des Kopfes (Kopflänge 0,9 × Dicke hinter der Spitze)
+		var end = b - y * Mathf.Min(0.9f * thick, len * 0.5f);
+		var mid = (a + end) * 0.5f + Vector3.Down * (sag * len);
+		BuildRope(t.Rope, a, mid, end, TetherRadius * thick);
+		t.Line.GlobalTransform = Transform3D.Identity;
+	}
+
+	const int RopeSegments = 8, RopeSides = 4;
+	static readonly Vector3[] _ring = new Vector3[RopeSides];
+
+	void BuildRope(ImmediateMesh m, Vector3 p0, Vector3 p1, Vector3 p2, float r)
+	{
+		m.ClearSurfaces();
+		m.SurfaceBegin(Mesh.PrimitiveType.Triangles, _lineMat);
+		Vector3 At(float s) { float u = 1f - s; return u * u * p0 + 2f * u * s * p1 + s * s * p2; }
+		Vector3 Tan(float s) { var tv = 2f * (1f - s) * (p1 - p0) + 2f * s * (p2 - p1); return tv.LengthSquared() < 1e-8f ? Vector3.Forward : tv.Normalized(); }
+		Vector3 prevC = At(0f); var prevT = Tan(0f);
+		var side = prevT.Cross(Vector3.Up); if (side.LengthSquared() < 1e-6f) side = prevT.Cross(Vector3.Right); side = side.Normalized();
+		Span<Vector3> prev = stackalloc Vector3[RopeSides], cur = stackalloc Vector3[RopeSides];
+		Span<Vector3> prevN = stackalloc Vector3[RopeSides], curN = stackalloc Vector3[RopeSides];
+		void Ring(Vector3 c, Vector3 tg, Span<Vector3> pts, Span<Vector3> nrm)
+		{
+			var sd = tg.Cross(Vector3.Up); if (sd.LengthSquared() < 1e-6f) sd = tg.Cross(Vector3.Right); sd = sd.Normalized();
+			var up = sd.Cross(tg).Normalized();
+			for (int k = 0; k < RopeSides; k++)
+			{
+				float ang = k * Mathf.Tau / RopeSides;
+				var n = sd * Mathf.Cos(ang) + up * Mathf.Sin(ang);
+				nrm[k] = n; pts[k] = c + n * r;
+			}
+		}
+		Ring(prevC, prevT, prev, prevN);
+		for (int i = 1; i <= RopeSegments; i++)
+		{
+			float s = i / (float)RopeSegments;
+			Ring(At(s), Tan(s), cur, curN);
+			for (int k = 0; k < RopeSides; k++)
+			{
+				int k2 = (k + 1) % RopeSides;
+				// zwei Dreiecke je Seitenfläche (Uhrzeigersinn = Vorderseite)
+				m.SurfaceSetNormal(prevN[k]); m.SurfaceAddVertex(prev[k]);
+				m.SurfaceSetNormal(curN[k]); m.SurfaceAddVertex(cur[k]);
+				m.SurfaceSetNormal(curN[k2]); m.SurfaceAddVertex(cur[k2]);
+				m.SurfaceSetNormal(prevN[k]); m.SurfaceAddVertex(prev[k]);
+				m.SurfaceSetNormal(curN[k2]); m.SurfaceAddVertex(cur[k2]);
+				m.SurfaceSetNormal(prevN[k2]); m.SurfaceAddVertex(prev[k2]);
+			}
+			cur.CopyTo(prev); curN.CopyTo(prevN);
+		}
+		m.SurfaceEnd();
+	}
+
+	/// <summary>Grafik (Anker): Harpunenkopf (+Y = Flugrichtung, Ursprung an der Spitze) — Schaft, Spitze, drei Widerhaken; offen = abgespreizt (Kralle im Fels).</summary>
+	static ArrayMesh HeadMesh(bool open)
+	{
+		var st = new SurfaceTool();
+		st.Begin(Mesh.PrimitiveType.Triangles);
+		int baseIdx = 0;
+		void Add(Mesh m, Transform3D tr)
+		{
+			var tmp = new SurfaceTool(); tmp.CreateFrom(m, 0);
+			var arr = tmp.CommitToArrays();
+			var vs = arr[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+			var ns = arr[(int)Mesh.ArrayType.Normal].AsVector3Array();
+			var ix = arr[(int)Mesh.ArrayType.Index].AsInt32Array();
+			for (int i = 0; i < vs.Length; i++) { st.SetNormal((tr.Basis * ns[i]).Normalized()); st.AddVertex(tr * vs[i]); }
+			foreach (var i in ix) st.AddIndex(baseIdx + i);
+			baseIdx += vs.Length;
+		}
+		// Spitze (Kegel), Schaft dahinter
+		Add(new CylinderMesh { TopRadius = 0f, BottomRadius = 0.13f, Height = 0.32f, RadialSegments = 6, Rings = 1 }, new Transform3D(Basis.Identity, new Vector3(0f, -0.16f, 0f)));
+		Add(new CylinderMesh { TopRadius = 0.045f, BottomRadius = 0.05f, Height = 0.6f, RadialSegments = 6, Rings = 1 }, new Transform3D(Basis.Identity, new Vector3(0f, -0.6f, 0f)));
+		// Widerhaken: nach hinten gerichtete Zinken am Kegelfuß; offen weiter abgespreizt
+		float spread = open ? 0.95f : 0.35f;
+		for (int k = 0; k < 3; k++)
+		{
+			var around = new Basis(Vector3.Up, k * Mathf.Tau / 3f);
+			var tilt = new Basis(Vector3.Right, Mathf.Pi - spread);   // zeigt nach hinten-außen
+			var b = around * tilt;
+			Add(new BoxMesh { Size = new Vector3(0.05f, 0.26f, 0.035f) }, new Transform3D(b, around * new Vector3(0f, -0.3f, 0.08f) + b * new Vector3(0f, 0.13f, 0f)));
+		}
+		return st.Commit();
 	}
 
 	Entry Take(ShipId id, int rock, ShipVisual? vis)
 	{
 		int count = vis is { Harpoons.Count: > 0 } ? vis.Harpoons.Count : 2;
-		var e = new Entry { Ship = id, Rock = rock };
+		var e = new Entry { Ship = id, Rock = rock, Landed = false };
 		for (int i = 0; i < count; i++) e.Tethers.Add(_tetherPool.Count > 0 ? _tetherPool.Pop() : NewTether());
 		var fx = _fxPool.Count > 0 ? _fxPool.Pop() : NewFx();
 		e.Plume = fx.Plume; e.Puff = fx.Puff; e.Chunks = fx.Chunks;
@@ -276,7 +381,7 @@ public partial class AnchorView : Node3D
 
 	void Recycle(Entry e)
 	{
-		foreach (var t in e.Tethers) { t.Line.Visible = false; t.Head.Visible = false; _tetherPool.Push(t); }
+		foreach (var t in e.Tethers) { t.Line.Visible = false; t.Head.Visible = false; t.Open = false; t.Head.Mesh = _headClosed; _tetherPool.Push(t); }
 		e.Tethers.Clear();
 		foreach (var h in e.Hidden) if (IsInstanceValid(h)) h.Visible = true;
 		e.Hidden.Clear();
@@ -286,12 +391,15 @@ public partial class AnchorView : Node3D
 
 	Tether NewTether()
 	{
-		_lineMat ??= Gfx.Mat(new Color(0.75f, 0.78f, 0.82f), 0.6f, 0.6f);
-		_headMat ??= Gfx.Mat(new Color(1f, 0.6f, 0.2f), 1.5f, 0.6f);
-		var line = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = TetherRadius, BottomRadius = TetherRadius, Height = 1f, RadialSegments = 5, Rings = 1 }, MaterialOverride = _lineMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
-		var head = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0f, BottomRadius = 0.18f, Height = 0.5f, RadialSegments = 5, Rings = 1 }, MaterialOverride = _headMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
+		if (_lineMat is null) { _lineMat = Gfx.Mat(new Color(0.82f, 0.84f, 0.86f), 0.45f, 0.5f); /* helles Stahlseil, gegen dunklen Fels sichtbar */ _lineMat.CullMode = BaseMaterial3D.CullModeEnum.Disabled; }
+		_headMat ??= new StandardMaterial3D { AlbedoColor = new Color(0.58f, 0.52f, 0.46f), Metallic = 0.85f, Roughness = 0.4f, EmissionEnabled = true, Emission = new Color(1f, 0.5f, 0.15f), EmissionEnergyMultiplier = 0.08f };   // Stahl mit leichtem Warnschimmer
+		_headClosed ??= HeadMesh(false);
+		_headOpen ??= HeadMesh(true);
+		var rope = new ImmediateMesh();
+		var line = new MeshInstance3D { Mesh = rope, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
+		var head = new MeshInstance3D { Mesh = _headClosed, MaterialOverride = _headMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
 		AddChild(line); AddChild(head);
-		return new Tether { Line = line, Head = head };
+		return new Tether { Line = line, Rope = rope, Head = head };
 	}
 
 	(CpuParticles3D Plume, CpuParticles3D Puff, CpuParticles3D Chunks) NewFx()

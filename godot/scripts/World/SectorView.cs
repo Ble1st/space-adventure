@@ -23,7 +23,7 @@ public partial class SectorView : Node3D
 	int _structureVersion = -1;
 	Node3D _root = null!;
 	readonly List<MeshInstance3D> _gateRings = new();
-	sealed class RockNode { public MeshInstance3D Node = null!; public float Scale; public float Spin; public Vector3 Pos; public float Radius; public Color Col; }
+	sealed class RockNode { public MeshInstance3D Node = null!; public float Scale; public float Spin; public Vector3 Pos; public float Radius; public Color Col; public float Base = 1f; }
 	readonly Dictionary<int, RockNode> _rocks = new();
 	/// <summary>Runde 43: Zerbrechen eines leer abgebauten Felsens — Trümmer fliegen auseinander und verblassen (~2 s), gepoolt.</summary>
 	sealed class Breakup { public float Age; public float Radius; public StandardMaterial3D Mat = null!; public readonly List<MeshInstance3D> Parts = new(); public Vector3[] Vel = System.Array.Empty<Vector3>(); public Vector3[] Spin = System.Array.Empty<Vector3>(); }
@@ -125,7 +125,7 @@ public partial class SectorView : Node3D
 	public void Animate(float delta)
 	{
 		foreach (var r in _gateRings) r.RotateZ(delta * 0.8f);
-		foreach (var r in _rocks.Values) { r.Node.RotateY(delta * r.Spin); r.Node.RotateX(delta * r.Spin * 0.5f); }
+		foreach (var r in _rocks.Values) r.Node.RotateY(delta * r.Spin);   // nur um die Hochachse: der Fels bleibt in der Spielebene am Kollisionsradius
 		// Runde 43: Trümmer eines zerbrochenen Felsens auseinanderfliegen und verblassen lassen
 		for (int i = _breakups.Count - 1; i >= 0; i--)
 		{
@@ -194,10 +194,27 @@ public partial class SectorView : Node3D
 	/// Gleicht die Asteroiden-Szene mit den Core-Daten ab: neue (Respawn) wachsen ein, abgebaute behalten ihren Radius (Runde 43: kein Schrumpfen),
 	/// leere zerbrechen sichtbar (Trümmer) und verschwinden. Aktualisiert außerdem die Kollisionskreise.
 	/// </summary>
-	/// <summary>Runde 45 (Gerätetest: Richtung Schiff war Luft zwischen Bohrer/Anker und Fels): der Fels ist ein Facetten-Mesh (8 Umlaufsegmente),
-	/// dessen Flächen bis ~7% inside des glatten Kernradius liegen (<c>rock.Radius</c>) — Bohrspitze, Anker und Trossen rechnen aber auf dem Kernradius.
-	/// Der Darstellungsmaßstab hebt die Facettenfläche auf den Kernradius (Faktor 1/cos(π/8) ≈ 1,082), damit der sichtbare Fels überall am Werkzeug anliegt.</summary>
-	public const float RockFacetFactor = 1.0824f;
+	/// <summary>Runde 45 (Gerätetest: Luft zwischen Bohrer/Anker und Fels): Bohrspitze, Anker und Trossen rechnen auf dem Kernradius (<c>rock.Radius</c>);
+	/// der Darstellungsmaßstab hebt die Facettenflächen des Netzes auf diesen Radius. Grafik „realistischere Asteroiden“: das Icosaeder-Netz
+	/// (<see cref="RockMeshes"/>) liegt im Äquatorband zwischen 0,965 und 1,035 des Radius, die Flächen höchstens ~1 % innen — Faktor 1,01 (vorher 1,082
+	/// für die 8-Segment-Kugel).</summary>
+	public const float RockFacetFactor = 1.01f;
+
+	/// <summary>Selbsttest (Grafik „realistischere Asteroiden“): jeder gezeigte Fels hat ein unregelmäßiges Netz und den Maßstab Radius × Facettenfaktor
+	/// (sichtbare Größe = Kollisionsradius); liefert Abweichungen.</summary>
+	public List<string> TestRockIssues(Universe u)
+	{
+		var bad = new List<string>();
+		foreach (var a in u.Sectors[_sector].Asteroids)
+		{
+			if (!_rocks.TryGetValue(a.Id, out var r)) continue;
+			if (r.Node.Mesh is not ArrayMesh) bad.Add($"Fels {a.Id}: kein Felsnetz");
+			float want = a.Radius * RockFacetFactor;
+			if (Mathf.Abs(r.Node.Scale.X - want) > want * 0.02f + 0.01f && r.Scale > 0.98f) bad.Add($"Fels {a.Id}: Maßstab {r.Node.Scale.X:0.00} statt {want:0.00}");
+			if (Mathf.Abs(r.Node.Rotation.X) > 1e-3f || Mathf.Abs(r.Node.Rotation.Z) > 1e-3f) bad.Add($"Fels {a.Id}: gekippt");
+		}
+		return bad;
+	}
 
 	public void SyncAsteroids(Universe u, float delta, bool instant = false)
 	{
@@ -207,24 +224,26 @@ public partial class SectorView : Node3D
 		{
 			live.Add(a.Id);
 			var minable = a.Minable;
-			var color = minable && u.AsteroidClasses.TryGetValue(a.ClassKey, out var cls) ? Color.FromHtml(cls.Color) : new Color(0.4f, 0.4f, 0.42f);
+			var clsColor = minable && u.AsteroidClasses.TryGetValue(a.ClassKey, out var cls) ? Color.FromHtml(cls.Color) : new Color(0.4f, 0.4f, 0.42f);
 			if (!_rocks.TryGetValue(a.Id, out var rock))
 			{
-				var mat = Gfx.Mat(color, minable ? 0.5f : 0f, 0.1f);
-				var mesh = new SphereMesh { Radius = a.BaseRadius * RockFacetFactor, Height = a.BaseRadius * 2f * RockFacetFactor, RadialSegments = 8, Rings = 5 };
-				var node = Gfx.Mesh(mesh, mat, new Vector3(a.Position.X, 0, a.Position.Y), _root);
+				// Grafik „realistischere Asteroiden“ (docs/GRAFIK.md): unregelmäßige Felsform aus wenigen geteilten Netzen, geteiltes Material je Erzklasse
+				// und Größenstufe; die Oberfläche liegt in der Spielebene am Kollisionsradius (RockMeshes), gedreht wird nur um die Hochachse
+				var kind = RockMeshes.KindOf(a.ClassKey, minable);
+				var color = RockMeshes.BaseColor(kind, clsColor);
+				var node = new MeshInstance3D { Mesh = RockMeshes.For(a.Id, a.BaseRadius), MaterialOverride = RockMeshes.MaterialFor(kind, clsColor, a.BaseRadius), Position = new Vector3(a.Position.X, 0, a.Position.Y), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+				_root.AddChild(node);
 				var rng = new RandomNumberGenerator { Seed = (ulong)a.Id * 2654435761UL };
-				node.Rotation = new Vector3(rng.Randf() * Mathf.Tau, rng.Randf() * Mathf.Tau, 0);
-				rock = new RockNode { Node = node, Scale = instant ? a.Radius / a.BaseRadius : 0.05f, Spin = rng.RandfRange(0.1f, 0.3f), Pos = node.Position, Radius = a.Radius, Col = color };
-				node.Scale = Vector3.One * rock.Scale;
+				node.Rotation = new Vector3(0, rng.Randf() * Mathf.Tau, 0);
+				rock = new RockNode { Node = node, Scale = instant ? a.Radius / a.BaseRadius : 0.05f, Spin = rng.RandfRange(0.03f, 0.12f) * (rng.Randf() < 0.5f ? -1f : 1f), Pos = node.Position, Radius = a.Radius, Col = color, Base = a.BaseRadius * RockFacetFactor };
+				node.Scale = Vector3.One * rock.Scale * rock.Base;
 				_rocks[a.Id] = rock;
 			}
 			// Runde 43: Asteroiden schrumpfen nicht mehr — die Skalierung bleibt 1 (Restvorrat steckt in abfallenden Brocken, nicht im Radius)
 			float target = a.Radius / a.BaseRadius;
 			rock.Scale = instant ? target : Mathf.Lerp(rock.Scale, target, 1f - Mathf.Exp(-4f * delta));
-			rock.Node.Scale = Vector3.One * rock.Scale;
+			rock.Node.Scale = Vector3.One * rock.Scale * rock.Base;
 			rock.Radius = a.Radius;
-			rock.Col = color;
 		}
 		foreach (var id in _rocks.Keys.Where(id => !live.Contains(id)).ToList())
 		{

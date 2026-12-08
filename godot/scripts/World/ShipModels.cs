@@ -142,6 +142,8 @@ public sealed class ShipVisual
 	public readonly List<Node3D> Jaws = new();
 	/// <summary>Phase 32: Harpunenspitzen (<c>Harpoon_&lt;n&gt;</c>, Ursprung an der Mündung, lokal −Z = Abschussrichtung) — leer = Trossen vom Bug.</summary>
 	public readonly List<Node3D> Harpoons = new();
+	/// <summary>Grafik (Anker): sichtbare Werfergehäuse an den Harpunenmündungen (bleiben sichtbar, wenn die Spitze fliegt).</summary>
+	public readonly List<Node3D> Launchers = new();
 	/// <summary>Runde 43: Spitze des Kontaktwerkzeugs im Modellraum (Root) — vorderster Punkt (kleinstes Z) aller Rotor-Meshes; (0,0,-1) ohne Werkzeug.</summary>
 	public Vector3 TipLocal { get; internal set; } = new(0f, 0f, -1f);
 	/// <summary>Runde 43: Abstand Schiffsmitte → Werkzeugspitze in Welteinheiten entlang der Bugachse (TipLocal mal Maßstab).</summary>
@@ -538,11 +540,62 @@ public static class ShipModels
 		foreach (var r in v.Rotors) AddRotorMarker(r);   // Runde 18
 		ComputeToolTip(v, info);   // Runde 43: Bohrerspitze und Bohrerachsen messen
 		ComputeHull(v);            // Runde 45: Rumpfhülle für die Ankertrossen (Seilstart am Rumpf)
+		AddHarpoonLaunchers(v);    // Grafik (Anker): sichtbare Werfergehäuse an den Harpunenmündungen
 		v.Hardpoints = HardpointSet.Bind(node, info.Hardpoints);
 		v.SetAccent(accent);
 		v.SetEngine(0.2f);
 		return v;
 	}
+
+	static ArrayMesh? _launcherMesh;
+	static StandardMaterial3D? _launcherMat;
+
+	/// <summary>
+	/// Grafik (docs/GRAFIK.md, „Ankerpunkte der Miningschiffe“): ein Werfergehäuse je <c>Harpoon_*</c>-Knoten — Kasten mit Lauf, der Lauf endet an der
+	/// Mündung (Knotenursprung), das Gehäuse liegt dahinter (lokal +Z). Bleibt sichtbar, auch wenn die Harpunenspitze fliegt; ein geteiltes Netz und Material.
+	/// Maße im Modellraum (halbe Schiffslänge = 1).
+	/// </summary>
+	static void AddHarpoonLaunchers(ShipVisual v)
+	{
+		if (v.Harpoons.Count == 0) return;
+		_launcherMat ??= new StandardMaterial3D { AlbedoColor = new Color(0.30f, 0.31f, 0.34f), Metallic = 0.7f, Roughness = 0.45f, VertexColorUseAsAlbedo = true };
+		if (_launcherMesh is null)
+		{
+			var st = new SurfaceTool();
+			st.Begin(Mesh.PrimitiveType.Triangles);
+			void Add(Mesh m, Transform3D t, Color c)
+			{
+				var tmp = new SurfaceTool();
+				tmp.CreateFrom(m, 0);
+				var arr = tmp.CommitToArrays();
+				var vs = arr[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+				var ns = arr[(int)Mesh.ArrayType.Normal].AsVector3Array();
+				var idx = arr[(int)Mesh.ArrayType.Index].AsInt32Array();
+				int start = _launcherVerts;
+				for (int i = 0; i < vs.Length; i++) { st.SetColor(c); st.SetNormal((t.Basis * ns[i]).Normalized()); st.AddVertex(t * vs[i]); }
+				foreach (var ix in idx) st.AddIndex(start + ix);
+				_launcherVerts += vs.Length;
+			}
+			_launcherVerts = 0;
+			var dark = new Color(1f, 1f, 1f); var ring = new Color(1.6f, 1.0f, 0.35f);
+			// Gehäuse hinter der Mündung, Lauf nach vorn (−Z) bis zur Mündung, Ring an der Mündung
+			Add(new BoxMesh { Size = new Vector3(0.075f, 0.06f, 0.14f) }, new Transform3D(Basis.Identity, new Vector3(0f, 0f, 0.13f)), dark);
+			Add(new CylinderMesh { TopRadius = 0.022f, BottomRadius = 0.026f, Height = 0.08f, RadialSegments = 8, Rings = 1 }, new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2f), new Vector3(0f, 0f, 0.04f)), dark);
+			Add(new CylinderMesh { TopRadius = 0.032f, BottomRadius = 0.032f, Height = 0.014f, RadialSegments = 8, Rings = 1 }, new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2f), new Vector3(0f, 0f, 0.006f)), ring);
+			_launcherMesh = st.Commit();
+		}
+		int n = 0;
+		foreach (var h in v.Harpoons)
+		{
+			if (h.GetParent() is not Node3D parent) continue;
+			var t = h.Transform;
+			var mi = new MeshInstance3D { Name = $"Launcher_{n++}", Mesh = _launcherMesh, MaterialOverride = _launcherMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+			mi.Transform = new Transform3D(t.Basis.Orthonormalized(), t.Origin);
+			parent.AddChild(mi);
+			v.Launchers.Add(mi);
+		}
+	}
+	static int _launcherVerts;
 
 	/// <summary>Runde 43: misst die Werkzeugspitze (vorderster Punkt aller Rotor-Meshes im Root-Raum) und die Bohrerachsen einer Modellinstanz.</summary>
 	/// <summary>Runde 45: Rumpfhülle im Modellraum — Vereinigung der Mesh-AABBs unterhalb von <c>Hull</c>, ohne Werkzeuge/Werfer/Türme und ohne Drehmarken.</summary>

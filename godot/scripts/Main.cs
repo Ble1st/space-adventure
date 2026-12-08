@@ -399,7 +399,7 @@ public partial class Main : Node3D
 		int phoneIdx = Array.IndexOf(args, "--phone-shots");
 		if (phoneIdx >= 0 && phoneIdx + 1 < args.Length) { AddChild(new PhoneShots(this, args[phoneIdx + 1]) { Mining = Array.IndexOf(args, "--phone-mining") >= 0 }); }
 		int gfxIdx = Array.IndexOf(args, "--gfx-shots");
-		if (gfxIdx >= 0 && gfxIdx + 1 < args.Length) AddChild(new GfxShots(this, args[gfxIdx + 1]));
+		if (gfxIdx >= 0 && gfxIdx + 1 < args.Length) AddChild(new GfxShots(this, args[gfxIdx + 1]) { Mining = Array.IndexOf(args, "--gfx-shots-mining") >= 0 });
 		if (shotDir != null)
 		{
 			if (!System.IO.Path.IsPathRooted(shotDir)) shotDir = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), shotDir);

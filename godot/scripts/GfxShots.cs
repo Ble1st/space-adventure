@@ -83,10 +83,14 @@ public partial class GfxShots : Node
 		_m.TestSetCam(baseYaw + yaw, pitch, dist);
 	}
 
+	/// <summary>Asteroiden und Anker (<c>--gfx-shots-mining</c>): Gürtel, verankerter Spieler, verankerte KI-Schürfer, zerbrechender Fels.</summary>
+	public bool Mining { get; init; }
+
 	public override void _Process(double delta)
 	{
 		_frame++;
 		StepMeasure();
+		if (Mining) { MiningFrame(); return; }
 		var u = _m.Session.U;
 		switch (_frame)
 		{
