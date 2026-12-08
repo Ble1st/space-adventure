@@ -268,7 +268,9 @@ public class WelleBTests
     [Fact]
     public void Flottenabgabe_LaengerAutomatik_EtwaHalbiert()
     {
-        float Earn(float share)
+        // gemessen wird der Anteil der Abgabe am Bruttogewinn desselben Laufs: der Vergleich zweier Läufe (mit/ohne Abgabe) hing am Weltpfad
+        // (Handy-Test: lebhafte Manöver und größere Stationen verschieben ihn; ein Lauf verdiente brutto 72 000, der andere 42 000 Cr)
+        (float Net, float Levy) Earn(float share)
         {
             var u = World(r => r.PlayerFleetLevyShare = share);
             var yard = Yard(u);
@@ -278,13 +280,16 @@ public class WelleBTests
                 Assert.True(Commands.Give(u, s, new TradeCommand(new AutoLimits(yard.Sector, 3, 1.3f, 0f)), out var msg, ignoreCapacity: true), msg);
             }
             float w0 = u.PlayerWallet.Credits;
+            var evs = new List<SimEvent>(); u.Events.Raised += evs.Add;
             new SimulationRunner().Run(u, 7200);
-            return u.PlayerWallet.Credits - w0;
+            return (u.PlayerWallet.Credits - w0, evs.OfType<FleetLevyPaid>().Sum(x => x.ToFactions + x.Sunk));
         }
-        float without = Earn(0f), with = Earn(0.5f);
-        Assert.True(without > 0f, $"ohne Abgabe {without}");
-        _out.WriteLine($"Flottenautomatik 7200 Ticks: ohne Abgabe {without:0}, mit {with:0}");
-        Assert.True(with < without * 0.75f, $"mit {with} ohne {without}");
+        var without = Earn(0f); var with = Earn(0.5f);
+        Assert.True(without.Net > 0f, $"ohne Abgabe {without.Net}");
+        Assert.Equal(0f, without.Levy);
+        float gross = with.Net + with.Levy;
+        _out.WriteLine($"Flottenautomatik 7200 Ticks: ohne Abgabe {without.Net:0}, mit {with.Net:0} (Abgabe {with.Levy:0} von brutto {gross:0})");
+        Assert.True(gross > 0f && with.Levy > gross * 0.35f && with.Levy < gross * 0.6f, $"Abgabe {with.Levy} von brutto {gross}");
     }
 
     // ───────── 4: Spende ─────────

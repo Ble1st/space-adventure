@@ -6096,7 +6096,7 @@
      "station": "shipyard",
      "distance": 130,
      "bonusSlots": ["cargo"],
-     "fit": ["reactor_mk2", "chem_engine_s_mk2", "weapon_laser_s", "weapon_massdriver_s", "shield_mk1", "power_bank_s", "weapon_magazine_s", "cargo_solid_s"],
+     "fit": ["reactor_mk2", "chem_engine_s_mk2", "weapon_laser_s", "weapon_massdriver_s", "shield_mk2", "power_bank_s", "weapon_magazine_s", "cargo_solid_s"],
      "raiders": 2,
      "raiderHull": 0.4,
      "leadWithoutShield": true,

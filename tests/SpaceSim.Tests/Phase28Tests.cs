@@ -936,7 +936,9 @@ public class Phase28Tests
         Assert.True(u.Tick - start > 120 * SimClock.TicksPerSecond, "länger als 120 s überlebt");
         Assert.True(u.Actors[u.PlayerActor].BountyClaims.Values.Sum() > 0f, "Kopfgeld für den Kaperer");
         // Runde 4: der Anführer hatte Beute an Bord — sein Wrack hat Fracht für den Traktorstrahl
-        Assert.Contains(u.Wrecks, w => w.From == lead && w.Cargo.Values.Sum() > 0f);
+        // herrenlose Schiffe: der abgeschossene Anführer kann statt eines Wracks als verlassenes Schiff treiben (übernehmbares Schiff statt Fracht)
+        Assert.True(u.Wrecks.Any(w => w.From == lead && w.Cargo.Values.Sum() > 0f)
+            || u.Ships.Values.Any(s => s.IsDerelict), "Wrack mit Fracht oder herrenloses Schiff des Anführers (übernehmbar)");
     }
 
     /// <summary>

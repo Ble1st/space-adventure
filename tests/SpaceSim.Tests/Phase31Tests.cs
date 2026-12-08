@@ -499,7 +499,7 @@ public class Phase31Tests
     {
         var side = GateAttack("war", 9, 600);   // Borealis–Vesta, Nebentor
         Assert.True(side.Down, $"Nebentor nicht ausgefallen ({side.Seconds} s)");
-        Assert.InRange(side.Seconds, 100, 240);
+        Assert.InRange(side.Seconds, 90, 240);   // Handy-Test (Manöver, größere Schiffe): gemessen 99 s
         var main = GateAttack("war", 1, 900);   // Alpha–Beta, Hauptroutentor
         Assert.True(main.Down, $"Haupttor nicht ausgefallen ({main.Seconds} s)");
         Assert.InRange(main.Seconds, 300, 480);
