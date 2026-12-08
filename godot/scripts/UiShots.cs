@@ -70,6 +70,8 @@ public partial class UiShots : Node
 		if (OS.GetCmdlineUserArgs().Contains("--ui-shots-cloak")) _stage = CloakShotsStart;
 		// Sonnen: --ui-shots-sun nur die Sonnenbilder (UiShots.Sun.cs)
 		if (OS.GetCmdlineUserArgs().Contains("--ui-shots-sun")) _stage = SunShotsStart;
+		// Modellrunde: --ui-shots-models nur die Szenenbilder mit Wracks, Behältern, herrenlosem Schiff (UiShots.Models.cs)
+		if (OS.GetCmdlineUserArgs().Contains("--ui-shots-models")) _stage = ModelShotsStart;
 		_wait = 30;   // erst einmal die Szene stehen lassen
 	}
 
@@ -794,6 +796,7 @@ public partial class UiShots : Node
 			case >= SkyShotsStart and < 600_000: SkyShots(); break;
 			case >= CloakShotsStart and < 600_200: CloakShots(); break;   // Tarnfeld ohne/mit
 			case >= SunShotsStart and < 600_400: SunShots(); break;   // Sonnen
+			case >= ModelShotsStart and < 600_600: ModelSceneShots(); break;   // Modellrunde: Wracks, Behälter, herrenlose Schiffe
 			default:
 				GD.Print($"[ui-shots] fertig: {_dir}");
 				GetTree().Quit(0);

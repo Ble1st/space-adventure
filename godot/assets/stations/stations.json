@@ -498,6 +498,12 @@
         }
       ]
     },
+    "pharma_lab": {
+      "name": "Pharmalabor",
+      "size": "M",
+      "radius": 15.0,
+      "hardpoints": []
+    },
     "research_station": {
       "name": "Forschungsstation",
       "size": "M",

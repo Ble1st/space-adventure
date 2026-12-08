@@ -188,6 +188,13 @@ public sealed class ShipVisual
 		foreach (var (mi, i, src) in Accents) mi.SetSurfaceOverrideMaterial(i, ShipModels.AccentVariant(src, c, energy));
 	}
 
+	/// <summary>Modellrunde: Akzent und Schub neu setzen (nach dem Zurücknehmen einer Überschreibung, z. B. herrenlos → übernommen).</summary>
+	public void ResetLook()
+	{
+		if (_accentSet) { _accentSet = false; SetAccent(_accent, _accentEnergy); }
+		int lv = _engineLevel; _engineLevel = -1; if (lv >= 0) SetEngine(lv / (float)(ShipModels.EngineLevels - 1));
+	}
+
 	/// <summary>Runde 12: Spaltbacken (<c>Jaw_*</c>) einmal auf- und zuklappen (beim Spalten).</summary>
 	public void SnapJaws()
 	{
@@ -522,6 +529,59 @@ public static class ShipModels
 
 	/// <summary>Daten aus ships.json (null ohne Eintrag).</summary>
 	public static ShipModelInfo? InfoOf(string modelKey) => Info().TryGetValue(modelKey, out var i) ? i : null;
+
+	/// <summary>Modellrunde: Modell für Schiffe ohne eigenes Modell (Altdaten, Modellschlüssel leer) — nie mehr ein Grundkörper.</summary>
+	public const string FallbackKey = "unit_trader_60";
+	public const string LodDir = "res://assets/ships_lod/";
+	static readonly Dictionary<string, PackedScene?> _lods = new();
+
+	/// <summary>Schlüssel, dessen Modell gezeigt wird: der eigene, sonst <see cref="FallbackKey"/>.</summary>
+	public static string ShownKey(string modelKey) => Has(modelKey) ? modelKey : FallbackKey;
+
+	/// <summary>
+	/// Modellrunde: Fern-LOD eines Schiffs (<c>assets/ships_lod/&lt;key&gt;.glb</c>, aus dem Modell dezimiert, ~360 Dreiecke, 3–4 Materialien) mit Akzentfarbe — ersetzt
+	/// den früheren Prismen-Grundkörper jenseits von <see cref="LodDistance"/>; ohne LOD-Datei das Vollmodell. Null nur, wenn es gar kein Modell gibt.
+	/// </summary>
+	public static Node3D? CreateLod(string modelKey, Color accent)
+	{
+		string key = ShownKey(modelKey);
+		if (!_lods.TryGetValue(key, out var scene))
+		{
+			string path = LodDir + key + ".glb";
+			scene = ResourceLoader.Exists(path) ? ResourceLoader.Load<PackedScene>(path) : null;
+			_lods[key] = scene;
+		}
+		if (scene is null) return Create(key, accent)?.Root;
+		var node = scene.Instantiate<Node3D>();
+		node.Name = "ShipLod";
+		node.Scale = Vector3.One * ScaleOf(key);
+		SurfaceDetail.Apply(node, ScaleOf(key), SurfaceDetail.ShipTile, false);   // gleiche Helligkeit wie das Vollmodell
+		SetLodAccent(node, accent);
+		return node;
+	}
+
+	/// <summary>Akzentfarbe eines LOD-Knotens setzen (geteilte Überschreibungen); Triebwerke leicht glimmend.</summary>
+	public static void SetLodAccent(Node3D node, Color accent)
+	{
+		void Walk(Node n)
+		{
+			foreach (var c in n.GetChildren())
+			{
+				if (c is MeshInstance3D mi && mi.Mesh is { } mesh)
+				{
+					mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+					for (int i = 0; i < mesh.GetSurfaceCount(); i++)
+					{
+						if (mesh.SurfaceGetMaterial(i) is not { } src) continue;
+						if (src.ResourceName == StationModels.AccentMaterial) mi.SetSurfaceOverrideMaterial(i, AccentVariant(src, accent));
+						else if (src.ResourceName == "Engine") mi.SetSurfaceOverrideMaterial(i, EngineVariant(src, 1));
+					}
+				}
+				Walk(c);
+			}
+		}
+		Walk(node);
+	}
 
 	/// <summary>Instanz des Modells mit Akzentfarbe; null ohne Modell.</summary>
 	public static ShipVisual? Create(string modelKey, Color accent)

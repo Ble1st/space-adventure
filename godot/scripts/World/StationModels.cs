@@ -14,6 +14,8 @@ public static class StationModels
 {
 	public const string Dir = "res://assets/stations/";
 	public const string AccentMaterial = "Accent";
+	/// <summary>Modellrunde: Ersatzmodell für Stationstypen ohne eigenes Modell (statt des alten Grundkörpers).</summary>
+	public const string FallbackKey = "warehouse";
 
 	static readonly Dictionary<string, PackedScene?> _scenes = new();
 	static readonly Dictionary<(ulong Material, string Variant), Material> _overrides = new();

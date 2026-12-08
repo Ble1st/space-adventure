@@ -1,0 +1,107 @@
+{
+  "axes": "Wie Schiffe: Bug (laengste Achse) in Godot -Z, Laenge 2 (Halblaenge 1), Ursprung = Bounding-Box-Mitte",
+  "wrecks": {
+    "s": [
+      "wreck_s_0",
+      "wreck_s_1",
+      "wreck_s_2"
+    ],
+    "m": [
+      "wreck_m_0",
+      "wreck_m_1",
+      "wreck_m_2"
+    ],
+    "l": [
+      "wreck_l_0",
+      "wreck_l_1",
+      "wreck_l_2"
+    ],
+    "xl": [
+      "wreck_xl_0",
+      "wreck_xl_1",
+      "wreck_xl_2"
+    ]
+  },
+  "models": {
+    "wreck_s_0": {
+      "source": "unit_trader_100",
+      "tris": 3250,
+      "materials": 5
+    },
+    "wreck_s_1": {
+      "source": "corsair",
+      "tris": 824,
+      "materials": 5
+    },
+    "wreck_s_2": {
+      "source": "pickaxe",
+      "tris": 3354,
+      "materials": 6
+    },
+    "wreck_m_0": {
+      "source": "hauler",
+      "tris": 4282,
+      "materials": 6
+    },
+    "wreck_m_1": {
+      "source": "warden",
+      "tris": 1042,
+      "materials": 5
+    },
+    "wreck_m_2": {
+      "source": "mule",
+      "tris": 5138,
+      "materials": 5
+    },
+    "wreck_l_0": {
+      "source": "behemoth",
+      "tris": 6274,
+      "materials": 5
+    },
+    "wreck_l_1": {
+      "source": "bastion",
+      "tris": 1844,
+      "materials": 5
+    },
+    "wreck_l_2": {
+      "source": "destroyer",
+      "tris": 5334,
+      "materials": 5
+    },
+    "wreck_xl_0": {
+      "source": "battlecruiser",
+      "tris": 8720,
+      "materials": 5
+    },
+    "wreck_xl_1": {
+      "source": "carrier",
+      "tris": 1448,
+      "materials": 5
+    },
+    "wreck_xl_2": {
+      "source": "battlecruiser",
+      "tris": 9090,
+      "materials": 5
+    },
+    "container_box": {
+      "tris": 880,
+      "materials": 8
+    },
+    "container_pair": {
+      "tris": 1952,
+      "materials": 9
+    },
+    "container_tank": {
+      "tris": 872,
+      "materials": 6
+    },
+    "missile": {
+      "tris": 304,
+      "materials": 5
+    },
+    "ore_chunk": {
+      "tris": 80,
+      "materials": 1
+    }
+  }
+}

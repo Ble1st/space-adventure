@@ -45,7 +45,6 @@ public partial class PlayerShip : Node3D
 	/// <summary>Runde 11: Schiffsmodell des aktiven Schiffs (ShipModels); null = alter Grundkörper.</summary>
 	public ShipVisual? Visual { get; private set; }
 	string _modelKey = "\u0000";
-	readonly System.Collections.Generic.List<Node3D> _simple = new();
 
 	/// <summary>Runde 11: Modell wechseln (Schiffswechsel, Umbau); ohne Modell bleibt der Grundkörper.</summary>
 	public void SetModel(string modelKey, Color accent)
@@ -53,10 +52,9 @@ public partial class PlayerShip : Node3D
 		if (modelKey == _modelKey) { Visual?.SetAccent(accent, ShipModels.PlayerAccentEnergy); return; }
 		_modelKey = modelKey;
 		Visual?.Root.QueueFree();
-		Visual = ShipModels.Create(modelKey, accent);
+		Visual = ShipModels.Create(ShipModels.ShownKey(modelKey), accent);   // Modellrunde: ohne eigenes Modell das Ersatzmodell, nie ein Grundkörper
 		if (Visual is not null) { AddChild(Visual.Root); Visual.SetAccent(accent, ShipModels.PlayerAccentEnergy); }
-		foreach (var n in _simple) n.Visible = Visual is null;
-		float half = Visual is not null ? ShipModels.ScaleOf(modelKey) : 2.5f;
+		float half = Visual is not null ? ShipModels.ScaleOf(ShipModels.ShownKey(modelKey)) : 2.5f;
 		// Maßstab: Kollisionskreis wächst mit großen Schiffen (S bleibt 2,5; L ≈ 5, XL ≈ 9 bei gespreizten Klassen)
 		CollisionRadius = Mathf.Max(Collision.ShipRadius, half * 0.6f);
 		if (_trail is not null) _trail.Position = new Vector3(0, 0, half + 0.6f);
@@ -74,13 +72,10 @@ public partial class PlayerShip : Node3D
 
 	public override void _Ready()
 	{
-		var hull = Gfx.Mesh(new PrismMesh { Size = new Vector3(3f, 5f, 1.2f) }, Gfx.Mat(new Color(0.7f, 0.75f, 0.85f), 0f, 0.8f), Vector3.Zero, this);
-		hull.RotationDegrees = new Vector3(-90, 0, 0);
-		_simple.Add(hull);
-		_simple.Add(Gfx.Mesh(new BoxMesh { Size = new Vector3(5.5f, 0.2f, 1.4f) }, Gfx.Mat(new Color(0.45f, 0.5f, 0.65f), 0f, 0.8f), new Vector3(0, 0, 1f), this));
-		_simple.Add(Gfx.Mesh(new SphereMesh { Radius = 0.5f, Height = 1f }, Gfx.Mat(new Color(0.3f, 0.8f, 1f), 1.5f), new Vector3(0, 0.5f, -0.6f), this));
 		_flame = Gfx.Mesh(new CylinderMesh { TopRadius = 0f, BottomRadius = 0.6f, Height = 2.5f }, Gfx.Mat(new Color(1f, 0.55f, 0.15f), 4f), new Vector3(0, 0, 3.6f), this);
 		_flame.RotationDegrees = new Vector3(90, 0, 0);
+		_flame.Visible = false;
+		SetModel(ShipModels.FallbackKey, ShipModels.PlayerAccent);   // Modellrunde: von Anfang an ein echtes Schiffsmodell (Main setzt danach das eigene)
 
 		// Triebwerksspur bleibt in der Welt zurück (LocalCoords = false)
 		_trail = new CpuParticles3D

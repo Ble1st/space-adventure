@@ -46,6 +46,8 @@ PALETTE = {
     "ShipPanel": ((0.46, 0.46, 0.44), 0.20, 0.58, None, 0),      # Sandgrau
     "ShipArmor": ((0.50, 0.54, 0.58), 0.30, 0.50, None, 0),      # helles Stahlgrau
     "Ember":     ((0.25, 0.00, 0.00), 0.00, 0.60, (1.00, 0.03, 0.00), 0.9),
+    # Wracks (build_debris.py): verkohlte Bruchflaechen und Brandspuren
+    "Scorch":    ((0.035, 0.030, 0.027), 0.35, 0.88, None, 0),
 }
 
 
