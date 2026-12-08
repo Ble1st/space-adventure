@@ -727,6 +727,36 @@ def fuel_refinery(b):
     b.dock(V(0, 0, -8.6), (0, 0, -1), r=0.5, L=1.2)
 
 
+@model("pharma_lab", "Pharmalabor: schlanker Labor-Nabenturm mit zwei Etagen verglaster Reinraum-Druckmodule im Sechserkranz, Gasvorratskugeln unter der Ebene, Accent-Kreuzbaender (Sanitaets-Kennung) auf vier Laborkapseln, Kuehlfluegel, Andockstutzen oben und unten")
+def pharma_lab(b):
+    b.spindle(1.4, 11.0, M("Hull"), seg=14)
+    for z in (2.2, -1.6):
+        b.torus(3.6, 0.28, M("Steel"), seg=18, minor=5, loc=(0, 0, z))
+        for k, (x, y, a) in enumerate(polar(6, 3.6, 30 if z > 0 else 0)):
+            d = V(math.cos(math.radians(a)), math.sin(math.radians(a)), 0)
+            b.strut(d * 1.3 + V(0, 0, z), d * 3.4 + V(0, 0, z), 0.14, M("HullDark"), seg=5)
+            tan = V(-d.y, d.x, 0)
+            c = d * 5.0 + V(0, 0, z)
+            b.capsule(c, tan, 3.2, 0.95, M("Hull"), seg=10)
+            b.lathe([(0.97, -0.35), (0.97, 0.35)], M("Glass"), seg=10, loc=c, rot=qdir(tan))
+            if (k + (1 if z > 0 else 0)) % 3 == 0:
+                # Sanitaetskreuz: zwei kreuzende Accent-Baender auf der Kapsel
+                b.ring(0.99, 0.32, 0.12, M("Accent"), seg=10, loc=c + tan * 0.95, rot=qdir(tan))
+                b.box(0.5, 0.16, 2.0, M("Accent"), loc=c + d * 0.9, rot=(0, 0, math.degrees(math.atan2(d.y, d.x))))
+            b.nav_lights([c + V(0, 0, 1.0)], mat="Light", s=0.14)
+    b.window_band(1.42, 0.3, 0.22, n=6, seg=14, gap=0.35)
+    b.lathe([(1.45, 4.3), (1.45, 4.7)], M("Accent"), seg=14)
+    for x, y, a in polar(3, 2.8, 60):
+        d = V(math.cos(math.radians(a)), math.sin(math.radians(a)), 0)
+        b.beam(d * 1.2 + V(0, 0, -4.6), d * 2.6 + V(0, 0, -4.6), 0.3, M("HullDark"))
+        b.sphere(1.25, M("Steel"), seg=10, rings=6, loc=d * 3.4 + V(0, 0, -4.8))
+        b.lathe([(1.26, -0.18), (1.26, 0.18)], M("Hazard"), seg=10, loc=d * 3.4 + V(0, 0, -4.8))
+    for s in (1, -1):
+        b.radiator(V(s * 1.3, 0, 5.6), (s, 0, 0), 4.0, 1.6, tilt=16 * s, mat="Steel", stripe="Glow")
+    b.dock(V(0, 0, 6.6), (0, 0, 1), r=0.5, L=1.0)
+    b.dock(V(0, 0, -6.9), (0, 0, -1), r=0.55, L=1.1, mat="Armor")
+
+
 @model("gas_refinery", "Liegende geriffelte Destillationsachse quer durch die Station mit vier haengenden Gas-Druckkugeln ueber Ringstutzen, seitlichem Abfackelausleger mit Flamme, Kuehlrippen quer zur Achse, Andockstutzen an beiden Enden")
 def gas_refinery(b):
     RX = (-3.6, -1.4, 0.8, 3.0)

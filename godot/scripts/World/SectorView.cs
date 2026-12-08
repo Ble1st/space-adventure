@@ -16,7 +16,7 @@ public readonly record struct PickTarget(string Kind, int Id, Vector3 Position, 
 public partial class SectorView : Node3D
 {
 	/// <summary>NPC-Schiff in der Szene. Runde 11: <see cref="Visual"/> = Schiffsmodell (ShipModels), <see cref="Simple"/> = Grundkörper (ohne Modell oder weit weg).</summary>
-	sealed class Marker { public Node3D Pivot = null!; public float Yaw; public Vector3 Offset; public Vector3 Recoil; public ShipVisual? Visual; public Node3D? Simple; public MeshInstance3D? Ring; public string ModelKey = ""; public Color Color; public bool Far; public Vector3? Base; public bool Cloaked; }
+	sealed class Marker { public Node3D Pivot = null!; public float Yaw; public Vector3 Offset; public Vector3 Recoil; public ShipVisual? Visual; public Node3D? Simple; public MeshInstance3D? Ring; public string ModelKey = ""; public Color Color; public bool Far; public Vector3? Base; public bool Cloaked; public Color LodAccent; public bool Derelict; }
 
 	Universe? _u;
 	SectorId _sector;
@@ -72,7 +72,7 @@ public partial class SectorView : Node3D
 		foreach (var b in _breakups) if (IsInstanceValid(b.Mat)) b.Mat.Dispose();
 		_breakups.Clear();
 		_debrisPool.Clear();
-		_gateRings.Clear(); _gateNodes.Clear(); _unstable.Clear(); _portals.Clear(); Unstable.Clear(); _gateStatus.Clear(); _rocks.Clear(); _markers.Clear(); _wrecks.Clear(); _stations.Clear(); Gates.Clear(); Targets.Clear();
+		_gateRings.Clear(); _gateNodes.Clear(); _unstable.Clear(); _portals.Clear(); Unstable.Clear(); _gateStatus.Clear(); _rocks.Clear(); _markers.Clear(); _wrecks.Clear(); _wreckModels.Clear(); _stations.Clear(); Gates.Clear(); Targets.Clear();
 
 		var sector = u.Sectors[_sector];
 		foreach (var sid in sector.Stations) BuildStation(u.Stations[sid]);
@@ -336,7 +336,7 @@ public partial class SectorView : Node3D
 			if (m.Visual is { } vis && !m.Far)
 			{
 				// Runde 11: Schub nach Bewegung, Werkzeuge drehen bei Kontaktabbau (ContactMining.Spin), Türme zum Gefechtsziel
-				vis.SetEngine(s.Moving ? 1f : 0.15f);
+				vis.SetEngine(m.Derelict ? 0f : s.Moving ? 1f : 0.15f);
 				if (ship is not null)
 				{
 					vis.Spin(SpaceSim.Core.Mining.ContactMining.Spin(ship.Stats, s.Mining && (contact || !ship.Stats.UsesContact) ? SpaceSim.Core.Mining.ContactState.Mining : SpaceSim.Core.Mining.ContactState.NoContact), delta);
@@ -363,15 +363,15 @@ public partial class SectorView : Node3D
 		{
 			m.ModelKey = key;
 			m.Cloaked = false;   // neues Modell: Durchsichtigkeit neu setzen
+			m.Derelict = false;
 			m.Visual?.Root.QueueFree(); m.Visual = null;
-			if (ship is not null && ShipModels.Create(key, ShipModels.AccentOf(u, ship.Owner)) is { } v) { m.Visual = v; m.Pivot.AddChild(v.Root); }
-			if (m.Simple is null)
-			{
-				var hull = Gfx.Mesh(new PrismMesh { Size = new Vector3(2f, 3f, 0.8f) }, Gfx.Mat(m.Color, 1f), Vector3.Zero, m.Pivot);
-				hull.RotationDegrees = new Vector3(-90, 0, 0);
-				m.Simple = hull;
-			}
+			m.Simple?.QueueFree(); m.Simple = null;
+			// Modellrunde: auch ohne eigenes Modell ein echtes Schiff (Ersatzmodell), in der Ferne das dezimierte LOD-Modell statt des Prismen-Grundkörpers
+			var accent = ship is not null ? ShipModels.AccentOf(u, ship.Owner) : m.Color;
+			if (ship is not null && ShipModels.Create(ShipModels.ShownKey(key), accent) is { } v) { m.Visual = v; m.Pivot.AddChild(v.Root); }
+			if (ShipModels.CreateLod(key, accent) is { } lod) { m.Simple = lod; m.LodAccent = accent; m.Pivot.AddChild(lod); }
 		}
+		if (m.Simple is not null && ship is not null && m.Simple.Visible && ShipModels.AccentOf(u, ship.Owner) is var la && la != m.LodAccent) { m.LodAccent = la; ShipModels.SetLodAccent(m.Simple, la); }
 		if (m.Visual is not null && ship is not null) m.Visual.SetAccent(ShipModels.AccentOf(u, ship.Owner));
 		float dist = camera is { } c ? (m.Pivot.Position - c).Length() : 0f;
 		m.Far = m.Far ? dist > ShipModels.LodDistance * 0.9f : dist > ShipModels.LodDistance;
@@ -381,6 +381,18 @@ public partial class SectorView : Node3D
 		// Tarnfeld: getarnte Schiffe (heute nur Spielerschiffe — die KI tarnt nicht) halb durchsichtig; nur bei Änderung neu setzen
 		bool cloaked = ship?.Cloaked == true;
 		if (cloaked != m.Cloaked) { m.Cloaked = cloaked; CloakLook.Apply(m.Pivot, cloaked); }
+		// Modellrunde: herrenlose Schiffe — eigenes Modell, abgedunkelt, Triebwerke aus, leicht gekippt (treibt)
+		bool derelict = ship?.IsDerelict == true;
+		if (derelict != m.Derelict)
+		{
+			m.Derelict = derelict;
+			if (derelict) m.Visual?.SetEngine(0f);   // erst Schub aus, dann abdunkeln (sonst überschreibt die Schubstufe das dunkle Material)
+			DerelictLook.Apply(m.Pivot, derelict);
+			if (!derelict) m.Visual?.ResetLook();
+			float tilt = derelict ? 0.22f + (ship!.Id.Value % 5) * 0.05f : 0f;
+			if (m.Visual is not null) m.Visual.Root.Rotation = new Vector3(derelict ? -0.08f : 0f, 0f, tilt);
+			if (m.Simple is not null) m.Simple.Rotation = new Vector3(0f, 0f, tilt);
+		}
 	}
 
 	/// <summary>Runde 11: Weltposition des Gefechtsziels eines Schiffs (Schiff oder Station), nur lesend aus dem Core.</summary>
@@ -467,6 +479,34 @@ public partial class SectorView : Node3D
 	}
 	/// <summary>Selbsttest: Geschützstellungen einer Station.</summary>
 	public HardpointSet? TestStationGuns(StationId id) => _stations.TryGetValue(id, out var n) ? n.Guns : null;
+	/// <summary>
+	/// Modellrunde (Selbsttest): schlichte Grundkörper (Box/Kugel/Zylinder/Prisma) in Schiffs-, Stations- und Wrackknoten — die Markierungsringe und die
+	/// Drehmarken der Werkzeuge zählen nicht (Anzeigehilfen, kein Körper). Soll 0 sein.
+	/// </summary>
+	public int TestPrimitiveBodies()
+	{
+		int n = 0;
+		void Walk(Node x)
+		{
+			foreach (var c in x.GetChildren())
+			{
+				if (c is MeshInstance3D mi && mi.Mesh is PrimitiveMesh && mi.Mesh is not TorusMesh && !mi.Name.ToString().StartsWith("RotorMark")) n++;
+				Walk(c);
+			}
+		}
+		foreach (var m in _markers.Values) Walk(m.Pivot);
+		foreach (var st in _stations.Values) Walk(st.Root);
+		foreach (var w in _wrecks.Values) Walk(w);
+		return n;
+	}
+	/// <summary>Modellrunde (Selbsttest): Marker, deren Fernkörper ein LOD-Modell ist (Name „ShipLod“ oder Vollmodell), und alle Marker.</summary>
+	public (int Lod, int All) TestLodBodies() => (_markers.Values.Count(m => m.Simple is not null && m.Simple is not MeshInstance3D { Mesh: PrimitiveMesh }), _markers.Count);
+	/// <summary>Modellrunde (Selbsttest): Fernkörper eines Markers.</summary>
+	public Node3D? TestLod(ShipId id) => _markers.TryGetValue(id, out var m) ? m.Simple : null;
+	/// <summary>Modellrunde (Selbsttest): ist der Marker als herrenlos abgedunkelt?</summary>
+	public bool TestDerelictLook(ShipId id) => _markers.TryGetValue(id, out var m) && m.Derelict && m.Visual is { } v
+		&& DebrisModels.Meshes(v.Root).Any(mi => mi.Mesh is { } me && Enumerable.Range(0, me.GetSurfaceCount()).Any(i => DerelictLook.IsDark(mi.GetSurfaceOverrideMaterial(i))));
+
 	/// <summary>Selbsttest: Zahl der Marker mit Modell bzw. mit Grundkörper (LOD).</summary>
 	public (int Models, int Simple) TestBodies() => (_markers.Values.Count(m => m.Visual is not null && !m.Far), _markers.Values.Count(m => m.Visual is null || m.Far));
 
@@ -511,7 +551,8 @@ public partial class SectorView : Node3D
 		_root.AddChild(root);
 		// Runde 8: Modell des Typs (Baustellen: build_site), Radius in der Ebene = Kollisionskreis (Station.BodyRadius = Obstacle.Radius)
 		var u = _u!;
-		string key = st.IsBuildSite ? "build_site" : st.TypeKey;
+		// Modellrunde: Typen ohne eigenes Modell (eigene Welten) zeigen ein Ersatzmodell statt des alten Grundkörpers
+		string key = st.IsBuildSite ? "build_site" : StationModels.Has(st.TypeKey) ? st.TypeKey : StationModels.FallbackKey;
 		var accent = AccentOf(u, st); var look = LookOf(u, st);
 		if (StationModels.Create(key, st.Radius, accent, look, out float top, out _) is { } model)   // Phase 30: Maßstab = Radius der Größenklasse
 		{
@@ -524,37 +565,9 @@ public partial class SectorView : Node3D
 			Targets.Add(new PickTarget("station", st.Id.Value, pos, st.Name));
 			return;
 		}
+		// nur wenn selbst das Ersatzmodell fehlt (Ressourcen nicht importiert): kein Körper, nur Schild und Ziel
 		_stations[st.Id] = new StationNode { Root = root, Top = 6f };
-		if (st.IsBuildSite) { BuildSiteBody(st, root, pos); return; }
-		Gfx.Mesh(new CylinderMesh { TopRadius = 4, BottomRadius = 4, Height = 14 }, Gfx.Mat(new Color(0.55f, 0.6f, 0.65f), 0f, 0.9f), Vector3.Zero, root);
-		Gfx.Mesh(new TorusMesh { InnerRadius = 11, OuterRadius = 14 }, Gfx.Mat(new Color(0.4f, 0.45f, 0.55f), 0f, 0.9f), Vector3.Zero, root);
-		for (int i = 0; i < 6; i++)
-		{
-			float a = Mathf.Tau * i / 6f;
-			Gfx.Mesh(new SphereMesh { Radius = 0.6f, Height = 1.2f }, Gfx.Mat(new Color(1f, 0.8f, 0.3f), 3f),
-				new Vector3(Mathf.Cos(a) * 12.5f, 0.8f, Mathf.Sin(a) * 12.5f), root);
-		}
-		root.AddChild(Gfx.Label(_u is { } uu ? ActorNames.Tagged(uu, st.Owner, st.Name) : st.Name, new Vector3(0, 6, 0)));
-		Targets.Add(new PickTarget("station", st.Id.Value, pos, st.Name));
-	}
-
-	/// <summary>
-	/// Phase 8: Baustelle — Gerüst statt Station (orangefarbener Ring, vier Streben, Plattform), gleicher Kollisionskörper und Andockpunkt wie
-	/// eine Station; das Etikett nennt den Zieltyp.
-	/// </summary>
-	void BuildSiteBody(Station st, Node3D root, Vector3 pos)
-	{
-		bool abandoned = st.Site!.Abandoned;
-		var steel = Gfx.Mat(abandoned ? new Color(0.45f, 0.42f, 0.38f) : new Color(1f, 0.62f, 0.2f), abandoned ? 0f : 1.2f, 0.8f);
-		Gfx.Mesh(new TorusMesh { InnerRadius = 12, OuterRadius = 13.2f }, steel, Vector3.Zero, root);
-		Gfx.Mesh(new CylinderMesh { TopRadius = 6, BottomRadius = 6, Height = 1.2f }, Gfx.Mat(new Color(0.35f, 0.37f, 0.42f), 0f, 0.9f), new Vector3(0, -2, 0), root);
-		for (int i = 0; i < 4; i++)
-		{
-			float a = Mathf.Tau * i / 4f + 0.4f;
-			Gfx.Mesh(new BoxMesh { Size = new Vector3(0.8f, 10f, 0.8f) }, steel, new Vector3(Mathf.Cos(a) * 8f, 2f, Mathf.Sin(a) * 8f), root);
-		}
-		string type = _u?.StationTypes.TryGetValue(st.Site.TypeKey, out var t) == true ? t!.Name : st.Site.TypeKey;
-		root.AddChild(Gfx.Label(abandoned ? st.Name : $"Baustelle: {type}", new Vector3(0, 7, 0)));
+		root.AddChild(Gfx.Label(ActorNames.Tagged(u, st.Owner, st.Name), new Vector3(0, 6, 0)));
 		Targets.Add(new PickTarget("station", st.Id.Value, pos, st.Name));
 	}
 
@@ -594,6 +607,22 @@ public partial class SectorView : Node3D
 
 	/// <summary>Phase 26: Zahl der angezeigten Wracks/Behälter (Selbsttest).</summary>
 	public int WreckCount => _wrecks.Count;
+	readonly Dictionary<int, Node3D> _wreckModels = new();
+	/// <summary>Selbsttest: Modell eines angezeigten Wracks/Behälters (null = keins).</summary>
+	public Node3D? TestWreckModel(int id) => _wreckModels.TryGetValue(id, out var m) ? m : null;
+	/// <summary>Selbsttest: alle angezeigten Wrack-/Behälter-Ids.</summary>
+	public IEnumerable<int> TestWreckIds => _wrecks.Keys;
+
+	/// <summary>Modellrunde: Wracks drehen sich langsam (treiben), je Wrack eigene Achse aus der Id — nur Darstellung.</summary>
+	public void TumbleWrecks(float delta)
+	{
+		foreach (var (id, m) in _wreckModels)
+		{
+			uint h = (uint)id * 2246822519u;
+			var axis = new Vector3(((h & 255) / 255f) - 0.5f, 1f, (((h >> 8) & 255) / 255f) - 0.5f).Normalized();
+			m.RotateObjectLocal(axis, delta * (0.04f + ((h >> 16) & 255) / 255f * 0.08f));
+		}
+	}
 
 	/// <summary>
 	/// Phase 26: gleicht Wracks (dunkle, schräg liegende Trümmer mit Beschriftung) und Frachtbehälter (kleine orange Kisten) mit den Core-Daten des Sektors ab.
@@ -614,20 +643,17 @@ public partial class SectorView : Node3D
 			bool container = w.Kind == WreckKind.Container;
 			var node = new Node3D { Name = $"Wreck{w.Id}", Position = new Vector3(w.Position.X, 0, w.Position.Y) };
 			_root.AddChild(node);
-			var mat = Gfx.Mat(container ? new Color(1f, 0.6f, 0.15f) : new Color(0.35f, 0.33f, 0.3f), container ? 0.6f : 0.05f, 0.4f);
-			if (container) Gfx.Mesh(new BoxMesh { Size = new Vector3(1.4f, 1.4f, 1.4f) }, mat, Vector3.Zero, node);
-			else
-			{
-				Gfx.Mesh(new BoxMesh { Size = new Vector3(3.2f, 0.8f, 1.4f) }, mat, Vector3.Zero, node).Rotation = new Vector3(0.3f, w.Id * 0.7f, 0.2f);
-				Gfx.Mesh(new BoxMesh { Size = new Vector3(1.4f, 0.6f, 2.2f) }, mat, new Vector3(1.6f, 0.2f, 0.8f), node).Rotation = new Vector3(-0.4f, w.Id * 1.3f, 0f);
-			}
-			node.AddChild(Gfx.Label(container ? "Frachtbehälter" : "Wrack", new Vector3(0, 3, 0)));
+			// Modellrunde: echte Modelle statt Kisten — Wracks aus geschnittenen Schiffsrümpfen (Größenklasse und Bruchbild aus Herkunft/Id), Behälter als Container/Tank
+			float top = 3f;
+			if (DebrisModels.CreateFor(u, w, out float t) is { } model) { node.AddChild(model); top = t + 1.5f; _wreckModels[w.Id] = model; }
+			node.AddChild(Gfx.Label(container ? "Frachtbehälter" : "Wrack", new Vector3(0, top, 0)));
 			_wrecks[w.Id] = node;
 		}
 		foreach (var id in _wrecks.Keys.Where(id => !live.Contains(id)).ToList())
 		{
 			_wrecks[id].QueueFree();
 			_wrecks.Remove(id);
+			_wreckModels.Remove(id);
 		}
 	}
 

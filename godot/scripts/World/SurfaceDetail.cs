@@ -34,7 +34,7 @@ public static class SurfaceDetail
 	static readonly HashSet<string> Detailed = new()
 	{
 		"ShipHull", "ShipPanel", "ShipArmor", "Hull", "HullDark", "Armor", "Steel", "Accent", "Container", "Rust", "Hazard", "Copper", "Gold",
-		"Trim", "Dark",
+		"Trim", "Dark", "Scorch",
 	};
 	/// <summary>Materialien, die auf Stationen Fensterreihen tragen.</summary>
 	static readonly HashSet<string> Lit = new() { "ShipHull", "ShipPanel", "Hull" };

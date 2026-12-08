@@ -101,6 +101,9 @@ public partial class CombatView : Node3D
 	/// <summary>
 	/// Phase 28: Raketen im Flug (räumliche Gefechte im Spielersektor) als leuchtende Kugeln — Position rein aus dem Core (<see cref="SpaceSim.Core.Combat.Missiles.PositionOf"/>).
 	/// </summary>
+	/// <summary>Halblänge des Raketenmodells im Spiel.</summary>
+	public const float MissileHalf = 2.2f;
+
 	public void UpdateMissiles(Universe u)
 	{
 		int n = 0;
@@ -113,10 +116,12 @@ public partial class CombatView : Node3D
 				{
 					var node = new Node3D();
 					// Gerätetest Phase 28: größer und mit Leuchtschweif (vorher am Handy nicht zu sehen)
-					Gfx.Mesh(new SphereMesh { Radius = 1.6f, Height = 3.2f, RadialSegments = 10, Rings = 5 }, _missile, Vector3.Zero, node);
+					// Modellrunde: echte Rakete (assets/debris/missile.glb, Bug -Z wie LookAt) mit Leuchtkern am Heck statt einer leuchtenden Kugel
+					if (DebrisModels.Create("missile", MissileHalf) is { } body) node.AddChild(body);
+					Gfx.Mesh(new SphereMesh { Radius = 0.7f, Height = 1.4f, RadialSegments = 8, Rings = 4 }, _missile, new Vector3(0f, 0f, MissileHalf), node);
 					var trail = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.2f, BottomRadius = 1.2f, Height = 7f, RadialSegments = 8 }, MaterialOverride = _missile };
 					trail.RotationDegrees = new Vector3(90f, 0f, 0f);
-					trail.Position = new Vector3(0f, 0f, 3.5f);
+					trail.Position = new Vector3(0f, 0f, MissileHalf + 3.5f);
 					node.AddChild(trail);
 					AddChild(node);
 					_missiles.Add(node);

@@ -376,7 +376,8 @@ public partial class Main : Node3D
 		int modelIdx = Array.IndexOf(args, "--model-shots");
 		if (modelIdx >= 0 && modelIdx + 1 < args.Length) AddChild(new ModelShots(args[modelIdx + 1], args.Contains("--model-shots-all"),
 			args.FirstOrDefault(a => a.StartsWith("--model-shots-ships="))?["--model-shots-ships=".Length..].Split(',', StringSplitOptions.RemoveEmptyEntries),
-			args.FirstOrDefault(a => a.StartsWith("--model-shots-stations="))?["--model-shots-stations=".Length..].Split(',', StringSplitOptions.RemoveEmptyEntries)));
+			args.FirstOrDefault(a => a.StartsWith("--model-shots-stations="))?["--model-shots-stations=".Length..].Split(',', StringSplitOptions.RemoveEmptyEntries),
+			ModelShotExtras(args)));
 		// Runde 16: Handyformat-Fotos aus dem echten Spielablauf (PhoneShots)
 		// Runde 31 (UI-ANPASSUNG.md Etappe 0): Prüfwerkzeug aller Bildschirme in sechs Fenstergrößen und drei UI-Faktoren
 		int checkIdx = Array.IndexOf(args, "--ui-check");
@@ -1526,6 +1527,16 @@ public partial class Main : Node3D
 	internal string? LastDepartureMessage { get; private set; }
 	/// <summary>Letzte Meldung zu herrenlosen Schiffen (Notsignal, Aussteigen, Übernahme; Selbsttest).</summary>
 	internal string LastDerelictMessage { get; private set; } = "";
+
+	/// <summary>Modellrunde: <c>--model-shots-debris=…</c>, <c>--model-shots-lod=…</c>, <c>--model-shots-derelict=…</c> (Schlüssel durch Komma getrennt).</summary>
+	static List<(string, string)> ModelShotExtras(string[] args)
+	{
+		var list = new List<(string, string)>();
+		foreach (var kind in new[] { "debris", "lod", "derelict" })
+			if (args.FirstOrDefault(a => a.StartsWith($"--model-shots-{kind}=")) is { } a)
+				foreach (var k in a[$"--model-shots-{kind}=".Length..].Split(',', StringSplitOptions.RemoveEmptyEntries)) list.Add((kind, k));
+		return list;
+	}
 	/// <summary>Phase 24: letzter Gefechtshinweis im Spielersektor (Selbsttest).</summary>
 	internal string? LastCombatMessage { get; private set; }
 	/// <summary>Spielersperre: Ansehensverlust des letzten gemeldeten Verbrechens (Selbsttest).</summary>
@@ -1933,6 +1944,7 @@ public partial class Main : Node3D
 		if (_view.NeedsRebuild(_session.U)) { _view.Rebuild(_session.U); _mining.ResetNpc(); _combat.Reset(); _chunks.Clear(); _mineTarget = null; _anchors.Clear(); }
 		_view.SyncAsteroids(_session.U, delta);
 		_view.SyncWrecks(_session.U);   // Phase 26: Wracks und Frachtbehälter
+		_view.TumbleWrecks(delta);   // Modellrunde: Wracks treiben langsam drehend
 		_view.SyncWormholes(_session.U, _cam.GlobalPosition);   // Wurmlöcher: instabile kommen und gehen
 		GateSparks(delta);   // Phase 31: beschädigte Tore sprühen Funken
 		_view.SyncStations(_session.U);   // Runde 8: Besitzerfarbe und Zustand der Stationsmodelle

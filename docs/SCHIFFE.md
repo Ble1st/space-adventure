@@ -321,3 +321,35 @@ Weltdatei das Modell nicht kennt; `ShipModels` lädt es per Schlüssel, sobald b
 - **Kaufen:** Werft (Dienst `shipdealer`) listet Baupläne als Angebot `blueprint:<Id>` neben den Modellen — gleiche Kaufregel `ShipPurchase` (Bausatz + Module aus dem Lager, Preis an die Station, Spiegelboden des Rückkaufdeckels, Ausgleichspreis für Spielerschiffe), die Werft muss die Klasse verkaufen; gesperrt, wenn Modell oder ein Modul für die Fraktion der Werft nicht erforscht ist. Kein Güteklassen-Wurf (der Bauplan legt die Module fest). Das Schiff liegt danach im Hangar (kein automatisches Einsteigen).
 - **Anwenden:** Ausrüster → Abschnitt „Baupläne“ (gleiches Modell): „Anwenden“ baut je abweichendem Steckplatz das Modul des Bauplans über `OutfitterService.Execute` ein (aus der Fracht kostenlos, sonst aus dem Lager zum Preis; Fit-, Fracht- und Schadensregeln wie beim Einzeleinbau; zwei Durchgänge wegen der Leistungsbilanz). Was fehlt, bleibt.
 - Zustand `Actor.Blueprints` (Spielerakteur), additiv gespeichert (`SaveGame.Blueprints`), gehasht nur mit Spielerpolitik und nur wenn vorhanden. Reine Spieleraktion — die NPC-Welt bleibt bitgleich.
+
+## Keine schlichten Grundkörper mehr (Modellrunde: Wracks, Behälter, herrenlose Schiffe, Fern-LOD)
+
+Wunsch: „Wrack auch schönes Modell, keine schlichten mehr für nichts“. Bestandsaufnahme vorher (Grundkörper statt Modell):
+Wracks (zwei Kästen) und Frachtbehälter (Würfel) in `SectorView.SyncWrecks`; Fernkörper jedes NPC-Schiffs jenseits von 220 m (Prisma);
+Spielerschiff und NPCs ohne Modell (Prisma/Kasten/Kugel); Stationstypen ohne Modell (Zylinder, Torus, Kugeln — betraf das Pharmalabor) und die
+Baustelle ohne Modell; Raketen (leuchtende Kugel); Erzbrocken des Spieler-Lasers (Kugel); herrenlose Schiffe sahen aus wie normale Schiffe.
+Alle Schiffsmodelle (auch Albatros und Gasschöpfer) und alle übrigen Stationstypen hatten schon ein .glb.
+
+Umgesetzt (nur Ansicht, kein Simulationscode):
+- **Wracks** (`tools/blender/build_debris.py` → `godot/assets/debris/wreck_<s|m|l|xl>_<0..2>.glb`): aus echten Schiffsrümpfen geschnitten
+  (S: Standardfrachter, Korsar, Spitzhacke · M: Lastkahn, Wächter, Muli · L: Behemoth, Bollwerk, Zerstörer · XL: Schlachtkreuzer, Albatros):
+  Bruchebene mit zerklüfteter, verkohlter Kraterfläche, zwei auseinandertreibende Hälften / Bug allein / drei Teile, Brandflecken mit Einschusslöchern
+  (dunkle Innenwand), freiliegende Spanten, verbogene Plattenfetzen und Trümmerbrocken; Triebwerke, Lichter und Fenster tot, Anstrich verblichen.
+  Im Spiel (`World/DebrisModels.cs`): Größenklasse aus dem Quellschiff (Modellname im Wracknamen), sonst aus der Modulzahl; Bruchbild = Id mod 3;
+  zusätzlich abgedunkelt (`DerelictLook`), deterministisch schräg gelegt, dreht langsam (treibt).
+- **Frachtbehälter**: Wellblech-Container mit Eckbeschlägen, Verschlussstangen, Warnstreifen und Bake (`container_box`), zwei verzurrte
+  Container (`container_pair`, ab 40 Einheiten Fracht oder je dritte Id) und ein Tankcontainer im Gitterrahmen für flüssige Fracht (`container_tank`).
+- **Herrenlose Schiffe**: ihr eigenes Modell, abgedunkelt (geteilte dunkle Materialkopien, Triebwerke aus), leicht gekippt; bei Übernahme wieder normal.
+- **Fern-LOD** (`godot/assets/ships_lod/<key>.glb`): je Schiff das Modell samt Türmen dezimiert (S 360, M 480, L 700, XL 1000 Dreiecke) mit nur
+  3–4 Materialien (Rumpf, dunkel, Accent, Engine) — ersetzt das Prisma ab 220 m; Accent in der Besitzerfarbe.
+- **Ersatzmodelle**: Schiffe ohne Modell zeigen `unit_trader_60`, Stationstypen ohne Modell `warehouse`; die Grundkörper-Zweige sind entfernt.
+- **Pharmalabor** (`pharma_lab`): Labor-Nabenturm mit zwei Kränzen verglaster Reinraumkapseln, Sanitäts-Kennbänder, Gas-Druckkugeln, Kühlflügel.
+- **Rakete** (`missile.glb`, mit Leuchtkern und Schweif) und **Erzbrocken** (`ore_chunk.glb`, kantiges Felsstück statt Kugel).
+
+Bleiben bewusst Effekte (keine Körper): Strahlen, Funken, Partikel, Missions-Leuchtfeuer, Schiffsringe, Tor-Ersatzring (nur wenn `gate.glb` fehlt).
+Nicht angefasst (andere Arbeitsstränge): Felsen und Felsbruch-Trümmer, Harpunen/Anker-Darstellung, Licht.
+
+Werkzeug: Blender 5.2 als Python-Modul (`python3 -m venv …; pip install bpy==5.2.5`, dann `…/bin/python tools/blender/build_debris.py`);
+Blender 4.0 aus apt kann die Skripte nicht ausführen (`set_sharp_from_angle` fehlt). Ein Neubau von `gas_refinery` damit ist laut `glb_diff.py`
+inhaltlich gleich zum Bestand. Selbsttest-Stufe 205 (`SelfTest.Models.cs`), Bilder: `--model-shots … --model-shots-debris=… --model-shots-lod=…
+--model-shots-derelict=…`, Szene im Handyformat: `--ui-shots <dir> --ui-shots-models`.
