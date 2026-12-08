@@ -37,9 +37,10 @@ public static class Research
         u.Research.LockOf(kind, key) is null || !u.Rules.ResearchActive || u.NpcFactionIds().Any(f => IsUnlocked(u, f, kind, key));
 
     /// <summary>Anzeigetext für gesperrten Content an einer Station („nicht erforscht: Projekt“), null = frei.</summary>
-    public static string? LockText(Universe u, Station st, UnlockKind kind, string key)
+    public static string? LockText(Universe u, Station st, UnlockKind kind, string key, Ship? buyer = null)
     {
         if (Available(u, st, kind, key)) return null;
+        if (buyer is not null && ResearchAccess.BuyerHas(u, buyer, kind, key)) return null;   // Ausbau Punkt 7: Frühzugang bzw. eigene Forschung des Käufers
         var p = u.Research.LockOf(kind, key)!;
         return $"nicht erforscht ({p.Name})";
     }
@@ -96,6 +97,22 @@ public static class Research
         return true;
     }
 
+    /// <summary>
+    /// Ausbau Punkt 7 (Frühzugang): schließt ein Projekt für die Fraktion ohne Forschungspunkte ab (Freischaltungen und Boni sofort, Ereignis
+    /// <see cref="ResearchCompleted"/>). false = schon erforscht.
+    /// </summary>
+    public static bool Grant(Universe u, Faction faction, ResearchProject p)
+    {
+        var state = faction.Research;
+        if (state.IsCompleted(p.Key)) return false;
+        state.Progress.Remove(p.Key);
+        state.Completed[p.Key] = u.Tick;
+        if (state.Current == p.Key) { state.Current = null; state.Commissioned = false; }
+        u.Events.Publish(new ResearchCompleted(faction.Id, p.Key, u.Tick));
+        ResearchEffects.OnCompleted(u, faction.Id, p);
+        return true;
+    }
+
     /// <summary>Verbrauch eines Takts: Grundverbrauch der Station plus Zusatzverbrauch des Projekts, nach GoodId.</summary>
     public static IReadOnlyList<MaterialNeed> CycleNeeds(ResearchConfig cfg, ResearchProject? p)
     {
@@ -126,6 +143,8 @@ public static class Research
     {
         UnlockKind.Module => "Modul " + (u.Modules.TryGetValue(x.Key, out var m) ? m.Name : x.Key),
         UnlockKind.Model => "Schiff " + (u.ShipModels.TryGetValue(x.Key, out var sm) ? sm.Name : x.Key),
+        UnlockKind.Recipe => "Rezept " + (u.Research.Recipes.FirstOrDefault(r => r.Key == x.Key) is { } rr
+            ? $"{rr.Name} ({(u.StationTypes.TryGetValue(rr.StationType, out var rt) ? rt.Name : rr.StationType)})" : x.Key),
         _ => "Stationstyp " + (u.StationTypes.TryGetValue(x.Key, out var t) ? t.Name : x.Key),
     };
 }

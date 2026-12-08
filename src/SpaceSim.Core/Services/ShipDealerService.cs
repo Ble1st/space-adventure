@@ -95,15 +95,17 @@ public sealed class ShipDealerService : IStationService
             // Ausgleich (Punkt 6, „Schiffspreise wie im decomp“): Materialpreis bzw. Mindestpreis je Kampfstärke × (1 + Händleraufschlag ± Ansehen), auf 250 gerundet
             float surcharge = 0f;
             foreach (var n in needs) surcharge += PlayerLedger.MaterialSurcharge(u, buyer, station, n.Good, n.Units);
-            price = ShipPricing.PlayerPrice(u, station, buyer.Owner, ShipPurchase.Price(u, station, needs, 0f), stats, surcharge);
+            // Ausbau Punkt 7: Werftbonus wirkt auf den ganzen Spielerpreis (Materialwert hier ohne Bonus, sonst zählte er doppelt)
+            float yard = ResearchEffects.YardFactor(u, station);
+            price = ShipPricing.PlayerPrice(u, station, buyer.Owner, ShipPurchase.Price(u, station, needs, 0f) / yard, stats, surcharge) * yard;
         }
         else
             foreach (var n in needs) price += PlayerLedger.MaterialSurcharge(u, buyer, station, n.Good, n.Units) * (1f + MathF.Max(0f, assembly));
         // Phase 13: gesperrte Modelle bleiben sichtbar („nicht erforscht“), sind aber nicht kaufbar; Baupläne auch mit gesperrtem Modul
-        string? locked = Research.LockText(u, station, UnlockKind.Model, model.Key);
+        string? locked = Research.LockText(u, station, UnlockKind.Model, model.Key, buyer);   // Ausbau Punkt 7: Frühzugang des Käufers
         if (locked is null && bp is not null)
             foreach (var k in fit)
-                if (k is not null && Research.LockText(u, station, UnlockKind.Module, k) is { } ml) { locked = ml; break; }
+                if (k is not null && Research.LockText(u, station, UnlockKind.Module, k, buyer) is { } ml) { locked = ml; break; }
         return new ShipQuote(model, cls, stats, price, needs, ShipPurchase.Missing(station, needs), u.WalletOf(buyer).Credits >= price, locked, bp);
     }
 

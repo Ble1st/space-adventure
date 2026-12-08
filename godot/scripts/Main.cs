@@ -1578,6 +1578,7 @@ public partial class Main : Node3D
 		if (WelleIEvent(e)) return;   // Welle I (Main.WelleI.cs)
 		if (WelleJEvent(e)) return;   // Welle J (Main.WelleJ.cs)
 		if (WelleLEvent(e)) return;   // Welle L (Main.WelleL.cs)
+		if (ResearchExpansionEvent(e)) return;   // Ausbau Punkt 7: Frühzugang, Rückschritt (Main.ResearchExpansion.cs)
 		if (WelleMEvent(e)) return;   // Welle M (Main.WelleM.cs)
 		if (WelleNEvent(e)) return;   // Welle N (Main.WelleN.cs)
 		if (WelleKEvent(e)) return;   // Welle K (Main.WelleK.cs)

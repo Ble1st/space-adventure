@@ -230,7 +230,7 @@ public sealed partial class OutfitterScreen : DockAreaScreen, ISessionScreen
 			? (p.Issue is { } issue ? FitRules.Describe(issue) : p.CargoProblem ?? "")
 			: Diff(Ctx.U, p.Before, p.After);
 		// Phase 13: gesperrtes Modul (für die Fraktion der Station nicht erforscht) — sichtbar, aber nicht einbaubar
-		string? locked = moduleKey is null || o.Held >= 1f ? null : SpaceSim.Core.Simulation.Research.LockText(u, Ctx.Station, UnlockKind.Module, moduleKey);
+		string? locked = moduleKey is null || o.Held >= 1f ? null : SpaceSim.Core.Simulation.Research.LockText(u, Ctx.Station, UnlockKind.Module, moduleKey, ship);   // Ausbau Punkt 7: Frühzugang
 		if (locked is not null) { effect = $"Nicht erforscht ({u.Research.LockOf(UnlockKind.Module, moduleKey!)?.Name}) — " + effect; can = false; }
 		// Gerätetest Phase 27: der Grund des Angebots (beschädigtes Modul: „erst reparieren“) geht vor „Nicht genügend Credits“
 		else if (!can && o.Note is { Length: > 0 } note) effect = note;

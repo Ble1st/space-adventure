@@ -53,6 +53,19 @@ public sealed class ResearchProjectDef
     public Dictionary<string, float> Inputs { get; set; } = new();
     /// <summary>Forschungsboni (docs/FORSCHUNG.md „Forschungsboni“), z. B. <c>{ "mining": 0.1 }</c>; nur mit <c>rules.researchEffects</c>.</summary>
     public Dictionary<string, float> Effects { get; set; } = new();
+    /// <summary>Ausbau Punkt 7: Forschungsrezepte (zusätzliche Rezepte eines Stationstyps), nur mit <c>rules.researchExpansion</c>.</summary>
+    public List<ResearchRecipeDef> Recipes { get; set; } = new();
+}
+
+/// <summary>Ausbau Punkt 7: ein Forschungsrezept — Schlüssel, Name, Stationstyp, Takt, Zutaten und Erzeugnisse (Warenschlüssel → Einheiten).</summary>
+public sealed class ResearchRecipeDef
+{
+    public string Key { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string StationType { get; set; } = "";
+    public int Ticks { get; set; } = 10;
+    public Dictionary<string, float> In { get; set; } = new();
+    public Dictionary<string, float> Out { get; set; } = new();
 }
 
 /// <summary>

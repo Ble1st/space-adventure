@@ -41,7 +41,7 @@ public class BanditenTests
         def.Factions.RemoveAll(f => f.Id == 4);
         var r = def.Rules ??= new EconomyRules();
         r.BanditFactions = false;
-        if (r.MaxStations == 78) r.MaxStations = 75;   // erst hier, nicht im WorldBuilder — sonst zöge die Builder-Regel doppelt ab
+        if (r.MaxStations is 78 or 79) r.MaxStations -= 3;   // Ausbau Punkt 7: 79 mit Pharmalabor (ohne Rücknahme des Ausbaus); erst hier, nicht im WorldBuilder — sonst zöge die Builder-Regel doppelt ab
     }
 
     static Universe World(ulong seed = 1) => WorldBuilder.Build(TestWorlds.Def(fuel: false, research: false), seed);

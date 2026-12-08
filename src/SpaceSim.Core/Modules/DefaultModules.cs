@@ -15,7 +15,11 @@ public sealed class ProductionModule : ISimModule
 public sealed class ResearchModule : ISimModule
 {
     public string Name => "Research";
-    public void Register(SimulationBuilder b) => b.Add(new ResearchSystem());
+    public void Register(SimulationBuilder b)
+    {
+        b.Add(new ResearchSystem());
+        b.Add(new ResearchExpansionSystem(), ResearchExpansionSystem.Interval);   // Ausbau Punkt 7: Forschungsrezepte, Frühzugang, Rückschritt
+    }
 }
 
 /// <summary>

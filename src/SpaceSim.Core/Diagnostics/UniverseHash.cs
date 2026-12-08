@@ -32,6 +32,7 @@ public static class UniverseHash
             Mix((ulong)st.Id.Value); MixF(st.Credits); Mix((ulong)st.Owner.Value);   // Phase 9: Besitzer (Akteur)
             if (st.CalmSince >= 0) Mix((ulong)st.CalmSince);   // Phase 30
             if (st.Integrity != 1f) { Mix(0x0801UL); MixF(st.Integrity); }   // Ausbau Punkt 8: Zustand (nur wenn ≠ 1)
+            foreach (var rr in st.Production) if (rr.Research is { } rk) { Mix(0x0701UL); MixString(rk); }   // Ausbau Punkt 7: Forschungsrezepte (nur wenn vorhanden)
             if (st.Rotation != 0f) { Mix(0x2074UL); MixF(st.Rotation); }   // eigene Stationen: Drehung (nur wenn gesetzt)
             if (st.CapitulationLockUntil != 0) { Mix(0x2076UL); Mix((ulong)st.CapitulationLockUntil); }   // Ausgleich: Kapitulationssperre
             if (st.Unpaid) Mix(0x2077UL);   // Ausgleich: Regierungsunterhalt unbezahlt
@@ -259,6 +260,7 @@ public static class UniverseHash
         Simulation.WelleMCodec.Mix(u, includePlayerPolitics, Mix);   // Welle M: Besiegte/Eingliederungen immer, Koalition nur Spielerpolitik (nur wenn vorhanden)
         Simulation.WelleLCodec.Mix(u, Mix);   // Welle L: Händlerfonds, Büro-Sperren (nur wenn gesetzt)
         Simulation.WelleJCodec.Mix(u, includePlayerPolitics, Mix);   // Welle J: Groll, Revanche, Sektorwechsel (nur Spielerpolitik)
+        Simulation.ResearchAccessCodec.Mix(u, includePlayerPolitics, Mix, MixF, MixString);   // Ausbau Punkt 7: Mitfinanzierung/Frühzugang (nur Spielerpolitik, nur wenn vorhanden)
         Simulation.WelleICodec.Mix(u, includePlayerPolitics, Mix);   // Welle I: Not-Sitze, Auflösungen (Welt), Supermacht (Spielerpolitik)
         if (includePlayerPolitics) Simulation.WelleCCodec.Mix(u, Mix, MixF);   // Welle C: weiches Ansehen (nur wenn vorhanden)
         if (includePlayerPolitics) Simulation.WelleBCodec.Mix(u, Mix, MixF);   // Welle B: Flottenabgabe, Spenden (nur wenn vorhanden)

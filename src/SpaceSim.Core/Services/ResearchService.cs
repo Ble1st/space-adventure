@@ -102,11 +102,16 @@ public sealed class ResearchService : IStationService
         station.Credits += amount;
         state.PlayerFunded += amount;
         u.Events.Publish(new ResearchFunded(f, cur.Key, amount, pts));
+        ResearchAccess.Record(u, f, cur.Key, pts);   // Ausbau Punkt 7: Anteil für den Frühzugang
+        bool had = ResearchAccess.PlayerHas(u, cur.Key);
         bool done = Research.AddPoints(u, faction, cur, pts);
+        ResearchAccess.Check(u);
+        bool early = !had && ResearchAccess.PlayerHas(u, cur.Key);
         u.Events.Publish(new ServicePerformed(ship.Id, station.Id, Key, Fund, default, pts, -amount));
-        return new ServiceResult(true, pts, -amount, done
+        string tail = early ? " Frühzugang erhalten: du kannst es jetzt nutzen." : u.Rules.ResearchEarlyAccess && ResearchAccess.Line(u, f) is { } line && !done ? $" {line}." : "";
+        return new ServiceResult(true, pts, -amount, (done
             ? $"{amount:0} Cr beigesteuert — {cur.Name} ist erforscht! Freigeschaltet: {string.Join(", ", cur.Unlocks.Select(x => Research.UnlockName(u, x)).Concat(ResearchEffects.Texts(cur)))}."
-            : $"{amount:0} Cr beigesteuert: +{pts:0} FP für {cur.Name}.");
+            : $"{amount:0} Cr beigesteuert: +{pts:0} FP für {cur.Name}.") + tail);
     }
 
     static ServiceResult Fail(string message) => new(false, 0f, 0f, message);

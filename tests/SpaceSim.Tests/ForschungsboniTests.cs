@@ -16,6 +16,7 @@ public class ForschungsboniTests
     /// <summary>Schaltet die Forschungsboni ab — der WorldBuilder lässt dann alle Projekte mit effects weg (Welt wie vorher).</summary>
     internal static void RevertResearchEffects(WorldDef def)
     {
+        ForschungAusbauTests.RevertResearchExpansion(def);   // Ausbau Punkt 7 zuerst zurück (Referenz-Hash-Tests)
         var r = def.Rules ??= new EconomyRules();
         r.ResearchEffects = false;
         r.AiJumpDrives = false;   // KI springt (Folgeschritt)
@@ -47,7 +48,7 @@ public class ForschungsboniTests
         Assert.False(new EconomyRules().ResearchEffects);
         var on = World();
         Assert.True(on.Rules.ResearchEffects);
-        Assert.Equal(13, on.Research.Count);
+        Assert.Equal(25, on.Research.Count);   // Ausbau Punkt 7: zwölf weitere Projekte
         Assert.NotNull(on.Research.Get("jump_technology"));
         var off = World(RevertResearchEffects);
         Assert.Equal(3, off.Research.Count);

@@ -1,7 +1,7 @@
 namespace SpaceSim.Core.Model;
 
 /// <summary>Was ein Forschungsprojekt freischaltet (Phase 13, FORSCHUNG.md „Was freigeschaltet werden kann“): ein Modul (samt Modul-Ware und Fabrikrezept), ein Schiffsmodell oder einen Stationstyp.</summary>
-public enum UnlockKind { Module, Model, StationType }
+public enum UnlockKind { Module, Model, StationType, Recipe }
 
 /// <summary>Eine Freischaltung: Art und Content-Schlüssel. Textform „module:&lt;key&gt;“, „model:&lt;key&gt;“, „stationType:&lt;key&gt;“ (Weltdatei, Spielstand).</summary>
 public readonly record struct ResearchUnlock(UnlockKind Kind, string Key)
@@ -9,7 +9,7 @@ public readonly record struct ResearchUnlock(UnlockKind Kind, string Key)
     /// <summary>Textform für Weltdatei und Spielstand.</summary>
     public override string ToString() => $"{KindKey(Kind)}:{Key}";
 
-    public static string KindKey(UnlockKind k) => k switch { UnlockKind.Module => "module", UnlockKind.Model => "model", _ => "stationType" };
+    public static string KindKey(UnlockKind k) => k switch { UnlockKind.Module => "module", UnlockKind.Model => "model", UnlockKind.Recipe => "recipe", _ => "stationType" };
 
     /// <summary>Liest „art:schlüssel“ (Art ohne Groß-/Kleinschreibung); false bei unbekannter Art oder leerem Schlüssel.</summary>
     public static bool TryParse(string text, out ResearchUnlock unlock)
@@ -19,7 +19,7 @@ public readonly record struct ResearchUnlock(UnlockKind Kind, string Key)
         if (i <= 0 || i == text.Length - 1) return false;
         UnlockKind? kind = text[..i].ToLowerInvariant() switch
         {
-            "module" => UnlockKind.Module, "model" => UnlockKind.Model, "stationtype" => UnlockKind.StationType, _ => null,
+            "module" => UnlockKind.Module, "model" => UnlockKind.Model, "stationtype" => UnlockKind.StationType, "recipe" => UnlockKind.Recipe, _ => null,
         };
         if (kind is null) return false;
         unlock = new ResearchUnlock(kind.Value, text[(i + 1)..]);
@@ -44,8 +44,23 @@ public sealed class ResearchProject
     public Dictionary<GoodId, float> Inputs = new();
     /// <summary>Forschungsboni (Schlüssel aus <see cref="Simulation.ResearchEffects.Keys"/> → Wert), fraktionsweit nach dem Abschluss; leer = keine.</summary>
     public Dictionary<string, float> Effects = new(StringComparer.Ordinal);
+    /// <summary>Ausbau Punkt 7: Forschungsrezepte, die dieses Projekt auf Stationstypen freischaltet (Freischaltung „recipe:&lt;key&gt;“); leer = keine.</summary>
+    public List<ResearchRecipe> Recipes = new();
 }
 
+/// <summary>
+/// Ausbau Punkt 7 (docs/FORSCHUNG.md „Forschungsrezepte“): ein zusätzliches Rezept eines Stationstyps, das erst mit dem Projekt läuft. Stationen der
+/// Fraktion, die es erforscht hat, bekommen eine Kopie vorn in ihre Rezeptliste (<see cref="Simulation.ResearchRecipes"/>); es nutzt nur Waren, die der
+/// Typ ohnehin führt (kein neuer Markteintrag).
+/// </summary>
+public sealed class ResearchRecipe
+{
+    public string Key = "";
+    public string Name = "";
+    public string StationType = "";
+    public Recipe Template = new();
+    public string Project = "";
+}
 /// <summary>
 /// Forschungs-Content eines Universums: Projekte in Content-Reihenfolge und der daraus abgeleitete Sperr-Index (was welches Projekt freischaltet).
 /// Alles, was kein Projekt nennt, ist immer frei — die Startwirtschaft braucht nichts davon (FORSCHUNG.md „Totlauf“).
@@ -68,9 +83,18 @@ public sealed class ResearchCatalog
         foreach (var unlock in p.Unlocks)
             if (!_locks.TryAdd(unlock, p)) throw new ArgumentException($"Freischaltung '{unlock}' gehört schon zu Projekt '{_locks[unlock].Key}'");
         _projects.Add(p);
+        foreach (var r in p.Recipes) { r.Project = p.Key; _recipes.Add(r); }
     }
 
-    public void Clear() { _projects.Clear(); _byKey.Clear(); _locks.Clear(); }
+    public void Clear() { _projects.Clear(); _byKey.Clear(); _locks.Clear(); _recipes.Clear(); }
+
+    readonly List<ResearchRecipe> _recipes = new();
+
+    /// <summary>Ausbau Punkt 7: alle Forschungsrezepte in Content-Reihenfolge.</summary>
+    public IReadOnlyList<ResearchRecipe> Recipes => _recipes;
+
+    /// <summary>Forschungsrezepte eines Stationstyps (Content-Reihenfolge).</summary>
+    public IEnumerable<ResearchRecipe> RecipesOf(string stationType) => _recipes.Where(r => r.StationType == stationType);
 
     public ResearchProject? Get(string key) => _byKey.GetValueOrDefault(key);
 
@@ -100,7 +124,7 @@ public sealed class ResearchConfig
 
 /// <summary>
 /// Forschungsstand einer Fraktion (Phase 13, FORSCHUNG.md „Besitz: fraktionsweit“): laufendes Projekt, FP je begonnenem Projekt, abgeschlossene
-/// Projekte mit Tick, Summen für Anzeige und Balance. Gespeichert und gehasht. Wird eine Forschungsstation zerstört, bleibt der Stand (kein Rückschritt).
+/// Projekte mit Tick, Summen für Anzeige und Balance. Gespeichert und gehasht. Wird eine Forschungsstation zerstört, bleibt der Stand; nur mit Regel researchRegression verliert das laufende Projekt beim Verlust der letzten Station einen Teil (Ausbau Punkt 7).
 /// </summary>
 public sealed class ResearchState
 {

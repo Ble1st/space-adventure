@@ -24,7 +24,8 @@ public static class DemoUniverse
     public static readonly GoodId IonGas = new(29);   // Ionengas (Gasernte), angehängt
     public static readonly GoodId FusionFuel = new(30);   // Fusionsbrennstoff, angehängt
     public static readonly GoodId Flare = new(31);   // Täuschkörper (Raketenlenkung), angehängt — nur mit Schalter missileGuidance (aus: fehlt, Modul-Waren ab 31)
-    public const int FirstModuleGoodId = 32;
+    public static readonly GoodId Medicine = new(32);   // Medizin (Ausbau Punkt 7), angehängt — nur mit Schalter researchExpansion (aus: fehlt, Modul-Waren ab 32)
+    public const int FirstModuleGoodId = 33;
 
     /// <summary>Kurzform: der Bausatz der Einheitsmodelle (leicht).</summary>
     public static GoodId ShipKit => ShipKitLight;

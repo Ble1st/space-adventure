@@ -81,7 +81,7 @@ public class ResearchTests
         var u = Fresh();
         // Forschungsboni: die zehn Projekte mit effects folgen hinter den drei Phase-13-Projekten (ForschungsboniTests)
         Assert.Equal(new[] { Fusion, Lasers, Deep }, u.Research.Projects.Take(3).Select(p => p.Key));
-        Assert.All(u.Research.Projects.Skip(3), p => Assert.NotEmpty(p.Effects));
+        Assert.All(u.Research.Projects.Skip(3), p => Assert.True(p.Effects.Count > 0 || p.Recipes.Count > 0, p.Key));   // Ausbau Punkt 7: auch Forschungsrezepte
         Assert.Equal(new[] { Fusion, Lasers }, u.Research.Get(Deep)!.Requires);
         Assert.Equal(Fusion, u.Research.LockOf(UnlockKind.Module, "reactor_mk3")!.Key);
         Assert.Equal(Lasers, u.Research.LockOf(UnlockKind.Module, "mining_laser_3")!.Key);

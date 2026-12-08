@@ -78,7 +78,7 @@ public static class ShipUpgrade
             // Phase 13: Ziel muss für die Fraktion der Station erforscht sein (sichtbar als „nicht erforscht“)
             // Phase 26 (Prüfung): ein beschädigtes oder brennendes Modul erst reparieren — sonst setzte das Upgrade den Zustand gratis auf 1
             string? issue = DamagedIssue(ship, i) is { } dmg ? dmg
-                : Research.LockText(u, st, UnlockKind.Module, to.Key) is { } locked ? $"{to.Name} {locked}"
+                : Research.LockText(u, st, UnlockKind.Module, to.Key, ship) is { } locked ? $"{to.Name} {locked}"
                 : FitRules.Check(u.SlotTypes, u.Modules, cls, ship.Slots, fit) is { } fi ? FitRules.Describe(fi) : null;
             list.Add(Make(u, st, ship, UpgradeKind.Module, i, key, to.Key, ship.Slots[i].Type, ship.Slots[i].Size,
                 BaseChance(u.Rules, from.Tier), from.UpgradeCost, issue));

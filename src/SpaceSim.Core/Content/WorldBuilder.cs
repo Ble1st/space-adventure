@@ -53,7 +53,8 @@ public static class WorldBuilder
     {
         if (def.Rules?.MissileGuidance != true) GuidanceContent.Strip(def);
         if (def.Rules?.ShipHeat != true) HeatContent.Strip(def);
-        if (def.Rules?.Carriers != true) CarrierContent.Strip(def);   // Träger aus: Trägerklasse und -modell fehlen (Welt bitgleich zu davor)   // Hitze aus: Kühlermodule fehlen (Welt bitgleich zu davor)   // Raketenlenkung aus: ihre Inhalte fehlen (Welt bitgleich zu davor)
+        if (def.Rules?.Carriers != true) CarrierContent.Strip(def);
+        if (def.Rules?.ResearchExpansion != true) ResearchExpansionContent.Strip(def);   // Ausbau Punkt 7 aus: Medizin, Pharmalabor, neue Projekte fehlen (Welt bitgleich zu davor)   // Träger aus: Trägerklasse und -modell fehlen (Welt bitgleich zu davor)   // Hitze aus: Kühlermodule fehlen (Welt bitgleich zu davor)   // Raketenlenkung aus: ihre Inhalte fehlen (Welt bitgleich zu davor)
         WelleBContent.Apply(def);   // Welle B: größere Werftziele großer Module (Regel 0 = nichts)
         var u = new Universe { Seed = seedOverride ?? def.Seed };
         u.Rng = new DeterministicRng(u.Seed);
@@ -585,7 +586,8 @@ public static class WorldBuilder
                 {
                     UnlockKind.Module => u.Modules.ContainsKey(x.Key),
                     UnlockKind.Model => u.ShipModels.ContainsKey(x.Key),
-                    _ => u.StationTypes.ContainsKey(x.Key),
+                    UnlockKind.StationType => u.StationTypes.ContainsKey(x.Key),
+                    _ => false,   // Ausbau Punkt 7: Rezepte nur über „recipes“, nicht als Text in „unlocks“
                 };
                 if (!exists) throw new WorldFormatException($"{who}: Freischaltung '{text}' verweist auf unbekannten Inhalt");
                 if (u.Research.LockOf(x.Kind, x.Key) is { } other) throw new WorldFormatException($"{who}: '{text}' schaltet schon Projekt '{other.Key}' frei");
@@ -604,6 +606,34 @@ public static class WorldBuilder
             }
             if (p.Effects.ContainsKey(Simulation.ResearchEffects.JumpRange) && !(p.Effects.GetValueOrDefault(Simulation.ResearchEffects.JumpCharge) > 0f && p.Effects.GetValueOrDefault(Simulation.ResearchEffects.JumpCooldown) > 0f))
                 throw new WorldFormatException($"{who}: jumpRange braucht jumpCharge und jumpCooldown");
+            // Ausbau Punkt 7: Forschungsrezepte — eindeutiger Schlüssel, bekannter Stationstyp mit Rezepten, nur Waren, die der Typ schon führt (Rezept oder Lager),
+            // kein Modul als Erzeugnis; die Freischaltung „recipe:<key>“ kommt automatisch dazu
+            foreach (var rd in pd.Recipes)
+            {
+                string rw = $"{who}, Rezept '{rd.Key}'";
+                if (rd.Key.Length == 0 || p.Recipes.Any(x => x.Key == rd.Key) || u.Research.LockOf(UnlockKind.Recipe, rd.Key) is not null)
+                    throw new WorldFormatException($"{rw}: Schlüssel leer oder doppelt");
+                if (!u.StationTypes.TryGetValue(rd.StationType, out var rt) || rt.Recipes.Count == 0)
+                    throw new WorldFormatException($"{rw}: Stationstyp '{rd.StationType}' unbekannt oder ohne Rezepte");
+                if (rd.Ticks <= 0 || rd.Out.Count == 0) throw new WorldFormatException($"{rw}: ticks > 0 und mindestens ein Erzeugnis nötig");
+                var have = rt.Recipes.SelectMany(r => r.Inputs.Keys.Concat(r.Outputs.Keys)).Concat(rt.Stocks.Select(x => x.Good)).ToHashSet();
+                var rec = new Recipe { TicksPerCycle = rd.Ticks, Research = rd.Key };
+                void Add(Dictionary<GoodId, float> into, Dictionary<string, float> from)
+                {
+                    foreach (var (k, v) in from.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+                    {
+                        if (!(v > 0f) || !float.IsFinite(v)) throw new WorldFormatException($"{rw}: '{k}' muss > 0 sein");
+                        var g = good(k);
+                        if (!have.Contains(g)) throw new WorldFormatException($"{rw}: Ware '{k}' führt der Typ '{rt.Key}' nicht");
+                        into[g] = v;
+                    }
+                }
+                Add(rec.Inputs, rd.In);
+                Add(rec.Outputs, rd.Out);
+                if (rec.Outputs.Keys.Any(g => u.Modules.ContainsKey(u.Goods[g].Key))) throw new WorldFormatException($"{rw}: Module als Erzeugnis sind nicht erlaubt");
+                p.Recipes.Add(new ResearchRecipe { Key = rd.Key, Name = rd.Name.Length > 0 ? rd.Name : rd.Key, StationType = rt.Key, Template = rec });
+                p.Unlocks.Add(new ResearchUnlock(UnlockKind.Recipe, rd.Key));
+            }
             u.Research.Add(p);
         }
         if (u.Research.Count == 0) return;

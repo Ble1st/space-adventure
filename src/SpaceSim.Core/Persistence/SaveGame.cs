@@ -90,6 +90,7 @@ public sealed class SaveGame
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleCSave? WelleC { get; set; }   // Welle C: weiches Ansehen
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleISave? WelleI { get; set; }   // Welle I
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleJSave? WelleJ { get; set; }   // Welle J
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.ResearchAccessSave? ResearchAccess { get; set; }   // Ausbau Punkt 7: Frühzugang
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleKSave? WelleK { get; set; }   // Welle K
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleLSave? WelleL { get; set; }   // Welle L
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleMSave? WelleM { get; set; }   // Welle M
@@ -148,6 +149,17 @@ public sealed class ResearchProjectSave
     public Dictionary<int, float> Inputs { get; set; } = new();
     /// <summary>Forschungsboni (additiv, fehlt = keine).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, float>? Effects { get; set; }
+    /// <summary>Ausbau Punkt 7: Forschungsrezepte (additiv, fehlt = keine).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<ResearchRecipeSave>? Recipes { get; set; }
+}
+
+/// <summary>Ausbau Punkt 7: Forschungsrezept im Spielstand (Waren als GoodId).</summary>
+public sealed class ResearchRecipeSave
+{
+    public string Key { get; set; } = ""; public string Name { get; set; } = ""; public string Type { get; set; } = "";
+    public int Ticks { get; set; }
+    public Dictionary<int, float> In { get; set; } = new();
+    public Dictionary<int, float> Out { get; set; } = new();
 }
 
 /// <summary>Forschungsbetrieb eines Stationstyps (Phase 13, v16).</summary>
@@ -519,6 +531,8 @@ public sealed class RecipeSave
     public int Ticks { get; set; }
     public Dictionary<int, float> In { get; set; } = new();
     public Dictionary<int, float> Out { get; set; } = new();
+    /// <summary>Ausbau Punkt 7: Schlüssel des Forschungsrezepts (fehlt = Grundrezept).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Research { get; set; }
 }
 
 public sealed class StationTypeSave

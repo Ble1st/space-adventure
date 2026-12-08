@@ -245,6 +245,8 @@ public sealed class Universe
     public Simulation.WelleIState? WelleI { get; set; }
     /// <summary>Welle J: Groll, Revanchekriege, Sektorwechsel mit dem Spieler (nur aus Spielerhandlungen).</summary>
     public Simulation.WelleJState? WelleJ { get; set; }
+    /// <summary>Ausbau Punkt 7: Mitfinanzierung und Frühzugang des Spielers (null = nie mitfinanziert).</summary>
+    public Simulation.ResearchAccessState? ResearchAccess { get; set; }
     /// <summary>Welle K: Revanchekriege (nur aus Spielerhandlungen; gespeichert/gehasht nur mit Spielerpolitik und wenn gesetzt).</summary>
     public Simulation.WelleKState? WelleK { get; set; }
     /// <summary>Welle L: Händlerfonds und Büro-Sperren nach dem Ausweisen (null = nie gesetzt).</summary>
