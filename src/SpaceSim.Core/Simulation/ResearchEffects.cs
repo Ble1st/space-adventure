@@ -13,13 +13,15 @@ namespace SpaceSim.Core.Simulation;
 public static class ResearchEffects
 {
     public const string Mining = "mining", Reload = "reload", ShieldRegen = "shieldRegen", Fuel = "fuel", Maintenance = "maintenance", Repair = "repair";
+    /// <summary>Ausbau Punkt 7: Schildkapazität aller Schiffe, Preis von Schiffen und Verbesserungen an Werften der Fraktion.</summary>
+    public const string Shield = "shield", ShipPrice = "shipPrice";
     public const string JumpRange = "jumpRange", JumpCharge = "jumpCharge", JumpCooldown = "jumpCooldown", JumpDraw = "jumpDraw", JumpFuel = "jumpFuel";
 
     /// <summary>Alle gültigen Schlüssel der Weltdatei.</summary>
-    public static readonly IReadOnlyList<string> Keys = new[] { Mining, Reload, ShieldRegen, Fuel, Maintenance, Repair, JumpRange, JumpCharge, JumpCooldown, JumpDraw, JumpFuel };
+    public static readonly IReadOnlyList<string> Keys = new[] { Mining, Reload, ShieldRegen, Fuel, Maintenance, Repair, Shield, ShipPrice, JumpRange, JumpCharge, JumpCooldown, JumpDraw, JumpFuel };
 
     /// <summary>Prozent-Boni (summiert, gedeckelt); die übrigen sind Werte des eingebauten Sprungantriebs (bester Wert).</summary>
-    public static bool IsPercent(string key) => key is Mining or Reload or ShieldRegen or Fuel or Maintenance or Repair;
+    public static bool IsPercent(string key) => key is Mining or Reload or ShieldRegen or Fuel or Maintenance or Repair or Shield or ShipPrice;
 
     /// <summary>Anzeigetext eines Bonus („Abbau +10 %“, „Sprungantrieb 1 Sprung“).</summary>
     public static string Describe(string key, float value) => key switch
@@ -30,6 +32,8 @@ public static class ResearchEffects
         Fuel => $"Treibstoff −{value * 100f:0} %",
         Maintenance => $"Wartung −{value * 100f:0} %",
         Repair => $"Reparatur −{value * 100f:0} %",
+        Shield => $"Schildkapazität +{value * 100f:0} %",
+        ShipPrice => $"Werftpreise −{value * 100f:0} %",
         JumpRange => $"alle Schiffe: Sprungantrieb {value:0} Sprung",
         _ => "",
     };
@@ -65,6 +69,9 @@ public static class ResearchEffects
     /// <summary>Bonus für ein Schiff (Fraktion seines Besitzers; freie Kapitäne haben keine).</summary>
     public static float OfShip(Universe u, Ship ship, string key) => Active(u) ? Of(u, u.FactionOf(ship), key) : 0f;
 
+    /// <summary>Ausbau Punkt 7: Preisfaktor für Schiffe und Verbesserungen an dieser Werft (1 = kein Bonus).</summary>
+    public static float YardFactor(Universe u, Station st) => Active(u) ? 1f - OfStation(u, st, ShipPrice) : 1f;
+
     /// <summary>Bonus für eine Station (Tech-Stand wie die Freischaltungen: Fraktion des Besitzers, sonst des Sektors).</summary>
     public static float OfStation(Universe u, Station st, string key) => Active(u) ? Of(u, Research.TechOf(u, st), key) : 0f;
 
@@ -78,6 +85,8 @@ public static class ResearchEffects
         var s = ship.Stats;
         float shield = Of(u, f, ShieldRegen), fuel = Of(u, f, Fuel);
         if (shield > 0f) s.ShieldRegen *= 1f + shield;
+        float cap = Of(u, f, Shield);
+        if (cap > 0f) s.Shield *= 1f + cap;   // Ausbau Punkt 7: Schildkapazität
         if (fuel > 0f) s.FuelUsePerUnit *= 1f - fuel;
         int range = (int)MathF.Round(Of(u, f, JumpRange));
         if (range <= 0) return;
@@ -94,7 +103,7 @@ public static class ResearchEffects
     /// <summary>Nach einem abgeschlossenen Projekt mit Schiffsboni: Werte aller Schiffe der Fraktion neu berechnen (Id-Reihenfolge).</summary>
     public static void OnCompleted(Universe u, FactionId faction, ResearchProject p)
     {
-        if (!Active(u) || !p.Effects.Keys.Any(k => k is ShieldRegen or Fuel or JumpRange)) return;
+        if (!Active(u) || !p.Effects.Keys.Any(k => k is ShieldRegen or Fuel or JumpRange or Shield)) return;
         foreach (var ship in u.ShipsById())
             if (u.FactionOf(ship) == faction) ship.RecomputeStats(u);
     }

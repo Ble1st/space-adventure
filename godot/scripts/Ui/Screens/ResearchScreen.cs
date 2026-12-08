@@ -26,6 +26,7 @@ public sealed partial class ResearchScreen : DockAreaScreen
 	string _message = "";
 	bool _msgOk = true;
 	int _rows, _fundButtons;
+	string _accessLine = "";
 
 	IStationService? Service() => Ctx.Services.ForStation(Ctx.U, Ctx.Station).FirstOrDefault(s => s.Key == ResearchService.ServiceKey);
 
@@ -105,6 +106,10 @@ public sealed partial class ResearchScreen : DockAreaScreen
 			_fundButtons++;
 		}
 		ry += 66f;
+		// Ausbau Punkt 7: Frühzugang ab 25 % Anteil
+		_accessLine = Research.TechOf(u, Ctx.Station) is { } tf ? ResearchAccess.Line(u, tf) ?? "" : "";
+		if (_accessLine.Length > 0)
+			ry = WrappedText(inner, _accessLine, rx, ry, rw, 13, ResearchAccess.PlayerHas(u, view.Current?.Project.Key ?? "") ? Green : Cyan, 17) + 8f;
 		WrappedText(inner, "Güter (Energie, Platin, Wafer, Titan) nimmt die Station über den normalen Handel an — Lieferungen beschleunigen die Forschung auch.",
 			rx, ry, rw, 12, new Color(Dim, 0.8f), 16);
 	}
@@ -127,4 +132,5 @@ public sealed partial class ResearchScreen : DockAreaScreen
 	public int TestRowCount => _rows;
 	public int TestFundButtons => _fundButtons;
 	public string TestMessage => _message;
+	public string TestAccessLine => _accessLine;
 }

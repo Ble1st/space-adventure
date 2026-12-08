@@ -24,6 +24,8 @@ public sealed class Recipe
     public Dictionary<GoodId, float> Inputs = new();
     public Dictionary<GoodId, float> Outputs = new();
     public int TicksPerCycle = 10;
+    /// <summary>Ausbau Punkt 7: Schlüssel des Forschungsrezepts, wenn dieses Rezept aus der Forschung stammt (null = Grundrezept des Typs). Gespeichert.</summary>
+    public string? Research;
 }
 
 public sealed class StockEntry

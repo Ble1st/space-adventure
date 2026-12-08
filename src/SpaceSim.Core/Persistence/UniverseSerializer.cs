@@ -192,6 +192,7 @@ public static class UniverseSerializer
         Simulation.WelleCCodec.Save(u, s);   // Welle C (weiches Ansehen)
         Simulation.WelleICodec.Save(u, s);   // Welle I
         Simulation.WelleJCodec.Save(u, s);   // Welle J
+        Simulation.ResearchAccessCodec.Save(u, s);   // Ausbau Punkt 7: Frühzugang
         Simulation.WelleKCodec.Save(u, s);   // Welle K
         Simulation.WelleLCodec.Save(u, s);   // Welle L
         Simulation.WelleMCodec.Save(u, s);   // Welle M
@@ -339,6 +340,12 @@ public static class UniverseSerializer
                 Key = p.Key, Name = p.Name, Description = p.Description, Points = p.Points, Requires = new List<string>(p.Requires),
                 Unlocks = p.Unlocks.Select(x => x.ToString()).ToList(), Inputs = p.Inputs.OrderBy(kv => kv.Key.Value).ToDictionary(kv => kv.Key.Value, kv => kv.Value),
                 Effects = p.Effects.Count > 0 ? p.Effects.OrderBy(kv => kv.Key, StringComparer.Ordinal).ToDictionary(kv => kv.Key, kv => kv.Value) : null,
+                Recipes = p.Recipes.Count > 0 ? p.Recipes.Select(r => new ResearchRecipeSave
+                {
+                    Key = r.Key, Name = r.Name, Type = r.StationType, Ticks = r.Template.TicksPerCycle,
+                    In = r.Template.Inputs.OrderBy(kv => kv.Key.Value).ToDictionary(kv => kv.Key.Value, kv => kv.Value),
+                    Out = r.Template.Outputs.OrderBy(kv => kv.Key.Value).ToDictionary(kv => kv.Key.Value, kv => kv.Value),
+                }).ToList() : null,
             }).ToList();
         foreach (var sec in u.Sectors.Values.OrderBy(x => x.Id.Value))
             s.Sectors.Add(new SectorSave
@@ -684,6 +691,7 @@ public static class UniverseSerializer
         Simulation.WelleCCodec.Load(s, u);   // Welle C
         Simulation.WelleICodec.Load(s, u);   // Welle I
         Simulation.WelleJCodec.Load(s, u);   // Welle J
+        Simulation.ResearchAccessCodec.Load(s, u);   // Ausbau Punkt 7: Frühzugang
         Simulation.WelleKCodec.Load(s, u);   // Welle K
         Simulation.WelleLCodec.Load(s, u);   // Welle L
         Simulation.WelleMCodec.Load(s, u);   // Welle M
@@ -803,6 +811,12 @@ public static class UniverseSerializer
                 Inputs = p.Inputs.ToDictionary(kv => new GoodId(kv.Key), kv => kv.Value),
             };
             if (p.Effects is not null) foreach (var (k, v) in p.Effects) project.Effects[k] = v;   // Forschungsboni
+            foreach (var r in p.Recipes ?? new List<ResearchRecipeSave>())   // Ausbau Punkt 7: Forschungsrezepte
+                project.Recipes.Add(new ResearchRecipe
+                {
+                    Key = r.Key, Name = r.Name, StationType = r.Type,
+                    Template = new Recipe { TicksPerCycle = r.Ticks, Research = r.Key, Inputs = r.In.ToDictionary(kv => new GoodId(kv.Key), kv => kv.Value), Outputs = r.Out.ToDictionary(kv => new GoodId(kv.Key), kv => kv.Value) },
+                });
             foreach (var text in p.Unlocks)
                 project.Unlocks.Add(ResearchUnlock.TryParse(text, out var x) ? x : throw new SaveFormatException($"Forschungsprojekt '{p.Key}': Freischaltung '{text}' unlesbar"));
             u.Research.Add(project);
@@ -906,6 +920,7 @@ public static class UniverseSerializer
         Ticks = r.TicksPerCycle,
         In = r.Inputs.ToDictionary(kv => kv.Key.Value, kv => kv.Value),
         Out = r.Outputs.ToDictionary(kv => kv.Key.Value, kv => kv.Value),
+        Research = r.Research,
     };
 
     static Recipe FromSave(RecipeSave r) => new()
@@ -913,6 +928,7 @@ public static class UniverseSerializer
         TicksPerCycle = r.Ticks,
         Inputs = r.In.ToDictionary(kv => new GoodId(kv.Key), kv => kv.Value),
         Outputs = r.Out.ToDictionary(kv => new GoodId(kv.Key), kv => kv.Value),
+        Research = r.Research,
     };
 
     /// <summary>Phase 12: Befehl ins erweiterte <see cref="OrderSave"/> (Art + Ganzzahlen, Listen für Streifenrunde und Kommazahlen).</summary>

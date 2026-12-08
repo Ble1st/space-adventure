@@ -113,3 +113,57 @@ keine Fraktion die Sprungtechnik — Hash bei 20 000/80 000 Ticks mit und ohne R
 erforscht (94–99 KI-Schiffe mit Antrieb), trotzdem **0 Sprünge** im Frieden und im Krieg (`--aiwar 2:1@100000`): der Torweg ist offen, und ein
 Sprung über einen Sektor mit 30 s Ladezeit spart nie 300 Ticks. Mit Schwelle 50 genau 1 Sprung je Lauf. Die Regel wirkt also, wo sie soll —
 hinter zerstörten/geschlossenen Toren (Torkampf, Kartenteilung) —, und bleibt sonst still. Tests `KiSprungTests`.
+
+## Forschung Ausbau (Ausbau Punkt 7, umgesetzt)
+
+Schalter in `Model/EconomyRules.ResearchExpansion.cs` (Code-Vorgabe aus, Standardwelt an): `researchExpansion` (neue Inhalte), `researchEarlyAccess` (+ `researchEarlyAccessShare` 0,25, `researchEarlyAccessTicks` 6000), `researchRegression` (+ `researchRegressionShare` 0,5). Ohne `researchExpansion` nimmt der Weltaufbau Medizin, Pharmalabor, das Medizinrezept der Kolonie, das Medizinlager der Forschungsstation und die zwölf Projekte heraus (`Content/ResearchExpansionContent.Strip`) — die Welt ist bitgleich zum Stand davor (20 000 Ticks Hash 3480EBC112851921 mit `--research7 off`).
+
+### Neue Ware Medizin
+- **Medizin** (`medicine`, Kategorie `end`, Grundpreis 90) — die Startwirtschaft kommt ohne Forschung aus (Totlauf-Regel): **Pharmalabor** (`pharma_lab`, M, Baukosten 7000) mit Grundrezept 3 Nebelgas + 1 Energie → 1 Medizin je 10 Ticks; eine Startstation „Pharmalabor Borealis“ (Id 95, nahe Gasfeld und Gasraffinerie), `maxStations` 78 → 79 (Bau-Spielraum des Lebenszyklus unverändert).
+- **Abnehmer:** Kolonien (eigenes Rezept 1 Medizin je 40 Ticks — fehlt Medizin, stockt nur dieses Rezept, Nahrung/Konsumgüter laufen weiter), alle vier Exportsenken (Kategorie `end`, Ziel aus dem Warenwert), die Forschungsstation (Lager 6/12, Zusatzverbrauch des Projekts „Bordmedizin“). Nebelgas bekommt damit einen zweiten Abnehmer neben der Gasraffinerie.
+
+### Forschungsrezepte (neue Freischaltungsart `recipe:`)
+Ein Projekt kann im Feld `recipes` zusätzliche Rezepte für Stationstypen tragen (`key`, `name`, `stationType`, `ticks`, `in`, `out`); die Freischaltung `recipe:<key>` kommt automatisch dazu. Regeln (Weltaufbau prüft): bekannter Stationstyp mit Rezepten, nur Waren, die der Typ schon führt (Rezept oder Lager — kein neuer Markteintrag), kein Modul als Erzeugnis, Schlüssel eindeutig.
+- **Wirkung:** `ResearchRecipes.Sync` (System `ResearchExpansionSystem` im Forschungsmodul, alle 10 Ticks) gibt jeder fertigen Station genau die Forschungsrezepte ihres Tech-Stands (`Research.TechOf`: Besitzerfraktion, sonst Sektor) — als Kopie **vorn** in die Rezeptliste (bei gleicher Knappheit laufen sie zuerst), dahinter die Grundrezepte unverändert. Verliert der Tech-Stand das Projekt (Eroberung, Eingliederung an eine Fraktion ohne es), fällt das Rezept wieder weg. Ohne laufende Forschung (`researchActive` aus) gibt es keine Forschungsrezepte. Die Rezepte stehen gespeichert in der Station (`RecipeSave.Research`), gehasht nur wenn vorhanden.
+- Rezepte: Wirkstoffsynthese (Pharmalabor 2 Gas + 1 Energie → 2 Medizin), Hydrokultur (Farm 2 Energie → 1 Nahrung, ohne Wasser — entlastet die Wasserkette), Hochofen II (Stahlwerk 2 Eisenerz + 2 Energie → 2 Stahl, weniger Erz je Stahl), Nanolithografie (Elektronikfabrik 2 Kupfer + 2 Wafer → 3 Elektronik), Fließbandmontage (Werft 1 Hüllenplatte + 1 Elektronik + 1 Brennstoffzelle → leichter Bausatz — billigere Schiffe).
+
+### Zwölf neue Projekte
+| Projekt | FP | Voraussetzung | Wirkung | Zusatzverbrauch je Takt |
+|---|---|---|---|---|
+| Wirkstoffsynthese | 4000 | – | Rezept Pharmalabor | 0,1 Wafer |
+| Bordmedizin | 5000 | Wirkstoffsynthese | Reparatur −10 % | 0,2 Medizin |
+| Hydrokultur | 4000 | – | Rezept Farm | 0,1 Wafer |
+| Hochofen II | 5000 | – | Rezept Stahlwerk | 0,1 Titan |
+| Nanolithografie | 6000 | Präzisionslaser | Rezept Elektronikfabrik | 0,2 Wafer |
+| Fließbandmontage | 6000 | – | Rezept Werft (Bausatz) | 0,1 Elektronik |
+| Werftlogistik | 5000 | – | Werftpreise −10 % | 0,1 Titan |
+| Modulrümpfe | 9000 | Werftlogistik, Fließbandmontage | Werftpreise −10 % | 0,05 Platin |
+| Diamantbohrer | 9000 | Erzaufbereitung II | Abbau +10 % | 0,05 Platin |
+| Kondensatorbänke | 9000 | Gefechtsdoktrin | Nachladen −10 % | 0,1 Elektronik |
+| Schildgitter | 6000 | Schildmatrix | Schildkapazität +10 % | 0,05 Platin |
+| Schildharmonik | 9000 | Schildgitter | Schildkapazität +10 %, Schildregeneration +5 % | 0,2 Wafer |
+
+- **Neue Bonus-Schlüssel** mit der bestehenden Deckelregel (`researchEffectCap` 0,3 je Schlüssel, Summe über die erforschten Projekte): `shield` (Schildkapazität aller Schiffe der Fraktion, in `Ship.RecomputeStats`) und `shipPrice` (Preis von Schiffen und Verbesserungen an Werften der Fraktion, `ShipPurchase.Price`; beim Spielerpreis wirkt er auf den ganzen Preis, nicht doppelt auf den Materialwert). Abbau, Nachladen und Schildregeneration erreichen mit den neuen Projekten genau den Deckel 0,3; Schild und Werft enden bei 0,2.
+- Die neuen Projekte stehen am Ende der Liste; die Heuristik (weitest fortgeschrittenes, sonst Content-Reihenfolge) nimmt sie erst nach den alten. Bei Nennrate (0,5 FP je Tick und Fraktion) sind alle 25 Projekte (151 000 FP) erst nach etwa 300 000 Ticks erforscht — Inhalt für lange Spiele; das Forschungsbudget der Kassen läuft entsprechend länger (bisher 74 000 FP, nach ≈ 150 000 Ticks fertig).
+
+### Frühzugang (Deutung, testbar)
+FORSCHUNG.md „Spieler“ verspricht dem fördernden Spieler früheren Zugriff. Genaue Regel (`Simulation/ResearchExpansion.cs`, `ResearchAccess`):
+- Jede Mitfinanzierung über den Dienst „research“ (`fund:<Betrag>`, Betrag ÷ 20 = FP) bucht die FP als **Anteil des Spielers** an genau diesem Projekt bei genau dieser Fraktion (`ResearchAccessState.Points`, nur KI-Fraktionen).
+- Hat der Spieler mindestens **25 %** der Projektpunkte bezahlt, bekommt er das Projekt **6000 Ticks vor dem Abschluss bei dieser Fraktion**: sobald es dort das laufende Projekt ist und die Rest-FP bei der **Nennrate** ihrer Forschungsstationen (Σ FP je Takt ÷ Taktlänge, ohne Stocken) in höchstens 6000 Ticks erreicht wären (`TicksUntil` = Restticks − 6000, geprüft direkt nach jeder Finanzierung und alle 10 Ticks). Spätestens mit dem Abschluss bei der Fraktion. Ohne Forschungsstation (Rate 0) und solange das Projekt dort nicht läuft, gibt es keinen vorgezogenen Termin.
+- „Bekommen“ heißt: die **Spielerfraktion** hat das Projekt erforscht (`Research.Grant`, ohne FP: Module/Modelle/Rezepte/Boni für eigene Schiffe und Stationen) **und** der Spieler darf das Freigeschaltete auch an Werften und Ausrüstern fremder Fraktionen kaufen/einbauen (`Research.LockText(…, buyer)` → `ResearchAccess.BuyerHas`; KI-Käufer unverändert). Das Zweite gilt auch für Projekte, die die Spielerfraktion auf anderem Weg erforscht hat (Welle O: Forschung für Geld). Ohne eigene Fraktion gilt nur das Zweite.
+- Anzeige: Bereich „Forschung“ zeigt „Frühzugang <Projekt>: dein Anteil n % (ab 25 %) · noch x FP / Freigabe in ≈ m min / erhalten“; die Freigabe kommt als große Meldung. Gespeichert additiv (`SaveGame.ResearchAccess`), gehasht nur mit Spielerpolitik und nur wenn vorhanden.
+
+### Rückschritt (entworfen)
+Verliert eine Fraktion ihre **letzte** Forschungsstation (zerstört, aufgegeben, an einen anderen Besitzer abgegeben — Ereignisse `StationDeparted`/`StationOwnerChanged`), verliert ihr **laufendes** Projekt **50 %** seines Fortschritts (`researchRegressionShare`, nie unter 0). Abgeschlossene Projekte bleiben (keine Rücknahme von Freischaltungen). Einmal je Verlust, ohne Zufall, ohne eigenen gespeicherten Zustand (geprüft im Ereignis, solange die abgehende Station noch im Universum steht). Ereignis `ResearchRegressed` (Meldung bei bekannten Fraktionen). Mit einer zweiten Station passiert nichts.
+
+### Messung (Release, Standard-Seed)
+- `--research7 off`: 20 000 Ticks Hash 3480EBC112851921 (= Stand davor), 60 000 808976E023A94EF7.
+- An: 20 000 39A0644E00D43706, 60 000 C6A0A53C1BF98F19, Seeds 1/2 (20 000) 53826FEB2421887A / 0B05E10616190EC1 — überall „Preise im Zielbereich“.
+- Medizin: 55 Fahrten und 537 exportiert (20 000), 95 Fahrten und 2041 exportiert (60 000); das eine Pharmalabor läuft 98 % der Zeit; Kolonie Gamma mit Überschuss (0,52×), die Exportsenken meist leer am Gebotsdeckel (EXPORTNACHFRAGE, kein Fehler).
+- Exporte an/aus: 20 000 Nahrung 18 943/18 965, Konsumgüter 2715/3253, Luxus 503/629; 60 000 Nahrung 71 034/71 735, Konsumgüter 13 274/14 050 (−5,5 %), Luxus 3529/3617 — Medizin bindet Händler.
+- Forschungsstand bei 60 000 Ticks: 6/25 je Fraktion; die neuen Projekte beginnen erst nach den alten (≈ 150 000 Ticks), wirken also erst in langen Spielen.
+
+### Schwächen
+- Die neuen Projekte zählen nur in langen Spielen. Medizin kommt anfangs aus einem Labor, bis der Lebenszyklus weitere baut.
+- Der Frühzugang rechnet mit der Nennrate; stockt die Forschung der Fraktion, kommt der Zugang mehr als 6000 Ticks vor dem echten Abschluss.
+- Forschungsrezepte zeigt nur die Projektliste (und `ResearchRecipes.NamesOn` für spätere Anzeigen), nicht die Stationsinfo.

@@ -353,7 +353,7 @@
   "suns": true,
   "wormholes": true,
   "pilotRanks": true,
-  "maxStations": 78,
+  "maxStations": 79,
   "maxStationsPerSector": 10,
   "fleetFlexWeight": 0.75,
   "fuelActive": true,
@@ -378,6 +378,9 @@
   "researchEffects": true,
   "aiJumpDrives": true,
   "jumpMapNeighbours": true,
+  "researchExpansion": true,
+  "researchEarlyAccess": true,
+  "researchRegression": true,
   "ammoActive": true,
   "idleShelfActive": true,
   "dockDwellTicks": 20,
@@ -640,6 +643,15 @@
    "basePrice": 10,
    "volume": 1,
    "color": "#ffb347"
+  },
+  {
+   "key": "medicine",
+   "category": "end",
+   "name": "Medizin",
+   "form": "solid",
+   "basePrice": 90,
+   "volume": 1,
+   "color": "#7fe0c8"
   }
  ],
  "asteroidClasses": [
@@ -1233,6 +1245,13 @@
       "luxury_goods": 1
      },
      "out": {}
+    },
+    {
+     "ticks": 40,
+     "in": {
+      "medicine": 1
+     },
+     "out": {}
     }
    ]
   },
@@ -1624,6 +1643,26 @@
    "defense": { "hull": 1200, "shield": 120, "shieldRegen": 1.5, "armor": 50, "pointDefense": 0, "guns": ["weapon_massdriver_s", "weapon_massdriver_s", "weapon_laser_s"] }
   },
   {
+   "key": "pharma_lab",
+   "name": "Pharmalabor",
+   "size": "M",
+   "buildCost": 7000,
+   "upkeep": 0.08,
+   "income": 0.8,
+   "recipes": [
+    {
+     "ticks": 10,
+     "in": {
+      "gas": 3,
+      "energy": 1
+     },
+     "out": {
+      "medicine": 1
+     }
+    }
+   ]
+  },
+  {
    "key": "research_station",
    "name": "Forschungsstation",
    "size": "M",
@@ -1655,6 +1694,10 @@
     "titanium": [
      9,
      18
+    ],
+    "medicine": [
+     6,
+     12
     ]
    },
    "research": {
@@ -2553,6 +2596,16 @@
      ],
      "essential": true,
      "credits": 0
+    },
+    {
+     "id": 95,
+     "type": "pharma_lab",
+     "name": "Pharmalabor Borealis",
+     "pos": [
+      -150,
+      -120
+     ],
+     "essential": true
     }
    ]
   },
@@ -6286,6 +6339,119 @@
    "requires": ["efficient_engines", "fusion_mk3"],
    "effects": { "jumpRange": 1, "jumpCharge": 120, "jumpCooldown": 2400, "jumpDraw": 3, "jumpFuel": 30 },
    "inputs": { "platinum": 0.1 }
+  },
+  {
+   "key": "med_synthesis",
+   "name": "Wirkstoffsynthese",
+   "description": "Katalytische Synthese statt Extraktion: Pharmalabore der Fraktion stellen aus 2 Gas und 1 Energie 2 Medizin her (zusätzlich zum Grundrezept).",
+   "points": 4000,
+   "recipes": [
+    { "key": "medicine_synthesis", "name": "Wirkstoffsynthese", "stationType": "pharma_lab", "ticks": 10, "in": { "gas": 2, "energy": 1 }, "out": { "medicine": 2 } }
+   ],
+   "inputs": { "wafers": 0.1 }
+  },
+  {
+   "key": "field_medicine",
+   "name": "Bordmedizin",
+   "description": "Sanitätsmodule und geschulte Bordtechniker: Reparaturen kosten 10 % weniger. Verbraucht zusätzlich Medizin.",
+   "points": 5000,
+   "requires": ["med_synthesis"],
+   "effects": { "repair": 0.1 },
+   "inputs": { "medicine": 0.2 }
+  },
+  {
+   "key": "hydroponics",
+   "name": "Hydrokultur",
+   "description": "Wasser wird im Kreislauf geführt: Farmen der Fraktion erzeugen zusätzlich aus 2 Energie 1 Nahrung, ohne Wasser.",
+   "points": 4000,
+   "recipes": [
+    { "key": "farm_hydroponics", "name": "Hydrokultur", "stationType": "farm", "ticks": 5, "in": { "energy": 2 }, "out": { "food": 1 } }
+   ],
+   "inputs": { "wafers": 0.1 }
+  },
+  {
+   "key": "blast_furnace",
+   "name": "Hochofen II",
+   "description": "Vorgewärmter Wind: Stahlwerke der Fraktion machen aus 2 Eisenerz und 2 Energie 2 Stahl (statt 3 Erz) — dieses Rezept läuft zuerst.",
+   "points": 5000,
+   "recipes": [
+    { "key": "steel_blast_furnace", "name": "Hochofen II", "stationType": "steelworks", "ticks": 5, "in": { "iron_ore": 2, "energy": 2 }, "out": { "steel": 2 } }
+   ],
+   "inputs": { "titanium": 0.1 }
+  },
+  {
+   "key": "nanolithography",
+   "name": "Nanolithografie",
+   "description": "Feinere Strukturen: Elektronikwerke der Fraktion machen aus 2 Kupfer und 2 Wafern 3 Elektronik.",
+   "points": 6000,
+   "requires": ["precision_lasers"],
+   "recipes": [
+    { "key": "electronics_nanolithography", "name": "Nanolithografie", "stationType": "electronics_fab", "ticks": 10, "in": { "copper": 2, "wafers": 2 }, "out": { "electronics": 3 } }
+   ],
+   "inputs": { "wafers": 0.2 }
+  },
+  {
+   "key": "assembly_line",
+   "name": "Fließbandmontage",
+   "description": "Vorgefertigte Baugruppen: Werften der Fraktion bauen einen leichten Bausatz aus nur 1 Hüllenplatte, 1 Elektronik und 1 Brennstoffzelle.",
+   "points": 6000,
+   "recipes": [
+    { "key": "kit_assembly_line", "name": "Fließbandmontage", "stationType": "shipyard", "ticks": 20, "in": { "hull_plates": 1, "electronics": 1, "fuel_cells": 1 }, "out": { "ship_kit_light": 1 } }
+   ],
+   "inputs": { "electronics": 0.1 }
+  },
+  {
+   "key": "yard_logistics",
+   "name": "Werftlogistik",
+   "description": "Bessere Abläufe in den Docks: Schiffe und Verbesserungen an Werften der Fraktion kosten 10 % weniger.",
+   "points": 5000,
+   "effects": { "shipPrice": 0.1 },
+   "inputs": { "titanium": 0.1 }
+  },
+  {
+   "key": "modular_hulls",
+   "name": "Modulrümpfe",
+   "description": "Rümpfe aus Normteilen: Schiffe und Verbesserungen an Werften der Fraktion kosten weitere 10 % weniger.",
+   "points": 9000,
+   "requires": ["yard_logistics", "assembly_line"],
+   "effects": { "shipPrice": 0.1 },
+   "inputs": { "platinum": 0.05 }
+  },
+  {
+   "key": "diamond_drills",
+   "name": "Diamantbohrer",
+   "description": "Synthetische Diamantschneiden: weitere 10 % mehr Erz je Abbau (Obergrenze erreicht).",
+   "points": 9000,
+   "requires": ["ore_processing_2"],
+   "effects": { "mining": 0.1 },
+   "inputs": { "platinum": 0.05 }
+  },
+  {
+   "key": "capacitor_banks",
+   "name": "Kondensatorbänke",
+   "description": "Puffer für Spitzenlast an jeder Waffe: weitere 10 % schnelleres Nachladen (Obergrenze erreicht).",
+   "points": 9000,
+   "requires": ["combat_doctrine"],
+   "effects": { "reload": 0.1 },
+   "inputs": { "electronics": 0.1 }
+  },
+  {
+   "key": "shield_lattice",
+   "name": "Schildgitter",
+   "description": "Überlappende Emitterfelder: Schilde aller Schiffe der Fraktion fassen 10 % mehr.",
+   "points": 6000,
+   "requires": ["shield_matrix"],
+   "effects": { "shield": 0.1 },
+   "inputs": { "platinum": 0.05 }
+  },
+  {
+   "key": "shield_harmonics",
+   "name": "Schildharmonik",
+   "description": "Abgestimmte Frequenzen: Schilde fassen weitere 10 % mehr und regenerieren 5 % schneller.",
+   "points": 9000,
+   "requires": ["shield_lattice"],
+   "effects": { "shield": 0.1, "shieldRegen": 0.05 },
+   "inputs": { "wafers": 0.2 }
   }
  ]
 }

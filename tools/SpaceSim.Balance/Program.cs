@@ -56,6 +56,12 @@ if (opts.TryGetValue("aijump", out var ajOpt)) worldDef.Rules.AiJumpDrives = ajO
 if (opts.TryGetValue("aijumpsave", out var ajsOpt)) worldDef.Rules.AiJumpMinSaveTicks = float.Parse(ajsOpt, System.Globalization.CultureInfo.InvariantCulture);
 // Sprungsektoren ohne Tore: --jumpmap on|off (aus = torlose Sektoren wie „Leere“ fallen im Weltaufbau weg)
 if (opts.TryGetValue("jumpmap", out var jmOpt)) worldDef.Rules.JumpMapNeighbours = jmOpt == "on";
+// Ausbau Punkt 7 (Forschung): --research7 on|off (aus = keine neuen Projekte, keine Medizin/kein Pharmalabor, kein Frühzugang, kein Rückschritt)
+if (opts.TryGetValue("research7", out var r7Opt))
+{
+    bool on = r7Opt == "on";
+    worldDef.Rules.ResearchExpansion = on; worldDef.Rules.ResearchEarlyAccess = on; worldDef.Rules.ResearchRegression = on;
+}
 // Piloten: --pilots on|off (reine Anzeige/Statistik; Hash muss gleich bleiben)
 if (opts.TryGetValue("pilots", out var plOpt)) worldDef.Rules.PilotRanks = plOpt == "on";
 // Phase 19: --retire off schaltet die Stilllegung/Umwidmung ab (Vergleichslauf mit der Regel bis Phase 18)

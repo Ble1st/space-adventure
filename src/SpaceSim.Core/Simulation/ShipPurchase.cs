@@ -58,7 +58,7 @@ public static class ShipPurchase
         float sum = 0f;
         foreach (var n in needs)
             sum += n.Units * (st.Market.TryGetValue(n.Good, out var e) && e.Price > 0f ? e.Price : u.Goods[n.Good].BasePrice);
-        return sum * (1f + MathF.Max(0f, assembly));
+        return sum * (1f + MathF.Max(0f, assembly)) * ResearchEffects.YardFactor(u, st);   // Ausbau Punkt 7: Forschungsbonus „Werftpreise“ (1 ohne)
     }
 
     /// <summary>Verkauft diese Station Schiffe dieser Klasse (Stationstyp mit <see cref="StationType.ShipDealer"/>, Klasse erlaubt)?</summary>

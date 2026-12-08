@@ -128,10 +128,10 @@ public sealed class OutfitterService : IStationService
                 float held = ship.Cargo.GetValueOrDefault(g!.Id);
                 bool inStock = station.Market.TryGetValue(g.Id, out var e) && e.Amount >= 1f && e.Price > 0f;
                 // Phase 13: gesperrte Module (für die Fraktion der Station nicht erforscht) bleiben als „nicht erforscht“ sichtbar, ohne Lager nicht einbaubar
-                bool locked = held < 1f && !Research.Available(u, station, UnlockKind.Module, m.Key);
+                bool locked = held < 1f && Research.LockText(u, station, UnlockKind.Module, m.Key, ship) is not null;   // Ausbau Punkt 7: Frühzugang
                 if (locked)
                 {
-                    offers.Add(new ServiceOffer($"{Fit}:{i}:{m.Key}", $"Einbauen: {g.Name} (Slot {i + 1} {slotName}) – {Research.LockText(u, station, UnlockKind.Module, m.Key)}",
+                    offers.Add(new ServiceOffer($"{Fit}:{i}:{m.Key}", $"Einbauen: {g.Name} (Slot {i + 1} {slotName}) – {Research.LockText(u, station, UnlockKind.Module, m.Key, ship)}",
                         e?.Price ?? g.BasePrice, 0f, g.Id, e?.Amount ?? 0f, 0f));
                     continue;
                 }
@@ -179,7 +179,7 @@ public sealed class OutfitterService : IStationService
             inGood = u.FindGood(moduleKey);
             if (inGood is null) return Fail("Für dieses Modul gibt es keine Ware.");
             fromCargo = ship.Cargo.GetValueOrDefault(inGood.Id) >= 1f;
-            if (!fromCargo && Research.LockText(u, station, UnlockKind.Module, moduleKey) is { } locked)
+            if (!fromCargo && Research.LockText(u, station, UnlockKind.Module, moduleKey, ship) is { } locked)
                 return Fail($"{inGood.Name}: {locked}.");
             if (!fromCargo)
             {

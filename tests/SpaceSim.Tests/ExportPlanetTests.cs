@@ -62,7 +62,7 @@ public class ExportPlanetTests
         {
             Assert.NotNull(u.Sectors[st.Sector].Planet);
             var cfg = ExportRules.ConfigOf(u, st)!;
-            Assert.Equal(new[] { "food", "consumer_goods", "luxury_goods" }, cfg.Goods.Select(g => u.Goods[g].Key));
+            Assert.Equal(new[] { "food", "consumer_goods", "luxury_goods", "medicine" }, cfg.Goods.Select(g => u.Goods[g].Key));   // Ausbau Punkt 7: Medizin ist Endware
             Assert.All(cfg.Goods, g => Assert.True(st.IsStockOnly(g)));   // reiner Ankauf: KI-Händler kaufen dort nicht ein
         }
         // keine Bausätze, Module, Erze, Zwischenprodukte, kein Treibstoff
@@ -408,6 +408,7 @@ public class ExportPlanetTests
         }
         Assert.Contains(u.Stations.Values, st => st.TypeKey == "water_plant" && u.Sectors[st.Sector].Name.EndsWith("Gamma"));
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
+        ForschungAusbauTests.RevertResearchExpansion(def);   // Ausbau Punkt 7 kam danach
         BanditenTests.RevertBandits(def);   // Ausbau Punkt 17 kam danach (Rücknahmekette: erst Banditen, dann Luxusexport-Start)
         int maxBefore = def.Rules!.MaxStations;
         RevertLuxuryStart(def);
