@@ -101,6 +101,22 @@ public partial class SelfTest
 				Check(!hud.TestGateAttackVisible, $"Station gewählt: kein „Tor angreifen“ ({hud.TestContextLabel})");
 				_m.TestMenu("new:anchor");
 				return false;
+			case 14:
+			{
+				// Maßstab: nach den vorigen Schritten dieser Stufe (Station/Tor in Beta) stand das Schiff nach „Neues Spiel“ 5 m vor dem Fels statt am Fels
+				// (in Stufe 98 mit demselben Startpaket am Fels) — hier geht es um die Übernahme des Ankers: Bug an den nächsten Fels setzen, falls nötig
+				var me = u.Ships[u.PlayerShip];
+				var rk = u.Sectors[u.PlayerSector].Asteroids.Where(a => a.Minable).OrderBy(a => Vec2.Distance(a.Position, me.Position) - a.Radius).First();
+				float edge = Vec2.Distance(rk.Position, me.Position) - rk.Radius;
+				Log($"Ankertest Bild {f}: Kante {edge:0.0}, Tempo {_m.Player.Velocity.Length():0.0}, Kontakt {_m.TestContactState}");
+				if (edge > ContactMining.ContactRange + ContactMining.BowOffset)
+				{
+					var dir = (me.Position - rk.Position).Normalized();
+					_m.TestTeleportTo(rk.Position + dir * (rk.Radius + 2.6f));
+					_m.TestFace(rk.Position);
+				}
+				return false;
+			}
 			case 200:
 			{
 				var me = u.Ships[u.PlayerShip];
