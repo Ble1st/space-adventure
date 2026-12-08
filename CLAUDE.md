@@ -2262,3 +2262,38 @@ German details: docs/KAMPF.md "Feuer sofort, lebhafte Manöver und Stationsverte
 German details: docs/GRAFIK.md. View only (balance hash unchanged). (A) The glowing ring under every NPC ship marker (`SectorView`, incl. `HideRingsUnder`) and the player's cyan ring (`PlayerShip`) are gone; tap selection uses the marker's screen position (`CombatController.PickScreen`) and still works; the 2D target ring stays. (B) `World/GfxVariant` with `--gfx-variant=a|b|c` (default A = previous look, bit-identical): B "mild"/C "strong" change `GameEnvironment.Apply` (darker ambient, more glow/bloom, adjustment contrast/saturation), main/fill light energy (`Main.BuildEnvironment`; direction still from `SunView`), station window emission (`SurfaceDetail`), engine glow (`ShipModels.EngineVariant`), and combat effects: wider/brighter beams, muzzle flash and impact flash (`CombatView`), more impact sparks, a hemisphere flash on the hit shield side (`CombatView.ShieldHit`, from `ShotFired` with shield damage), explosion with flash/shockwave/short omni light (`Fx.Explosion`) for NPC ships destroyed in the player sector (`ShipDeparted` Destroyed) and the player's loss. No shadows in any variant. Tool `--gfx-shots <dir>` (`GfxShots.cs`, needs a display; run with `--resolution 1560x720 --fixed-fps 60`) renders the same scenes per variant (station sun/shadow side, combat, forced exchange, forced explosion) and writes `messung.txt` (draw calls, render times). Comparison images in `/home/user/space-adventure-scratch-archiv/grafik/vergleich/`. **The user chose B: it is the default** (no argument = B; `a` = old look, `c` = strong).
 
 Realistic asteroids (`World/RockMeshes.cs`, used by `SectorView.SyncAsteroids`): 8 shared deformed-icosphere variants per id (bumps, craters with rims, squashed height; radius ≥ 3 uses the 1280-triangle mesh, smaller 320), vertex-colour crater/underside darkening, shared materials per ore class and size bucket (noise albedo + normal map, triplanar, no emission). The equator band stays within 0.965–1.035 of the radius and every vertex's horizontal extent is ≤ 1.035, so the top-down silhouette equals `Obstacle.Radius`; node scale = radius × `RockFacetFactor` 1.01; rocks spin only about the vertical axis. Constant radius and breakup unchanged. Anchors: visible harpoon launcher housings at every `Harpoon_*` node (`ShipModels.AddHarpoonLaunchers`, `Launcher_n`), harpoon heads with shaft and three barbs (open when held), sagging tethers as `ImmediateMesh` tubes (slack in flight, taut when held, straight-line rope length for the checks unchanged), dust/spark burst on landing (`AnchorView.Landings`). Selftest stage 122 checks mesh extents, rock scale = radius and that a landing was shown. Before/after shots: `--gfx-shots <dir> --gfx-shots-mining`, images in `/home/user/space-adventure-scratch-archiv/grafik/asteroiden/`.
+
+## Scale rework (English summary): larger stations, spread ship classes, camera anchored on the ship in combat, big and dangerous sun
+
+Phone test (Samsung A15): the player's ship was nearly as big as the stations, the sun looked smaller than the skybox planets and could be flown into without
+consequences. German details: docs/STATIONEN.md "Größere Stationen", docs/SCHIFFE.md "Schiffsgrößen", docs/ERKUNDUNG.md "Große, gefährliche Sonne". Rules in
+`Model/EconomyRules.Scale.cs` (code default = old behaviour, default world on); `SkalierungTests.RevertScale` (first line of
+`ForschungsboniTests.RevertResearchEffects`, hence of `SchutzKonvoiTests.RevertSchutz`) restores the old world for every reference-hash test; the migration
+base strips the keys.
+- **Stations** (`stationRadiusScale` 4, `smallStationRadiusScale` 2 for XS): `WorldBuilder` multiplies every station type's body radius (S 40 · M 60 · L 88 ·
+  XL 120; platforms 7–16). Everything already followed `Station.Radius` (obstacles, dock point radius + 7, safety radius, gun reach from the hull, sieges,
+  refuges, belt/rock clearances, `StationPlacement`, lifecycle spots, station models). Fixed distances from the centre were made radius-relative:
+  `ConstructionRules.OnSite` (30 + radius − 15), `Outposts.FreeSpot` search ring (× factor + 2 × radius × (1 − 1/factor); seats, HQ, bandits, outposts),
+  supply command (`FleetSupply.Targets`: ships docked at the same station count as in range). The random-universe generator places with the scaled radius.
+  No overlap in the default world (smallest hull gap 49 m; test).
+- **Ship sizes** (`shipSizeScales` [1, 1.8, 3.6, 6]; empty = 1/1.5/2.4/3.6): `Model/ShipSizes` is the one rule for the Core tool reach
+  (`ContactMining.ToolReach` = half length), formation gaps (`ShipSizes.FormationGap`), the view model scale (`ShipModels.ApplyRules`, called in
+  `Main.AttachSession`), the player collision circle (`PlayerShip.CollisionRadius` = max(2.5, 0.6 × half length)) and the camera distance (scale^0.6). The
+  mining test package picks rocks 25–55 m plus the tool reach away.
+- **Camera:** near a station the default view zooms out by its radius (M ≈ 1.5 · L ≈ 2 · XL ≈ 2.5). `Main.CombatCamOnShip` (default true, view setting): in
+  combat the camera stays on the player's ship (centre of the free field via `CombatFraming.CenterShip`), zooms out at most 1.8 × (station/gate 2.6 ×) the
+  default distance; a target outside the field gets the existing edge arrow (`TestFramingBoth` = target actually inside the field).
+- **Sun** (`sunRadiusScale` 3, `sunLethal`, `sunHullPerSecond` 0.03 → 0.12, `sunHeatMax` 30 → 90): `Suns.ApplyRadiusScale` (in `WorldBuilder.ValidateSuns`)
+  grows the radius and moves the sun outward until no station/gate/field/belt rock is inside atmosphere + clearance (20 m steps, no randomness); with
+  `sunLethal` the corona can destroy the active player ship (`ShipLoss.LoseActive`, "in der Sonne verglüht"; ≈ 6 s from the corona edge), all other ships stay
+  at ≥ 1 hull; the body stays a hard player-collision obstacle. View: brighter body/corona/atmosphere/light (`SunView` constants). The four planet skyboxes
+  were shrunk (`tools/skybox/shrink_planet.py`: radial warp 25.5° → 8°, close planet 48.5° → 10°, gap filled from a planet-free sky region; manifest
+  elevation −38°/−36°) so no planet looks bigger than the sun (from the sector centre the sun is 11–12°).
+- **Measured** (Release balance, default world; before = main a4a4e5f): 20000 ticks hash 39A0644E00D43706 → E9C9D0D8D73D554E, 60000 C6A0A53C1BF98F19 →
+  7B585D4B1801C014; prices in range both; NPC trader trips Ø 167 → 177 ticks (20000) / 158 → 167 (60000) (detours around larger stations); trade revenue
+  8.10 → 8.04 M (20000) / 21.95 → 22.48 M (60000); exports at 60000 food/CG/luxury/medicine 71034/13274/3529/2041 → 70804/13204/3438/4190; loss rate
+  0.42 → 0.32 % / 0.30 → 0.34 %; 2 trader bankruptcies in the first 5000 ticks (before 0).
+- Tests `SkalierungTests` (7); adjusted with reasons: Phase28/Phase30/Phase26/EigeneStationen/FahrgastTests/WelleATests/SonnenTests (radius-relative or old-scale
+  reference). Selftest stage 197 (`SelfTest.Scale.cs`, `LastStage` 197): station vs ship size and model radii, class spread = Core reach, sun angular size vs
+  every skybox planet, combat camera keeps the ship centred, a real throttle tap flies into the sun → body never entered, ship burns up in ≈ 6 s with the loss
+  message.

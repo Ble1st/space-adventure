@@ -2018,7 +2018,7 @@ public partial class SelfTest : Node
 					foreach (var r in uni.Ships.Values.Where(SpaceSim.Core.Simulation.ThreatMap.IsRaider).ToList())
 						if (r.Sector == uni.PlayerSector && !uni.Fights.IsEngaged(r.Id)) { if (r.Transit is not null) uni.FinishTransit(r); uni.MoveShip(r, new SectorId(11)); }
 					pl.Hull = pl.MaxHull;
-					_m.TestTeleportTo(st.Position + new Vec2(0f, 40f));
+					_m.TestTeleportTo(st.Position + new Vec2(0f, st.Radius + 25f));   // Maßstab: ab der Außenhaut (bisher 40 = 15 + 25)
 					_m.TestFace(st.Position);
 					_m.TestSetShipTarget(default);
 					_m.TestSetStationTarget(st.Id);
@@ -2865,6 +2865,7 @@ public partial class SelfTest : Node
 			case 190: if (WelleRStage(_frame - _stageStart)) Next(); break;   // Welle R: ehrliche Ausbauzeile und Wartungsersparnis, Besitzer/Verbrechen am Stationsangriff (SelfTest.WelleR.cs)
 			case 193: if (SkyFailStage(_frame - _stageStart)) Next(); break;
 			case 194: if (BanditSurgeStage(_frame - _stageStart)) Next(); break;   // Banditenwelle: Zusammenschluss-Alarm, Banditenzeile mit Fonds (SelfTest.BanditSurge.cs; Fall fehlte im Verteiler)
+			case 197: if (ScaleStage(_frame - _stageStart)) Next(); break;   // Maßstab (Handy-Test A15): große Stationen, gespreizte Klassen, Gefechtskamera am Schiff, gefährliche Sonne (SelfTest.Scale.cs)
 			case 196: if (BanditConquestStage(_frame - _stageStart)) Next(); break;   // Banditen-Eroberung: Alarm, Banditenzeile „erobert“, „an Banden verloren“, Rückeroberung möglich (SelfTest.BanditConquest.cs)
 			case 198: if (FireNowStage(_frame - _stageStart)) Next(); break;   // Kampf „Feuer sofort“: echter Tipp auf FEUER trifft die gewählte Station, Verteidiger kommen (SelfTest.FireNow.cs)
 			case 195: if (UniverseSettingsStage(_frame - _stageStart)) Next(); break;   // Ausbau Punkt 18 (Oberfläche): Universum einstellen, Vorschau, Weltcode, Start per Tipp (SelfTest.UniverseSettings.cs)   // kaputter Himmel: höchstens ein Ladeversuch, Farbhintergrund, Spiel läuft weiter (SelfTest.SkyFail.cs)

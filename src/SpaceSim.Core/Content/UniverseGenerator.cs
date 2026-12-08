@@ -1190,7 +1190,7 @@ public static class UniverseGenerator
                 foreach (var (st, far) in c.Pending)
                 {
                     var type = _types[st.Type];
-                    float r = type.Radius ?? StationSizes.Radius(StationSizes.Parse(type.Size));
+                    float r = BaseRadius(c, type);
                     st.Pos = Arr(FindSpot(c, r, far));
                     c.Def.Stations.Add(st);
                     c.Blocks.Add((V(st.Pos), r));
@@ -1252,6 +1252,15 @@ public static class UniverseGenerator
             throw new WorldFormatException($"Zufallsuniversum: kein Platz für eine Station in Sektor {c.Name}");
         }
 
+        /// <summary>Maßstab: Stationsradius in Grundkoordinaten (Weltradius × Regelfaktor ÷ Sektormaßstab), nie kleiner als der Typradius.</summary>
+        float BaseRadius(Cell c, StationTypeDef t)
+        {
+            var size = StationSizes.Parse(t.Size);
+            float r = t.Radius ?? StationSizes.Radius(size);
+            float k = _d.Rules is { } rules ? (size == StationSize.XS ? rules.SmallStationRadiusScale : rules.StationRadiusScale) : 1f;
+            return r * MathF.Max(1f, k / MathF.Max(1f, c.Def.Scale));
+        }
+
         bool Fits(Cell c, Vec2 p, float r)
         {
             foreach (var f in c.Def.Fields) if (Vec2.Distance(p, V(f.Pos)) <= r + 86f + 8f) return false;
@@ -1259,7 +1268,7 @@ public static class UniverseGenerator
             foreach (var st in c.Def.Stations)
             {
                 var t = _types[st.Type];
-                float rr = t.Radius ?? StationSizes.Radius(StationSizes.Parse(t.Size));
+                float rr = BaseRadius(c, t);
                 if (Vec2.Distance(p, V(st.Pos)) <= r + rr + 20f + 6f) return false;
             }
             foreach (var e in GateEnds(c)) if (Vec2.Distance(p, e) <= r + 35f + 8f) return false;

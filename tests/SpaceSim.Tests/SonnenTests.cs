@@ -20,6 +20,7 @@ public class SonnenTests
         var def = TestWorlds.Def(fuel: false, research: false);
         def.Rules!.Suns = suns;
         def.Rules.ShipHeat = heat;
+        SkalierungTests.RevertSun(def);   // Maßstab: diese Tests prüfen die Sonnenregeln vor „gefährliche Sonne“ (eigene Tests in SkalierungTests)
         return WorldBuilder.Build(def);
     }
 
@@ -166,6 +167,7 @@ public class SonnenTests
     public void Weltpruefung_StationInDerAtmosphaere_FarbeUndRadius()
     {
         var def = TestWorlds.Def(fuel: false, research: false);
+        SkalierungTests.RevertSun(def);   // Maßstab: die vergrößerte Sonne rückt von selbst nach außen — hier geht es um die Prüfung der Daten
         var sd = def.Sectors.First(s => s.Id == 1);
         var st = sd.Stations.First();
         sd.Sun = new SunDef { Pos = new[] { st.Pos[0] + 20f / sd.Scale, st.Pos[1] }, Radius = 20, Color = "#ffffff" };

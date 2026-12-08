@@ -71,7 +71,8 @@ public partial class SelfTest
 					foreach (var (view, pitch, ship) in new[] { ("Standardansicht", freePitch, freePitch), ("Rückansicht", chasePitch, chaseShip) })
 					{
 						var (share, cx, cy, maxY) = DiscOnScreen(c, e.Radius, pitch, fov, aspect);
-						Check(share >= 0.05f && cy < 0.3f && maxY < 0.6f && cx > 0.25f && cx < 0.8f,
+						// Maßstab: die Planeten des Himmels sind kleiner (Winkelradius 8°/10° statt 25,5°/48,5°) — Mindestanteil 2 % statt 5 %
+						Check(share >= 0.02f && cy < 0.3f && maxY < 0.6f && cx > 0.25f && cx < 0.8f,
 							$"Himmel: {sec.Name} {view}: Planet oben im Bild (Anteil {share:P0}, Schwerpunkt x {cx:0.00} y {cy:0.00}, unterster Scheibenpunkt y {maxY:0.00})");
 						float gap = Mathf.RadToDeg(SkyboxView.WorldDir(0f, -ship).AngleTo(c)) - e.Radius;
 						Check(gap >= 5f, $"Himmel: {sec.Name} {view}: Schiff außerhalb der Scheibe (Abstand zum Rand {gap:0.0}°)");
@@ -231,7 +232,7 @@ public partial class SelfTest
 				n++; sx += uu; sy += vv; maxY = Mathf.Max(maxY, vv);
 			}
 		float share = (float)n / (W * H), cx = n > 0 ? sx / n : -1f, cy = n > 0 ? sy / n : 1f;
-		Check(share >= 0.05f && cy < 0.3f && maxY < 0.6f, $"Himmel: {sec.Name} Rückansicht {what}: Planet oben im Bild (Anteil {share:P0}, Schwerpunkt x {cx:0.00} y {cy:0.00}, unterster Punkt {maxY:0.00})");
+		Check(share >= 0.02f && cy < 0.3f && maxY < 0.6f, $"Himmel: {sec.Name} Rückansicht {what}: Planet oben im Bild (Anteil {share:P0}, Schwerpunkt x {cx:0.00} y {cy:0.00}, unterster Punkt {maxY:0.00})");
 		float gap = Mathf.RadToDeg((_m.TestShipViewPos - cam.GlobalPosition).Normalized().AngleTo(c)) - e.Radius;
 		Check(gap >= 5f, $"Himmel: {sec.Name} Rückansicht {what}: Schiff außerhalb der Scheibe (Abstand zum Rand {gap:0.0}°)");
 		return (share, cx, cy);

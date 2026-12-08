@@ -100,6 +100,9 @@ public partial class SelfTest
 				u.AddShip(t);
 				// nah am Liegeplatz der Flotte (die Zielliste ordnet nach Abstand zum befehligten Schiff)
 				t.Position = u.Ships[_foA].Position + new Vec2(6f, 4f); t.DockedAt = default; t.NextThinkTick = long.MaxValue / 4;
+				// Maßstab: die Andockpunkte der größeren Werft liegen bis ~190 m auseinander — die Falken B–E rücken an A heran, damit T für jeden das nächste Ziel ist
+				int k = 1;
+				foreach (var fid in new[] { _foB, _foC, _foD, _foE }) u.Ships[fid].Position = u.Ships[_foA].Position + new Vec2(-4f * k, 3f * k++);
 				_foT = t.Id;
 				SpaceSim.Core.Simulation.Wrecks.Drop(u, yard.Sector, yard.Position + new Vec2(90f, 50f), new Dictionary<GoodId, float> { [u.FindGood("food")!.Id] = 8f }, default, "Wrack: Selbsttest");
 				_m.TestOpenCommand();

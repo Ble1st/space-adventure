@@ -729,7 +729,7 @@ public class Phase26Tests
         int engine = me.Fit.IndexOf("chem_engine_m");
         Assert.True(me.ConditionOf(engine) < 0.5f && me.Systems.IsBurning(engine));
         var yard = u.Stations.Values.Where(s => s.TypeKey == "shipyard" && s.Sector == me.Sector).OrderBy(s => Vec2.Distance(s.Position, me.Position)).First();
-        Assert.True(Vec2.Distance(yard.Position, me.Position) < 60f);
+        Assert.True(Vec2.Distance(yard.Position, me.Position) < 60f + yard.Radius - 22f);   // Maßstab: ab der Außenhaut (L-Radius bisher 22)
         foreach (var svc in new[] { "repair", "outfitter", "shipdealer", "rearm" }) Assert.Contains(svc, u.StationTypes[yard.TypeKey].Services);
         var w = Assert.Single(u.Wrecks);
         Assert.Null(Wrecks.ReachIssue(u, me, w));

@@ -321,3 +321,13 @@ Weltdatei das Modell nicht kennt; `ShipModels` lädt es per Schlüssel, sobald b
 - **Kaufen:** Werft (Dienst `shipdealer`) listet Baupläne als Angebot `blueprint:<Id>` neben den Modellen — gleiche Kaufregel `ShipPurchase` (Bausatz + Module aus dem Lager, Preis an die Station, Spiegelboden des Rückkaufdeckels, Ausgleichspreis für Spielerschiffe), die Werft muss die Klasse verkaufen; gesperrt, wenn Modell oder ein Modul für die Fraktion der Werft nicht erforscht ist. Kein Güteklassen-Wurf (der Bauplan legt die Module fest). Das Schiff liegt danach im Hangar (kein automatisches Einsteigen).
 - **Anwenden:** Ausrüster → Abschnitt „Baupläne“ (gleiches Modell): „Anwenden“ baut je abweichendem Steckplatz das Modul des Bauplans über `OutfitterService.Execute` ein (aus der Fracht kostenlos, sonst aus dem Lager zum Preis; Fit-, Fracht- und Schadensregeln wie beim Einzeleinbau; zwei Durchgänge wegen der Leistungsbilanz). Was fehlt, bleibt.
 - Zustand `Actor.Blueprints` (Spielerakteur), additiv gespeichert (`SaveGame.Blueprints`), gehasht nur mit Spielerpolitik und nur wenn vorhanden. Reine Spieleraktion — die NPC-Welt bleibt bitgleich.
+
+## Schiffsgrößen (Maßstab, Handy-Test A15)
+
+Die Klassen waren zu nah beieinander (S 1 · M 1,5 · L 2,4 · XL 3,6 × halbe Grundlänge 2,4). Regel `rules.shipSizeScales` (Code leer = diese Werte,
+Standardwelt **1 · 1,8 · 3,6 · 6**): eine Regel für Kern und Ansicht (`Model/ShipSizes.cs`). Daraus folgen
+- die Werkzeugreichweite der Bergbauschiffe (`ContactMining.ToolReach` = halbe Länge; M 4,3 · L 8,6 · XL 14,4),
+- der Formationsabstand (`ShipSizes.FormationGap`: bisher S 7 · M 10 · L 16 · XL 24, wächst mit dem Faktor),
+- der Modellmaßstab der Ansicht (`ShipModels.ApplyRules` beim Anhängen einer Sitzung — die Werte aus ships.json gelten nur ohne Regel),
+- der Kollisionskreis des Spielerschiffs (0,6 × halbe Länge, mindestens 2,5) und der Kameraabstand (Größenfaktor^0,6: M 1,4 · L 2,2 · XL 2,9).
+Ein S-Schiff ist unverändert; ein XL-Schiff (Leviathan, Träger) ist 29 m lang — immer noch kürzer als der halbe Radius einer XL-Station (120 m).

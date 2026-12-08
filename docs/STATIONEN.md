@@ -343,3 +343,24 @@ Luxuswerkstatt hält Platin und Elektronik mit [150, 300] (statt Rezept-Standard
 Siehe docs/POLITIK.md „Welle R“ (R1). Die Ausbauzeile in „Besitz → Stationen“ verspricht Mehrabsatz nur, wenn die Station ihre Takte ausschöpft (pausiert
 < 15 %, Zutatenmangel < 30 %), sonst „Absatz begrenzt“/„Zutaten fehlen“/„Station steht“. Jede Stufe senkt den Instandhaltungsbedarf eigener Wirtschafts-
 stationen um 10 % (`stationUpgradeMaintenanceCut`) — gesparte eigene Ausgabe, keine Geldschöpfung.
+
+## Größere Stationen (Maßstab, Handy-Test A15)
+
+Befund am Gerät: das eigene Schiff war fast so groß wie die Stationen. Regel `rules.stationRadiusScale` (Code 1 = wie bisher, Standardwelt **4**) und
+`rules.smallStationRadiusScale` (Code 1, Standardwelt **2**) multiplizieren beim Weltaufbau den Körperradius jedes Stationstyps (Klassenradius bzw. JSON
+`radius`): S 10 → 40, M 15 → 60, L 22 → 88, XL 30 → 120; Kleinstationen (XS) nur × 2 (Satellit 5,2, leichte Plattform 7, schwere 16), damit sie im
+Verhältnis bleiben. Gespeichert wird wie bisher der Typradius (`StationTypeSave.Radius`), alte Spielstände bleiben, wie sie sind.
+
+- **Eine Größe überall:** Hindernis (`Obstacle.Radius`), Andockpunkt (Radius + 7), Schutzradius (Radius + 20), Geschützreichweite ab Außenhaut, Belagerung,
+  Fluchtpunkte, Gürtel-/Felsabstände, Platzregel (`StationPlacement`), Lebenszyklus-Bauplatz und das Stationsmodell (`StationModels`, Ebenenradius =
+  Körperradius) folgen alle dem Radius — nichts davon musste einzeln geändert werden. Feste Abstände ab der Stationsmitte wurden auf den Radius umgestellt:
+  „am Bauplatz“ (`ConstructionRules.OnSite` = 30 + Radius − 15) und der Suchring für freie Plätze (`Outposts.FreeSpot`: Suchweite × Faktor + 2 × Radius × (1 − 1/Faktor) —
+  Sektorbehörde, Hauptquartier, Kleinstationen, Banditen).
+- **Startwelt:** bei Faktor 4 überlappt nichts (kleinster Abstand zweier Rümpfe 49 m, Test `SkalierungTests.Standardwelt_GrosseStationen_UeberlappenNichts`);
+  bis Faktor 4,5 gemessen ohne Überlappung. Das Zufallsuniversum rechnet den Faktor beim Platzieren mit (Radius × Faktor ÷ Sektormaßstab in Grundkoordinaten).
+- **Kamera:** in der Nähe einer Station zoomt die Standardansicht nach deren Radius heraus (M ≈ 1,5 · L ≈ 2 · XL ≈ 2,5, Umkreis 40 + 0,6 × Radius).
+- **Rücknahme für Referenz-Hash-Tests:** `SkalierungTests.RevertScale` (erste Zeile von `ForschungsboniTests.RevertResearchEffects`, damit von `RevertSchutz`).
+- **Gemessen** (Release, Standardwelt; vorher = main a4a4e5f): 20 000 Takte Hash 39A0644E00D43706 → E9C9D0D8D73D554E, 60 000 C6A0A53C1BF98F19 →
+  7B585D4B1801C014; beide „Preise im Zielbereich“; Händlerfahrten Ø 167 → 177 bzw. 158 → 167 Takte (Umwege um die größeren Stationen); Export bei 60 000
+  Nahrung/Konsumgüter/Luxus 71 034/13 274/3 529 → 70 804/13 204/3 438; Verlustquote 0,42 → 0,32 % bzw. 0,30 → 0,34 %; zwei Händlerpleiten in den ersten
+  5000 Takten (vorher keine).

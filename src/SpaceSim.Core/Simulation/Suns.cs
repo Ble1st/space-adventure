@@ -23,6 +23,33 @@ public static class Suns
     public static Sun? Of(Universe u, SectorId sector) =>
         u.Rules.Suns && u.Sectors.TryGetValue(sector, out var s) ? s.Sun : null;
 
+    /// <summary>
+    /// Maßstab (Regel <see cref="EconomyRules.SunRadiusScale"/>): Radius × Faktor, Lage so weit nach außen (von der Sektormitte weg), dass der Atmosphärenrand
+    /// gleich weit von der Mitte bleibt wie vorher — rein, ohne Zufall; Faktor 1 ändert nichts.
+    /// </summary>
+    public static void ApplyRadiusScale(EconomyRules r, Sun s, IReadOnlyList<(Vec2 Pos, float Radius)>? objects = null)
+    {
+        float k = r.SunRadiusScale;
+        if (!(k > 0f) || MathF.Abs(k - 1f) < 1e-6f) return;
+        float atm = MathF.Max(1f, r.SunAtmosphereFactor);
+        float d = s.Position.Length;
+        var dir = d > 1e-3f ? s.Position * (1f / d) : new Vec2(1f, 0f);
+        float t = d + (k - 1f) * s.Radius * atm;
+        s.Radius *= k;
+        // der größere Kreis ragt seitlich weiter: weiter hinaus, bis jedes Objekt (Station, Tor, Feld) außerhalb von Atmosphäre + Abstand liegt
+        if (objects is not null)
+            for (int guard = 0; guard < 500; guard++)
+            {
+                var c = dir * t;
+                bool clear = true;
+                foreach (var (p, rad) in objects)
+                    if (Vec2.Distance(p, c) < AtmosphereRadius(r, s) + rad + r.SunClearance) { clear = false; break; }
+                if (clear) break;
+                t += 20f;
+            }
+        s.Position = dir * t;
+    }
+
     public static float AtmosphereRadius(EconomyRules r, Sun s) => s.Radius * MathF.Max(1f, r.SunAtmosphereFactor);
     public static float CoronaRadius(EconomyRules r, Sun s) => s.Radius * Math.Clamp(r.SunCoronaFactor, 1f, MathF.Max(1f, r.SunAtmosphereFactor));
     public static float AvoidRadius(EconomyRules r, Sun s) => s.Radius * MathF.Max(1f, r.SunAvoidFactor);
@@ -147,13 +174,16 @@ public sealed class SunSystem : ISimSystem
         float seconds = dt / (float)SimClock.TicksPerSecond;
         foreach (var ship in u.ShipsById())
         {
-            if (ship.DockedAt.Value != 0 || ship.Hull <= 1f) continue;
+            // Maßstab/Gefahr (Regel SunLethal): das aktive Spielerschiff kann in der Korona verglühen (Schiffsverlust wie im Gefecht); alle anderen bleiben bei 1
+            bool lethal = u.Rules.SunLethal && ship.Id == u.PlayerShip && !u.PlayerOnFoot;
+            if (ship.DockedAt.Value != 0 || (ship.Hull <= 1f && !lethal)) continue;
             var (sec, pos) = ThreatMap.Where(u, ship);
             float share = Suns.HullShareAt(u, sec, pos);
             if (share <= 0f) continue;
             float before = ship.Hull;
-            ship.Hull = MathF.Max(1f, ship.Hull - ship.MaxHull * share * seconds);
+            ship.Hull = MathF.Max(lethal ? 0f : 1f, ship.Hull - ship.MaxHull * share * seconds);
             u.Events.Publish(new SunScorched(ship.Id, sec, before - ship.Hull));
+            if (lethal && ship.Hull <= 0f) ShipLoss.LoseActive(u, ship, "sun", "in der Sonne verglüht");
         }
     }
 }

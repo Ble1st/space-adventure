@@ -192,7 +192,10 @@ public partial class SelfTest
 				Check(_m.TestFraming, $"Stationsangriff: Gefechtskamera aktiv ({_m.TestFramingDebug})");
 				ShipInField("Stationsangriff");
 				var hw = new Vector3(hq.Position.X, 0f, hq.Position.Y);
-				Check(OnScreen(hw), $"Stationsangriff: HQ im Bild ({_m.TestCam.UnprojectPosition(hw)}; beide {_m.TestFramingBoth}; {_m.TestFrameDebug}; HQ {hw}; Feld {_m.FreeFieldPixels()}; Meldung {_m.HudRef.AlertRect} „{_m.HudRef.TestAlert}“; Bild {GetViewport().GetVisibleRect().Size}; belegt {string.Join(" ", _m.HudRef.Flight.OccupiedRects())})");
+				// Maßstab: Kamera bleibt am Schiff — sichtbar ist die Außenhaut zum Schiff hin (oder der Zielpfeil), nicht unbedingt die Stationsmitte
+				var toMe = new Vector3(_m.Player.Position.X - hw.X, 0f, _m.Player.Position.Z - hw.Z).Normalized();
+				var hullPt = hw + toMe * hq.Radius;
+				Check(OnScreen(hw) || OnScreen(hullPt) || _m.HudRef.TargetArrowShown, $"Stationsangriff: HQ im Bild oder Zielpfeil ({_m.TestCam.UnprojectPosition(hw)}; beide {_m.TestFramingBoth}; {_m.TestFrameDebug}; HQ {hw}; Feld {_m.FreeFieldPixels()}; Meldung {_m.HudRef.AlertRect} „{_m.HudRef.TestAlert}“; Bild {GetViewport().GetVisibleRect().Size}; belegt {string.Join(" ", _m.HudRef.Flight.OccupiedRects())})");
 				_m.SyncHudForTest();
 				Check(_m.HudRef.Flight.TestTargetLinesComplete, $"Zielkarte Stationsangriff vollständig ({_m.HudRef.Flight.TestTargetArc} | {_m.HudRef.Flight.TestTargetCombat})");
 				_m.TestFight.AutoFire = false;

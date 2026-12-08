@@ -57,6 +57,8 @@ public partial class PlayerShip : Node3D
 		if (Visual is not null) { AddChild(Visual.Root); Visual.SetAccent(accent, ShipModels.PlayerAccentEnergy); }
 		foreach (var n in _simple) n.Visible = Visual is null;
 		float half = Visual is not null ? ShipModels.ScaleOf(modelKey) : 2.5f;
+		// Maßstab: Kollisionskreis wächst mit großen Schiffen (S bleibt 2,5; L ≈ 5, XL ≈ 9 bei gespreizten Klassen)
+		CollisionRadius = Mathf.Max(Collision.ShipRadius, half * 0.6f);
 		if (_trail is not null) _trail.Position = new Vector3(0, 0, half + 0.6f);
 		// Grafik (Handy-Test A15): der Cyan-Ring unter dem eigenen Schiff ist entfallen (Unterscheidung über den Cyan-Akzent des Modells)
 	}
@@ -175,11 +177,14 @@ public partial class PlayerShip : Node3D
 	/// Feste Hindernisse (Asteroiden, Stationen): Abprallen, bei hartem Aufprall Schaden (außer in der Schonfrist).
 	/// NPC-Schiffe: nur sanft auseinanderschieben, nie Schaden – sie weichen ohnehin aus.
 	/// </summary>
+	/// <summary>Kollisionskreis des Spielerschiffs (Maßstab: nach Modellgröße, mindestens <see cref="Collision.ShipRadius"/>).</summary>
+	public float CollisionRadius { get; private set; } = Collision.ShipRadius;
+
 	void ResolveCollisions(SectorView view)
 	{
 		var pos = new Vec2(Position.X, Position.Z);
 
-		if (Collision.Resolve(ref pos, Collision.ShipRadius, view.Obstacles, out var n))
+		if (Collision.Resolve(ref pos, CollisionRadius, view.Obstacles, out var n))
 		{
 			Position = new Vector3(pos.X, 0, pos.Y);
 			// Runde 11: Abprallregel aus dem Core (Collision.Bounce/IsHard, getestet): 40 % Restenergie, Schaden erst ab HardImpact
@@ -190,7 +195,7 @@ public partial class PlayerShip : Node3D
 		}
 
 		pos = new Vec2(Position.X, Position.Z);
-		if (Collision.Resolve(ref pos, Collision.ShipRadius, view.ShipBodies().ToList(), out var m))
+		if (Collision.Resolve(ref pos, CollisionRadius, view.ShipBodies().ToList(), out var m))
 		{
 			Position = new Vector3(pos.X, 0, pos.Y);
 			var normal = new Vector3(m.X, 0, m.Y);

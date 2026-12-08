@@ -363,6 +363,7 @@ public class Phase23Tests
         // Lebhafte Manöver (Handy-Test): die räumlichen Gefechte im Spielersektor verschieben den Weltpfad so, dass in 20 000 Ticks kein Händler Munition
         // fährt — geprüft werden Schilde und Munitionslieferung, nicht die Manöver (KampfTests), darum ohne sie
         def.Rules.CombatManeuvers = false;
+        SkalierungTests.RevertScale(def);   // Maßstab: ebenso — mit den größeren Stationen fährt auf diesem Pfad in 20 000 Ticks kein Händler Munition
         var u = WorldBuilder.Build(def);
         var ev = new List<SimEvent>();
         u.Events.Raised += ev.Add;

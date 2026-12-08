@@ -557,3 +557,10 @@ Der Hash der Standardwelt ändert sich nur durch die Manöver im Spielersektor (
 
 Tests `KampfTests` (11); Selbsttest-Stufe 198 (`SelfTest.FireNow.cs`: Sektor-HQ Beta antippen = nur Auswahl, ein echter Tipp auf FEUER trifft sofort, ein
 Verbrechenshinweis, Alarm, NPC-Verteidiger treten auf Stationsseite bei); Stufen 140 (Kapitulation) und WelleR tippen „Station angreifen“ nur noch einmal.
+
+## Gefechtskamera am eigenen Schiff (Maßstab, Handy-Test A15)
+
+Nutzerwunsch: „Beim Kampf bleibt die Spielerkamera am Schiff und nicht am Ziel.“ Ansichtseinstellung `Main.CombatCamOnShip` (Vorgabe an): im Gefecht und in
+der Warnphase bleibt das eigene Schiff in der Mitte des freien Felds (`CombatFraming.CenterShip`), die Kamera zoomt höchstens 1,8 × (Stations-/Torangriff
+2,6 ×) des Standardabstands heraus; liegt das Ziel außerhalb des freien Felds, zeigt es der rote Zielpfeil am Feldrand. Aus = die Rahmung von Schiff und Ziel
+seit Runde 13. Selbsttest-Stufe 197 prüft die Lage des Schiffs im Bild während eines echten Überfalls.

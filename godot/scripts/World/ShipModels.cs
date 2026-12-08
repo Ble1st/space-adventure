@@ -476,6 +476,27 @@ public static class ShipModels
 	/// <summary>Gibt es ein Modell für diesen Schlüssel?</summary>
 	public static bool Has(string modelKey) => Scene(modelKey) is not null;
 
+	static string _ruleKey = "";
+	/// <summary>
+	/// Maßstab (Handy-Test A15): Größenfaktoren der Klassen aus der Kernregel <see cref="SpaceSim.Core.Model.EconomyRules.ShipSizeScales"/> — dieselbe Regel
+	/// wie die Werkzeugreichweite im Kern (<see cref="SpaceSim.Core.Model.ShipSizes"/>). Leere Regel = Faktoren aus ships.json (bisher).
+	/// </summary>
+	public static void ApplyRules(SpaceSim.Core.Model.EconomyRules rules)
+	{
+		string key = string.Join(",", rules.ShipSizeScales);
+		if (key == _ruleKey && _info is not null) return;
+		_ruleKey = key;
+		_info = null; Info();
+		if (rules.ShipSizeScales.Count > 0)
+			foreach (var k in _info!.Keys.ToList())
+			{
+				var i = _info[k];
+				var size = i.Size switch { "M" => SpaceSim.Core.Model.SlotSize.M, "L" => SpaceSim.Core.Model.SlotSize.L, "XL" => SpaceSim.Core.Model.SlotSize.XL, _ => SpaceSim.Core.Model.SlotSize.S };
+				_info[k] = i with { Scale = SpaceSim.Core.Model.ShipSizes.Scale(rules, size) };
+			}
+		_tipCache.Clear();
+	}
+
 	/// <summary>Maßstab (Halblänge im Spiel) eines Modells.</summary>
 	public static float ScaleOf(string modelKey) => BaseHalfLength * (Info().TryGetValue(modelKey, out var i) ? i.Scale : 1f);
 

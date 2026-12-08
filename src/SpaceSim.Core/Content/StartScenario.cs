@@ -185,7 +185,7 @@ public static class StartScenario
                 float r = reach + Collision.ShipRadius;
                 if (!Free(u, sector, start, r, Array.Empty<Asteroid>(), placed)) continue;
                 var rock = sector.Asteroids.Where(x => x.Minable && x.Radius >= 2.5f && u.AsteroidClasses.ContainsKey(x.ClassKey) && !taken.Contains(x)
-                                                       && Vec2.Distance(x.Position, start) - x.Radius >= 25f && Vec2.Distance(x.Position, start) - x.Radius <= 55f
+                                                       && Vec2.Distance(x.Position, start) - x.Radius >= 25f + reach && Vec2.Distance(x.Position, start) - x.Radius <= 55f + reach
                                                        && Vec2.Distance(x.Position, player.Position) <= 90f)
                     .OrderBy(x => Vec2.Distance(x.Position, start) - x.Radius).ThenBy(x => x.Id).FirstOrDefault();
                 if (rock is not null) pick = (start, rock);
@@ -239,7 +239,7 @@ public static class StartScenario
             w.DockedAt = default;
             w.Sector = player.Sector;
             // Runde 12 (Handy-Test): Startplätze in Formation mit dem Abstand der Schiffsgröße (Fregatten 16) — vorher ±14/10 und die Begleiter überlagerten sich
-            float gap = cls.Size switch { SlotSize.S => 7f, SlotSize.M => 10f, SlotSize.L => 16f, _ => 24f };
+            float gap = ShipSizes.FormationGap(u.Rules, cls.Size);
             w.Position = Combat.CombatSpace.Clear(u, player.Sector, player.Position + Squadrons.Offset(Formation.Wedge, i + 1, new Vec2(0f, -1f), gap));
             u.AddShip(w);
             if (!Squadrons.Join(u, sq, w, out var jm)) throw new WorldFormatException($"Startpaket '{key}': {jm}");

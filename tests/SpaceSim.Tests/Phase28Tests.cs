@@ -1086,7 +1086,13 @@ public class Phase28Tests
         new SimulationRunner().Step(u);
         var me = u.Ships[u.PlayerShip];
         var sector = u.Sectors[me.Sector];
-        Place(u, me, me.Sector, CombatSpace.Clear(u, me.Sector, me.Position + new Vec2(0f, -120f)));
+        // Maßstab: mit den größeren Stationen (Schutzradius wächst mit) weiter weg von jeder Station, als die alten 120 m reichten
+        var start = me.Position;
+        bool Bad(float d) => new[] { 0f, -30f, 40f }.Any(dy => ThreatMap.NearStation(u, me.Sector, start + new Vec2(0f, -d + dy))) || ThreatMap.NearStation(u, me.Sector, start + new Vec2(20f, -d));
+        float dd = 120f;
+        while (dd < 1500f && Bad(dd)) dd += 20f;
+        var spot = start + new Vec2(0f, -dd);
+        Place(u, me, me.Sector, CombatSpace.Clear(u, me.Sector, spot));
         var raiders = u.ShipsById().Where(ThreatMap.IsRaider).Take(2).ToList();
         foreach (var r in raiders) { if (r.Command is not null) Commands.Cancel(u, r); if (Squadrons.Get(u, r) is { } sq) Squadrons.Disband(u, sq); Place(u, r, me.Sector, me.Position + new Vec2(0f, -30f)); r.NextThinkTick = u.Tick + 100_000; }
         Encounter fight;
@@ -1246,11 +1252,11 @@ public class Phase28Tests
         float heading = FiringArc.Bearing((st.Position - me.Position).Normalized());
         Assert.Null(PlayerGunnery.StationIssue(u, me, st));
         Assert.Equal(BayState.Ready, PlayerGunnery.StateAtStation(u, me, slot, heading, st.Id));
-        Assert.True(Vec2.Distance(me.Position, st.Position) > 60f + Station.BodyRadius, "außerhalb der Stationslaser");
+        Assert.True(Vec2.Distance(me.Position, st.Position) > 60f + (st.Radius - Station.BodyRadius), "außerhalb der Stationslaser");
         // Runde 4: dieselbe Messung wie die Anzeige — Abstand zur Mitte, Geschütze ab Mitte, eigene Raketen ab Mitte (Waffenreichweite + Außenhaut)
         float d = Vec2.Distance(me.Position, st.Position);
         Assert.True(d > StationCombat.GunRange(u, st), $"außerhalb der Geschütze ({d:0} m)");
-        Assert.True(d <= WarInfo.MissileReachFromCentre(u, me), $"innerhalb der Raketenreichweite ({d:0} m)");
+        Assert.True(d <= WarInfo.MissileReachFromCentre(u, me, st), $"innerhalb der Raketenreichweite ({d:0} m)");
         Assert.StartsWith("außerhalb Geschütze · Raketen ja · eigene ab", WarInfo.RangeStatus(u, st, me));   // Runde 14: dazu, ob die eigenen Geschütze reichen
         Assert.Equal($"4 Geschütze · {StationCombat.GunRange(u, st):0} m", WarInfo.DefenseWarning(u, st, me));   // Runde 12: Sektor-HQ mit vier Geschützen
         me.Position = st.Position + (me.Position - st.Position).Normalized() * (StationCombat.GunRange(u, st) - 1f);
