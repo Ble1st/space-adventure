@@ -120,7 +120,9 @@ Läufe mit `--ui-variant=N --ui-check <ordner> --ui-check-flight` (A15 mit Aussp
   Leiste, Tippfläche darunter verlängert). Dock-Menü ohne Befund.
 - **Dock-Menüs V1/V2**: ein langer Stationsname („Versteck – Rostige Korsaren“) war gekürzt — jetzt erst kleinere Schrift bzw. Name ohne Besitzer.
 
-Ergebnis des Nachlaufs: siehe Abschlussbericht/Protokolle `flug2-v1.log`, `flug2-v2.log`.
+Nachlauf nach den Korrekturen (A15 und 1280 × 720, Faktor 1,15): **V2 `UI-CHECK OK`**; **V1** nur noch „instabil“ beim Träger (kontextuelle
+Kampftasten wechseln während der Messung, keine Überlappung/Kürzung). Das Dock-Menü von V3 mit der neuen Ringbeschriftung und die Titel in V1/V2 wurden
+nur in den Bildern geprüft, nicht in einem zweiten ui-check-Lauf.
 
 ## Empfehlung
 
