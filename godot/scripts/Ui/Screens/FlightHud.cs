@@ -89,6 +89,8 @@ public sealed class FlightHudData
 	public float TargetDistance = -1f;
 	// Schalter
 	public bool AutopilotOn, AutoMineOn, TractorOn, FastOn;
+	/// <summary>Kamera/Hitbox-Runde: Zeitraffer im Gefecht/bei Warnung gesperrt (Taste ausgegraut).</summary>
+	public bool FastLocked;
 	// Slider
 	public float SliderValue;           // 0..1 (nur vorwärts)
 	public float Speed;                 // m/s Ist
@@ -736,9 +738,10 @@ public partial class FlightHud : Control, IScreen
 			if (_scanOpen || _camOpen || _hailOpen) { SetScanOpen(false); SetCamOpen(false); SetHailOpen(false); SetShelfOpen(false); return; }
 			SetShelfOpen(!_shelfOpen);
 		};
-		foreach (var (key, label) in new[] { ("scan", "Scan"), ("comms", "Nachrichten"), ("map", "Karte"), ("cam", "Kamera") })
+		// Nutzerwunsch (Kamera/Hitbox-Runde): zweite Spalte mit Schiffsmenü, Befehlen und Inventar des aktiven Schiffs; Tasten 64 hoch, mit Symbol
+		foreach (var (key, label, icon) in ShelfEntries)
 		{
-			var b = new KitButton(label, new Vector2(170, 60)) { FontSize = 18, AlignLeft = true, Visible = false };
+			var b = new KitButton(label, new Vector2(ShelfW, ShelfH)) { FontSize = 18, AlignLeft = true, Visible = false, Icon = icon, Tip = KitIcon.Tip(icon == "command" ? "orders" : icon) };
 			string k = key;
 			b.Pressed += () => ShelfPressed(k);
 			AddChild(b);
@@ -930,10 +933,22 @@ public partial class FlightHud : Control, IScreen
 		_camButtons["cam_lock"].State = m == SpaceSim.Core.Flight.CameraMode.TargetLock ? KitButtonState.On : KitButtonState.Normal;
 		_camButtons["cam_chase"].State = m == SpaceSim.Core.Flight.CameraMode.Chase ? KitButtonState.On : KitButtonState.Normal;
 	}
+	/// <summary>Regal über „☰“: linke Spalte Scan/Nachrichten/Karte/Kamera, rechte Spalte Schiff/Befehle/Inventar (Schlüssel, Beschriftung, Symbol).</summary>
+	internal static readonly (string Key, string Label, string Icon)[] ShelfEntries =
+	{
+		("scan", "Scan", "scan"), ("comms", "Nachrichten", "comms"), ("map", "Karte", "map"), ("cam", "Kamera", "camera"),
+		("ship", "Schiff", "ship"), ("orders", "Befehle", "command"), ("inventory", "Inventar", "inventory"),
+	};
+	internal const float ShelfW = 170f, ShelfH = 64f, ShelfGap = 6f;
+	/// <summary>Nutzerwunsch: Regal-Einträge „Schiff“ (Schiffsmenü, Übersicht), „Befehle“ (Flotte, aktives Schiff gewählt), „Inventar“ (Schiffsmenü, Fracht).</summary>
+	public event Action? ShipPressed, OrdersPressed;
 	void ShelfPressed(string k)
 	{
 		switch (k)
 		{
+			case "ship": SetShelfOpen(false); ShipPressed?.Invoke(); break;
+			case "orders": SetShelfOpen(false); OrdersPressed?.Invoke(); break;
+			case "inventory": SetShelfOpen(false); CargoPressed?.Invoke(); break;
 			case "scan": SetShelfOpen(false); SetScanOpen(true); ScanPressed?.Invoke(); break;
 			case "comms": SetShelfOpen(false); CommsPressed?.Invoke(); break;
 			case "map": SetShelfOpen(false); MapPressed?.Invoke(); break;
@@ -945,27 +960,26 @@ public partial class FlightHud : Control, IScreen
 		_shelfOpen = open;
 		if (!open) SetCamOpen(false);
 		LayoutShelf();
+		if (Layout is not null) ApplyHidden();
 		_scanBtn?.QueueRedraw();
 		if (_scanBtn is not null) _scanBtn.State = open || _scanOpen ? KitButtonState.On : KitButtonState.Normal;
 	}
-	public void SetCamOpen(bool open) { _camOpen = open; if (_shelf.TryGetValue("cam", out var b)) b.State = open ? KitButtonState.On : KitButtonState.Normal; LayoutShelf(); }
+	public void SetCamOpen(bool open) { _camOpen = open; if (_shelf.TryGetValue("cam", out var b)) b.State = open ? KitButtonState.On : KitButtonState.Normal; LayoutShelf(); if (Layout is not null) ApplyHidden(); }
 	/// <summary>Regal über „☰“: Tasten von unten nach oben, Kamerafeld rechts neben dem Regal.</summary>
 	void LayoutShelf()
 	{
 		if (_scanBtn is null || _shelf.Count == 0) return;
 		var r = new Rect2(_scanBtn.Position, _scanBtn.Size);
-		float y = r.Position.Y - 8f;
-		foreach (var key in new[] { "scan", "comms", "map", "cam" })
+		for (int i = 0; i < ShelfEntries.Length; i++)
 		{
-			var b = _shelf[key];
-			y -= 60f;
-			b.Position = new Vector2(r.Position.X, y);
+			var b = _shelf[ShelfEntries[i].Key];
+			int col = i < 4 ? 0 : 1, row = i < 4 ? i : i - 4;
+			b.Position = new Vector2(r.Position.X + col * (ShelfW + 8f), r.Position.Y - 8f - (row + 1) * ShelfH - row * ShelfGap);
 			b.Visible = _shelfOpen;
 			if (_shelfOpen && Slim) b.MoveToFront();   // UI-Entscheidung (V2): das Regal liegt über der linken Insel (Autopilot, Regler) — vorn, sonst schlucken diese die Tipps
-			y -= 6f;
 		}
 		var cam = _shelf["cam"];
-		_camPanel.Position = new Vector2(cam.Position.X + 178f, MathF.Max(80f, cam.Position.Y));
+		_camPanel.Position = new Vector2(cam.Position.X + 2f * (ShelfW + 8f), MathF.Max(80f, cam.Position.Y));
 		_camPanel.Visible = _shelfOpen && _camOpen;
 		if (_camPanel.Visible && Slim) _camPanel.MoveToFront();
 	}
@@ -1202,6 +1216,35 @@ public partial class FlightHud : Control, IScreen
 		for (int i = 0; i < _groupButtons.Count; i++) if (l.Hidden(HudItem.Group0 + i)) _groupButtons[i].Visible = false;
 		for (int i = 0; i < _bayButtons.Count; i++) if (l.Hidden(HudItem.Bay0 + i)) _bayButtons[i].Visible = false;
 		ApplyHiddenVariant(l);
+		CoverByShelf();
+	}
+
+	readonly List<Control> _shelfCovered = new();
+	/// <summary>
+	/// Kamera/Hitbox-Runde (Regal mit sieben Einträgen in zwei Spalten): solange das Regal offen ist, verbirgt es die Bedienelemente darunter (Regler,
+	/// Autopilot, Auto-Mining …) — vorher lag es nur darüber (Tippziele und Texte überlappten). Beim Schließen kommen sie zurück.
+	/// </summary>
+	void CoverByShelf()
+	{
+		if (!_shelfOpen)
+		{
+			if (_shelfCovered.Count == 0) return;
+			foreach (var c in _shelfCovered) if (IsInstanceValid(c)) c.Visible = true;
+			_shelfCovered.Clear();
+			ApplyHidden();
+			return;
+		}
+		var rects = new List<Rect2>();
+		foreach (var b in _shelf.Values) if (b.Visible) rects.Add(new Rect2(b.Position, b.Size).Grow(2f));
+		if (_camPanel.Visible) rects.Add(new Rect2(_camPanel.Position, _camPanel.Size).Grow(2f));
+		foreach (var n in GetChildren())
+		{
+			if (n is not Control c || !c.Visible || c == _scanBtn || c == _camPanel || _shelf.ContainsValue(c as KitButton ?? null!)) continue;
+			var r = new Rect2(c.Position, c.Size * c.Scale);
+			if (r.Size.X <= 0f || r.Size.Y <= 0f || !rects.Any(x => x.Intersects(r))) continue;
+			c.Visible = false;
+			if (!_shelfCovered.Contains(c)) _shelfCovered.Add(c);
+		}
 	}
 
 	/// <summary>Neu legen, wenn sich Zahl der Gruppen/Schächte, FEUER oder der Aufklappzustand ändert (im Gefecht bleibt die Zahl stehen).</summary>
@@ -1375,6 +1418,7 @@ public partial class FlightHud : Control, IScreen
 			_shelf["comms"].Sub = d.CommsUnread > 0 ? $"{d.CommsUnread} ungelesen" : "Posteingang";
 			_shelf["map"].Sub = "Sternenkarte";
 			_shelf["cam"].Sub = "Ansicht · Zoom";
+			_shelf["ship"].Sub = "Übersicht"; _shelf["orders"].Sub = "aktives Schiff"; _shelf["inventory"].Sub = "Fracht";
 		}
 		if (_scanHostile != d.ScanHostile) { _scanHostile = d.ScanHostile; _scanBtn.QueueRedraw(); }
 		if (_fastOn != d.FastOn) _fastBtn.QueueRedraw();
@@ -1417,6 +1461,8 @@ public partial class FlightHud : Control, IScreen
 		_wanted.Visible = d.Wanted.Length > 0;
 		_wanted.AddThemeColorOverride("font_color", d.WantedSevere ? UiKit.Red : UiKit.Orange);
 		_fastOn = d.FastOn;
+		_fastBtn.State = d.FastLocked ? KitButtonState.Disabled : KitButtonState.Normal;
+		_fastBtn.Tip = d.FastLocked ? "Zeitraffer gesperrt – im Gefecht" : "Zeitraffer an/aus";
 		_autopilotBtn.On = d.AutopilotOn;
 		_autoMineBtn.On = d.AutoMineOn;
 

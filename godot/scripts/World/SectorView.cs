@@ -81,6 +81,7 @@ public partial class SectorView : Node3D
 		foreach (var f in sector.Fields) BuildFieldMarker(u, f);
 		BuildPlanet(sector);
 		Obstacles = SpaceSim.Core.Simulation.Suns.CollisionObstacles(u, _sector, u.GetObstacles(_sector));   // Sonnen: Kollision nur mit dem Körper
+		RefreshStationBodies(u);   // Kamera/Hitbox-Runde: Stationen für das Spielerschiff nach ihrem sichtbaren Umriss
 	}
 
 	/// <summary>Phase 14: Kulissen-Planet des Sektors (nur Darstellung, keine Kollision); null ohne Planet.</summary>
@@ -254,6 +255,7 @@ public partial class SectorView : Node3D
 			_rocks.Remove(id);
 		}
 		Obstacles = SpaceSim.Core.Simulation.Suns.CollisionObstacles(u, _sector, u.GetObstacles(_sector));   // Sonnen: Kollision nur mit dem Körper
+		RefreshStationBodies(u);   // Kamera/Hitbox-Runde: Stationen für das Spielerschiff nach ihrem sichtbaren Umriss
 	}
 
 	/// <summary>Angezeigte Position eines NPC-Schiffs; null, wenn es nicht im Sektor ist.</summary>
@@ -265,9 +267,46 @@ public partial class SectorView : Node3D
 	/// <summary>Rückstoß eines abgefeuerten Lasers: Das Schiff wird kurz weggestoßen und federt zurück (nur Darstellung).</summary>
 	public void Kick(ShipId id, Vector3 impulse) { if (_markers.TryGetValue(id, out var m)) m.Recoil += impulse; }
 
-	/// <summary>Aktuelle (angezeigte) Positionen der NPC-Schiffe als Kollisionskreise.</summary>
+	/// <summary>
+	/// Aktuelle (angezeigte) Positionen der NPC-Schiffe als Kollisionskreise. Kamera/Hitbox-Runde: Radius nach dem sichtbaren Umriss des Modells
+	/// (flächengleicher Kreis, <see cref="Silhouette.ShipHitRadius"/>) statt fest 2,5 m — kleine Schiffe sind schmaler, große breiter.
+	/// </summary>
 	public IEnumerable<Obstacle> ShipBodies() =>
-		_markers.Values.Select(m => new Obstacle(new Vec2(m.Pivot.Position.X, m.Pivot.Position.Z), Collision.ShipRadius));
+		_markers.Values.Select(m => new Obstacle(new Vec2(m.Pivot.Position.X, m.Pivot.Position.Z), Silhouette.ShipHitRadius(m.ModelKey)));
+
+	/// <summary>Kamera/Hitbox-Runde: Station als Körper nach ihrem sichtbaren Umriss (Mitte, Stationsradius, Draufsicht-Profil, Modelldrehung).</summary>
+	public readonly record struct StationBody(StationId Id, Vec2 Centre, float Radius, Silhouette Shape, float YawRad)
+	{
+		/// <summary>Randabstand des sichtbaren Umrisses in Weltrichtung (Winkel atan2(z, x)), in Weltmaßen.</summary>
+		public float EdgeAt(float worldAngle) => Shape.RadiusAt(worldAngle, YawRad) * Radius;
+		/// <summary>Größter Randabstand (umschriebener Kreis des Modells).</summary>
+		public float Outer => Shape.MaxRadius * Radius;
+	}
+	/// <summary>Stationen des Sektors mit Umriss (Spieler-Kollision, Antippen).</summary>
+	public List<StationBody> StationBodies { get; } = new();
+	/// <summary>Kollisionskreise für das Spielerschiff ohne die Stationskreise (die prüft <see cref="StationBodies"/> nach dem Umriss).</summary>
+	public List<Obstacle> PlayerObstacles { get; private set; } = new();
+
+	void RefreshStationBodies(Universe u)
+	{
+		StationBodies.Clear();
+		var list = new List<Obstacle>(Obstacles.Count);
+		var sector = u.Sectors[_sector];
+		foreach (var o in Obstacles)
+		{
+			bool station = false;
+			foreach (var sid in sector.Stations)
+				if (u.Stations.TryGetValue(sid, out var st) && st.Position.X == o.Position.X && st.Position.Y == o.Position.Y && st.Radius == o.Radius) { station = Silhouette.ForStation(StationModelKey(st)) is { MaxRadius: > 0f }; break; }
+			if (!station) list.Add(o);
+		}
+		foreach (var sid in sector.Stations)
+			if (u.Stations.TryGetValue(sid, out var st) && Silhouette.ForStation(StationModelKey(st)) is { MaxRadius: > 0f } sh)
+				StationBodies.Add(new StationBody(st.Id, st.Position, st.Radius, sh, Mathf.DegToRad(st.Rotation)));
+		PlayerObstacles = list;
+	}
+
+	/// <summary>Modell, mit dem eine Station gezeigt wird (Baustelle, eigenes Modell oder Ersatzmodell).</summary>
+	public static string StationModelKey(Station st) => st.IsBuildSite ? "build_site" : StationModels.Has(st.TypeKey) ? st.TypeKey : StationModels.FallbackKey;
 
 	/// <summary>
 	/// NPC-Schiffe aus der Core-Materialisierung: erscheinen am Gate, fliegen ihre Teilstrecke und verschwinden am Ausgangsgate.
@@ -574,7 +613,7 @@ public partial class SectorView : Node3D
 		// Runde 8: Modell des Typs (Baustellen: build_site), Radius in der Ebene = Kollisionskreis (Station.BodyRadius = Obstacle.Radius)
 		var u = _u!;
 		// Modellrunde: Typen ohne eigenes Modell (eigene Welten) zeigen ein Ersatzmodell statt des alten Grundkörpers
-		string key = st.IsBuildSite ? "build_site" : StationModels.Has(st.TypeKey) ? st.TypeKey : StationModels.FallbackKey;
+		string key = StationModelKey(st);
 		var accent = AccentOf(u, st); var look = LookOf(u, st);
 		if (StationModels.Create(key, st.Radius, accent, look, out float top, out _) is { } model)   // Phase 30: Maßstab = Radius der Größenklasse
 		{

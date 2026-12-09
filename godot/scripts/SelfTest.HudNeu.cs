@@ -130,6 +130,10 @@ public partial class SelfTest
 			{
 				var b = Buttons(hud.Command).FirstOrDefault(x => x.Text.StartsWith("Zeitraffer", StringComparison.Ordinal));
 				Check(b is not null && Buttons(hud.Command).Any(x => x.Text == "Kommando"), "HUD-Neu: „Kommando“ und „Zeitraffer“ stehen im Menü");
+				// Kamera/Hitbox-Runde: im Gefecht/bei einer Warnung ist der Zeitraffer gesperrt — hier wird nur die Menüzeile geprüft
+				var hu = _m.Session.U;
+				hu.PendingEncounters.RemoveAll(p => p.Target == hu.PlayerShip);
+				foreach (var fe in hu.Fights.Encounters.ToList()) if (fe.Of(hu.PlayerShip) is not null) foreach (var p in fe.Participants.Where(x => x.Active).ToList()) SpaceSim.Core.Combat.Engage.Leave(hu, fe, p, SpaceSim.Core.Model.CombatExit.Fled);
 				_hnFire = _m.TestFast;
 				_m.TestCommand("fast");
 				return false;

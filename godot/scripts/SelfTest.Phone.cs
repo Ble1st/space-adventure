@@ -78,6 +78,15 @@ public partial class SelfTest
 		return _m.HudRef.TargetArrowShown;
 	}
 
+	(float Yaw, float Pitch, float Dist, SpaceSim.Core.Flight.CameraMode Mode) _phCam;
+	/// <summary>Kamera/Hitbox-Runde: Abstand, Winkel und Modus wie zu Beginn der Warnung (kleine Toleranz).</summary>
+	void CamUnchanged(string when)
+	{
+		var c = _m.TestCamState;
+		Check(c.Mode == _phCam.Mode && Mathf.Abs(Mathf.AngleDifference(Mathf.DegToRad(c.Yaw), Mathf.DegToRad(_phCam.Yaw))) < 0.01f && Mathf.Abs(c.Pitch - _phCam.Pitch) < 0.5f
+			&& Mathf.Abs(c.Dist - _phCam.Dist) <= 0.02f * _phCam.Dist + 0.5f, $"{when}: Kamera unverändert (Abstand {c.Dist:0.0} statt {_phCam.Dist:0.0}, Yaw {c.Yaw:0.0}/{_phCam.Yaw:0.0}, Neigung {c.Pitch:0.0}/{_phCam.Pitch:0.0}, Modus {c.Mode}/{_phCam.Mode})");
+	}
+
 	/// <summary>Rückgabe true = Stufe fertig.</summary>
 	bool PhoneStage(int f)
 	{
@@ -96,14 +105,13 @@ public partial class SelfTest
 				if (pe is null) return true;
 				_phLead = pe.Source;
 				Check(_m.TestFight.Target == _phLead, "Warnphase: der Kaperer ist Ziel");
-				Check(_m.TestFraming, $"Warnphase: Gefechtskamera aktiv ({_m.TestFramingDebug})");
+				// Kamera/Hitbox-Runde: keine Gefechtsrahmung mehr — die Kamera behält Abstand und Winkel ab der Warnung (gemerkt, unten verglichen)
+				_m.TestSettleCam(); _phCam = _m.TestCamState;
 				ShipInField("Warnphase");
-				if (_m.TestFramingBoth && _m.TestView.ShipPosition(_phLead) is { } lp) Check(OnScreen(lp), "Warnphase: Kaperer im Bild");
 				if (_m.TestView.ShipPosition(_phLead) is { } wp) Check(TargetVisible(wp), "Warnphase: Kaperer im freien Feld oder Randpfeil");
 				// Runde 18: das eigene Schiff behält eine Mindestgröße (Kamera höchstens bis zur Kappung) und liegt nicht unter dem Warnkasten
 				if (_m.HudRef.AlertRect is { } alr0)
 					Check(!alr0.Intersects(_m.HudRef.Flight.ReverseLabelRect), $"Warnkasten überdeckt „RÜCK · max 20 %“ nicht (Handyformat: {alr0} / {_m.HudRef.Flight.ReverseLabelRect})");   // Runde 19
-				Check(_m.TestCamDistance <= _m.TestWarningCap + 2f, $"Warnphase: Schiff groß genug (Abstand {_m.TestCamDistance:0} ≤ {_m.TestWarningCap:0})");
 				if (_m.HudRef.AlertRect is { } alr && !_m.TestCam.IsPositionBehind(_m.Player.Position))
 					Check(!alr.HasPoint(_m.TestCam.UnprojectPosition(_m.Player.Position)), "Warnphase: Schiff nicht unter dem Warnkasten");
 				if (_m.HudRef.AlertRect is { } alr2 && _m.TestView.ShipPosition(_phLead) is { } lp2 && !_m.TestCam.IsPositionBehind(lp2))
@@ -124,18 +132,8 @@ public partial class SelfTest
 				Check(_m.TestFight.Target == _phLead, $"nach Tipp „Nächster Gegner“: Ziel bleibt der Angreifer ({_m.TestFight.Target.Value} statt {_phLead.Value})");
 				Check(_m.TestFight.AutoFire, "nach Tipp „Dauerfeuer“: Dauerfeuer an");
 				if (_m.TestView.ShipPosition(_phLead) is { } tp2) Check(TargetVisible(tp2), "Kampf: Ziel im freien Feld oder Randpfeil");
-				Check(_m.TestFraming && _m.TestFramingBoth, $"Kampf: Schiff und Ziel gerahmt ({_m.TestFramingDebug})");
+				CamUnchanged("Kampf");
 				ShipInField("Kampf");
-				if (_m.TestView.ShipPosition(_phLead) is { } lp)
-				{
-					Check(OnScreen(lp), "Kampf: Kaperer im Bild");
-					// gut erkennbar: der Abstand Schiff–Ziel auf dem Bild ist ein deutlicher Teil des freien Felds
-					var size = GetViewport().GetVisibleRect().Size;
-					var a = _m.TestCam.UnprojectPosition(_m.Player.Position); var b = _m.TestCam.UnprojectPosition(lp);
-					var free = _m.FramingField();
-					float span = Mathf.Max(Mathf.Abs(a.X - b.X) / (size.X * (free.X1 - free.X0) / 2f), Mathf.Abs(a.Y - b.Y) / (size.Y * (free.Y1 - free.Y0) / 2f));
-					Check(span >= 0.3f, $"Kampf: beide gut erkennbar (Abstand füllt {span * 100f:0} % des Felds)");
-				}
 				_m.SyncHudForTest();
 				Check(_m.HudRef.Flight.TestTargetLinesComplete, $"Zielkarte vollständig ({_m.HudRef.Flight.TestTargetCombat})");
 				// Kampfende: alle Kaperer weg
@@ -149,7 +147,7 @@ public partial class SelfTest
 				ShipInField($"nach dem Kampf (Bild {f - 262})");
 				return false;
 			case 420:
-				Check(!_m.TestFraming, "nach dem Kampf: Gefechtskamera aus");
+				CamUnchanged("nach dem Kampf");
 				_m.TestMenu("new:war");
 				_m.SyncHudForTest();
 				Check(!_m.HudRef.Flight.TestGateAttackVisible, "nach „Neues Spiel“ keine Taste „Tor angreifen“");
@@ -189,13 +187,12 @@ public partial class SelfTest
 			case 560:
 			{
 				var hq = u.Stations.Values.First(x => x.Name == "Sektor-HQ Beta");
-				Check(_m.TestFraming, $"Stationsangriff: Gefechtskamera aktiv ({_m.TestFramingDebug})");
 				ShipInField("Stationsangriff");
 				var hw = new Vector3(hq.Position.X, 0f, hq.Position.Y);
 				// Maßstab: Kamera bleibt am Schiff — sichtbar ist die Außenhaut zum Schiff hin (oder der Zielpfeil), nicht unbedingt die Stationsmitte
 				var toMe = new Vector3(_m.Player.Position.X - hw.X, 0f, _m.Player.Position.Z - hw.Z).Normalized();
 				var hullPt = hw + toMe * hq.Radius;
-				Check(OnScreen(hw) || OnScreen(hullPt) || _m.HudRef.TargetArrowShown, $"Stationsangriff: HQ im Bild oder Zielpfeil ({_m.TestCam.UnprojectPosition(hw)}; beide {_m.TestFramingBoth}; {_m.TestFrameDebug}; HQ {hw}; Feld {_m.FreeFieldPixels()}; Meldung {_m.HudRef.AlertRect} „{_m.HudRef.TestAlert}“; Bild {GetViewport().GetVisibleRect().Size}; belegt {string.Join(" ", _m.HudRef.Flight.OccupiedRects())})");
+				Check(OnScreen(hw) || OnScreen(hullPt) || _m.HudRef.TargetArrowShown, $"Stationsangriff: HQ im Bild oder Zielpfeil ({_m.TestCam.UnprojectPosition(hw)}; {_m.TestFrameDebug}; HQ {hw}; Feld {_m.FreeFieldPixels()}; Meldung {_m.HudRef.AlertRect} „{_m.HudRef.TestAlert}“; Bild {GetViewport().GetVisibleRect().Size}; belegt {string.Join(" ", _m.HudRef.Flight.OccupiedRects())})");
 				_m.SyncHudForTest();
 				Check(_m.HudRef.Flight.TestTargetLinesComplete, $"Zielkarte Stationsangriff vollständig ({_m.HudRef.Flight.TestTargetArc} | {_m.HudRef.Flight.TestTargetCombat})");
 				_m.TestFight.AutoFire = false;

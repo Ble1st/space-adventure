@@ -564,3 +564,70 @@ Nutzerwunsch: „Beim Kampf bleibt die Spielerkamera am Schiff und nicht am Ziel
 der Warnphase bleibt das eigene Schiff in der Mitte des freien Felds (`CombatFraming.CenterShip`), die Kamera zoomt höchstens 1,8 × (Stations-/Torangriff
 2,6 ×) des Standardabstands heraus; liegt das Ziel außerhalb des freien Felds, zeigt es der rote Zielpfeil am Feldrand. Aus = die Rahmung von Schiff und Ziel
 seit Runde 13. Selbsttest-Stufe 197 prüft die Lage des Schiffs im Bild während eines echten Überfalls.
+
+**Ersetzt (Kamera/Hitbox-Runde):** die Gefechtskamera gibt es nicht mehr, siehe unten.
+
+## Ruhige Kamera im Gefecht, Zeitraffer gesperrt (Kamera/Hitbox-Runde, Nutzerentscheidung)
+
+Entscheidung des Nutzers (verbindlich): **keine automatische Kamerabewegung im Gefecht.** Die Kamera behält Modus (Frei/Zielfolge/Rückansicht), Abstand und
+Winkel in der Warnphase, im Kampf und danach. Entfernt (sauber, ohne neuen Schalter — ein Umschalter im Menü wurde abgelehnt): das Herauszoomen, damit Gegner
+und Schiff ins Bild passen (Anwendung von `CombatFraming.ComputeCombat` in `Main`), das Verschieben des Schiffs in die Feldmitte für das Gefecht, der
+Warnphasen-Zoom auf den anfliegenden Kaperer (`WarningCap`, bis 200 × Größe), das Zurückgleiten nach dem Kampf, die Rahmung bei Stations- und Torangriffen,
+`Main.CombatCamOnShip`, das „manuelle Übersteuern“ durch Zoomen. Die reinen Rechenfunktionen in `SpaceSim.Core/Flight/CombatFraming.cs` bleiben (getestet;
+`CenterShip` legt im Kompakt-HUD weiterhin das Schiff in die Mitte des freien Felds — wie im normalen Flug).
+
+Gegner nur noch über Hinweise: roter Zielpfeil am Rand des freien Felds (`Main.CombatTarget`, jetzt ohne 400-m-Grenze), Zielkarte mit Entfernung,
+Beschussrichtung. Nur der Spieler ändert die Kamera (Wischen, Zoom, Kameramenü). Das Herauszoomen nahe großer Stationen bleibt und gleitet jetzt über einen
+eigenen weichen Faktor (`_stationZoomNow`, Zeitkonstante ≈ 1,4 s) — kein Sprung beim Ein-/Ausfliegen, Abdocken oder Sektorwechsel.
+
+**Zeitraffer:** Warnung und Gefecht schalten ihn wie bisher auf ×1 (`Danger`). Neu: solange das eigene Schiff kämpft oder ein Überfall/eine Festnahme auf es
+angekündigt ist (`Main.FastLocked`), ist er **gesperrt** — die Taste oben rechts ist ausgegraut („gesperrt“, langer Druck: „Zeitraffer gesperrt – im
+Gefecht“), die Menüzeile „Zeitraffer“ ebenso („gesperrt – im Gefecht“); ein Tipp schaltet nicht ein (Meldung). Läuft er trotzdem (z. B. Warnung ohne
+Gefahr-Ereignis), schaltet ihn `EnforceFastLock` jedes Bild aus. Nach dem Kampf schaltet er sich **nicht** von selbst wieder ein.
+
+Gemessen (Handyformat 1560×720, Gefechtstest, `--phone-shots`): vorher Kameraabstand 45 → 71 → 76 m (Kampfbeginn/Kampf) → 45 m nach dem Kampf; jetzt 45 m
+durchgehend, Winkel unverändert. Bilder: `/home/user/space-adventure-scratch-archiv/kamera-hitbox/vorher` und `nachher`.
+
+Selbsttest: Stufe 206 (`SelfTest.Kamera.cs`, echte Tipps auf die Zeitraffer-Taste und die Menüzeile in Warnung und Kampf; Abstand/Winkel/Modus von der
+Warnung bis nach dem Kampf innerhalb 2 %), angepasst (Prüfung umgedreht: Kamera bleibt) die Stufen 93 (`SelfTest.Small.cs`), 95 (`SelfTest.Phone.cs`) und
+197 (`SelfTest.Scale.cs`).
+
+## Hitboxen nach dem sichtbaren Umriss (Kamera/Hitbox-Runde, Handy-Test A15)
+
+Befund des Nutzers: „Hitboxen passen nicht zur neuen Skalierung, sie sind zu groß.“ Gemessen mit `World/Silhouette` (Draufsicht-Umriss jedes Modells aus
+seinen Dreiecken gerastert, 72 Winkelstücke; Ausgabe `[hitbox]` in Selbsttest-Stufe 206):
+
+- **Stationen (zu groß):** die Modelle reichen genau bis zum Stationsradius (Ebenenradius 1), füllen den Kreis aber nur zu **17–79 %** (Gasraffinerie 17 %,
+  Handelsposten 19 %, Waffenwerk 21 %, Baustelle 21 % … Schwere Plattform 79 %); der mittlere Randabstand liegt bei **0,49–0,97 × Radius**, der kleinste in
+  Einbuchtungen bei **0–0,93 × Radius** (Antriebswerk 0,25, Lagerhaus 0,18, Gasraffinerie 0,00). Seit der Skalierung (S 40 · M 60 · L 88 · XL 120 m) prallte
+  das Spielerschiff deshalb bis zu ≈ 60 m vor der sichtbaren Hülle an einem unsichtbaren Kreis ab, und ein Tipp in die leere Fläche bis 0,8 × Radius wählte die
+  Station.
+- **Schiffe:** der Spieler-Kollisionskreis max(2,5; 0,6 × halbe Länge) war bei S-Schiffen zu groß — flächengleicher Umriss 1,2–1,8 m statt 2,5 m (halbe Breite
+  0,8–2,2 m); NPC-Schiffskörper hatten fest 2,5 m (S zu groß, L/XL zu klein). Die Schiffsauswahl (≥ 56 Gerätepixel ≈ 3,6 mm Radius, also ein 7-mm-Tippziel)
+  ist nicht zu groß und bleibt.
+- **Tore** (Auswahl im Öffnungsradius), **Felsen** (Radius = Modell, Tipp bis 3 m daneben), **Wracks** (4 m) und die **Sonne** (Kollision nur mit dem Körper)
+  passen.
+
+Geändert (reine Ansicht — die NPC-Welt, `Station.Radius` und alle Hindernisse im Core bleiben, der Balance-Hash ändert sich nicht):
+
+- Spielerkollision mit Stationen nach dem Umriss: `Collision.ResolveRadial` (Core, rein, getestet: Profil über die Breite des Schiffskreises) gegen
+  `SectorView.StationBodies` (Profil, Stationsradius, Modelldrehung); Felsen/Sonne weiter als Kreise (`SectorView.PlayerObstacles`). NPC-Bahnen und der
+  Autopilot des Spielers planen weiter mit dem (vorsichtigeren) Kreis.
+- Antippen von Stationen nach dem Umriss in Richtung des Tipps (× 1,08 + 10 Gerätepixel Spielraum für hohe Aufbauten, mindestens 28 Gerätepixel); der Ersatz
+  „Ziel innerhalb 22 m um eine Mitte“ gilt nur noch für Tore/Wurmlöcher (12 m).
+- Spieler-Kollisionskreis = flächengleicher Kreis des Modells, nie größer als vorher (S 1,2–1,8 m); NPC-Schiffskörper = flächengleicher Kreis
+  (`Silhouette.ShipHitRadius`).
+
+Selbsttest Stufe 206: Station mit Einbuchtung (Antriebswerk Alpha, 0,25 × Radius) — ein echter Tipp bei 0,72 × Radius in der Einbuchtung (im alten
+Auswahlkreis) wählt sie nicht, ein Tipp auf den Körper schon; in der Einbuchtung (44 m statt 86 m vom alten Kreisrand) prallt das Schiff nicht ab, an der
+Hülle schon. Bilder (`--phone-shots <ordner> --phone-hitbox[-old]`): `kamera-hitbox/vorher/h01-hitbox-station.png` (rot: alter Kollisionskreis der Station und des Schiffs, orange: alter Auswahlkreis 0,8 × Radius) und `nachher/h01-hitbox-station.png` (grün: Umriss, neuer Schiffskreis). Nebenbei: kopflos meldet `DisplayServer.WindowGetSize` kein echtes Fenster, die Mindest-Tippflächen wurden dort riesig (jeder Tipp traf die nächste Station); `Main.DevPx` rechnet dann mit Maßstab 1.
+
+## Ruhige Kamera angedockt (Kamera/Hitbox-Runde, Nutzer: „angedockt rüttelt die Kamera“)
+
+Ursache gemessen (Stufe 206, Fenster 1560×720 unter Xvfb, ungleichmäßige Bildzeiten 0,5/1,6/0,9 × delta, 180 Bilder): der Rückzug „Schiff verlässt nie das
+freie Feld“ (Runde 15) lief auch angedockt — das freie Feld kommt aus den (verdeckten) Flugtasten, die Station liegt links neben der Dock-Karte aber bewusst
+außerhalb; der Rückzug zog den Blickpunkt jedes zweite Bild auf 0,6ⁿ zurück, das Nachführen `DockFrame` (15 % des Bildfehlers je Bild, unabhängig von der
+Bildzeit) schob ihn wieder hinaus. Vorher: Station im Bild Schritt **Median 170 px, max 340 px je Bild, 105 Richtungswechsel**, Kamera 44 m je Bild hin und her
+(kopflos mit 64×64-Fenster nicht sichtbar — deshalb fiel es im Selbsttest nie auf). Jetzt: kein Rückzug angedockt, der Blickpunkt wird direkt aus der
+gedrehten Kameralage berechnet (`Main.DockFocus`, Lochkamera) — Station im Bild max **0,18 px** je Bild, 0 Richtungswechsel; die Kamera kreist gleichmäßig
+(Schritt ∝ Bildzeit, Drehung 0,07–0,13° je Bild).

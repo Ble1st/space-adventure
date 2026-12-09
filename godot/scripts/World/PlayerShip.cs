@@ -56,7 +56,9 @@ public partial class PlayerShip : Node3D
 		if (Visual is not null) { AddChild(Visual.Root); Visual.SetAccent(accent, ShipModels.PlayerAccentEnergy); }
 		float half = Visual is not null ? ShipModels.ScaleOf(ShipModels.ShownKey(modelKey)) : 2.5f;
 		// Maßstab: Kollisionskreis wächst mit großen Schiffen (S bleibt 2,5; L ≈ 5, XL ≈ 9 bei gespreizten Klassen)
-		CollisionRadius = Mathf.Max(Collision.ShipRadius, half * 0.6f);
+		// Kamera/Hitbox-Runde (Handy-Test A15: Hitbox zu groß): flächengleicher Kreis des sichtbaren Umrisses — nie größer als der alte Kreis
+		// (S: 1,2–1,8 m statt 2,5 m; große Schiffe bleiben bei 0,6 × halber Länge)
+		CollisionRadius = Mathf.Min(Mathf.Max(Collision.ShipRadius, half * 0.6f), Silhouette.ShipHitRadius(modelKey));
 		if (_trail is not null) _trail.Position = new Vector3(0, 0, half + 0.6f);
 		// Grafik (Handy-Test A15): der Cyan-Ring unter dem eigenen Schiff ist entfallen (Unterscheidung über den Cyan-Akzent des Modells)
 	}
@@ -179,7 +181,12 @@ public partial class PlayerShip : Node3D
 	{
 		var pos = new Vec2(Position.X, Position.Z);
 
-		if (Collision.Resolve(ref pos, CollisionRadius, view.Obstacles, out var n))
+		// Kamera/Hitbox-Runde: Felsen/Sonne als Kreise, Stationen nach dem sichtbaren Umriss (vorher prallte das Schiff am umschriebenen Kreis ab — bis
+		// zur Hälfte des Stationsradius vor der sichtbaren Hülle)
+		bool hitAny = Collision.Resolve(ref pos, CollisionRadius, view.PlayerObstacles, out var n);
+		foreach (var b in view.StationBodies)
+			if (Collision.ResolveRadial(ref pos, CollisionRadius, b.Centre, b.Outer, b.EdgeAt, out var sn)) { hitAny = true; n = sn; }
+		if (hitAny)
 		{
 			Position = new Vector3(pos.X, 0, pos.Y);
 			// Runde 11: Abprallregel aus dem Core (Collision.Bounce/IsHard, getestet): 40 % Restenergie, Schaden erst ab HardImpact

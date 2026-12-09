@@ -400,6 +400,10 @@ public partial class UiCheck : Node
 				_m.TestOpenHail(SpaceSim.Core.Comms.HailTarget.OfShip(fid));
 			}
 		}, 20);
+		// Nutzerwunsch: Regal „☰“ mit Schiff/Befehle/Inventar (zweite Spalte)
+		Add("flug-regal", () => { _m.HudRef.Flight.SetHailOpen(false); _m.HudRef.HideAlert(); _m.HudRef.Flight.SetScanOpen(false); _m.HudRef.Flight.SetShelfOpen(true); }, 12);
+		Add("flug-regal-kamera", () => _m.HudRef.Flight.SetCamOpen(true), 8);
+		Add("flug-regal-zu", () => _m.HudRef.Flight.SetShelfOpen(false), 4);
 		Add("flug-tutorial", () => { _m.TestMenu("new:tutorial"); }, 40);   // Hilfe und Tutorial: Tutorialzeile im Flug
 		Add("flug-warnung", () => { _m.TestMenu("new:combat"); }, 40);
 		Add("flug-gefecht", () => { _m.TestSetFast(true); }, 120);

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -24,6 +25,11 @@ public partial class PhoneShots : Node
 	public PhoneShots(Main m, string dir) { _m = m; _dir = dir; }
 	/// <summary>Runde 17: Bergbau-Variante (<c>--phone-mining</c>): Schürfer am Fels — Anker fliegen, verankert mit Abraum, Abriss durch Schub, Auto-Mining.</summary>
 	public bool Mining { get; init; }
+	/// <summary>Kamera/Hitbox-Runde (<c>--phone-hitbox</c>): Station mit Einbuchtung, Hitboxen als Linien — rot der alte Kollisionskreis (Stationsradius) und
+	/// der alte Auswahlkreis (0,8 × Radius), grün der sichtbare Umriss (neue Kollision und Auswahl); dazu der Spieler-Kollisionskreis alt (rot) und neu (grün).</summary>
+	public bool Hitbox { get; init; }
+	/// <summary><c>--phone-hitbox-old</c>: nur die alten Hitboxen zeichnen (Bild „vorher“), sonst nur die neuen.</summary>
+	public bool HitboxOld { get; init; }
 	int _rock;
 
 	void PlaceAtRock()
@@ -330,6 +336,7 @@ public partial class PhoneShots : Node
 	{
 		_frame++;
 		if (Mining) { MiningFrame(); return; }
+		if (Hitbox) { HitboxFrame(); return; }
 		var u = _m.Session.U;
 		switch (_frame)
 		{
@@ -355,6 +362,56 @@ public partial class PhoneShots : Node
 			if ((_endFrame > 0 && _frame - _endFrame == 120) || f == 3600) Finish();
 		}
 		if (_frame == 2400 && _fightFrame < 0) { GD.Print("[phone-shots] kein Kampf nach 40 s"); Finish(); }
+	}
+
+	void HitboxFrame()
+	{
+		var u = _m.Session.U;
+		switch (_frame)
+		{
+			case 30: _m.TestMenu("new"); break;
+			case 60:
+			{
+				u.Rules.PlayerRaids = false;
+				World.SectorView.StationBody best = default; float bestEdge = float.MaxValue, bestAng = 0f;
+				foreach (var b in _m.TestView.StationBodies)
+					for (int i = 0; i < 72; i++) { float a = i * Mathf.Tau / 72f, e = b.EdgeAt(a) / b.Radius; if (e < bestEdge) { bestEdge = e; best = b; bestAng = a; } }
+				var dir = new Vec2(Mathf.Cos(bestAng), Mathf.Sin(bestAng));
+				_m.TestTeleportTo(best.Centre + dir * (best.Radius * 1.25f));
+				_m.TestFace(best.Centre);
+				_m.TestSetCam(Mathf.RadToDeg(Mathf.Atan2(dir.X, dir.Y)), 82f, best.Radius * 3.4f);
+				var im = new ImmediateMesh();
+				var mat = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true, NoDepthTest = true };
+				void Circle(Vec2 c, Func<float, float> r, Color col)
+				{
+					foreach (float off in new[] { -0.6f, -0.3f, 0f, 0.3f, 0.6f })   // dicker Strich
+					{
+						im.SurfaceBegin(Mesh.PrimitiveType.LineStrip, mat);
+						for (int i = 0; i <= 288; i++) { float a = i * Mathf.Tau / 288f; float rr = r(a) + off; im.SurfaceSetColor(col); im.SurfaceAddVertex(new Vector3(c.X + Mathf.Cos(a) * rr, 1f, c.Y + Mathf.Sin(a) * rr)); }
+						im.SurfaceEnd();
+					}
+				}
+				var red = new Color(1f, 0.25f, 0.2f); var green = new Color(0.3f, 1f, 0.4f);
+				var me = u.Ships[u.PlayerShip];
+				var pp = new Vec2(_m.Player.Position.X, _m.Player.Position.Z);
+				if (HitboxOld)
+				{
+					Circle(best.Centre, _ => best.Radius, red);
+					Circle(best.Centre, _ => best.Radius * 0.8f, new Color(1f, 0.55f, 0.2f));
+					Circle(pp, _ => Mathf.Max(SpaceSim.Core.Simulation.Collision.ShipRadius, World.ShipModels.ScaleOf(me.ModelKey) * 0.6f), red);
+				}
+				else
+				{
+					Circle(best.Centre, best.EdgeAt, green);
+					Circle(pp, _ => _m.Player.CollisionRadius, green);
+				}
+				_m.AddChild(new MeshInstance3D { Mesh = im, Name = "HitboxLines" });
+				GD.Print($"[phone-shots] Hitbox: Station {u.Stations[best.Id].Name} Radius {best.Radius:0}, kleinster Randabstand {bestEdge:0.00} × Radius; Spieler {me.ModelKey} Kreis alt {Mathf.Max(2.5f, World.ShipModels.ScaleOf(me.ModelKey) * 0.6f):0.0} neu {_m.Player.CollisionRadius:0.0}");
+				break;
+			}
+			case 120: Capture("h01-hitbox-station.png"); break;
+			case 130: Finish(); break;
+		}
 	}
 
 	void Finish()

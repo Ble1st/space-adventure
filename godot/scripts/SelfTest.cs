@@ -2881,7 +2881,8 @@ public partial class SelfTest : Node
 			case 162: if (BlueprintMercStage(_frame - _stageStart)) Next(); break;   // Lücken IP2: Bauplan speichern/kaufen, Söldner anheuern (SelfTest.BlueprintMerc.cs)
 			case 160: if (UniverseEventStage(_frame - _stageStart)) Next(); break;   // Universumsereignisse: Frachtfund erzwungen, Toast/Marker, Behälter per Traktor-Tipp (SelfTest.UniverseEvents.cs)
 			case 156: if (HailStage(_frame - _stageStart)) Next(); break;   // Funk Stufe 1: Scanliste → 📡 Funk → Gespräch mit Kaperer und Station (SelfTest.Hail.cs)   // Nutzerwünsche: Aussteigen mit einem Tipp, Befehl angedockt, Debug-Spawn, Schiffsmenü (SelfTest.DockFlow.cs)
-			case 205: if (ModelsStage(_frame - _stageStart)) Next(); break;   // Modellrunde: keine Grundkörper — Modelle für alle Schiffe/Stationen, Wracks, Behälter, herrenlose Schiffe, Fern-LOD (SelfTest.Models.cs)
+			case 205: if (ModelsStage(_frame - _stageStart)) Next(); break;   // Modellrunde
+			case 206: if (KameraStage(_frame - _stageStart)) Next(); break;   // Kamera/Hitbox-Runde: ruhige Kamera im Gefecht und angedockt, Zeitraffer gesperrt, Hitboxen nach Umriss, Fach ☰ (SelfTest.Kamera.cs)   // Modellrunde: keine Grundkörper — Modelle für alle Schiffe/Stationen, Wracks, Behälter, herrenlose Schiffe, Fern-LOD (SelfTest.Models.cs)
 			case 159: if (DerelictStage(_frame - _stageStart)) Next(); break;   // Herrenlose Schiffe: Pannenauftrag per Tipp angenommen, Pannenschiff per Funk übernommen und zur Station gebracht, Schiff liefern per Tipp, herrenloses Schiff übernommen (SelfTest.Derelict.cs)
 			case 161: if (RouteStage(_frame - _stageStart)) Next(); break;   // Mehrpunkt-Route: Halte per langem Drücken, Kartenmenü, Abflug im Zeitraffer (SelfTest.Route.cs)
 			case 154: if (ProtectionStage(_frame - _stageStart)) Next(); break;   // Ausbau Punkt 3: Schutzvertrag per Tipp in Comms (SelfTest.Protection.cs)
@@ -2909,7 +2910,7 @@ public partial class SelfTest : Node
 
 	void Next() { _stage++; _stageStart = _frame; Ui.Screens.CommandScreen.TestHoldRebuild = false; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
-	const int LastStage = 205;
+	const int LastStage = 206;
 	string _p25RaiderEnd = "";
 	int _p25RaiderFight;
 	List<SectorId> _p8Sectors = new(); readonly HashSet<string> _p8Types = new(); int _p8Over;

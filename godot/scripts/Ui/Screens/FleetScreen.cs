@@ -54,6 +54,8 @@ public sealed partial class FleetScreen : CommandScreen, ISessionScreen
 	int _enabledCommands;
 
 	/// <summary>Wählt ein Schiff vor (Hangar „Befehle“, Besitz „Befehle“).</summary>
+	/// <summary>Selbsttest: gewähltes Schiff.</summary>
+	public ShipId TestSelected => _sel ?? default;
 	public void Select(ShipId id) { _sel = id; _pending = null; _message = ""; _group.Clear(); }
 
 	// Ausbau Punkt 1b: Gruppenwahl (Sammelpunkt, Konvoi) und Menge je Fahrt (Liefern)

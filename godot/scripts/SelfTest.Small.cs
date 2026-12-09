@@ -170,23 +170,10 @@ public partial class SelfTest
 					var size = GetViewport().GetVisibleRect().Size;
 					var free = _m.FramingField();
 					if (idx == 0) GD.Print($"[selftest] Gefechtskamera {size.X:0}×{size.Y:0}: freies Feld x {free.X0:0.00}…{free.X1:0.00}, y {free.Y0:0.00}…{free.Y1:0.00}; HUD {string.Join(" ", _m.HudRef.Flight.OccupiedRects().Select(r => $"[{r.Position.X:0},{r.Position.Y:0} {r.Size.X:0}x{r.Size.Y:0}]"))}");
-					Check(_m.TestFraming, $"{size.X:0}×{size.Y:0}: Gefechtskamera aktiv ({ranges[idx]} m; {_m.TestFramingDebug})");
-					if (u.Ships.TryGetValue(_smRaider, out var rw2))
-					{
-						var cam = _m.TestCam;
-						var pts = new[] { ("Ziel", _m.TestView.ShipPosition(rw2.Id) ?? new Vector3(rw2.Position.X, 0f, rw2.Position.Y)), ("Spielerschiff", _m.Player.Position) };
-						foreach (var (what, w) in pts)
-						{
-							if (what == "Ziel" && !_m.TestFramingBoth) continue;   // Runde 15: zu weit — nur das Schiff, Ziel per Randpfeil
-							var sp = cam.UnprojectPosition(w);
-							float nx = sp.X / size.X * 2f - 1f, ny = 1f - sp.Y / size.Y * 2f;
-							bool inside = nx >= free.X0 - 0.03f && nx <= free.X1 + 0.03f && ny >= free.Y0 - 0.03f && ny <= free.Y1 + 0.03f;
-							// 100 m: der Höchstabstand der Kamera reicht nicht immer — dann wenigstens im Bild
-							float real = (pts[0].Item2 - pts[1].Item2).Length();
-							if (ranges[idx] >= 100 || real > 85f) inside = sp.X >= 0 && sp.X <= size.X && sp.Y >= 0 && sp.Y <= size.Y;
-							Check(inside, $"{size.X:0}×{size.Y:0}: {what} bei {ranges[idx]} m im freien Feld ({nx:0.00}, {ny:0.00}; {_m.TestFrameDebug}; Ziel {w})");
-						}
-					}
+					// Kamera/Hitbox-Runde: keine Gefechtsrahmung — Abstand bleibt wie beim ersten Abstand, Schiff im freien Feld, Ziel im Feld oder per Randpfeil
+					if (idx == 0) _phCam = _m.TestCamState; else CamUnchanged($"{size.X:0}×{size.Y:0}: Ziel bei {ranges[idx]} m");
+					ShipInField($"{size.X:0}×{size.Y:0}: {ranges[idx]} m");
+					if (u.Ships.TryGetValue(_smRaider, out var rw2)) { _m.SyncHudForTest(); Check(TargetVisible(_m.TestView.ShipPosition(rw2.Id) ?? new Vector3(rw2.Position.X, 0f, rw2.Position.Y)), $"{size.X:0}×{size.Y:0}: Ziel bei {ranges[idx]} m im Feld oder Randpfeil"); }
 				}
 				return false;
 			}
@@ -227,19 +214,11 @@ public partial class SelfTest
 
 	void FramingCheck(Universe u, int metres)
 	{
-		Check(_m.TestFraming, $"Gefechtskamera aktiv ({metres} m)");
-		if (!u.Ships.TryGetValue(_smRaider, out var raider)) { Check(false, "Kaperer für die Gefechtskamera fehlt"); return; }
-		var size = GetViewport().GetVisibleRect().Size;
-		var cam = _m.TestCam;
-		var free = _m.FramingField();   // Runde 14: das freie Feld aus den HUD-Flächen der aktuellen Auflösung
+		// Kamera/Hitbox-Runde: keine Gefechtsrahmung mehr — das eigene Schiff bleibt im freien Feld, das Ziel ist im Feld oder hat den Randpfeil
+		if (!u.Ships.TryGetValue(_smRaider, out var raider)) { Check(false, "Kaperer für die Kampfprüfung fehlt"); return; }
+		ShipInField($"Schiff bei {metres} m Zielabstand");
 		var tpos = u.Fights.Of(raider.Id) is { Spatial: true } fe && fe.Of(raider.Id) is { } rp ? rp.Pos : raider.Position;
-		foreach (var (what, w) in new[] { ("Ziel", new Vector3(tpos.X, 0f, tpos.Y)), ("Spielerschiff", _m.Player.Position) })
-		{
-			if (what == "Ziel" && !_m.TestFramingBoth) continue;   // Runde 15: zu weit — nur das Schiff gerahmt, das Ziel zeigt der Randpfeil
-			var sp = cam.UnprojectPosition(w);
-			float nx = sp.X / size.X * 2f - 1f, ny = 1f - sp.Y / size.Y * 2f;
-			bool inside = nx >= free.X0 - 0.03f && nx <= free.X1 + 0.03f && ny >= free.Y0 - 0.03f && ny <= free.Y1 + 0.03f;
-			Check(inside, $"{what} bei {metres} m im freien Bildfeld ({nx:0.00}, {ny:0.00} in x {free.X0:0.00}…{free.X1:0.00}, y {free.Y0:0.00}…{free.Y1:0.00}; {size.X:0}×{size.Y:0}, Kamera {_m.TestCamAngles.Dist:0})");
-		}
+		_m.SyncHudForTest();
+		Check(TargetVisible(new Vector3(tpos.X, 0f, tpos.Y)), $"Ziel bei {metres} m im freien Feld oder Randpfeil");
 	}
 }

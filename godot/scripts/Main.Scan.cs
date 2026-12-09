@@ -27,6 +27,9 @@ public partial class Main
 		_hud.Flight.CommandPressed += () => { _sfx.Play(SfxId.Click); OpenCcArea(Ui.Screens.CommandAreas.Fleet); };   // Karte ist ein eigenes Fenster — die Zentrale beginnt bei „Besitz“
 		_hud.Flight.FastPressed += () => OnCommandAction("fast");
 		_hud.Flight.CargoPressed += () => { _sfx.Play(SfxId.Click); OpenInventory(); };
+		// Nutzerwunsch: Regal „☰“ → Schiff (Schiffsmenü, Übersicht) und Befehle (Flotte mit dem aktiven Schiff gewählt); Inventar = CargoPressed
+		_hud.Flight.ShipPressed += () => { if (!_session.U.Ships.ContainsKey(_session.U.PlayerShip)) return; _hud.ShipMenu.Current = Ui.Screens.ShipMenuScreen.Tab.Overview; OpenShipMenu(_session.U.PlayerShip); };
+		_hud.Flight.OrdersPressed += () => { if (!_session.U.Ships.ContainsKey(_session.U.PlayerShip)) return; _sfx.Play(SfxId.Click); _hud.CcFleet.Select(_session.U.PlayerShip); OpenCcArea(Ui.Screens.CommandAreas.Fleet); };
 		_hud.Flight.ScanPressed += () => { _sfx.Play(SfxId.Click); _scanAt = -1; };
 		// Nutzerwunsch: Kameraoptionen im Regal unten links (dieselben Aktionen wie im Pause-Menü)
 		_hud.Flight.CameraAction += k => { OnCommandAction(k); _hud.Flight.SetCameraMode(_orbit.Mode); };

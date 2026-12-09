@@ -84,7 +84,18 @@ public partial class CommandMenu : Control, IScreen
 	public bool TestHeightRowVisible => _heightRow.Visible;
 	KitButton? _emergency, _music, _effects, _uiSize, _fast, _command, _hints;
 	/// <summary>HUD-Neu: Zeitraffer-Zeile zeigt den Zustand.</summary>
-	public void SetFast(bool on) { if (_fast is null) return; _fast.Text = on ? "Zeitraffer ×10" : "Zeitraffer"; _fast.Sub = on ? "läuft · antippen = ×1" : "×1 · antippen = ×10"; _fast.State = on ? KitButtonState.On : KitButtonState.Normal; }
+	public void SetFast(bool on) { _fastIsOn = on; ApplyFast(); }
+	bool _fastIsOn, _fastLocked;
+	/// <summary>Kamera/Hitbox-Runde: im Gefecht ist die Zeitraffer-Zeile gesperrt (ausgegraut, Grund „im Gefecht“).</summary>
+	public void SetFastLocked(bool locked) { if (_fastLocked == locked) return; _fastLocked = locked; ApplyFast(); }
+	void ApplyFast()
+	{
+		if (_fast is null) return;
+		_fast.Text = _fastIsOn ? "Zeitraffer ×10" : "Zeitraffer";
+		_fast.Sub = _fastLocked ? "gesperrt – im Gefecht" : _fastIsOn ? "läuft · antippen = ×1" : "×1 · antippen = ×10";
+		_fast.State = _fastLocked ? KitButtonState.Disabled : _fastIsOn ? KitButtonState.On : KitButtonState.Normal;
+	}
+	public bool TestFastLocked => _fastLocked;
 	/// <summary>HUD-Neu: ungelesene Comms an der Zeile „Kommando“.</summary>
 	public void SetCommsBadge(int unread) { if (_command is null) return; _command.Sub = unread > 0 ? $"Kommandozentrale · Comms: {unread}" : "Kommandozentrale"; }
 
@@ -258,7 +269,7 @@ public partial class CommandMenu : Control, IScreen
 			if (k == "effects_mute") _effects = b;
 			if (k == "ui_size") _uiSize = b;
 			if (k == "hints_toggle") _hints = b;
-			if (k == "fast") _fast = b;
+			if (k == "fast") { _fast = b; ApplyFast(); }
 			if (k == "command") _command = b;
 			_byKey[k] = b;
 			_systemButtons.Add(b);

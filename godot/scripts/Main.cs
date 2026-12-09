@@ -405,7 +405,7 @@ public partial class Main : Node3D
 		int phoneIdx = Array.IndexOf(args, "--phone-shots");
 		int varShotIdx = Array.IndexOf(args, "--variant-shots");   // UI-Vorschläge: gleiche Szenen je Variante im Handyformat
 		if (varShotIdx >= 0 && varShotIdx + 1 < args.Length) AddChild(new VariantShots(this, args[varShotIdx + 1]));
-		if (phoneIdx >= 0 && phoneIdx + 1 < args.Length) { AddChild(new PhoneShots(this, args[phoneIdx + 1]) { Mining = Array.IndexOf(args, "--phone-mining") >= 0 }); }
+		if (phoneIdx >= 0 && phoneIdx + 1 < args.Length) { AddChild(new PhoneShots(this, args[phoneIdx + 1]) { Mining = Array.IndexOf(args, "--phone-mining") >= 0, Hitbox = Array.IndexOf(args, "--phone-hitbox") >= 0 || Array.IndexOf(args, "--phone-hitbox-old") >= 0, HitboxOld = Array.IndexOf(args, "--phone-hitbox-old") >= 0 }); }
 		int gfxIdx = Array.IndexOf(args, "--gfx-shots");
 		if (gfxIdx >= 0 && gfxIdx + 1 < args.Length) AddChild(new GfxShots(this, args[gfxIdx + 1]) { Mining = Array.IndexOf(args, "--gfx-shots-mining") >= 0 });
 		if (shotDir != null)
@@ -511,7 +511,7 @@ public partial class Main : Node3D
 		if (_hailTarget is not null) CloseHail();   // Funk: kein Gespräch aus der alten Sitzung
 		_upkeepWarned = false; TestUpkeepWarning = "";   // Welle C: Vorwarnung je Sitzung neu
 		AttachedUniverses.Add(new WeakReference(u));
-		World.ShipModels.ApplyRules(u.Rules);   // Maßstab: Schiffsgrößen aus der Kernregel (gleich der Werkzeugreichweite)
+		World.ShipModels.ApplyRules(u.Rules); World.Silhouette.ClearShipCache();   // Maßstab: Schiffsgrößen aus der Kernregel (gleich der Werkzeugreichweite)
 		Ui.MapOverlay.BanditFactions.Clear();   // Nachtrag 17b: Banditenfraktionen rot auf den Karten
 		foreach (var bf in u.Factions.Keys) if (SpaceSim.Core.Simulation.Bandits.IsEstablished(u, bf)) Ui.MapOverlay.BanditFactions.Add(bf.Value);
 		AttachedLabels.Add($"#{++_attachCount} {u.Ships[u.PlayerShip].ModelKey}");
@@ -682,15 +682,20 @@ public partial class Main : Node3D
 	}
 	internal string TestProfile() => string.Join(", ", _profile.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key} {kv.Value.Sum / Mathf.Max(1, kv.Value.N):0.000} ms"));
 	internal void TestResetProfile() => _profile.Clear();
-	bool _framingActive, _manualZoomInFight;
 	Vector3 _camFocus;
-	/// <summary>Runde 13: manuelles Zoomen während der Gefechtsrahmung übersteuert sie bis zum Ende des Gefechts.</summary>
-	void ManualZoom() { if (_framingActive) _manualZoomInFight = true; }
-	/// <summary>Selbsttest: ist die Gefechtsrahmung aktiv?</summary>
-	internal bool TestFraming => _framingActive && !_manualZoomInFight;
-	SpaceSim.Core.Flight.CombatFraming.Frame _lastFrame;
-	internal string TestFrameDebug => $"Soll-Abstand {_lastFrame.Distance:0} Blick ({_lastFrame.FocusX:0},{_lastFrame.FocusZ:0}) Kamera {_cam.Position} Fokus {_player.Position + _camFocus} Orbit {_orbit.Distance:0} Pitch {_orbit.PitchDeg:0} Yaw {_orbit.YawDeg:0}";
-	internal string TestFramingDebug => $"aktiv {_framingActive} manuell {_manualZoomInFight} Ziel {_fight.Target.Value} feindlich {(_fight.Target.Value != 0 && SpaceSim.Core.Combat.PlayerCombat.IsHostile(_session.U, PlayerData, _fight.Target))} Welt {ShipWorld(_fight.Target)} Spieler {_player.Position} angedockt {_docked != null}";
+	internal string TestFrameDebug => $"Kamera {_cam.Position} Fokus {_player.Position + _camFocus} Orbit {_orbit.Distance:0} Pitch {_orbit.PitchDeg:0} Yaw {_orbit.YawDeg:0}";
+	/// <summary>Kamera/Hitbox-Runde: weicher Faktor des Herauszoomens nahe großer Stationen (Zeitkonstante 1 ÷ <see cref="StationZoomRate"/> s).</summary>
+	float _stationZoomNow = 1f;
+	const float StationZoomRate = 0.7f;
+	internal float TestStationZoom => _stationZoomNow;
+	/// <summary>Selbsttest: Kamera sofort auf ihren Ruhestand (Abstand nach Schiffsgröße, Stationszoom, Anker-Zoom) setzen — danach darf sie sich nicht mehr bewegen.</summary>
+	internal void TestSettleCam()
+	{
+		_stationZoomNow = NearLargeStationZoom();
+		float k = ShipSizeZoom() * _stationZoomNow * _anchorZoomNow;
+		var o = _orbit.Offset();
+		_camOffset = new CamVec3(o.X * k, o.Y * k, o.Z * k);
+	}
 
 	/// <summary>
 	/// Runde 14 (Handy-Test 2340×1080): freies Bildfeld der Gefechtskamera aus den tatsächlichen HUD-Flächen der aktuellen Auflösung — oben Sektor-Chip/Lagezeile,
@@ -748,48 +753,18 @@ public partial class Main : Node3D
 		return best;
 	}
 
-	/// <summary>
-	/// Runde 13: Ziel der Gefechtskamera — gewähltes feindliches Schiff im Sektor (bis 160 m), sonst der Kaperer eines angekündigten Überfalls auf den Spieler.
-	/// </summary>
-	Vector3? FramingTarget() => FramingTargetR()?.Pos;
-
-	bool _framingBoth;
 	string _camReason = "";
-	SpaceSim.Core.Flight.CombatFraming.FreeRect _camField;
 	/// <summary>
-	/// Runde 16 (dritter Handy-Test der Gefechtskamera): Diagnosezeile — „Kamera: Gefecht aktiv ja/nein · Grund · freies Feld · Abstand · Bild“; sichtbar mit dem
+	/// Runde 16 (dritter Handy-Test der Gefechtskamera): Diagnosezeile — „Kamera: Spielerkamera/angedockt · freies Feld · Abstand · Bild“ (Kamera/Hitbox-Runde: keine Gefechtsrahmung mehr); sichtbar mit dem
 	/// Schalter im Hamburger-Menü („Kamera-Diagnose“) oder dem Startargument <c>--camdebug</c>.
 	/// </summary>
 	internal string CameraDebugLine()
 	{
 		var vs = GetViewport().GetVisibleRect().Size;
-		var f = _camField;
-		return $"Takt {_session.TickRate:0.0} Ticks/s{(_fast ? " (×10)" : "")} · Kamera: Gefecht {(_framingActive && !_manualZoomInFight ? "aktiv" : "aus")} · {(_camReason.Length > 0 ? _camReason : "–")} · Feld x {f.X0:0.00}..{f.X1:0.00} y {f.Y0:0.00}..{f.Y1:0.00} · Abstand {_camOffset.Length:0} (Soll {_lastFrame.Distance:0}) · Ziel {_fight.Target.Value} · Bild {vs.X:0}×{vs.Y:0} · Fenster {GetWindow().Size.X}×{GetWindow().Size.Y} · Faktoren Flug {_hud.Flight.Scale.X:0.00}/Dock {_hud.DockFactor:0.00}/Zentrale {_hud.CcFactor:0.00} · {Ui.Kit.UiScale.InsetsText}";
+		var f = FramingField();
+		return $"Takt {_session.TickRate:0.0} Ticks/s{(_fast ? " (×10)" : "")} · Kamera: {(_camReason.Length > 0 ? _camReason : "–")} · Feld x {f.X0:0.00}..{f.X1:0.00} y {f.Y0:0.00}..{f.Y1:0.00} · Abstand {_camOffset.Length:0} · Ziel {_fight.Target.Value} · Bild {vs.X:0}×{vs.Y:0} · Fenster {GetWindow().Size.X}×{GetWindow().Size.Y} · Faktoren Flug {_hud.Flight.Scale.X:0.00}/Dock {_hud.DockFactor:0.00}/Zentrale {_hud.CcFactor:0.00} · {Ui.Kit.UiScale.InsetsText}";
 	}
 	bool _camDebug;
-	/// <summary>Runde 15: Rahmt die Gefechtskamera Schiff und Ziel (sonst nur das Schiff, Ziel per Randpfeil)?</summary>
-	internal bool TestFramingBoth => _framingBoth;
-
-	/// <summary>
-	/// Maßstab (Handy-Test A15): Gefechtskamera am eigenen Schiff verankert (Vorgabe an) — das Schiff bleibt in der Mitte des freien Felds, die Kamera zoomt
-	/// höchstens <see cref="CombatCamMaxZoom"/> × (Station/Tor <see cref="CombatCamMaxZoomStation"/> ×) heraus, ein Ziel außerhalb zeigt der Randpfeil.
-	/// Aus = Rahmung von Schiff und Ziel wie seit Runde 13.
-	/// </summary>
-	internal static bool CombatCamOnShip = true;
-	public const float CombatCamMaxZoom = 1.8f, CombatCamMaxZoomStation = 2.6f;
-	Vector3? _framingTargetPos;
-	internal Vector3? TestFramingTargetPos => _framingTargetPos;
-
-	bool InFreeField(Vector3 p)
-	{
-		if (_cam.IsPositionBehind(p)) return false;
-		var size = GetViewport().GetVisibleRect().Size;
-		var sp = _cam.UnprojectPosition(p);
-		var f = FramingField();
-		float nx = sp.X / size.X * 2f - 1f, ny = 1f - sp.Y / size.Y * 2f;
-		return nx >= f.X0 && nx <= f.X1 && ny >= f.Y0 && ny <= f.Y1;
-	}
-
 	/// <summary>Runde 15: liegt das eigene Schiff im freien Feld (Normalkoordinaten mit kleiner Toleranz)?</summary>
 	bool ShipInFreeField()
 	{
@@ -801,42 +776,24 @@ public partial class Main : Node3D
 		return nx >= f.X0 - 0.05f && nx <= f.X1 + 0.05f && ny >= f.Y0 - 0.05f && ny <= f.Y1 + 0.05f;
 	}
 
-	/// <summary>
-	/// Runde 15: Ziel der Gefechtskamera mit Körperradius — angegriffene Station/Tor (mit Radius), gewähltes feindliches Schiff, sonst der Kaperer eines
-	/// angekündigten Überfalls (schon in der Warnphase, bis 400 m — weiter weg rahmt die Kamera nur das Schiff und ein Randpfeil zeigt das Ziel).
-	/// </summary>
-	/// <summary>
-	/// Runde 18 (Handy-Test: eigenes Schiff bei 191 m nur ≈ 40 px, der Kaperer unter dem Warnkasten): Warnphasen-Zoom höchstens 200 × Größe und nie so weit, dass
-	/// das eigene Schiff kleiner als <see cref="SpaceSim.Core.Flight.CombatFraming.MinShipScreenShare"/> der Bildhöhe wird — passt der Kaperer dann nicht ins Feld,
-	/// zeigt ihn der Zielpfeil.
-	/// </summary>
-	float WarningCap(float sz)
-	{
-		float len = 2f * ShipModels.ScaleOf(PlayerData.ModelKey);
-		return Mathf.Min(200f * sz, SpaceSim.Core.Flight.CombatFraming.MaxDistanceForSize(len, _cam.Fov, SpaceSim.Core.Flight.CombatFraming.MinShipScreenShare));
-	}
-	internal float TestWarningCap => WarningCap(ShipSizeZoom());
 	internal float TestCamDistance => _camOffset.Length;
+	/// <summary>Kamera/Hitbox-Runde, Selbsttest: Yaw, Neigung, Abstand (Ist) und Modus der Kamera.</summary>
+	internal (float Yaw, float Pitch, float Dist, CameraMode Mode) TestCamState => (_orbit.YawDeg, _orbit.PitchDeg, _camOffset.Length, _orbit.Mode);
 
-	/// <summary>Runde 17: die Rahmung gilt einem angekündigten Angreifer (Warnphase, noch kein Gefecht).</summary>
-	bool _framingWarning;
-	(Vector3 Pos, float Radius)? FramingTargetR()
+	/// <summary>
+	/// Runde 15/16: Gefechtsziel für den Zielpfeil am Rand — angegriffene Station/Tor, gewähltes feindliches Schiff im Sektor, sonst der Kaperer eines
+	/// angekündigten Überfalls. Kamera/Hitbox-Runde: nur noch Hinweis (Zielpfeil), die Kamera bewegt sich dafür nicht mehr.
+	/// </summary>
+	(Vector3 Pos, float Radius)? CombatTarget()
 	{
-		_framingWarning = false;
 		if (_docked != null || _session is null) return null;
 		var u = _session.U;
 		// Runde 16: Position aus der Ansicht, sonst aus dem Core (ein fernes Schiff hat ggf. noch keinen Marker)
 		Vector3? Where(ShipId id) => ShipWorld(id) ?? (SpaceSim.Core.Combat.PlayerCombat.PositionOf(u, id) is { } cp && cp.Sector == u.PlayerSector ? new Vector3(cp.Pos.X, 0f, cp.Pos.Y) : null);
-		Vector3? Near(ShipId id) => Where(id) is { } p && (p - _player.Position).Length() <= 400f ? p : null;
 		if (_fight.AtStation && u.Stations.TryGetValue(_fight.StationTarget, out var ast) && ast.Sector == u.PlayerSector) return (new Vector3(ast.Position.X, 0f, ast.Position.Y), ast.Radius);
 		if (_fight.AtGate && u.Gates.TryGetValue(_fight.GateTarget, out var agt) && agt.Sector == u.PlayerSector) return (new Vector3(agt.Position.X, 0f, agt.Position.Y), SpaceSim.Core.Combat.GateCombat.BodyRadius);
-		if (_fight.Target.Value != 0 && u.Ships.TryGetValue(_fight.Target, out var t) && SpaceSim.Core.Combat.PlayerCombat.IsHostile(u, PlayerData, t.Id) && Near(t.Id) is { } tp)
-		{
-			_framingWarning = !u.Fights.IsEngaged(PlayerData.Id) && SpaceSim.Core.Combat.PlayerCombat.Announced(u, PlayerData).Contains(t.Id);   // Runde 17
-			return (tp, 0f);
-		}
-		// Runde 17: nur ein angekündigter Überfall (Warnzeit läuft) — ein späterer (Verstärkung in 60 s) rahmt nicht schon nach dem Kampf
-		foreach (var src in SpaceSim.Core.Combat.PlayerCombat.Announced(u, PlayerData)) if (Near(src) is { } sp) { _framingWarning = !u.Fights.IsEngaged(PlayerData.Id); return (sp, 0f); }
+		if (_fight.Target.Value != 0 && u.Ships.TryGetValue(_fight.Target, out var t) && SpaceSim.Core.Combat.PlayerCombat.IsHostile(u, PlayerData, t.Id) && Where(t.Id) is { } tp) return (tp, 0f);
+		foreach (var src in SpaceSim.Core.Combat.PlayerCombat.Announced(u, PlayerData)) if (Where(src) is { } sp) return (sp, 0f);
 		return null;
 	}
 
@@ -857,6 +814,7 @@ public partial class Main : Node3D
 		if (_orbit.Mode == CameraMode.Chase) { _orbit.SnapHeading(_player.Heading); _camOffset = _orbit.Offset(); }   // Runde 44: Rückansicht ohne Schwenk
 		var o = _camOffset;
 		_camFocus = Vector3.Zero;
+		if (_session is not null) _stationZoomNow = NearLargeStationZoom();   // Kamera/Hitbox-Runde: harter Schnitt — der Stationszoom gleitet nicht vom alten Ort nach
 		if (PlayerData.AnchorRock == 0) _anchorZoomNow = 1f;   // Runde 43b: harter Schnitt (Teleport, Sitzung) ohne Nachgleiten des Anker-Zooms
 		_cam.Position = _player.Position + new Vector3(o.X, o.Y, o.Z);
 		_cam.LookAt(_player.Position);
@@ -977,13 +935,16 @@ public partial class Main : Node3D
 			case "ui_size": _sfx.Play(SfxId.Click); _hud.Command.HoldRow("ui_size"); Ui.Kit.UiScale.Cycle(); _hud.UpdateLayerScales(); _hud.Command.SetAudioState(); _hud.Toast(Ui.Kit.UiScale.ShortText(), 4f); break;   // Runde 34: kurz (Handytest r33)
 			// HUD-Neu: Kommandozentrale und Zeitraffer stehen im Menü (vorher eigene Tasten oben rechts)
 			case "command": _sfx.Play(SfxId.Click); _hud.Map.Visible = false; OpenCcArea(CommandAreas.Fleet); break;
-			case "fast": _sfx.Play(SfxId.Click); _fast = !_fast; _hud.Command.SetFast(_fast); _hud.Toast(_fast ? "Zeitraffer ×10 an" : "Zeitraffer aus (×1)"); break;
+			case "fast":
+				// Kamera/Hitbox-Runde (Nutzerentscheidung): im Gefecht und während einer Warnung auf das eigene Schiff ist der Zeitraffer gesperrt
+				if (FastLocked) { _sfx.Play(SfxId.Click); _hud.Toast("Zeitraffer gesperrt – im Gefecht"); break; }
+				_sfx.Play(SfxId.Click); _fast = !_fast; _hud.Command.SetFast(_fast); _hud.Toast(_fast ? "Zeitraffer ×10 an" : "Zeitraffer aus (×1)"); break;
 			case "cam_debug": _camDebug = !_camDebug; _hud.SetDebugLine(_camDebug ? CameraDebugLine() : null); _hud.Toast(_camDebug ? "Kamera-Diagnose an" : "Kamera-Diagnose aus"); break;   // Runde 16
 			// Gerätetest Phase 27: „Neues Spiel“ startet nicht sofort ein Standardspiel — es führt zur Startpaket-Auswahl (System)
 			case "new": _sfx.Play(SfxId.Click); GoToStartMenu(); break;   // UI-Umbau: Neues Spiel nur über den Startbildschirm
 			// Kamera-Einstellungen: Menü bleibt offen, damit man die Wirkung sieht
-			case "zoom_in": _sfx.Play(SfxId.Click); _orbit.ZoomStep(-1); ManualZoom(); PersistCamera(); RefreshCameraMenu(); break;   // Runde 12: gleichmäßige Stufen
-			case "zoom_out": _sfx.Play(SfxId.Click); _orbit.ZoomStep(+1); ManualZoom(); PersistCamera(); RefreshCameraMenu(); break;
+			case "zoom_in": _sfx.Play(SfxId.Click); _orbit.ZoomStep(-1); PersistCamera(); RefreshCameraMenu(); break;   // Runde 12: gleichmäßige Stufen
+			case "zoom_out": _sfx.Play(SfxId.Click); _orbit.ZoomStep(+1); PersistCamera(); RefreshCameraMenu(); break;
 			case "cam_free": _sfx.Play(SfxId.Click); _orbit.Mode = CameraMode.Free; PersistCamera(); RefreshCameraMenu(); break;
 			case "cam_chase": _sfx.Play(SfxId.Click); _orbit.Mode = CameraMode.Chase; _orbit.SnapHeading(_player.Heading); PersistCamera(); RefreshCameraMenu(); break;   // Runde 44
 			case "chase_up": _sfx.Play(SfxId.Click); _orbit.ChaseRaise(+OrbitCamera.ChaseHeightStep); PersistCamera(); RefreshCameraMenu(); break;
@@ -1412,23 +1373,25 @@ public partial class Main : Node3D
 		return true;
 	}
 
-	Vector3 _dockFocus;
 	bool _spectateAtTarget = true;
-	/// <summary>Runde 46f: Blickpunkt so nachführen, dass die Station (Spielerknoten = Stationsmitte) in der Mitte der freien Fläche links der Dock-Karte steht.</summary>
-	void DockFrame()
+	/// <summary>
+	/// Runde 46f: Blickpunkt, bei dem die Station (Spielerknoten = Stationsmitte) in der Mitte der freien Fläche links der Dock-Karte steht.
+	/// Kamera/Hitbox-Runde („angedockt rüttelt die Kamera“): direkt aus der gedrehten Kameralage berechnet (Lochkamera: Verschieben des Blickpunkts senkrecht
+	/// zur Blickrichtung verschiebt die Station im Bild um genau diesen Betrag) — vorher regelte ein Nachführen je Bild (15 % des Bildfehlers, unabhängig
+	/// von der Bildzeit) gegen den Freifeld-Rückzug, die Station sprang Bild für Bild hin und her.
+	/// </summary>
+	Vector3 DockFocus(Vector3 camOffset)
 	{
-		if (_hud.DockMenu.CardGlobal is not { } card) return;
+		if (_hud.DockMenu.CardGlobal is not { } card || camOffset.LengthSquared() < 1e-6f) return Vector3.Zero;
 		var vs = GetViewport().GetVisibleRect().Size;
-		var target = _player.Position;
-		if (_cam.IsPositionBehind(target)) return;
-		var p = _cam.UnprojectPosition(target);
-		var want = new Vector2(Mathf.Max(80f, card.Position.X) * 0.5f, vs.Y * 0.5f);
-		var err = want - p;
-		float dist = (_cam.Position - (_player.Position + _camFocus)).Length();
-		float wpp = 2f * dist * Mathf.Tan(Mathf.DegToRad(_cam.Fov) * 0.5f) / Mathf.Max(1f, vs.Y);
-		var right = _cam.GlobalTransform.Basis.X; right.Y = 0f; right = right.Normalized();
-		// Station soll im Bild nach rechts (err.X > 0) → Blickpunkt nach links; nach unten (err.Y > 0) → Blickpunkt nach oben (Seitenansicht)
-		_dockFocus += (-right * err.X + Vector3.Up * err.Y) * wpp * 0.15f;
+		float nx = Mathf.Max(80f, card.Position.X) * 0.5f / Mathf.Max(1f, vs.X) * 2f - 1f;   // gewünschte Bildlage (Normalkoordinaten), senkrecht mittig
+		var d = -camOffset.Normalized();
+		var right = d.Cross(Vector3.Up);
+		if (right.LengthSquared() < 1e-6f) return Vector3.Zero;
+		right = right.Normalized();
+		float tanV = Mathf.Tan(Mathf.DegToRad(_cam.Fov) * 0.5f);
+		float a = nx * camOffset.Length() * tanV * vs.X / Mathf.Max(1f, vs.Y);
+		return -right * a;
 	}
 
 	void StepSpectate(float delta)
@@ -1977,6 +1940,7 @@ public partial class Main : Node3D
 		if (_catchUp is { } catchUp) { StepCatchUp(catchUp); return; }
 		if (_startMenu) { StartMenuCamera((float)deltaD); return; }   // Runde 45: Hauptmenü ohne laufende Welt — nichts tickt; UI-Umbau: die ruhende Welt dreht sich langsam hinter dem Startbildschirm
 		float delta = (float)deltaD;
+		if (TestFrameJitter) delta *= (Engine.GetProcessFrames() % 3) switch { 0 => 0.5f, 1 => 1.6f, _ => 0.9f };   // Selbsttest: ungleichmäßige Bildzeiten wie am Handy
 		if (_reenter) EnterActiveShip();   // Phase 12: aktives Schiff liegt woanders (Fernwechsel, Taxi, Leihschiff)
 		_jumpCooldown = Mathf.Max(0f, _jumpCooldown - delta);
 		_splitReload = Mathf.Max(0f, _splitReload - delta);
@@ -2061,6 +2025,7 @@ public partial class Main : Node3D
 		if (!_miner.Enabled && _hud.Flight.AutoMineOn) { _hud.Flight.SetAutoMine(false); _hud.Toast(_miner.Status, 3.5f); }   // Automatik hat sich selbst beendet
 		ShowMining(delta);
 		SyncPlayerData();
+		EnforceFastLock();   // Kamera/Hitbox-Runde: Zeitraffer im Gefecht gesperrt
 		// Runde 17: im Gefecht und in der Warnphase nur wenige Stations-Randpfeile
 		_hud.EdgeThin = _session.U.Fights.IsEngaged(PlayerData.Id) || _session.U.PendingEncounters.Any(p => p.Target == _session.U.PlayerShip);
 		if (!frozen && !_reenter && _fight.AutoFire) FireCombatBays(quiet: true);   // Phase 25: Dauerfeuer
@@ -2086,51 +2051,16 @@ public partial class Main : Node3D
 			_orbit.FollowTarget(lt.X - _player.Position.X, lt.Z - _player.Position.Z, delta);   // Yaw führt das Ziel vor das Schiff
 		if (_orbit.Mode == CameraMode.Chase && _docked == null) _orbit.FollowHeading(_player.Heading, delta);   // Runde 44: Rückansicht hinter dem Bug (auch rückwärts)
 
-		// Runde 13 (Handy-Test): Gefechtskamera — mit Gefechtsziel bzw. angekündigtem Überfall rahmt sie Schiff und Ziel (Core: CombatFraming), weich, bis 140
+		// Kamera/Hitbox-Runde (Nutzerentscheidung): keine automatische Kamerabewegung im Gefecht — die Kamera behält Modus, Abstand und Winkel in der
+		// Warnphase, im Kampf und danach; Gegner zeigen Zielpfeil, Zielkarte und Beschussrichtung. Vorher rahmte die Gefechtskamera (Runde 13–18,
+		// Maßstab) Schiff und Ziel, zoomte heraus (Warnphase bis 200 × Größe) und schob das Schiff in die Feldmitte. Nur der Spieler ändert die Kamera.
 		var want = _orbit.Offset();
 		var focus = Vector3.Zero;
 		float sz = ShipSizeZoom();
-		if (!_manualZoomInFight && sz > 1f) want = new CamVec3(want.X * sz, want.Y * sz, want.Z * sz);   // Runde 15: Standardabstand nach Schiffsgröße
-		var framingTarget = FramingTargetR();
-		_camReason = _docked != null ? "angedockt" : framingTarget is null ? (_fight.Target.Value == 0 ? "kein Ziel" : "Ziel nicht feindlich/zu weit (>400 m)") : _manualZoomInFight ? "manuell übersteuert (Zoom)" : "";
-		if (framingTarget is { } ftr && !_manualZoomInFight)
-		{
-			_framingActive = true;
-			var ft = ftr.Pos;
-			var vs = GetViewport().GetVisibleRect().Size;
-			// Runde 15: Mindestgröße — Obergrenze 90 (Runde 17: 130, der anfliegende Kaperer ab ~120 m im Bild) × Schiffsgröße; darüber nur das Schiff (Randpfeil zeigt das Ziel); im Kampf so nah, dass beide gut erkennbar sind
-			var fr = SpaceSim.Core.Flight.CombatFraming.ComputeCombat(_player.Position.X, _player.Position.Z, ft.X, ft.Z, _orbit.YawDeg, _orbit.PitchDeg, _cam.Fov,
-				vs.X / Mathf.Max(1f, vs.Y), OrbitCamera.MinDistance * sz, ftr.Radius > 0f ? OrbitCamera.MaxDistance * sz : _framingWarning ? WarningCap(sz) : 130f * sz, OrbitCamera.DefaultDistance * sz, FramingField(), ftr.Radius,
-				fillShare: _framingWarning ? 1f : SpaceSim.Core.Flight.CombatFraming.FillShare);   // Station/Tor: bis zum Höchstabstand; Runde 17: in der Warnphase weiter heraus (Anflug ab ~100–130 m im Bild), nur „im Feld“ verlangt
-			_camField = FramingField();
-			if (CombatCamOnShip)
-			{
-				// Maßstab/Handy-Test („Beim Kampf bleibt die Spielerkamera am Schiff und nicht am Ziel“): das eigene Schiff bleibt in der Mitte des freien
-				// Felds; die Kamera zoomt nur maßvoll heraus (höchstens CombatCamMaxZoom × Standard), ein Ziel außerhalb zeigt der Randpfeil
-				float baseD = OrbitCamera.DefaultDistance * sz;
-				float dist = Mathf.Clamp(fr.Distance, baseD, baseD * (ftr.Radius > 0f ? CombatCamMaxZoomStation : CombatCamMaxZoom));
-				var cs = SpaceSim.Core.Flight.CombatFraming.CenterShip(_player.Position.X, _player.Position.Z, _orbit.YawDeg, _orbit.PitchDeg, _cam.Fov, vs.X / Mathf.Max(1f, vs.Y), dist, _camField);
-				_lastFrame = new SpaceSim.Core.Flight.CombatFraming.Frame(cs.FocusX, cs.FocusZ, dist);
-				_camReason = "Schiff (Ziel am Rand)";
-				float k = dist / Mathf.Max(1f, _orbit.Distance * sz);
-				want = new CamVec3(want.X * k, want.Y * k, want.Z * k);
-				focus = new Vector3(cs.FocusX - _player.Position.X, 0f, cs.FocusZ - _player.Position.Z);
-				_framingTargetPos = ft;
-			}
-			else
-			{
-				_lastFrame = new SpaceSim.Core.Flight.CombatFraming.Frame(fr.FocusX, fr.FocusZ, fr.Distance);
-				_framingBoth = fr.Both;
-				_camReason = fr.Both ? "Schiff+Ziel" : "nur Schiff (Ziel passt nicht)";
-				float k = fr.Distance / Mathf.Max(1f, _orbit.Distance * sz);
-				want = new CamVec3(want.X * k, want.Y * k, want.Z * k);
-				focus = new Vector3(fr.FocusX - _player.Position.X, 0f, fr.FocusZ - _player.Position.Z);
-				_framingTargetPos = null;
-			}
-		}
-		else if (FramingTarget() is null) { _framingActive = false; _manualZoomInFight = false; }
+		if (sz > 1f) want = new CamVec3(want.X * sz, want.Y * sz, want.Z * sz);   // Runde 15: Standardabstand nach Schiffsgröße
+		_camReason = _docked != null ? "angedockt" : "Spielerkamera";
 		// Runde 33b: ist die Bildmitte von HUD-Tasten belegt (Kompakt-HUD bei UI-Faktor > 1), legt der Blickpunkt das Schiff in die Mitte des freien Felds
-		if (!_framingActive && _docked == null && FramingField() is var ff && !(ff.X0 < -0.08f && ff.X1 > 0.08f && ff.Y0 < -0.08f && ff.Y1 > 0.08f))
+		if (_docked == null && FramingField() is var ff && !(ff.X0 < -0.08f && ff.X1 > 0.08f && ff.Y0 < -0.08f && ff.Y1 > 0.08f))
 		{
 			var vsz = GetViewport().GetVisibleRect().Size;
 			float dist = Mathf.Sqrt(want.X * want.X + want.Y * want.Y + want.Z * want.Z);
@@ -2138,7 +2068,7 @@ public partial class Main : Node3D
 			focus = new Vector3(cf.FocusX - _player.Position.X, 0f, cf.FocusZ - _player.Position.Z);
 		}
 		// Runde 46f: angedockt mit Dock-Menü — Live-Ansicht der Station im freien Bereich links neben der Menükarte (Kamera kreist, Abstand nach
-		// Stationsgröße); der Blickpunkt wird unten nach dem Setzen der Kamera im Bild nachgeführt (DockFrame)
+		// Stationsgröße); der Blickpunkt wird unten aus der gedrehten Kameralage berechnet (DockFocus)
 		bool dockFrame = _docked != null && _hud.Screens.Current == _hud.DockMenu && _hud.DockMenu.CardGlobal is not null;
 		if (dockFrame)
 		{
@@ -2152,29 +2082,28 @@ public partial class Main : Node3D
 				float pr = Mathf.DegToRad(DockViewPitchDeg);
 				want = new CamVec3(hz.X * dd * Mathf.Cos(pr), dd * Mathf.Sin(pr), hz.Y * dd * Mathf.Cos(pr));
 			}
-			focus = _dockFocus;
 		}
-		else _dockFocus = Vector3.Zero;
 		// Runde 44: Rückansicht — Vorausblick vor dem Bug statt der Mitte des freien Felds (Schutz ShipInFreeField bleibt)
-		if (!_framingActive && _docked == null && _orbit.Mode == CameraMode.Chase)
+		if (_docked == null && _orbit.Mode == CameraMode.Chase)
 		{
-			var la = _orbit.LookAhead(_player.Heading, _manualZoomInFight ? 1f : sz);
+			var la = _orbit.LookAhead(_player.Heading, sz);
 			focus = new Vector3(la.X, 0f, la.Z);
 		}
-		if (!_framingActive && NearLargeStationZoom() is var kz and > 1f) want = new CamVec3(want.X * kz, want.Y * kz, want.Z * kz);   // Runde 14: große Stationen
+		// Runde 14/Maßstab: große Stationen — Herauszoomen gleitet (eigener weicher Faktor, ≈ 1,5 s Zeitkonstante), damit es auch beim Ein- und
+		// Ausfliegen, Abdocken und Sektorwechsel ohne Sprung läuft (der Abstand folgt zusätzlich weich über Follow)
+		_stationZoomNow = Mathf.Lerp(_stationZoomNow, NearLargeStationZoom(), 1f - Mathf.Exp(-StationZoomRate * delta));
+		if (_stationZoomNow > 1.0005f) want = new CamVec3(want.X * _stationZoomNow, want.Y * _stationZoomNow, want.Z * _stationZoomNow);
 		// Runde 18 (Handy-Test: Bohrerdrehung kaum zu sehen): verankert rückt die Kamera näher an Bug, Trossen und Werkzeug (manueller Zoom bleibt die Grundlage)
 		// Runde 43b: der Anker-Zoom gleitet weich hinein und wieder heraus (nur der Abstand ändert sich, Yaw/Neigung bleiben)
-		float zoomWant = !_framingActive && _docked == null && PlayerData.AnchorRock != 0 ? AnchorZoom : 1f;
+		float zoomWant = _docked == null && PlayerData.AnchorRock != 0 ? AnchorZoom : 1f;
 		_anchorZoomNow = _docked != null ? 1f : Mathf.MoveToward(_anchorZoomNow, zoomWant, delta * (1f - AnchorZoom) / AnchorZoomSeconds);
-		if (!_framingActive && _anchorZoomNow < 1f) want = new CamVec3(want.X * _anchorZoomNow, want.Y * _anchorZoomNow, want.Z * _anchorZoomNow);
-		if (!_framingActive && PlacementCamera(Mathf.Sqrt(want.X * want.X + want.Y * want.Y + want.Z * want.Z)) is { } pc)
+		if (_anchorZoomNow < 1f) want = new CamVec3(want.X * _anchorZoomNow, want.Y * _anchorZoomNow, want.Z * _anchorZoomNow);
+		if (PlacementCamera(Mathf.Sqrt(want.X * want.X + want.Y * want.Y + want.Z * want.Z)) is { } pc)
 		{
 			want = new CamVec3(want.X * pc.Scale, want.Y * pc.Scale, want.Z * pc.Scale);   // eigene Stationen: Schiff und Geist im Bild
 			focus = pc.Focus;
 		}
-		_camOffset = OrbitCamera.Follow(_camOffset, want, delta, _framingActive ? 3f : 4f);
-		// Runde 15: Blickpunkt zügig zurück (vorher hing das Schiff nach dem Kampf sekundenlang am oberen Rand)
-		_camFocus = _camFocus.Lerp(focus, 1f - Mathf.Exp(-(_framingActive ? 3f : 5f) * delta));
+		_camOffset = OrbitCamera.Follow(_camOffset, want, delta, 4f);
 		var co = _camOffset;
 		if (_docked != null)
 		{
@@ -2184,24 +2113,26 @@ public partial class Main : Node3D
 			co = new CamVec3(co.X * Mathf.Cos(rad) - co.Z * Mathf.Sin(rad), co.Y, co.X * Mathf.Sin(rad) + co.Z * Mathf.Cos(rad));
 		}
 		else _dockRot = 0f;
+		if (dockFrame) focus = DockFocus(new Vector3(co.X, co.Y, co.Z));
+		// Runde 15: Blickpunkt zügig zurück (vorher hing das Schiff nach dem Kampf sekundenlang am oberen Rand)
+		_camFocus = _camFocus.Lerp(focus, 1f - Mathf.Exp(-5f * delta));
 		_cam.Position = _player.Position + _camFocus + new Vector3(co.X, co.Y, co.Z);
 		_cam.LookAt(_player.Position + _camFocus);
-		if (dockFrame) DockFrame();
 		FollowBackdrop();   // Runde 44: Sterne kacheln mit, Planet mit Parallaxe
 		SunTick();   // Sonnen: Warnung beim Eintritt in Atmosphäre und Korona
 		// Runde 15: das eigene Schiff verlässt nie das freie Feld — liegt es (im Übergang) außerhalb, rückt der Blickpunkt sofort zum Schiff
 		// Runde 33b: nur wenn die Bildmitte selbst frei ist — im Kompakt-HUD (Mitte unter Kampftasten) zog das Zurückziehen das Schiff genau unter die Tasten
+		// Kamera/Hitbox-Runde („angedockt rüttelt die Kamera“): nie angedockt — das freie Feld kommt aus den (verdeckten) Flugtasten, das Schiff liegt
+		// links neben der Dock-Karte bewusst außerhalb; der Rückzug zog den Blickpunkt jedes zweite Bild zurück, die Dock-Rahmung schob ihn wieder hinaus
 		var gf = FramingField();
 		bool centerFree = gf.X0 < -0.02f && gf.X1 > 0.02f && gf.Y0 < -0.02f && gf.Y1 > 0.02f;
-		for (int guard = 0; guard < 6 && centerFree && !ShipInFreeField(); guard++)
+		for (int guard = 0; guard < 6 && _docked == null && centerFree && !ShipInFreeField(); guard++)
 		{
 			_camFocus *= 0.6f;
 			_cam.Position = _player.Position + _camFocus + new Vector3(co.X, co.Y, co.Z);
 			_cam.LookAt(_player.Position + _camFocus);
 		}
 
-		// Maßstab: am Schiff verankerte Gefechtskamera — „beide gerahmt“ = Ziel liegt tatsächlich im freien Feld (sonst Randpfeil)
-		if (_framingActive && CombatCamOnShip && _framingTargetPos is { } ftp) _framingBoth = InFreeField(ftp);
 		UpdateHud();
 		_hud.Economy.Refresh(_session);
 		// Nutzer: „Befehl in einer Station → Schiff soll alleine weitermachen“ — angedockt läuft ein Befehl im Core sofort; sitzt die Person an Bord, fliegt sie
@@ -2781,7 +2712,7 @@ public partial class Main : Node3D
 			}
 			if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel)
 			{
-				_orbit.Zoom(wheel.ButtonIndex == MouseButton.WheelUp ? WheelZoomIn : WheelZoomOut); ManualZoom(); PersistCamera();
+				_orbit.Zoom(wheel.ButtonIndex == MouseButton.WheelUp ? WheelZoomIn : WheelZoomOut); PersistCamera();
 				return;
 			}
 			if (@event is InputEventMouseMotion mm && _camMouseDrag)
@@ -2822,7 +2753,7 @@ public partial class Main : Node3D
 			{
 				_orbit.OrbitDrag(delta.X / _touch.Count, delta.Y / _touch.Count);   // Schwerpunkt der aktiven Finger
 				float pinch = PinchDistance();
-				if (_pinchLast > 0f) { _orbit.Zoom(_pinchLast / Mathf.Max(pinch, 1f)); ManualZoom(); }   // Finger auseinander = hineinzoomen
+				if (_pinchLast > 0f) { _orbit.Zoom(_pinchLast / Mathf.Max(pinch, 1f)); }   // Finger auseinander = hineinzoomen
 				_pinchLast = pinch;
 			}
 			else HandlePointer(d.Index, d.Position, pressed: true, motion: true);
@@ -2895,7 +2826,7 @@ public partial class Main : Node3D
 	/// <summary>Runde 16: gewähltes Ziel (Schiff, angegriffene Station/Tor, angekündigter Kaperer) als Bildposition für den Zielpfeil am Rand des freien Felds.</summary>
 	(Vector2 Screen, string Label, bool Hostile)? TargetEdge()
 	{
-		if (_session == null || _docked != null || FramingTargetR() is not { } t) return null;
+		if (_session == null || _docked != null || CombatTarget() is not { } t) return null;
 		var u = _session.U;
 		var w = t.Pos;
 		if (EdgeScreen(w) is not { } p) return null;
@@ -2954,7 +2885,7 @@ public partial class Main : Node3D
 	{
 		centrePx = float.MaxValue;
 		var u = _session.U;
-		float minPx = Mathf.Max(20f, 28f * GetViewport().GetVisibleRect().Size.X / Mathf.Max(1f, DisplayServer.WindowGetSize().X));
+		float minPx = Mathf.Max(20f, DevPx(28f));
 		GateId? best = null; float bestD = float.MaxValue;
 		foreach (var id in u.Sectors[u.PlayerSector].Gates)
 		{
@@ -2971,11 +2902,24 @@ public partial class Main : Node3D
 	}
 	internal GateId? TestPickGateAt(Vector2 screen) { TryPickTarget(screen); return _targetGate; }
 
+	/// <summary>Kamera/Hitbox-Runde: Spielraum beim Antippen einer Station über den Draufsicht-Umriss hinaus (Anteil und Gerätepixel).</summary>
+	internal const float StationPickSlack = 1.08f, StationPickSlackPx = 10f;
+	/// <summary>
+	/// Gerätepixel → Bildpunkte der Ansicht. Kamera/Hitbox-Runde: kopflos meldet <c>DisplayServer.WindowGetSize</c> kein echtes Fenster (Teiler ≈ 1), die
+	/// Mindest-Tippflächen wurden dort zehntausende Bildpunkte groß und jeder Tipp traf die nächste Station oder das nächste Schiff — dann Maßstab 1.
+	/// </summary>
+	float DevPx(float px)
+	{
+		float win = DisplayServer.WindowGetSize().X;
+		return win < 200f ? px : px * GetViewport().GetVisibleRect().Size.X / win;
+	}
+	internal StationId? TestPickStationAt(Vector2 screen) => PickStationScreen(screen, out _);
+
 	StationId? PickStationScreen(Vector2 screen, out float centrePx)
 	{
 		centrePx = float.MaxValue;
 		var u = _session.U;
-		float minPx = Mathf.Max(20f, 28f * GetViewport().GetVisibleRect().Size.X / Mathf.Max(1f, DisplayServer.WindowGetSize().X));
+		float minPx = Mathf.Max(20f, DevPx(28f));
 		StationId? best = null; float bestD = float.MaxValue;
 		foreach (var id in u.Sectors[u.PlayerSector].Stations)
 		{
@@ -2983,8 +2927,19 @@ public partial class Main : Node3D
 			var c = new Vector3(st.Position.X, 0, st.Position.Y);
 			if (_cam.IsPositionBehind(c)) continue;
 			var sc = _cam.UnprojectPosition(c);
-			float r = Mathf.Max(minPx, sc.DistanceTo(_cam.UnprojectPosition(c + new Vector3(st.Radius * 0.8f, 0, 0))));
 			float d = sc.DistanceTo(screen);
+			float r;
+			// Kamera/Hitbox-Runde (Handy-Test A15: Tipp neben der Station wählte sie): Auswahl nach dem sichtbaren Umriss in Richtung des Tipps (Draufsicht-Profil
+			// des Modells, etwas Spielraum für hohe Aufbauten) statt eines Kreises von 0,8 × Stationsradius — die Modelle füllen nur 17–79 % ihres Kreises
+			if (_view.StationBodies.FirstOrDefault(b => b.Id == id) is { Shape: not null } body && GroundPoint(screen) is { } g)
+			{
+				var dir = new Vector2(g.X - c.X, g.Z - c.Z);
+				float ang = dir.LengthSquared() > 1e-6f ? Mathf.Atan2(dir.Y, dir.X) : 0f;
+				float e = body.EdgeAt(ang) * StationPickSlack;
+				r = sc.DistanceTo(_cam.UnprojectPosition(c + new Vector3(Mathf.Cos(ang) * e, 0f, Mathf.Sin(ang) * e)));
+				r = Mathf.Max(minPx, r + DevPx(StationPickSlackPx));
+			}
+			else r = Mathf.Max(minPx, sc.DistanceTo(_cam.UnprojectPosition(c + new Vector3(st.Radius * 0.8f, 0, 0))));
 			if (d <= r && d < bestD) { bestD = d; best = id; }
 		}
 		centrePx = bestD;
@@ -3046,7 +3001,7 @@ public partial class Main : Node3D
 		}
 		// Stationen und Schiffe im Bildschirmraum: Stationskörper ≥ 28 Gerätepixel, Schiffsmarker ≥ 56 (nächstes gewinnt). Der Stationskörper gewinnt, außer der Tipp
 		// liegt näher an einem Schiffsmarker als an der Stationsmitte (Runde 4/5). Ein gewähltes Schiff ist Waffenziel (Zielkarte mit Schild und Hülle).
-		float pickPx = Mathf.Max(40f, 56f * GetViewport().GetVisibleRect().Size.X / Mathf.Max(1f, DisplayServer.WindowGetSize().X));
+		float pickPx = Mathf.Max(40f, DevPx(56f));
 		Vector2? ToScreen(Vec2 p) => _cam.IsPositionBehind(new Vector3(p.X, 0, p.Y)) ? null : _cam.UnprojectPosition(new Vector3(p.X, 0, p.Y));
 		// Runde 19 (Handy-Test K_2: Toast „Ziel: Korsar …“, Zielkarte „Kein Ziel“): nur Schiffe, die als Ziel gültig bleiben (im Sektor nach der Core-Position, wie
 		// CombatController.Validate) — ein Marker auf dem Durchflug am Tor ist kein Ziel
@@ -3081,7 +3036,9 @@ public partial class Main : Node3D
 			else _hud.Toast("Kein Erz in diesem Asteroiden");
 			return;
 		}
-		var best = _view.Targets.Where(t => t.Position.DistanceTo(ground) < 22f).OrderBy(t => t.Position.DistanceTo(ground)).FirstOrDefault();
+		// Kamera/Hitbox-Runde: Ersatz nur noch für Tore/Wurmlöcher in ihrer Öffnung (12 m) — Stationen wählt der Umriss oben (vorher 22 m um jede Mitte, bei
+		// kleinen Stationen und Plattformen weit über den sichtbaren Körper hinaus)
+		var best = _view.Targets.Where(t => t.Kind != "station" && t.Position.DistanceTo(ground) < 12f).OrderBy(t => t.Position.DistanceTo(ground)).FirstOrDefault();
 		if (best.Label == null) return;
 		var u = _session.U;
 		if (best.Kind == "station")
@@ -3332,6 +3289,7 @@ public partial class Main : Node3D
 			AutoMineOn = _miner.Enabled,
 			TractorOn = _tractorOn,
 			FastOn = _fast,
+			FastLocked = FastLocked,
 			SliderValue = _hud.Flight.SliderValue,
 			Speed = _player.Velocity.Length(),
 			Bays = _bayViews,
@@ -4069,11 +4027,27 @@ public partial class Main : Node3D
 		}
 	}
 
+	/// <summary>
+	/// Kamera/Hitbox-Runde (Nutzerentscheidung): solange das eigene Schiff kämpft oder ein Überfall/eine Festnahme auf es angekündigt ist, ist der Zeitraffer
+	/// gesperrt (Taste und Menüzeile ausgegraut, „im Gefecht“). Er schaltet sich danach nicht von selbst wieder ein.
+	/// </summary>
+	internal bool FastLocked => _session?.U is { } u && u.Ships.ContainsKey(u.PlayerShip)
+		&& (u.Fights.IsEngaged(u.PlayerShip) || u.PendingEncounters.Any(p => p.Target == u.PlayerShip));
+
+	/// <summary>Kamera/Hitbox-Runde: läuft der Zeitraffer noch, obwohl gesperrt (Warnung ohne Gefahr-Ereignis, Laden eines Spielstands), schaltet er auf ×1.</summary>
+	void EnforceFastLock()
+	{
+		bool locked = FastLocked;
+		if (locked && _fast) { Danger("im Gefecht"); _hud.Command.SetFast(false); }
+		_hud.Command.SetFastLocked(locked);
+	}
+
 	/// <summary>Gerätetest: Gefahr für das eigene Schiff (Überfallwarnung, Beschuss, Brand, Verlust) — der Zeitraffer schaltet auf ×1, mit Meldung.</summary>
 	void Danger(string reason, string? message = null, float seconds = 6f, bool sticky = false)
 	{
 		if (!_fast) { if (message != null) _hud.Alert(message, seconds, sticky); return; }
 		_fast = false;
+		_hud.Command.SetFast(false);
 		// Runde 35c (Prüfung: „Zeitraffer aus: Überfall — Überfall! …“): beginnt die Meldung schon mit dem Grund, steht er nur einmal da
 		string head = message is not null && message.StartsWith(reason, StringComparison.OrdinalIgnoreCase) ? "Zeitraffer aus" : $"Zeitraffer aus: {reason}";
 		_hud.Alert(head + (message != null ? $" — {message}" : ""), seconds, sticky);
@@ -4561,6 +4535,8 @@ public partial class Main : Node3D
 	/// <summary>Aktueller Ist-Offset der Kamera relativ zum Schiff (Selbsttest).</summary>
 	internal Vector3 TestCamOffset => new(_camOffset.X, _camOffset.Y, _camOffset.Z);
 	internal Camera3D TestCam => _cam;
+	/// <summary>Kamera/Hitbox-Runde, Selbsttest: ungleichmäßige Bildzeiten (0,5/1,6/0,9 × delta) wie auf dem Handy — die angedockte Kamera muss trotzdem ruhig laufen.</summary>
+	internal static bool TestFrameJitter;
 
 	/// <summary>
 	/// Blickrichtung der echten Kamera, solange die Rückansicht aktiv ist — der Himmel dreht und neigt sich dann mit (Planet bleibt bei jedem Kurs und

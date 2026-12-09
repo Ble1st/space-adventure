@@ -45,4 +45,27 @@ public static class Collision
             }
         return hit;
     }
+
+    /// <summary>
+    /// Kamera/Hitbox-Runde (Handy-Test A15: „Hitboxen zu groß“): Kollision gegen einen sternförmigen Körper mit Radiusprofil <paramref name="radiusAt"/>
+    /// (Weltwinkel atan2(y, x) → Randabstand von der Mitte) — der sichtbare Umriss einer Station statt ihres umschriebenen Kreises. Liegt das Schiff
+    /// (Kreis <paramref name="radius"/>) innerhalb von Profil + Radius, wird es radial nach außen geschoben; die Normale zeigt radial nach außen.
+    /// </summary>
+    public static bool ResolveRadial(ref Vec2 pos, float radius, Vec2 centre, float outerRadius, Func<float, float> radiusAt, out Vec2 normal)
+    {
+        normal = default;
+        var d = pos - centre;
+        float dist = d.Length;
+        if (dist >= outerRadius + radius) return false;
+        // Profil über die Breite des Schiffs: größter Randabstand im Winkelbereich, den der Schiffskreis überdeckt
+        float ang = MathF.Atan2(d.Y, d.X);
+        float half = dist > radius ? MathF.Asin(MathF.Min(1f, radius / dist)) : MathF.PI;
+        float edge = 0f;
+        for (int i = -2; i <= 2; i++) edge = MathF.Max(edge, radiusAt(ang + half * i / 2f));
+        float min = edge + radius;
+        if (dist >= min) return false;
+        normal = dist > 1e-4f ? d * (1f / dist) : new Vec2(1, 0);
+        pos = centre + normal * min;
+        return true;
+    }
 }

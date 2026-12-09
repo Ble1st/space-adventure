@@ -160,3 +160,14 @@ Aus den drei Vorschlägen (`docs/UI-VORSCHLAEGE.md`) gewählt: **V2 „Kompakt-C
   rechts Menü, Aussteigen und die große Taste „Abdocken“. Die Station bleibt oben frei sichtbar.
 - **Symbole:** `KitIcon` (prozedural, einheitlicher Strich); `KitButton.Icon` zeichnet das Symbol, die Unterzeile trägt nur Zahlen/Zustände. Langes
   Drücken (≥ 0,55 s) zeigt den Erklärtext (`KitButton.Tip`) als Hinweis, ohne die Taste auszulösen.
+
+## 9. Regal „☰“: Schiff, Befehle, Inventar (Nutzerwunsch, Kamera/Hitbox-Runde)
+
+Das Regal unten links (☰) hat zwei Spalten: links Scan, Nachrichten, Karte, Kamera; rechts **Schiff** (Schiffsmenü des aktiven Schiffs, Reiter Übersicht),
+**Befehle** (Flotte, aktives Schiff gewählt — derselbe Weg wie „Funk → Befehl geben“) und **Inventar** (Schiffsmenü, Reiter Fracht — wie der Tipp auf die
+Frachtzeile). Alle Einträge 170 × 64 px mit Symbol im bestehenden Stil (`KitIcon` „ship“, „command“, „inventory“, neu auch „comms“, „camera“), langer Druck zeigt
+den Erklärtext. Solange das Regal offen ist, verbirgt es die Bedienelemente darunter (Regler, Autopilot, Auto-Mining — vorher lag es nur darüber), das
+Kamerafeld liegt rechts neben der zweiten Spalte. Zurück aus Schiffsmenü/Flotte führt in den Flug. ui-check-Zustände `flug-regal`, `flug-regal-kamera`;
+Selbsttest Stufe 206 (echte Tipps ☰ → Schiff/Befehle/Inventar).
+
+Zeitraffer im Gefecht: Taste und Menüzeile gesperrt („gesperrt – im Gefecht“), siehe docs/KAMPF.md „Ruhige Kamera im Gefecht“.

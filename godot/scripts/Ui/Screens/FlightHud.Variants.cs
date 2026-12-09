@@ -237,7 +237,7 @@ public partial class FlightHud
 		if (Slim)
 		{
 			// Symboltasten: nur Zahlen bzw. kurze Zustände in der Unterzeile
-			_fastBtn.Sub = d.FastOn ? "×10" : "";
+			_fastBtn.Sub = d.FastLocked ? "gesperrt" : d.FastOn ? "×10" : "";
 			_scanBtn.Sub = d.ScanHostile > 0 ? $"{d.ScanHostile} feindl." : "";
 			_power.Sub = d.PowerMode switch { PowerMode.Weapons => "Waffen", PowerMode.Shield => "Schild", PowerMode.Engine => "Antrieb", _ => "" };
 			_nextEnemy.Sub = ""; _aimAssist.Sub = ""; _autoFire.Sub = d.AutoFireOn ? "AN" : ""; _surrender.Sub = "";
