@@ -107,6 +107,7 @@ public partial class Main : Node3D
 	{
 		Ui.InputLog.Init();
 		AddChild(new Ui.InputLogNode());   // zweiter Handytest A15: Eingabe-Protokoll „[input]“ (Debug-Build)
+		World.GfxVariant.FromArgs(OS.GetCmdlineUserArgs());   // Grafik-Varianten zum Vergleichen (docs/GRAFIK.md)
 		BuildEnvironment();
 		BuildStars();
 
@@ -119,6 +120,7 @@ public partial class Main : Node3D
 		_combat.MuzzleDirOf = (id, slot) => id == _session.U.PlayerShip ? _player.Visual?.Hardpoints.Direction(slot) : _view.MuzzleDirection(id, slot);
 		_combat.StationMuzzleOf = _view.StationMuzzle;
 		_combat.StationMuzzleDirOf = _view.StationMuzzleDirection;
+		_combat.RadiusOf = ShipHalfLength;   // Grafik-Varianten: Größe der Schildschale
 		_player = new PlayerShip(); AddChild(_player);
 		_fx = new Fx(); AddChild(_fx);
 		_anchors = new AnchorView { Name = "Anchors", Fx = _fx }; AddChild(_anchors);
@@ -329,6 +331,10 @@ public partial class Main : Node3D
 		_hud.ShipMenu.OtherShipRequested += id => { _hud.ShipMenu.Ship = id; _hud.ShipMenu.Open(); };
 		_hud.CcDebug.AreaSelected += OpenCcArea;
 		_hud.CcDebug.BackToFlight += CloseCommand;
+		_hud.CcSquadrons.AreaSelected += OpenCcArea;   // Verbandsrunde: Mehrfachauswahl und Verbände
+		_hud.CcSquadrons.BackToFlight += CloseCommand;
+		_hud.CcSquadrons.Given += (id, text) => { if (id == _session.U.PlayerShip && !_session.U.PlayerOnFoot) SetSpectate(true, text); };
+		_hud.CcFleet.SquadronsRequested += sel => { _hud.CcSquadrons.Preselect(sel); OpenCcArea(CommandAreas.Squadrons); };
 		_hud.CcStats.AreaSelected += OpenCcArea;   // Lücken IP2: Statistik
 		_hud.CcStats.BackToFlight += CloseCommand;
 		_hud.CcPilots.AreaSelected += OpenCcArea;   // Piloten: Rangliste
@@ -351,7 +357,7 @@ public partial class Main : Node3D
 		bool selftest = args.Contains("--selftest");
 		// Ausbau Punkt 16: Prüfläufe (Selbsttest, Bildschirmfotos, ui-check) beginnen neue Spiele mit vollem Wissen, damit ältere Stufen unverändert laufen;
 		// die Erkundungs-Stufe schaltet es mit TestIntelOn für sich ein
-		TestKnowAll = args.Any(a => a is "--selftest" or "--ui-shots" or "--ui-check" or "--phone-shots" or "--model-shots" or "--variant-shots");
+		TestKnowAll = args.Any(a => a is "--selftest" or "--ui-shots" or "--ui-check" or "--phone-shots" or "--model-shots" or "--gfx-shots" or "--variant-shots");
 		_camDebug = args.Contains("--camdebug");   // Runde 16: Diagnosezeile der Gefechtskamera
 		int shotIdx = Array.IndexOf(args, "--ui-shots");
 		string? shotDir = shotIdx >= 0 && shotIdx + 1 < args.Length ? args[shotIdx + 1] : null;
@@ -365,6 +371,7 @@ public partial class Main : Node3D
 		if (args.Contains("--ui-check")) { SaveService.UseFile("ui-check.json"); SaveService.ClearDir(); }
 		if (args.Contains("--variant-shots")) { SaveService.UseFile("variant-shots.json"); SaveService.ClearDir(); }
 		if (args.Contains("--phone-shots")) { SaveService.UseFile("phone-shots.json"); SaveService.ClearDir(); }
+		if (args.Contains("--gfx-shots")) { SaveService.UseFile("gfx-shots.json"); SaveService.ClearDir(); }   // Grafik-Varianten: Vergleichsfotos
 		// Oberflächen-Texturen: --no-surface-detail = Modelle ohne die gemeinsamen Texturen (Vergleichsbilder)
 		if (args.Contains("--no-surface-detail")) World.SurfaceDetail.Enabled = false;
 		if (args.Contains("--model-shots")) { SaveService.UseFile("model-shots.json"); UiScale.PinnedFactor = 1f; }   // eigener Spielstand, nie der echte
@@ -377,7 +384,8 @@ public partial class Main : Node3D
 		int modelIdx = Array.IndexOf(args, "--model-shots");
 		if (modelIdx >= 0 && modelIdx + 1 < args.Length) AddChild(new ModelShots(args[modelIdx + 1], args.Contains("--model-shots-all"),
 			args.FirstOrDefault(a => a.StartsWith("--model-shots-ships="))?["--model-shots-ships=".Length..].Split(',', StringSplitOptions.RemoveEmptyEntries),
-			args.FirstOrDefault(a => a.StartsWith("--model-shots-stations="))?["--model-shots-stations=".Length..].Split(',', StringSplitOptions.RemoveEmptyEntries)));
+			args.FirstOrDefault(a => a.StartsWith("--model-shots-stations="))?["--model-shots-stations=".Length..].Split(',', StringSplitOptions.RemoveEmptyEntries),
+			ModelShotExtras(args)));
 		// Runde 16: Handyformat-Fotos aus dem echten Spielablauf (PhoneShots)
 		// Runde 31 (UI-ANPASSUNG.md Etappe 0): Prüfwerkzeug aller Bildschirme in sechs Fenstergrößen und drei UI-Faktoren
 		int checkIdx = Array.IndexOf(args, "--ui-check");
@@ -398,6 +406,8 @@ public partial class Main : Node3D
 		int varShotIdx = Array.IndexOf(args, "--variant-shots");   // UI-Vorschläge: gleiche Szenen je Variante im Handyformat
 		if (varShotIdx >= 0 && varShotIdx + 1 < args.Length) AddChild(new VariantShots(this, args[varShotIdx + 1]));
 		if (phoneIdx >= 0 && phoneIdx + 1 < args.Length) { AddChild(new PhoneShots(this, args[phoneIdx + 1]) { Mining = Array.IndexOf(args, "--phone-mining") >= 0 }); }
+		int gfxIdx = Array.IndexOf(args, "--gfx-shots");
+		if (gfxIdx >= 0 && gfxIdx + 1 < args.Length) AddChild(new GfxShots(this, args[gfxIdx + 1]) { Mining = Array.IndexOf(args, "--gfx-shots-mining") >= 0 });
 		if (shotDir != null)
 		{
 			if (!System.IO.Path.IsPathRooted(shotDir)) shotDir = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), shotDir);
@@ -501,6 +511,7 @@ public partial class Main : Node3D
 		if (_hailTarget is not null) CloseHail();   // Funk: kein Gespräch aus der alten Sitzung
 		_upkeepWarned = false; TestUpkeepWarning = "";   // Welle C: Vorwarnung je Sitzung neu
 		AttachedUniverses.Add(new WeakReference(u));
+		World.ShipModels.ApplyRules(u.Rules);   // Maßstab: Schiffsgrößen aus der Kernregel (gleich der Werkzeugreichweite)
 		Ui.MapOverlay.BanditFactions.Clear();   // Nachtrag 17b: Banditenfraktionen rot auf den Karten
 		foreach (var bf in u.Factions.Keys) if (SpaceSim.Core.Simulation.Bandits.IsEstablished(u, bf)) Ui.MapOverlay.BanditFactions.Add(bf.Value);
 		AttachedLabels.Add($"#{++_attachCount} {u.Ships[u.PlayerShip].ModelKey}");
@@ -627,8 +638,6 @@ public partial class Main : Node3D
 		if (_labelCheck > 0f) return;
 		_labelCheck = 0.2f;
 		var rects = _hud.Flight.OccupiedRects();
-		// Runde 17: Schiffsringe nicht unter/über HUD-Tasten
-		_view.HideRingsUnder(w => !_cam.IsPositionBehind(w) && rects.Any(r => r.Intersects(new Rect2(_cam.UnprojectPosition(w) - new Vector2(30f, 30f), new Vector2(60f, 60f)))));
 		var shown = new List<Rect2>();
 		// Runde 12 (Handy-Test: „[LTR] Elektronikfab…“ über „Wasserwerk Borealis“): nähere Schilder zuerst; ein Schild, das ein näheres überdeckt, wird ausgeblendet
 		foreach (var l in _view.Labels().Where(x => x.IsInsideTree()).OrderBy(x => x.GlobalPosition.DistanceSquaredTo(_cam.GlobalPosition)))
@@ -725,11 +734,16 @@ public partial class Main : Node3D
 		float best = 1f;
 		foreach (var id in u.Sectors[u.PlayerSector].Stations)
 		{
-			if (!u.Stations.TryGetValue(id, out var st) || st.Radius <= Station.BodyRadius + 0.5f) continue;
+			// Maßstab (Regel StationRadiusScale > 1): jede größere Station zoomt nach ihrem Radius heraus (M ≈ 1,5 · L ≈ 2 · XL ≈ 2,5) in einem mit der
+			// Station wachsenden Umkreis; bei Faktor 1 wie Runde 14 (nur L/XL, fest 50 m)
+			bool scaled = u.Rules.StationRadiusScale > 1.01f;
+			float minR = scaled ? 30f : Station.BodyRadius + 0.5f;
+			if (!u.Stations.TryGetValue(id, out var st) || st.Radius <= minR) continue;
 			float d = new Vector2(_player.Position.X - st.Position.X, _player.Position.Z - st.Position.Y).Length() - st.Radius;
-			if (d > 50f) continue;
-			float k = 1f + (st.Radius - Station.BodyRadius) / 40f;
-			best = Mathf.Max(best, Mathf.Lerp(k, 1f, Mathf.Clamp((d - 20f) / 30f, 0f, 1f)));
+			float reach = scaled ? 40f + st.Radius * 0.6f : 50f;
+			if (d > reach) continue;
+			float k = scaled ? 1f + (st.Radius - 30f) / 60f : 1f + (st.Radius - Station.BodyRadius) / 40f;
+			best = Mathf.Max(best, Mathf.Lerp(k, 1f, Mathf.Clamp((d - 0.4f * reach) / (0.6f * reach), 0f, 1f)));
 		}
 		return best;
 	}
@@ -755,6 +769,26 @@ public partial class Main : Node3D
 	bool _camDebug;
 	/// <summary>Runde 15: Rahmt die Gefechtskamera Schiff und Ziel (sonst nur das Schiff, Ziel per Randpfeil)?</summary>
 	internal bool TestFramingBoth => _framingBoth;
+
+	/// <summary>
+	/// Maßstab (Handy-Test A15): Gefechtskamera am eigenen Schiff verankert (Vorgabe an) — das Schiff bleibt in der Mitte des freien Felds, die Kamera zoomt
+	/// höchstens <see cref="CombatCamMaxZoom"/> × (Station/Tor <see cref="CombatCamMaxZoomStation"/> ×) heraus, ein Ziel außerhalb zeigt der Randpfeil.
+	/// Aus = Rahmung von Schiff und Ziel wie seit Runde 13.
+	/// </summary>
+	internal static bool CombatCamOnShip = true;
+	public const float CombatCamMaxZoom = 1.8f, CombatCamMaxZoomStation = 2.6f;
+	Vector3? _framingTargetPos;
+	internal Vector3? TestFramingTargetPos => _framingTargetPos;
+
+	bool InFreeField(Vector3 p)
+	{
+		if (_cam.IsPositionBehind(p)) return false;
+		var size = GetViewport().GetVisibleRect().Size;
+		var sp = _cam.UnprojectPosition(p);
+		var f = FramingField();
+		float nx = sp.X / size.X * 2f - 1f, ny = 1f - sp.Y / size.Y * 2f;
+		return nx >= f.X0 && nx <= f.X1 && ny >= f.Y0 && ny <= f.Y1;
+	}
 
 	/// <summary>Runde 15: liegt das eigene Schiff im freien Feld (Normalkoordinaten mit kleiner Toleranz)?</summary>
 	bool ShipInFreeField()
@@ -812,7 +846,9 @@ public partial class Main : Node3D
 	float ShipSizeZoom()
 	{
 		if (_session is null || !_session.U.Ships.TryGetValue(_session.U.PlayerShip, out var me)) return 1f;
-		return SpaceSim.Core.Simulation.Docking.SizeOf(_session.U, me) switch { SlotSize.M => 1.25f, SlotSize.L => 1.6f, SlotSize.XL => 2.1f, _ => 1f };
+		// Maßstab: aus dem Größenfaktor der Klasse (Regel ShipSizeScales) — Faktor^0,6 (Vorgabe ergibt wie bisher ≈ M 1,25 · L 1,6 · XL 2,1)
+		var size = SpaceSim.Core.Simulation.Docking.SizeOf(_session.U, me) ?? SlotSize.S;
+		return Mathf.Pow(SpaceSim.Core.Model.ShipSizes.Scale(_session.U.Rules, size), 0.6f);
 	}
 
 	/// <summary>Setzt die Kamera hart auf Schiff + aktuellen Orbit-Offset und richtet sie auf das Schiff aus (Neustart, Sprung, Teleport).</summary>
@@ -1037,6 +1073,7 @@ public partial class Main : Node3D
 			CommandAreas.System => _hud.CcSystem,
 			CommandAreas.Debug => _hud.CcDebug,
 			CommandAreas.Stats => _hud.CcStats,
+			CommandAreas.Squadrons => _hud.CcSquadrons,
 			CommandAreas.Pilots => _hud.CcPilots,
 			CommandAreas.Help => _hud.CcHelp,
 			_ => _hud.CcUniverse,
@@ -1529,6 +1566,16 @@ public partial class Main : Node3D
 	internal string? LastDepartureMessage { get; private set; }
 	/// <summary>Letzte Meldung zu herrenlosen Schiffen (Notsignal, Aussteigen, Übernahme; Selbsttest).</summary>
 	internal string LastDerelictMessage { get; private set; } = "";
+
+	/// <summary>Modellrunde: <c>--model-shots-debris=…</c>, <c>--model-shots-lod=…</c>, <c>--model-shots-derelict=…</c> (Schlüssel durch Komma getrennt).</summary>
+	static List<(string, string)> ModelShotExtras(string[] args)
+	{
+		var list = new List<(string, string)>();
+		foreach (var kind in new[] { "debris", "lod", "derelict" })
+			if (args.FirstOrDefault(a => a.StartsWith($"--model-shots-{kind}=")) is { } a)
+				foreach (var k in a[$"--model-shots-{kind}=".Length..].Split(',', StringSplitOptions.RemoveEmptyEntries)) list.Add((kind, k));
+		return list;
+	}
 	/// <summary>Phase 24: letzter Gefechtshinweis im Spielersektor (Selbsttest).</summary>
 	internal string? LastCombatMessage { get; private set; }
 	/// <summary>Spielersperre: Ansehensverlust des letzten gemeldeten Verbrechens (Selbsttest).</summary>
@@ -1667,7 +1714,8 @@ public partial class Main : Node3D
 				if (sf.Target == _session.U.PlayerShip && sf.Hit) { _hud.Flash(new Color(1f, 0.25f, 0.15f), 0.25f); _sfx.Play(SfxId.Hit); _sinceHit = 0f; }
 				if (sf.Target == _session.U.PlayerShip) Danger("du wirst beschossen");
 				_combat.Shot(sf.Shooter, sf.Slot, default, -1, sf.Target, null, null, sf.Type, sf.Hit, Time.GetTicksMsec() / 1000.0, sf.Shooter.Value * 37 + _combat.ShotsSeen * 53);
-				if (sf.Hit && _view.ShipPosition(sf.Target) is { } hp) _fx.Burst(hp, sf.Type == DamageType.Energy ? new Color(1f, 0.4f, 0.3f) : new Color(1f, 0.85f, 0.4f), 4, 5f, 0.3f);
+				if (sf.Hit && _view.ShipPosition(sf.Target) is { } hp) _fx.Burst(hp, sf.Type == DamageType.Energy ? new Color(1f, 0.4f, 0.3f) : new Color(1f, 0.85f, 0.4f), World.GfxVariant.P.ImpactSparks, 5f * (World.GfxVariant.Enhanced ? 1.6f : 1f), 0.3f);   // A: 4 Funken
+				if (sf.Hit && sf.ShieldDamage > 0f) _combat.ShieldHit(sf.Shooter, sf.Target, Time.GetTicksMsec() / 1000.0);   // Grafik-Varianten B/C: Schildsektor leuchtet
 				break;
 			// Phase 28: Stationsgeschütze, Schüsse auf Stationen, Raketen, Fall einer Station, Krieg und Frieden
 			case StationShot sts when sts.Sector == _session.U.PlayerSector && _session.U.Stations.TryGetValue(sts.Station, out var sst):
@@ -1787,6 +1835,11 @@ public partial class Main : Node3D
 			case StationDeparted mine when _docked is { } dk && mine.Station == dk:
 				_lostStationMessage = (SpaceSim.Core.Simulation.Departures.StationToast(mine) ?? "Die Station wurde aufgegeben.") + " Du bist abgedockt und wieder im Flug.";
 				break;
+			// Grafik-Varianten B/C: zerstörtes Schiff im Spielersektor explodiert sichtbar (A: wie bisher ohne Effekt)
+			case ShipDeparted sdx when World.GfxVariant.P.ShipExplosion && sdx.Reason == SpaceSim.Core.Model.DepartureReason.Destroyed && sdx.Sector == _session.U.PlayerSector && sdx.Ship != _session.U.PlayerShip && _view.ShipPosition(sdx.Ship) is { } xp:
+				_fx.Explosion(xp, ShipHalfLength(sdx.Ship) / World.ShipModels.BaseHalfLength);
+				_sfx.Play(SfxId.Explosion);
+				break;
 			case StationDeparted sd when sd.Sector == _session.U.PlayerSector && SpaceSim.Core.Simulation.Departures.StationToast(sd) is { } departed:
 				LastDepartureMessage = departed; _hud.Info(departed, 3.5f); break;
 			case ActiveShipChanged changed: OnActiveShipChanged(changed); break;
@@ -1800,7 +1853,8 @@ public partial class Main : Node3D
 				SetSpectate(false); _hud.Toast("Befehl beendet — du hast die Steuerung.", 3.5f); break;
 			// Phase 25: Verlust des aktiven Schiffs — Explosion, Meldung; die Ansicht setzt im nächsten Frame in das neue Schiff um (EnterActiveShip)
 			case PlayerShipLost lost when Sting("sting_loss"):
-				_fx.Burst(_player.Position, new Color(1f, 0.5f, 0.2f), 60, 28f, 1.2f);
+				if (World.GfxVariant.Enhanced) _fx.Explosion(_player.Position, 1.5f);   // Grafik-Varianten B/C: Blitz und Druckwelle
+				else _fx.Burst(_player.Position, new Color(1f, 0.5f, 0.2f), 60, 28f, 1.2f);
 				_sfx.Play(SfxId.Explosion);
 				Danger("Schiff verloren", lost.Message, 10f, sticky: true);   // Gerätetest Phase 28: bleibt über dem Dock-Menü, bis angetippt
 				LastLossMessage = lost.Message;
@@ -1936,6 +1990,7 @@ public partial class Main : Node3D
 		if (_view.NeedsRebuild(_session.U)) { _view.Rebuild(_session.U); _mining.ResetNpc(); _combat.Reset(); _chunks.Clear(); _mineTarget = null; _anchors.Clear(); }
 		_view.SyncAsteroids(_session.U, delta);
 		_view.SyncWrecks(_session.U);   // Phase 26: Wracks und Frachtbehälter
+		_view.TumbleWrecks(delta);   // Modellrunde: Wracks treiben langsam drehend
 		_view.SyncWormholes(_session.U, _cam.GlobalPosition);   // Wurmlöcher: instabile kommen und gehen
 		GateSparks(delta);   // Phase 31: beschädigte Tore sprühen Funken
 		_view.SyncStations(_session.U);   // Runde 8: Besitzerfarbe und Zustand der Stationsmodelle
@@ -2047,13 +2102,31 @@ public partial class Main : Node3D
 			var fr = SpaceSim.Core.Flight.CombatFraming.ComputeCombat(_player.Position.X, _player.Position.Z, ft.X, ft.Z, _orbit.YawDeg, _orbit.PitchDeg, _cam.Fov,
 				vs.X / Mathf.Max(1f, vs.Y), OrbitCamera.MinDistance * sz, ftr.Radius > 0f ? OrbitCamera.MaxDistance * sz : _framingWarning ? WarningCap(sz) : 130f * sz, OrbitCamera.DefaultDistance * sz, FramingField(), ftr.Radius,
 				fillShare: _framingWarning ? 1f : SpaceSim.Core.Flight.CombatFraming.FillShare);   // Station/Tor: bis zum Höchstabstand; Runde 17: in der Warnphase weiter heraus (Anflug ab ~100–130 m im Bild), nur „im Feld“ verlangt
-			_lastFrame = new SpaceSim.Core.Flight.CombatFraming.Frame(fr.FocusX, fr.FocusZ, fr.Distance);
-			_framingBoth = fr.Both;
 			_camField = FramingField();
-			_camReason = fr.Both ? "Schiff+Ziel" : "nur Schiff (Ziel passt nicht)";
-			float k = fr.Distance / Mathf.Max(1f, _orbit.Distance * sz);
-			want = new CamVec3(want.X * k, want.Y * k, want.Z * k);
-			focus = new Vector3(fr.FocusX - _player.Position.X, 0f, fr.FocusZ - _player.Position.Z);
+			if (CombatCamOnShip)
+			{
+				// Maßstab/Handy-Test („Beim Kampf bleibt die Spielerkamera am Schiff und nicht am Ziel“): das eigene Schiff bleibt in der Mitte des freien
+				// Felds; die Kamera zoomt nur maßvoll heraus (höchstens CombatCamMaxZoom × Standard), ein Ziel außerhalb zeigt der Randpfeil
+				float baseD = OrbitCamera.DefaultDistance * sz;
+				float dist = Mathf.Clamp(fr.Distance, baseD, baseD * (ftr.Radius > 0f ? CombatCamMaxZoomStation : CombatCamMaxZoom));
+				var cs = SpaceSim.Core.Flight.CombatFraming.CenterShip(_player.Position.X, _player.Position.Z, _orbit.YawDeg, _orbit.PitchDeg, _cam.Fov, vs.X / Mathf.Max(1f, vs.Y), dist, _camField);
+				_lastFrame = new SpaceSim.Core.Flight.CombatFraming.Frame(cs.FocusX, cs.FocusZ, dist);
+				_camReason = "Schiff (Ziel am Rand)";
+				float k = dist / Mathf.Max(1f, _orbit.Distance * sz);
+				want = new CamVec3(want.X * k, want.Y * k, want.Z * k);
+				focus = new Vector3(cs.FocusX - _player.Position.X, 0f, cs.FocusZ - _player.Position.Z);
+				_framingTargetPos = ft;
+			}
+			else
+			{
+				_lastFrame = new SpaceSim.Core.Flight.CombatFraming.Frame(fr.FocusX, fr.FocusZ, fr.Distance);
+				_framingBoth = fr.Both;
+				_camReason = fr.Both ? "Schiff+Ziel" : "nur Schiff (Ziel passt nicht)";
+				float k = fr.Distance / Mathf.Max(1f, _orbit.Distance * sz);
+				want = new CamVec3(want.X * k, want.Y * k, want.Z * k);
+				focus = new Vector3(fr.FocusX - _player.Position.X, 0f, fr.FocusZ - _player.Position.Z);
+				_framingTargetPos = null;
+			}
 		}
 		else if (FramingTarget() is null) { _framingActive = false; _manualZoomInFight = false; }
 		// Runde 33b: ist die Bildmitte von HUD-Tasten belegt (Kompakt-HUD bei UI-Faktor > 1), legt der Blickpunkt das Schiff in die Mitte des freien Felds
@@ -2127,6 +2200,8 @@ public partial class Main : Node3D
 			_cam.LookAt(_player.Position + _camFocus);
 		}
 
+		// Maßstab: am Schiff verankerte Gefechtskamera — „beide gerahmt“ = Ziel liegt tatsächlich im freien Feld (sonst Randpfeil)
+		if (_framingActive && CombatCamOnShip && _framingTargetPos is { } ftp) _framingBoth = InFreeField(ftp);
 		UpdateHud();
 		_hud.Economy.Refresh(_session);
 		// Nutzer: „Befehl in einer Station → Schiff soll alleine weitermachen“ — angedockt läuft ein Befehl im Core sofort; sitzt die Person an Bord, fliegt sie
@@ -2457,6 +2532,7 @@ public partial class Main : Node3D
 
 	void ContextAction()
 	{
+		if (OwnTargetForHail() is { } own) { OpenHailTo(SpaceSim.Core.Comms.HailTarget.OfShip(own)); return; }   // Verbandsrunde
 		var ctx = Context();
 		if (ctx.Kind == ContextKind.Dock) { _sfx.Play(SfxId.Click); Dock(new StationId(ctx.Id)); return; }
 		if (ctx.Kind == ContextKind.Jump) { _sfx.Play(SfxId.Click); Jump(new GateId(ctx.Id)); return; }
@@ -2923,7 +2999,7 @@ public partial class Main : Node3D
 	{
 		if (!_session.U.Ships.TryGetValue(picked, out var ps) || !TakeShipTarget(picked)) return false;
 		_sfx.Play(SfxId.Click);
-		_hud.Toast($"Ziel: {SpaceSim.Core.Combat.PlayerCombat.Describe(_session.U, ps)}");
+		_hud.Toast(OwnTargetForHail() is not null ? $"Eigenes Schiff {SpaceSim.Core.Model.ShipNames.Display(_session.U, ps)} gewählt — „Funk“: Befehl geben oder wechseln" : $"Ziel: {SpaceSim.Core.Combat.PlayerCombat.Describe(_session.U, ps)}");
 		UpdateHud();   // Zielkarte sofort
 		return true;
 	}
@@ -3413,8 +3489,14 @@ public partial class Main : Node3D
 
 		// Kontexttaste: nahe Station „Andocken“, am Gate „Springen“
 		// Runde 20: das gewählte Ziel hat Vorrang (Core: ContextChoice) — mit gewähltem Tor kein „Andocken“ an einer nahen Station
-		var ctx = Context();
-		if (ctx.Kind == ContextKind.Dock && u.Stations.TryGetValue(new StationId(ctx.Id), out var cst))
+		var ownHail = OwnTargetForHail();   // Verbandsrunde: eigenes Schiff als Ziel → Kontexttaste „Funk“ (Befehl geben, wechseln)
+		var ctx = ownHail is null ? Context() : (Kind: ContextKind.None, Id: 0);
+		if (ownHail is { } oh && u.Ships.TryGetValue(oh, out var ohs))
+		{
+			d.ContextVerb = "Funk";
+			d.ContextNameOptions = new[] { SpaceSim.Core.Model.ShipNames.Display(u, ohs), $"#{oh.Value}" };
+		}
+		else if (ctx.Kind == ContextKind.Dock && u.Stations.TryGetValue(new StationId(ctx.Id), out var cst))
 		{
 			d.ContextLabel = SpaceSim.Core.Simulation.Docking.Allows(u, cst, PlayerData) ? $"Andocken: {cst.Name}" : $"Zu klein: {cst.Name}";   // Phase 30
 			// Runde 44i (Handytest u19/u21: „Andocken: Hauptquartier – Födera…“): kürzere Namensformen, notfalls zweizeilig
@@ -3645,7 +3727,13 @@ public partial class Main : Node3D
 				: "Bohrer: mit dem Bug an den Asteroiden fliegen – der Abbau läuft bei Kontakt von selbst.");
 			return;
 		}
-		if (SpaceSim.Core.Combat.PlayerGunnery.SlotOf(bays[index].Key) is int ws and >= 0) { FireWeapon(ws, quiet: false); return; }
+		if (SpaceSim.Core.Combat.PlayerGunnery.SlotOf(bays[index].Key) is int ws and >= 0)
+		{
+			bool armedNow = ArmSelectionForFire();   // Kampf „Feuer sofort“: gewählte Station/gewähltes Tor ist sofort Ziel
+			bool fired = FireWeapon(ws, quiet: false);
+			if (armedNow) FinishSelectionFire(fired);
+			return;
+		}
 		if (bays[index].Key == "tractor")
 		{
 			_tractorOn = !_tractorOn;
@@ -3706,10 +3794,12 @@ public partial class Main : Node3D
 		var g = _groups[index];
 		if (!g.Combat) { OnBayDown(g.Members[0]); return; }
 		if (_docked != null || _hud.AnyModalOpen) return;
+		bool armedNow = ArmSelectionForFire();
 		var members = new HashSet<int>(g.Members);
 		bool any = false;
 		foreach (int i in WeaponBays.ReadyToFire(_bays, _bayStates))
 			if (members.Contains(i) && SpaceSim.Core.Combat.PlayerGunnery.SlotOf(_bays[i].Key) is int ws and >= 0 && FireWeapon(ws, quiet: true)) any = true;
+		if (armedNow) FinishSelectionFire(any);
 		if (!any) Hint($"{g.Label}: keine Waffe bereit und im Winkel");
 		LastGroupFired = any ? g.Label : "";
 	}
@@ -3722,6 +3812,7 @@ public partial class Main : Node3D
 	/// <summary>„Alle Feuer“: löst nur bereite Waffen im Winkel aus (hier: der Laser).</summary>
 	void FireReadyBays(int from = 0)
 	{
+		bool armedNow = ArmSelectionForFire();
 		var bays = _bays;
 		bool any = false;
 		// Runde 34b (Prüfung B8): eine Kernregel für „Alle Feuer“ und die Sammeltaste (bereit = geladen, im Feuerwinkel, mit Ziel)
@@ -3730,6 +3821,7 @@ public partial class Main : Node3D
 			if (SpaceSim.Core.Combat.PlayerGunnery.SlotOf(bays[i].Key) is int ws and >= 0) { if (FireWeapon(ws, quiet: true)) any = true; }
 			else { _fireRequested = true; any = true; }
 		}
+		if (armedNow) FinishSelectionFire(any);
 		if (!any) Hint("Keine Waffe bereit und im Winkel");
 	}
 
@@ -3774,12 +3866,19 @@ public partial class Main : Node3D
 		if (SpaceSim.Core.Combat.PlayerGunnery.StationIssue(_session.U, PlayerData, st) is { } issue) { _hud.Toast(issue, 3f); return; }
 		_fight.ClearTarget();
 		_fight.ArmStation(sid);
-		bool hopeless = SpaceSim.Core.Combat.WarInfo.SiegeHopeless(_session.U, st, PlayerData);
 		// Gerätetest Phase 28 (Runde 4): der Angriff schaltet Dauerfeuer und „Ziel folgen“ ein (vorher feuerte nichts, bis Dauerfeuer an war)
 		_fight.AutoFire = true;
 		EnableAimAssist();
-		_hud.Toast($"Angriff auf {st.Name}: Dauerfeuer an — „Ziel folgen“ fliegt auf Reichweite deiner Geschütze heran und hält (Regler übersteuert). " + SpaceSim.Core.Simulation.AttackVerdict.Sentence(_session.U, st)
-			+ (hopeless ? $" {SpaceSim.Core.Combat.WarInfo.SiegeOddsText(_session.U, st, PlayerData)}!" : "") + " " + CapitulationHint(st), 5f);
+		AttackCrimeHint(st);
+	}
+
+	/// <summary>
+	/// Kampf „Feuer sofort“ (docs/KAMPF.md): höchstens ein kurzer Hinweis — nur wenn der Angriff ein Verbrechen ist (Besitzer und fahndende Fraktionen);
+	/// Gegenwehr, Kräfte und Kapitulationsschwelle stehen auf der Zielkarte.
+	/// </summary>
+	void AttackCrimeHint(Station st)
+	{
+		if (SpaceSim.Core.Simulation.AttackVerdict.Crime(_session.U, st)) _hud.Toast(LastAttackHint = SpaceSim.Core.Simulation.AttackVerdict.Sentence(_session.U, st), 4f);
 	}
 
 	/// <summary>Kapitulation (docs/KAMPF.md): Hinweis beim Angriff — ab welcher Hülle die Station aufgeben kann, sonst wird sie bei 0 zerstört.</summary>
@@ -3808,9 +3907,15 @@ public partial class Main : Node3D
 		_fight.ArmGate(gid);
 		_fight.AutoFire = true;
 		EnableAimAssist();
-		_hud.Toast($"Angriff auf {SpaceSim.Core.Combat.GateCombat.NameOf(u, g)}: Dauerfeuer an — schweres Verbrechen bei {GateDefendersText(u, g)}. Fällt das Tor aus, ist die Route gesperrt.", 5f);
+		GateCrimeHint(g);
 	}
 	internal void TestArmGate(GateId id) { _targetGate = id; ArmGateAttack(); }
+	/// <summary>Kampf „Feuer sofort“: ein Torangriff ist bei jeder Endfraktion ein schweres Verbrechen — ein kurzer Hinweis (herrenlos: keiner).</summary>
+	void GateCrimeHint(Gate g)
+	{
+		var u = _session.U;
+		if (SpaceSim.Core.Combat.GateCombat.DefendersOf(u, g).Any()) _hud.Toast(LastAttackHint = $"Torangriff: schweres Verbrechen bei {GateDefendersText(u, g)}.", 4f);
+	}
 	internal bool TestAtGate => _fight.AtGate;
 
 	static string GateDefendersText(Universe u, Gate g)
@@ -3868,6 +3973,9 @@ public partial class Main : Node3D
 	World.NebulaView? _nebula;
 	internal World.NebulaView? TestNebula => _nebula;
 
+	/// <summary>Grafik-Varianten: halbe Schiffslänge aus dem Modell (Schildschale, Explosionsgröße).</summary>
+	float ShipHalfLength(ShipId id) => _session?.U.Ships.TryGetValue(id, out var sh) == true && sh.ModelKey.Length > 0 ? World.ShipModels.ScaleOf(sh.ModelKey) : World.ShipModels.BaseHalfLength;
+
 	void BuildEnvironment()
 	{
 		var env = new Godot.Environment
@@ -3879,11 +3987,11 @@ public partial class Main : Node3D
 		AddChild(new WorldEnvironment { Environment = env });
 		AddChild(new World.SkyboxView(env, () => _session?.U, ChaseSkyForward));
 		AddChild(_nebula = new World.NebulaView(env, () => _session?.U));   // Gasernte: Nebelsektor (Tiefennebel) und Gasfelder   // Himmelskugel je Sektor (eigene Komponente, folgt dem Spielersektor; in der Rückansicht dreht sie mit der Kamera)
-		var mainLight = new DirectionalLight3D { RotationDegrees = new Vector3(-50, 30, 0), LightEnergy = 1.3f };
+		var mainLight = new DirectionalLight3D { RotationDegrees = new Vector3(-50, 30, 0), LightEnergy = World.GfxVariant.P.MainLight };   // A: 1,3; folgt der Sonnenrichtung (SunView)
 		AddChild(mainLight);
 		AddChild(_sunView = new World.SunView(() => _session?.U, mainLight));   // Sonnen: Kugel, Korona, Atmosphäre, Licht (eigene Komponente)
 		// Runde 8: schwaches, kühles Fülllicht von der Gegenseite (ohne Schatten, mobil billig) — die abgewandten Seiten der Modelle versinken sonst
-		AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-25, 210, 0), LightEnergy = 0.45f, LightColor = new Color(0.7f, 0.8f, 1f), ShadowEnabled = false });
+		AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-25, 210, 0), LightEnergy = World.GfxVariant.P.FillLight, LightColor = new Color(0.7f, 0.8f, 1f), ShadowEnabled = false });
 	}
 
 	/// <summary>Runde 44: Kantenlänge einer Sternkachel; 3 × 3 Kacheln folgen der Kamera auf diesem Raster (das Muster wiederholt sich lückenlos).</summary>
@@ -4253,6 +4361,7 @@ public partial class Main : Node3D
 	internal void TestFireWeapon() => _fireRequested = true;
 	// Phase 25: Spielerkampf
 	internal CombatController TestFight => _fight;
+	internal World.Fx TestFx => _fx;
 	/// <summary>Zweiter Gerätetest Phase 28: Blickrichtung des Spielerschiffs als Peilung in Grad (wie FiringArc.Bearing).</summary>
 	internal float TestHeadingDeg => Mathf.RadToDeg(_player.Heading);
 	/// <summary>Zweiter Gerätetest Phase 28: Dock-Bereich schließen, zurück ins Dock-Menü.</summary>

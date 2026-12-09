@@ -45,10 +45,6 @@ public partial class PlayerShip : Node3D
 	/// <summary>Runde 11: Schiffsmodell des aktiven Schiffs (ShipModels); null = alter Grundkörper.</summary>
 	public ShipVisual? Visual { get; private set; }
 	string _modelKey = "\u0000";
-	readonly System.Collections.Generic.List<Node3D> _simple = new();
-	MeshInstance3D? _ring;
-	/// <summary>Selbsttest: Radius des Markierungsrings (0 = keiner).</summary>
-	public float TestRingRadius => _ring?.Scale.X ?? 0f;
 
 	/// <summary>Runde 11: Modell wechseln (Schiffswechsel, Umbau); ohne Modell bleibt der Grundkörper.</summary>
 	public void SetModel(string modelKey, Color accent)
@@ -56,19 +52,13 @@ public partial class PlayerShip : Node3D
 		if (modelKey == _modelKey) { Visual?.SetAccent(accent, ShipModels.PlayerAccentEnergy); return; }
 		_modelKey = modelKey;
 		Visual?.Root.QueueFree();
-		Visual = ShipModels.Create(modelKey, accent);
+		Visual = ShipModels.Create(ShipModels.ShownKey(modelKey), accent);   // Modellrunde: ohne eigenes Modell das Ersatzmodell, nie ein Grundkörper
 		if (Visual is not null) { AddChild(Visual.Root); Visual.SetAccent(accent, ShipModels.PlayerAccentEnergy); }
-		foreach (var n in _simple) n.Visible = Visual is null;
-		float half = Visual is not null ? ShipModels.ScaleOf(modelKey) : 2.5f;
+		float half = Visual is not null ? ShipModels.ScaleOf(ShipModels.ShownKey(modelKey)) : 2.5f;
+		// Maßstab: Kollisionskreis wächst mit großen Schiffen (S bleibt 2,5; L ≈ 5, XL ≈ 9 bei gespreizten Klassen)
+		CollisionRadius = Mathf.Max(Collision.ShipRadius, half * 0.6f);
 		if (_trail is not null) _trail.Position = new Vector3(0, 0, half + 0.6f);
-		// Runde 13 (Handy-Test): das eigene Schiff war von NPCs kaum zu unterscheiden — dauerhafter leuchtender Cyan-Ring darunter (wie die Farbringe der NPCs, kräftiger)
-		if (_ring is null)
-		{
-			_ring = Gfx.Mesh(new TorusMesh { InnerRadius = 1f, OuterRadius = 1.18f, Rings = 32, RingSegments = 6 }, Gfx.Mat(ShipModels.PlayerAccent, 2.2f, 0f), new Vector3(0, -0.4f, 0), this);
-			_ring.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-		}
-		float rr = Mathf.Max(3.2f, half * 1.35f);
-		_ring.Scale = new Vector3(rr, 1f, rr);
+		// Grafik (Handy-Test A15): der Cyan-Ring unter dem eigenen Schiff ist entfallen (Unterscheidung über den Cyan-Akzent des Modells)
 	}
 
 	/// <summary>Runde 11: Schub (Tempoanteil) und Werkzeugdrehung je Bild.</summary>
@@ -82,13 +72,10 @@ public partial class PlayerShip : Node3D
 
 	public override void _Ready()
 	{
-		var hull = Gfx.Mesh(new PrismMesh { Size = new Vector3(3f, 5f, 1.2f) }, Gfx.Mat(new Color(0.7f, 0.75f, 0.85f), 0f, 0.8f), Vector3.Zero, this);
-		hull.RotationDegrees = new Vector3(-90, 0, 0);
-		_simple.Add(hull);
-		_simple.Add(Gfx.Mesh(new BoxMesh { Size = new Vector3(5.5f, 0.2f, 1.4f) }, Gfx.Mat(new Color(0.45f, 0.5f, 0.65f), 0f, 0.8f), new Vector3(0, 0, 1f), this));
-		_simple.Add(Gfx.Mesh(new SphereMesh { Radius = 0.5f, Height = 1f }, Gfx.Mat(new Color(0.3f, 0.8f, 1f), 1.5f), new Vector3(0, 0.5f, -0.6f), this));
 		_flame = Gfx.Mesh(new CylinderMesh { TopRadius = 0f, BottomRadius = 0.6f, Height = 2.5f }, Gfx.Mat(new Color(1f, 0.55f, 0.15f), 4f), new Vector3(0, 0, 3.6f), this);
 		_flame.RotationDegrees = new Vector3(90, 0, 0);
+		_flame.Visible = false;
+		SetModel(ShipModels.FallbackKey, ShipModels.PlayerAccent);   // Modellrunde: von Anfang an ein echtes Schiffsmodell (Main setzt danach das eigene)
 
 		// Triebwerksspur bleibt in der Welt zurück (LocalCoords = false)
 		_trail = new CpuParticles3D
@@ -185,11 +172,14 @@ public partial class PlayerShip : Node3D
 	/// Feste Hindernisse (Asteroiden, Stationen): Abprallen, bei hartem Aufprall Schaden (außer in der Schonfrist).
 	/// NPC-Schiffe: nur sanft auseinanderschieben, nie Schaden – sie weichen ohnehin aus.
 	/// </summary>
+	/// <summary>Kollisionskreis des Spielerschiffs (Maßstab: nach Modellgröße, mindestens <see cref="Collision.ShipRadius"/>).</summary>
+	public float CollisionRadius { get; private set; } = Collision.ShipRadius;
+
 	void ResolveCollisions(SectorView view)
 	{
 		var pos = new Vec2(Position.X, Position.Z);
 
-		if (Collision.Resolve(ref pos, Collision.ShipRadius, view.Obstacles, out var n))
+		if (Collision.Resolve(ref pos, CollisionRadius, view.Obstacles, out var n))
 		{
 			Position = new Vector3(pos.X, 0, pos.Y);
 			// Runde 11: Abprallregel aus dem Core (Collision.Bounce/IsHard, getestet): 40 % Restenergie, Schaden erst ab HardImpact
@@ -200,7 +190,7 @@ public partial class PlayerShip : Node3D
 		}
 
 		pos = new Vec2(Position.X, Position.Z);
-		if (Collision.Resolve(ref pos, Collision.ShipRadius, view.ShipBodies().ToList(), out var m))
+		if (Collision.Resolve(ref pos, CollisionRadius, view.ShipBodies().ToList(), out var m))
 		{
 			Position = new Vector3(pos.X, 0, pos.Y);
 			var normal = new Vector3(m.X, 0, m.Y);

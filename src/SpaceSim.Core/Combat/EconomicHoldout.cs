@@ -39,7 +39,7 @@ public static class EconomicHoldout
     public static void OnAttacked(Universe u, Station st)
     {
         var r = u.Rules;
-        if (!r.EconomicStationAlarm || !IsEconomic(u, st) || u.FactionOf(st) is null) return;
+        if (!r.EconomicStationAlarm || !(IsEconomic(u, st) || StationDefense.PlayerSiege(u, st) is not null) || u.FactionOf(st) is null) return;   // Stationsverteidigung: auch Behörden gegen den Spieler
         var c = Cond(st);
         bool fresh = c.AlarmUntil <= u.Tick;
         c.AlarmUntil = u.Tick + Math.Max(1, r.EconomicAlarmTicks);
@@ -100,7 +100,7 @@ public static class EconomicHoldout
         if (!r.EconomicStationAlarm) return cache.Map;
         List<(Station St, FactionId F)>? alarms = null;
         foreach (var st in u.StationsById())
-            if (st.Condition is { } c && c.AlarmUntil > u.Tick && !StationCombat.IsDown(u, st) && u.FactionOf(st) is { } f && IsEconomic(u, st))
+            if (st.Condition is { } c && c.AlarmUntil > u.Tick && !StationCombat.IsDown(u, st) && u.FactionOf(st) is { } f && (IsEconomic(u, st) || StationDefense.Covers(u, st, f)))
                 (alarms ??= new()).Add((st, f));
         if (alarms is null) return cache.Map;
         int jumps = Math.Max(0, r.EconomicAlarmJumps);

@@ -32,14 +32,7 @@ public static class ContactMining
     public static float ToolReach(Ship ship, Universe? u = null)
     {
         var size = u is not null ? Simulation.Docking.SizeOf(u, ship) : null;
-        return size switch
-        {
-            Model.SlotSize.S => 2.4f,
-            Model.SlotSize.M => 3.6f,
-            Model.SlotSize.L => 5.76f,
-            Model.SlotSize.XL => 8.64f,
-            _ => BowOffset,
-        };
+        return size is { } sz ? Model.ShipSizes.HalfLength(u!.Rules, sz) : BowOffset;   // S 2,4 · M 3,6 · L 5,76 · XL 8,64 bzw. nach Regel ShipSizeScales
     }
 
     /// <summary>

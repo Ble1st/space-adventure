@@ -324,6 +324,15 @@ public partial class UiCheck : Node
 			// Runde 37b (A4): Fraktionsdetail (schmal: Detail statt Liste)
 			Add("kz-fraktionsdetail", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Factions); var fr = _m.HudRef.CcFactions; fr.Selected = fr.TestRows.FirstOrDefault()?.Id; fr.TestDetailOpen = true; }, 12);
 			// Ausbau Punkt 1/1b: Flotte mit gewähltem Kampfschiff und offener Zielwahl „Angreifen“ (Befehlsraster mit sechs Spalten, Karte nach Inhalt)
+			// Verbandsrunde: Mehrfachauswahl mit Zielwahl
+			Add("kz-verbaende-auswahl", () =>
+			{
+				FleetCheckShip();
+				_m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Squadrons);
+				var sv = _m.HudRef.CcSquadrons;
+				sv.Preselect(u().ShipsById().Where(s => s.IsPlayer).Select(s => s.Id).Take(4).ToList());
+				sv.TestChoose(SpaceSim.Core.Model.CommandKinds.GoTo);
+			}, 12);
 			Add("kz-flotte-angriff", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Fleet); var fl = _m.HudRef.CcFleet; if (FleetCheckShip() is { } fid) { fl.Select(fid); fl.TestChoose(SpaceSim.Core.Model.CommandKinds.Attack); } }, 12);
 			Add("kz-flotte-konvoi", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Fleet); var fl = _m.HudRef.CcFleet; if (FleetCheckShip() is { } fid) { fl.Select(fid); fl.TestChoose(SpaceSim.Core.Model.CommandKinds.Convoy); } }, 12);
 			foreach (var tab in System.Enum.GetValues<SpaceAdventure.Ui.Screens.ShipMenuScreen.Tab>())
@@ -378,6 +387,19 @@ public partial class UiCheck : Node
 		if (NoFlight) { Add("ende", () => { _m.TestLeaveStart(); _m.TestCloseCommand(); _m.HudRef.HideAlert(); _m.HudRef.Toast("", 0.01f); }, 5); return; }   // Runde 37b: der lange Prüfhinweis des Menüs gehört nicht in den Flug
 		Add("flug-automining", () => { _m.HudRef.HideAlert(); _m.HudRef.Map.Visible = false; _m.TestLeaveStart(); _m.TestCloseCommand(); _m.TestMenu("new:miner"); }, 40);
 		Add("flug-automining2", () => { _m.TestStartMining(); }, 90);
+		// Verbandsrunde: eigenes Schiff als Ziel → Kontexttaste „Funk“ und das Gespräch mit „Befehl geben“/„Zu diesem Schiff wechseln“
+		Add("flug-funk-eigen", () =>
+		{
+			_m.HudRef.HideAlert(); _m.TestCloseCommand();
+			if (FleetCheckShip() is { } fid && u().Ships.TryGetValue(fid, out var fs))
+			{
+				var me = u().Ships[u().PlayerShip];
+				if (fs.Sector != me.Sector) u().MoveShip(fs, me.Sector);
+				fs.DockedAt = default; fs.Position = me.Position + new SpaceSim.Core.Model.Vec2(25f, 10f);
+				_m.TestSelectShip(fid);
+				_m.TestOpenHail(SpaceSim.Core.Comms.HailTarget.OfShip(fid));
+			}
+		}, 20);
 		Add("flug-tutorial", () => { _m.TestMenu("new:tutorial"); }, 40);   // Hilfe und Tutorial: Tutorialzeile im Flug
 		Add("flug-warnung", () => { _m.TestMenu("new:combat"); }, 40);
 		Add("flug-gefecht", () => { _m.TestSetFast(true); }, 120);

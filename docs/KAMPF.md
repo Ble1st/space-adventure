@@ -502,3 +502,65 @@ weiter nur aus dem verfügbaren Geld über der Rücklage, KI-KI-Kriege bleiben u
   straflos“, „Krieg: straflos“ (kürzere Formen nach Breite). Die Taste „Station angreifen“ zeigt „Verbr.“ (vor „aussichtsl.“) bzw. „straflos“; die Meldung beim
   Scharfschalten nennt „Besitzer [TAG] Name (Firma, Mitglied [TAG]) — Angriff ist ein Verbrechen (Fahndung bei …)“. Reine Anzeige.
 - **R5 Bandenkasse ohne Sitz** — siehe docs/POLITIK.md „Welle R“.
+
+## Feuer sofort, lebhafte Manöver und Stationsverteidigung (Handy-Test)
+
+Rückmeldung vom Handy-Test, die der Nutzer gewählt hat: (1) „Feuer sofort“, (2) lebhafte NPC-Manöver statt Kreisen um ein Ziel, (3) eine Fraktion verteidigt ihre
+Station gegen den Spieler. Regeln in `Model/EconomyRules.Kampf.cs` (Code aus, Standardwelt an); `KampfTests.RevertKampf` steht als erstes in
+`SchutzKonvoiTests.RevertSchutz`, die Migrationsbasis streicht `combatManeuvers`/`factionDefendsStations`.
+
+**1. Feuer sofort (nur Ansicht).** Keine Zweitippbestätigung mehr beim Angriff: „Station angreifen“/„Tor angreifen“ wirken mit einem Tipp (Dauerfeuer und
+„Ziel folgen“ an). Vor allem schießt **FEUER** (auch eine Waffengruppe oder ein einzelner Waffenschacht) ohne Scharfschalten auf die gewählte Station bzw. das
+gewählte Tor, wenn kein Schiff Ziel ist (`Main.FireNow.cs`: `ArmSelectionForFire`). Wird dabei nichts abgefeuert (außer Reichweite, falscher Winkel), bleibt die
+Auswahl nur Auswahl — der Autopilot zum Andocken wird nicht zu einem Anflug auf Waffenreichweite. Höchstens ein kurzer Hinweis, und nur wenn der Angriff ein
+Verbrechen ist (Besitzer und fahndende Fraktionen aus `AttackVerdict.Sentence`; beim Tor „schweres Verbrechen bei …“); Gegenwehr, Kräfte und Kapitulationsschwelle
+stehen weiter auf der Zielkarte. „Verband greift an“ bleibt zweistufig (ein Flottenbefehl, kein eigenes Feuer).
+
+**2. Lebhafte Manöver** (`combatManeuvers`, `Combat/CombatManeuvers.cs`; nur im räumlichen Gefecht, die Gefechtslinie bleibt unverändert). Über dem
+Gefechts-Autopiloten liegt ein Muster ohne Zufall — die Abwechslung kommt aus Schiffs-Id und Tick:
+- **Angriffslauf**: je Zyklus (`maneuverPeriodTicks` 48, je Schiff fest versetzt) erst heran auf 0,6 × Wunschabstand (`maneuverRunShare` 0,4 des Zyklus), dann
+  **abdrehen** (0,2: schräg weg, ab 1,3 × Wunschabstand nur seitlich; der Bug bleibt beim Gegner — und mit ihm die Schildseite, die `ShieldSectors.AlignNpc` zum
+  Gegner ausrichtet), dann kreisen; jeder Zyklus **wechselt die Flanke** (Drehsinn).
+- **Ausweichen**: hat ein Gegner das Schiff zum Ziel oder wurde es gerade getroffen (Schildpause), schlägt es Haken quer zur Schusslinie (`maneuverJinkTicks` 6,
+  `maneuverJinkShare` 0,35 des Tempos), auch im „Halten“; nie schneller als das Höchsttempo.
+- **Zielwechsel nach Bedrohung**: Polizei, Begleiter und Belagerer nehmen den Gegner, der auf sie schießt und in eigener Reichweite ist (der nächste); ist das Ziel
+  außer Reichweite, den schwächsten in Reichweite (Fokusfeuer). Kaperer behalten ihr Opfer, Fliehende fliehen wie bisher.
+
+**3. Stationsverteidigung gegen den Spieler** (`factionDefendsStations`, `Combat/StationDefense.cs`, `StationDefenseSystem` im Sicherheitsmodul, Intervall 20;
+kein neuer Spielstand):
+- **Alarm auch für Behörden**: belagert ein Spielerschiff eine Station einer NPC-Fraktion, läuft der Alarm der Wirtschaftsstationen (`EconomicHoldout`) auch für
+  Hauptquartier, Sektor-HQ, Polizeiwache usw. — Polizei und Kriegsschiffe der Fraktion und ihrer Verbündeten bis zwei Sprünge fliegen über ihre normalen Befehle hin,
+  die Belagerungsverstärkung nimmt sie ins Gefecht. Verstecke und Baustellen nie; Spielerbehörden haben ihren eigenen Alarm (Welle H).
+- **Nachkauf**: sind weniger als `stationDefenseMinDefenders` (3) Verteidiger unterwegs oder vor Ort, kauft die Fraktion ein Polizeischiff über den normalen Kauf
+  (`SecuritySystem.Commission`: Werftlager, Preis an die Werft, nur über Polizeireserve und Rücklage) — höchstens einmal je `stationDefenseBuyCooldownTicks`
+  (2400, Merker `Actor.LastForceTick`), nie über `policeMaxPerFaction`. Kein Geld aus dem Nichts; die Überzahl baut die Polizei später nach ihrer Regel ab
+  (Ausmusterung ist eine Senke, keine Schleife).
+- **Krieg**: dauert eine Belagerung durch den Spieler `stationDefenseWarTicks` (1200 = 5 min), erklärt die Besitzerfraktion (Staat/Gilde, keine Banditen) den Krieg —
+  nur mit `aiWarOnPlayer`, nicht in der Friedensabkühlung, nicht über die Grenze der Spielerkriege (Welle K), höchstens eine Erklärung je Takt. Ereignisse
+  `StationDefenseReinforced`, `StationDefenseWarDeclared` (dazu `WarDeclared`).
+
+Ohne angreifenden Spieler tut Teil 3 nichts; Teil 2 wirkt nur im Spielersektor (headless: Alpha).
+
+**Messung** (Release, vorher = Stand vor dieser Runde, gleicher Rechner):
+
+| Lauf | Hash vorher → nachher | Urteil | Verlustquote | Überfälle | Export Nahrung/KG/Luxus |
+|---|---|---|---|---|---|
+| 20000 | 39A0644E00D43706 → 76977560A204471C | im Zielbereich (beide) | 0,42 → 0,41 % | 48 → 55 | 18943/2715/503 → 19172/3149/658 |
+| 60000 | C6A0A53C1BF98F19 → FC48F6D054EBF9A5 | im Zielbereich (beide) | 0,30 → 0,29 % | 123 → 158 | 71034/13274/3529 → 72914/14086/3652 |
+| Krieg 2:1 (60000) | C593965230E9507A → 2FA4B55C8AB6B703 | vorher im Zielbereich, nachher Fusionsreaktor Mk3 0,28× (Werftregal ohne Abnehmer, bekannte Klasse) | 0,30 → 0,19 % | 130 → 139 | 70416/14307/3477 → 69958/14078/3508 |
+| Krieg Seed 1 | 08D55F3170E98028 → 57087D1DDCACA7A0 | im Zielbereich (beide) | 0,30 → 0,26 % | | 67956/13405/3471 → 68021/13834/3487 |
+| Krieg Seed 2 | BE103C00D2EE345B → E46BF8553B005BD9 | im Zielbereich (beide) | 0,25 → 0,20 % | | 68218/14234/3605 → 83488/14034/3275 |
+
+Der Hash der Standardwelt ändert sich nur durch die Manöver im Spielersektor (räumliche Gefechte dort: mehr Überfälle werden abgewehrt, die Polizei greift
+öfter ein — 20000 Ticks: abgewehrt 20 → 26, Polizeihilfe 1 → 5). Mit beiden Schaltern aus ist die Welt bitgleich (Test `SchalterAus_Standardwelt20000…` über
+`RevertSchutz`). Die Kriegs-Warnung auf Seed 0 ist Pfadrauschen der Leerregale (Seeds 1/2 grün, Mk3-Reaktor dort 0,35×).
+
+Tests `KampfTests` (11); Selbsttest-Stufe 198 (`SelfTest.FireNow.cs`: Sektor-HQ Beta antippen = nur Auswahl, ein echter Tipp auf FEUER trifft sofort, ein
+Verbrechenshinweis, Alarm, NPC-Verteidiger treten auf Stationsseite bei); Stufen 140 (Kapitulation) und WelleR tippen „Station angreifen“ nur noch einmal.
+
+## Gefechtskamera am eigenen Schiff (Maßstab, Handy-Test A15)
+
+Nutzerwunsch: „Beim Kampf bleibt die Spielerkamera am Schiff und nicht am Ziel.“ Ansichtseinstellung `Main.CombatCamOnShip` (Vorgabe an): im Gefecht und in
+der Warnphase bleibt das eigene Schiff in der Mitte des freien Felds (`CombatFraming.CenterShip`), die Kamera zoomt höchstens 1,8 × (Stations-/Torangriff
+2,6 ×) des Standardabstands heraus; liegt das Ziel außerhalb des freien Felds, zeigt es der rote Zielpfeil am Feldrand. Aus = die Rahmung von Schiff und Ziel
+seit Runde 13. Selbsttest-Stufe 197 prüft die Lage des Schiffs im Bild während eines echten Überfalls.

@@ -299,7 +299,7 @@ public partial class FlightHud : Control, IScreen
 	KitButton _wingAttack = null!;
 	/// <summary>Selbsttest: Taste „Verband greift an“.</summary>
 	public KitButton TestWingAttack => _wingAttack;
-	/// <summary>Phase 28: „Station angreifen“ (zwei Tipps über <see cref="KitConfirm"/>).</summary>
+	/// <summary>Phase 28: „Station angreifen“ (seit „Feuer sofort“ ein Tipp).</summary>
 	KitButton _stationAttack = null!, _gateAttack = null!;
 	public bool TestGateAttackVisible => _gateAttack.Visible;
 	public bool TestGateAttackDisabled => _gateAttack.State == KitButtonState.Disabled;
@@ -808,11 +808,12 @@ public partial class FlightHud : Control, IScreen
 		_surrender = At(this, new KitButton("⚑", new Vector2(64, 64)) { FontSize = 24, Sub = "Ergeben", State = KitButtonState.Warn }, 1140, 224);
 		_surrender.Pressed += () => SurrenderPressed?.Invoke();
 		_surrender.Visible = false;
-		_stationAttack = At(this, _attackConfirm.Wire(new KitButton("", new Vector2(64, 64)) { FontSize = 15 }, "station_attack", "Angriff",
-			() => StationAttackPressed?.Invoke()), 1208, 224);
+		// Kampf (Feuer sofort): ein Tipp genügt — keine Zweitippbestätigung mehr beim Angriff auf Station/Tor
+		_stationAttack = At(this, new KitButton("Angriff", new Vector2(64, 64)) { FontSize = 15, State = KitButtonState.Warn }, 1208, 224);
+		_stationAttack.Pressed += () => StationAttackPressed?.Invoke();
 		_stationAttack.Visible = false;
-		_gateAttack = At(this, _attackConfirm.Wire(new KitButton("", new Vector2(64, 64)) { FontSize = 15 }, "gate_attack", "Angriff",
-			() => GateAttackPressed?.Invoke()), 1208, 224);
+		_gateAttack = At(this, new KitButton("Angriff", new Vector2(64, 64)) { FontSize = 15, State = KitButtonState.Warn }, 1208, 224);
+		_gateAttack.Pressed += () => GateAttackPressed?.Invoke();
 		_gateAttack.Visible = false;
 
 		// ── links: senkrechter Schubregler, ◀ ▶ und RÜCK unten ──
@@ -972,6 +973,7 @@ public partial class FlightHud : Control, IScreen
 		if (_hailPanel is null) return;
 		if (open) { _hailPanel.Invalidate(); if (_scanOpen) SetScanOpen(false); _shelfOpen = false; LayoutShelf(); }
 		_hailPanel.Visible = open;
+		if (open) _contextBtn.Visible = false;
 		_status.Visible = !open && !_scanOpen;
 		ApplyHidden();
 	}
@@ -1414,7 +1416,7 @@ public partial class FlightHud : Control, IScreen
 		_radar.HasTarget = d.TargetHasInfo && d.TargetDistance >= 0f;
 		_radar.Distance = d.TargetDistance;
 
-		_contextBtn.Visible = d.ContextLabel.Length > 0 || d.ContextVerb.Length > 0;
+		_contextBtn.Visible = (d.ContextLabel.Length > 0 || d.ContextVerb.Length > 0) && !_hailOpen;   // Verbandsrunde: offenes Funkgespräch verdeckt sonst die Kontexttaste (kompakt)
 		if (d.ContextVerb.Length > 0 && d.ContextNameOptions is { Count: > 0 } cno) SetContext(d.ContextVerb, cno);
 		else { _contextBtn.Text = d.ContextLabel; _contextBtn.Sub = ""; }
 		// Ausbau Punkt 1: „Verband greift an“ neben der Kontexttaste

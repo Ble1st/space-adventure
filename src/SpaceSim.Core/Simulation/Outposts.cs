@@ -40,6 +40,9 @@ public static class Outposts
     /// </summary>
     public static Vec2? FreeSpot(Universe u, Sector s, Vec2 anchor, float radius, float minDist, float maxDist)
     {
+        // Maßstab (Regel StationRadiusScale): mit den größeren Stationen wächst der Suchring mit (Faktor 1 = wie bisher)
+        float k = MathF.Max(1f, u.Rules.StationRadiusScale);
+        maxDist = maxDist * k + 2f * radius * (1f - 1f / k);
         for (float d = minDist; d <= maxDist; d += 6f)
             for (int i = 0; i < 16; i++)
             {

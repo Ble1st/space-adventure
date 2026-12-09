@@ -29,8 +29,11 @@ public partial class ModelShots : Node
 
 	/// <param name="ships">Optional (<c>--model-shots-ships=a,b,c</c>): nur diese Schiffsmodelle, ohne Stationen und Tor.</param>
 	/// <param name="stations">Optional (<c>--model-shots-stations=a,b,c</c>): nur diese Stationsmodelle, ohne Schiffe und Tor.</param>
-	public ModelShots(string dir, bool all, string[]? ships = null, string[]? stations = null)
-	{ _dir = dir; _all = all; _ships = ships; _stations = stations; }
+	/// <param name="extra">Optional (<c>--model-shots-debris=…</c>, <c>--model-shots-lod=…</c>, <c>--model-shots-derelict=…</c>): Trümmer-/Behältermodelle, Fern-LODs
+	/// und abgedunkelte herrenlose Schiffe, je als ("debris"|"lod"|"derelict", Schlüssel).</param>
+	public ModelShots(string dir, bool all, string[]? ships = null, string[]? stations = null, List<(string, string)>? extra = null)
+	{ _dir = dir; _all = all; _ships = ships; _stations = stations; _extra = extra ?? new(); }
+	readonly List<(string, string)> _extra;
 
 	public override void _Ready()
 	{
@@ -55,7 +58,11 @@ public partial class ModelShots : Node
 		_stage = new Node3D();
 		_vp.AddChild(_stage);
 
-		if (_ships is { Length: > 0 })
+		if (_extra.Count > 0 && _ships is not { Length: > 0 } && _stations is not { Length: > 0 })
+		{
+			_todo.AddRange(_extra);
+		}
+		else if (_ships is { Length: > 0 })
 		{
 			foreach (var k in _ships) _todo.Add(("ship", k));
 		}
@@ -67,6 +74,7 @@ public partial class ModelShots : Node
 		{
 			foreach (var k in Glbs(ShipModels.Dir)) _todo.Add(("ship", k));
 			foreach (var k in Glbs(StationModels.Dir)) _todo.Add(("station", k));
+			foreach (var k in Glbs(DebrisModels.Dir)) _todo.Add(("debris", k));
 		}
 		else
 		{
@@ -77,7 +85,7 @@ public partial class ModelShots : Node
 			_todo.Add(("station", "solar_plant"));
 			_todo.Add(("station", "platform_medium"));
 		}
-		if (_ships is not { Length: > 0 } && _stations is not { Length: > 0 }) _todo.Add(("gate", "gate"));
+		if (_ships is not { Length: > 0 } && _stations is not { Length: > 0 } && _extra.Count == 0) _todo.Add(("gate", "gate"));
 		Next();
 	}
 
@@ -106,6 +114,22 @@ public partial class ModelShots : Node
 				_visual = null;
 				float r = _radius.GetValueOrDefault(key, 15f);
 				model = StationModels.Create(key, r, accent, StationModels.Look.Normal, out _, out _);
+				break;
+			case "debris":
+				_visual = null;
+				model = DebrisModels.Create(key, key.StartsWith("container") ? DebrisModels.ContainerHalf : key == "missile" ? 2.2f : 4f);
+				if (model is not null && key.StartsWith("wreck")) DerelictLook.Apply(model, true);   // wie im Spiel (DebrisModels.CreateFor)
+				break;
+			case "lod":
+				_visual = null;
+				model = ShipModels.CreateLod(key, accent);
+				if (model is not null) model.Scale = Vector3.One * ShipModels.ScaleOf(key);
+				break;
+			case "derelict":
+				var dv = ShipModels.Create(key, accent);
+				_visual = null;
+				model = dv?.Root;
+				if (dv != null) { dv.SetEngine(0f); DerelictLook.Apply(dv.Root, true); }
 				break;
 			case "gate":
 				model = GateModels.Create(GateModels.Look.Open, accent, out _);

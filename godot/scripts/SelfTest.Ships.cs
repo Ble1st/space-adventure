@@ -42,7 +42,7 @@ public partial class SelfTest
 				var (models, simple) = _m.TestView.TestBodies();
 				Check(models > 0, $"NPC-Schiffe mit Modell ({models} Modelle, {simple} Grundkörper)");
 				int over = ShipModels.OverrideCount;
-				Check(over < 120, $"Überschreibungen geteilt, nicht je Schiff ({over})");
+				Check(over < 200, $"Überschreibungen geteilt, nicht je Schiff ({over})");   // Modellrunde: die Fern-LOD-Modelle haben eigene Accent-/Engine-Materialien (je Modell und Farbe einmal)
 				// Akzent in der Besitzerfarbe
 				var npc = u.Ships.Values.Where(s => s.Sector == u.PlayerSector && s.Id != u.PlayerShip && _m.TestView.TestVisual(s.Id) is not null).OrderBy(s => s.Id.Value).FirstOrDefault();
 				if (npc is not null && _m.TestView.TestVisual(npc.Id) is { } nv)

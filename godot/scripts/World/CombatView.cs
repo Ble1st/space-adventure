@@ -14,9 +14,11 @@ public partial class CombatView : Node3D
 	static readonly Color EnergyColor = new(1f, 0.25f, 0.2f);
 	static readonly Color KineticColor = new(1f, 0.85f, 0.35f);
 
-	sealed class Beam { public Node3D Pivot = null!; public ShipId Shooter, Target; public Vector3? FromFixed, ToFixed; public Vector3 Miss; public double Until; public bool Hit; public int Slot = -1; public StationId FromStation; }
+	sealed class Beam { public Node3D Pivot = null!; public MeshInstance3D? Flash, Impact; public ShipId Shooter, Target; public Vector3? FromFixed, ToFixed; public Vector3 Miss; public double Until; public bool Hit; public int Slot = -1; public StationId FromStation; }
 	readonly List<Beam> _beams = new();
-	readonly Material _energy = Gfx.Mat(EnergyColor, 3f), _kinetic = Gfx.Mat(KineticColor, 3f), _missile = Gfx.Mat(MissileColor, 4f);
+	// Grafik-Varianten (docs/GRAFIK.md): Leuchtstärke der Strahlen je Variante (A: 3 wie bisher)
+	readonly Material _energy = Gfx.Mat(EnergyColor, GfxVariant.P.BeamEnergy), _kinetic = Gfx.Mat(KineticColor, GfxVariant.P.BeamEnergy), _missile = Gfx.Mat(MissileColor, 4f);
+	readonly Material _flash = GlowMat(new Color(1f, 0.9f, 0.7f), 6f);
 	static readonly Color MissileColor = new(1f, 0.45f, 0.65f);
 	readonly List<Node3D> _missiles = new();
 
@@ -49,7 +51,12 @@ public partial class CombatView : Node3D
 		ShotsSeen++;
 		Beam? beam = null;
 		foreach (var b in _beams) if (now >= b.Until) { beam = b; break; }
-		if (beam is null) { beam = new Beam { Pivot = MakeBeam() }; _beams.Add(beam); }
+		if (beam is null)
+		{
+			beam = new Beam { Pivot = MakeBeam() };
+			if (GfxVariant.P.MuzzleFlash > 0f) { beam.Flash = Blob(_flash); beam.Impact = Blob(_flash); }
+			_beams.Add(beam);
+		}
 		beam.Shooter = shooter; beam.Target = target; beam.FromFixed = fromFixed; beam.ToFixed = toFixed; beam.Hit = hit; beam.Until = now + FlashSeconds;
 		beam.Slot = fromStation.Value != 0 ? gun : slot; beam.FromStation = fromStation;
 		float a = (seed % 360) * Mathf.Pi / 180f;
@@ -57,10 +64,54 @@ public partial class CombatView : Node3D
 		beam.Pivot.GetChild<MeshInstance3D>(0).MaterialOverride = type == DamageType.Energy ? _energy : type == DamageType.Explosive ? _missile : _kinetic;
 	}
 
+	/// <summary>Grafik-Varianten: leuchtendes, unbeleuchtetes Material für Blitze.</summary>
+	static StandardMaterial3D GlowMat(Color c, float energy) => new()
+	{
+		AlbedoColor = c, EmissionEnabled = true, Emission = c, EmissionEnergyMultiplier = energy,
+		ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+	};
+
+	MeshInstance3D Blob(Material mat)
+	{
+		var mi = new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.5f, Height = 1f, RadialSegments = 8, Rings = 4 }, MaterialOverride = mat, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+		AddChild(mi);
+		return mi;
+	}
+
+	// Grafik-Varianten B/C: getroffener Schildsektor leuchtet kurz auf (flache Schale auf der Seite des Schützen)
+	sealed class ShieldFx { public MeshInstance3D Node = null!; public StandardMaterial3D Mat = null!; public ShipId Target, Shooter; public double Until; }
+	readonly List<ShieldFx> _shields = new();
+	const double ShieldSeconds = 0.32;
+	static readonly Color ShieldColor = new(0.35f, 0.75f, 1f);
+	/// <summary>Grafik-Varianten: halbe Schiffslänge eines Schiffs (Größe der Schildschale); Main setzt sie.</summary>
+	public System.Func<ShipId, float>? RadiusOf;
+	/// <summary>Selbsttest/Fotos: Zahl der gezeigten Schildblitze.</summary>
+	public int ShieldFlashes { get; private set; }
+
+	/// <summary>Grafik-Varianten B/C: Schildtreffer an <paramref name="target"/> aus Richtung <paramref name="shooter"/>.</summary>
+	public void ShieldHit(ShipId shooter, ShipId target, double now)
+	{
+		if (!GfxVariant.P.ShieldFlash) return;
+		ShieldFx? fx = null;
+		foreach (var f in _shields) if (now >= f.Until) { fx = f; break; }
+		if (fx is null)
+		{
+			var mat = GlowMat(ShieldColor, 2.5f);
+			mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+			mat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+			fx = new ShieldFx { Mat = mat, Node = new MeshInstance3D { Mesh = new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 16, Rings = 8, IsHemisphere = true }, MaterialOverride = mat, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off } };
+			AddChild(fx.Node);
+			_shields.Add(fx);
+		}
+		fx.Target = target; fx.Shooter = shooter; fx.Until = now + ShieldSeconds;
+		ShieldFlashes++;
+	}
+
 	Node3D MakeBeam()
 	{
 		var pivot = new Node3D { Visible = false };
-		var cyl = Gfx.Mesh(new CylinderMesh { TopRadius = 0.12f, BottomRadius = 0.12f, Height = 1f, RadialSegments = 6 }, _energy, Vector3.Zero, pivot);
+		float w = 0.12f * GfxVariant.P.BeamWidth;   // Grafik-Varianten: breitere Strahlen (A: 0,12)
+		var cyl = Gfx.Mesh(new CylinderMesh { TopRadius = w, BottomRadius = w, Height = 1f, RadialSegments = 6 }, _energy, Vector3.Zero, pivot);
 		cyl.RotationDegrees = new Vector3(90, 0, 0);
 		AddChild(pivot);
 		return pivot;
@@ -84,7 +135,13 @@ public partial class CombatView : Node3D
 		{
 			Vector3? start = b.FromStation.Value != 0 ? StationMuzzleOf?.Invoke(b.FromStation, b.Slot) ?? b.FromFixed
 				: b.FromFixed ?? (b.Slot >= 0 ? MuzzleOf?.Invoke(b.Shooter, b.Slot) : null) ?? shipPosition(b.Shooter);
-			if (now >= b.Until || start is not { } from || (b.ToFixed ?? shipPosition(b.Target)) is not { } to) { b.Pivot.Visible = false; continue; }
+			if (now >= b.Until || start is not { } from || (b.ToFixed ?? shipPosition(b.Target)) is not { } to)
+			{
+				b.Pivot.Visible = false;
+				if (b.Flash is not null) b.Flash.Visible = false;
+				if (b.Impact is not null) b.Impact.Visible = false;
+				continue;
+			}
 			LastBeamFrom = from;
 			var end = b.Hit ? to : to + b.Miss;
 			var d = end - from;
@@ -95,12 +152,34 @@ public partial class CombatView : Node3D
 			b.Pivot.LookAt(end, Vector3.Up);
 			float fade = (float)((b.Until - now) / FlashSeconds);
 			b.Pivot.Scale = new Vector3(0.6f + fade, 0.6f + fade, len);
+			// Grafik-Varianten B/C: Mündungsblitz am Start (erste Hälfte des Strahls), heller Einschlag am Ziel bei Treffern
+			float mf = GfxVariant.P.MuzzleFlash;
+			if (b.Flash is { } fl) { fl.Visible = fade > 0.45f; fl.Position = from; fl.Scale = Vector3.One * (mf * (0.6f + 1.4f * fade)); }
+			if (b.Impact is { } im) { im.Visible = b.Hit; im.Position = end; im.Scale = Vector3.One * (mf * (0.8f + 2.2f * fade)); }
+		}
+		foreach (var f in _shields)
+		{
+			if (now >= f.Until || shipPosition(f.Target) is not { } tp || shipPosition(f.Shooter) is not { } sp) { f.Node.Visible = false; continue; }
+			var dir = sp - tp; dir.Y = 0f;
+			if (dir.LengthSquared() < 1e-4f) { f.Node.Visible = false; continue; }
+			dir = dir.Normalized();
+			float r = Mathf.Max(2.5f, (RadiusOf?.Invoke(f.Target) ?? 2.4f) * 1.25f);
+			float fade = (float)((f.Until - now) / ShieldSeconds);
+			f.Node.Visible = true;
+			f.Node.Position = tp;
+			// Halbkugel mit Öffnung zum Schiff: lokale +Y zeigt zum Schützen, flach gedrückt → leuchtende Schale auf der Trefferseite
+			f.Node.Basis = new Basis(dir.Cross(Vector3.Up).Normalized() * r, dir * r * 0.45f, Vector3.Up * r * 0.8f);
+			f.Mat.AlbedoColor = new Color(ShieldColor, 0.55f * fade);
+			f.Mat.EmissionEnergyMultiplier = 1f + 3f * fade;
 		}
 	}
 
 	/// <summary>
 	/// Phase 28: Raketen im Flug (räumliche Gefechte im Spielersektor) als leuchtende Kugeln — Position rein aus dem Core (<see cref="SpaceSim.Core.Combat.Missiles.PositionOf"/>).
 	/// </summary>
+	/// <summary>Halblänge des Raketenmodells im Spiel.</summary>
+	public const float MissileHalf = 2.2f;
+
 	public void UpdateMissiles(Universe u)
 	{
 		int n = 0;
@@ -113,10 +192,12 @@ public partial class CombatView : Node3D
 				{
 					var node = new Node3D();
 					// Gerätetest Phase 28: größer und mit Leuchtschweif (vorher am Handy nicht zu sehen)
-					Gfx.Mesh(new SphereMesh { Radius = 1.6f, Height = 3.2f, RadialSegments = 10, Rings = 5 }, _missile, Vector3.Zero, node);
+					// Modellrunde: echte Rakete (assets/debris/missile.glb, Bug -Z wie LookAt) mit Leuchtkern am Heck statt einer leuchtenden Kugel
+					if (DebrisModels.Create("missile", MissileHalf) is { } body) node.AddChild(body);
+					Gfx.Mesh(new SphereMesh { Radius = 0.7f, Height = 1.4f, RadialSegments = 8, Rings = 4 }, _missile, new Vector3(0f, 0f, MissileHalf), node);
 					var trail = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.2f, BottomRadius = 1.2f, Height = 7f, RadialSegments = 8 }, MaterialOverride = _missile };
 					trail.RotationDegrees = new Vector3(90f, 0f, 0f);
-					trail.Position = new Vector3(0f, 0f, 3.5f);
+					trail.Position = new Vector3(0f, 0f, MissileHalf + 3.5f);
 					node.AddChild(trail);
 					AddChild(node);
 					_missiles.Add(node);
@@ -154,7 +235,8 @@ public partial class CombatView : Node3D
 	/// <summary>Beim Neuaufbau des Sektors: alle Strahlen aus.</summary>
 	public void Reset()
 	{
-		foreach (var b in _beams) b.Pivot.Visible = false;
+		foreach (var b in _beams) { b.Pivot.Visible = false; if (b.Flash is not null) b.Flash.Visible = false; if (b.Impact is not null) b.Impact.Visible = false; }
+		foreach (var f in _shields) { f.Node.Visible = false; f.Until = 0; }
 		foreach (var m in _missiles) m.Visible = false;
 		MissileStarts.Clear();
 	}

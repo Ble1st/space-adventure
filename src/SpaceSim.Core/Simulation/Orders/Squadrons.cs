@@ -244,7 +244,7 @@ public static class Squadrons
         float gap = 7f;
         foreach (var id in sq.Members)
             if (u.Ships.TryGetValue(id, out var s) && u.ShipModels.TryGetValue(s.ModelKey, out var m) && u.ShipClasses.TryGetValue(m.ClassKey, out var c))
-                gap = MathF.Max(gap, c.Size switch { SlotSize.S => 7f, SlotSize.M => 10f, SlotSize.L => 16f, _ => 24f });
+                gap = MathF.Max(gap, ShipSizes.FormationGap(u.Rules, c.Size));
         return gap;
     }
 

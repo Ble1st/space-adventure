@@ -165,6 +165,17 @@ public partial class SelfTest
 					Check(_m.TestView.TestBreakupCount == 0, "Trümmer nach ~2 s verschwunden");
 					// Asteroiden schrumpfen nicht: alle lebenden Felsen haben weiterhin ihren Basisradius
 					Check(sector.Asteroids.All(a => a.Radius == a.BaseRadius), "alle Felsen mit konstantem Radius (kein Schrumpfen)");
+					// Grafik „realistischere Asteroiden“: unregelmäßige Netze, in der Spielebene am Kollisionsradius; Maßstab = Radius
+					for (int v = 0; v < World.RockMeshes.Variants; v++)
+						foreach (bool fine in new[] { false, true })
+						{
+							var (maxH, minEq) = World.RockMeshes.Extent(v, fine);
+							Check(maxH <= World.RockMeshes.MaxHorizontal + 1e-3f && minEq >= World.RockMeshes.MinEquator - 1e-3f,
+								$"Felsnetz {v}{(fine ? " fein" : "")}: waagerecht ≤ {World.RockMeshes.MaxHorizontal} ({maxH:0.000}), Äquator ≥ {World.RockMeshes.MinEquator} ({minEq:0.000})");
+						}
+					var rockIssues = _m.TestView.TestRockIssues(u);
+					Check(rockIssues.Count == 0, "Felsen: Netz und Maßstab = Kollisionsradius" + (rockIssues.Count > 0 ? " — " + string.Join("; ", rockIssues.Take(3)) : ""));
+					Check(_m.TestAnchors.Landings > 0, $"Ankereinschlag gezeigt (Staub/Funken, {_m.TestAnchors.Landings}×)");
 					return true;
 				}
 				return false;

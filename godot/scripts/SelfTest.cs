@@ -2018,7 +2018,7 @@ public partial class SelfTest : Node
 					foreach (var r in uni.Ships.Values.Where(SpaceSim.Core.Simulation.ThreatMap.IsRaider).ToList())
 						if (r.Sector == uni.PlayerSector && !uni.Fights.IsEngaged(r.Id)) { if (r.Transit is not null) uni.FinishTransit(r); uni.MoveShip(r, new SectorId(11)); }
 					pl.Hull = pl.MaxHull;
-					_m.TestTeleportTo(st.Position + new Vec2(0f, 40f));
+					_m.TestTeleportTo(st.Position + new Vec2(0f, st.Radius + 25f));   // Maßstab: ab der Außenhaut (bisher 40 = 15 + 25)
 					_m.TestFace(st.Position);
 					_m.TestSetShipTarget(default);
 					_m.TestSetStationTarget(st.Id);
@@ -2865,13 +2865,17 @@ public partial class SelfTest : Node
 			case 190: if (WelleRStage(_frame - _stageStart)) Next(); break;   // Welle R: ehrliche Ausbauzeile und Wartungsersparnis, Besitzer/Verbrechen am Stationsangriff (SelfTest.WelleR.cs)
 			case 193: if (SkyFailStage(_frame - _stageStart)) Next(); break;
 			case 194: if (BanditSurgeStage(_frame - _stageStart)) Next(); break;   // Banditenwelle: Zusammenschluss-Alarm, Banditenzeile mit Fonds (SelfTest.BanditSurge.cs; Fall fehlte im Verteiler)
+			case 197: if (ScaleStage(_frame - _stageStart)) Next(); break;   // Maßstab (Handy-Test A15): große Stationen, gespreizte Klassen, Gefechtskamera am Schiff, gefährliche Sonne (SelfTest.Scale.cs)
+			case 199: if (VerbandStage(_frame - _stageStart)) Next(); break;   // Verbandsrunde: Mehrfachauswahl, Verband bilden, ein Befehl für alle, Begleiter springen nicht, Funk mit eigenem Schiff (SelfTest.Verband.cs)
 			case 196: if (BanditConquestStage(_frame - _stageStart)) Next(); break;   // Banditen-Eroberung: Alarm, Banditenzeile „erobert“, „an Banden verloren“, Rückeroberung möglich (SelfTest.BanditConquest.cs)
+			case 198: if (FireNowStage(_frame - _stageStart)) Next(); break;   // Kampf „Feuer sofort“: echter Tipp auf FEUER trifft die gewählte Station, Verteidiger kommen (SelfTest.FireNow.cs)
 			case 195: if (UniverseSettingsStage(_frame - _stageStart)) Next(); break;   // Ausbau Punkt 18 (Oberfläche): Universum einstellen, Vorschau, Weltcode, Start per Tipp (SelfTest.UniverseSettings.cs)   // kaputter Himmel: höchstens ein Ladeversuch, Farbhintergrund, Spiel läuft weiter (SelfTest.SkyFail.cs)
 			case 172: if (WelleAStage(_frame - _stageStart)) Next(); break;   // Welle A: Angriffsbefehl per Tipp → ein Verbrechen je Angriff, Frieden beendet den Kriegsangriff (SelfTest.WelleA.cs)
 			case 171: if (ShieldSectorStage(_frame - _stageStart)) Next(); break;   // Richtungsschilde: „Schild“ per Tipp ausrichten, Treffer von hinten, Rauten (SelfTest.ShieldSectors.cs)
 			case 162: if (BlueprintMercStage(_frame - _stageStart)) Next(); break;   // Lücken IP2: Bauplan speichern/kaufen, Söldner anheuern (SelfTest.BlueprintMerc.cs)
 			case 160: if (UniverseEventStage(_frame - _stageStart)) Next(); break;   // Universumsereignisse: Frachtfund erzwungen, Toast/Marker, Behälter per Traktor-Tipp (SelfTest.UniverseEvents.cs)
 			case 156: if (HailStage(_frame - _stageStart)) Next(); break;   // Funk Stufe 1: Scanliste → 📡 Funk → Gespräch mit Kaperer und Station (SelfTest.Hail.cs)   // Nutzerwünsche: Aussteigen mit einem Tipp, Befehl angedockt, Debug-Spawn, Schiffsmenü (SelfTest.DockFlow.cs)
+			case 205: if (ModelsStage(_frame - _stageStart)) Next(); break;   // Modellrunde: keine Grundkörper — Modelle für alle Schiffe/Stationen, Wracks, Behälter, herrenlose Schiffe, Fern-LOD (SelfTest.Models.cs)
 			case 159: if (DerelictStage(_frame - _stageStart)) Next(); break;   // Herrenlose Schiffe: Pannenauftrag per Tipp angenommen, Pannenschiff per Funk übernommen und zur Station gebracht, Schiff liefern per Tipp, herrenloses Schiff übernommen (SelfTest.Derelict.cs)
 			case 161: if (RouteStage(_frame - _stageStart)) Next(); break;   // Mehrpunkt-Route: Halte per langem Drücken, Kartenmenü, Abflug im Zeitraffer (SelfTest.Route.cs)
 			case 154: if (ProtectionStage(_frame - _stageStart)) Next(); break;   // Ausbau Punkt 3: Schutzvertrag per Tipp in Comms (SelfTest.Protection.cs)
@@ -2899,7 +2903,7 @@ public partial class SelfTest : Node
 
 	void Next() { _stage++; _stageStart = _frame; Ui.Screens.CommandScreen.TestHoldRebuild = false; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
-	const int LastStage = 196;
+	const int LastStage = 205;
 	string _p25RaiderEnd = "";
 	int _p25RaiderFight;
 	List<SectorId> _p8Sectors = new(); readonly HashSet<string> _p8Types = new(); int _p8Over;

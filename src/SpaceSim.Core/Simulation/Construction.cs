@@ -110,6 +110,8 @@ public static class ConstructionRules
     public const float NewStationCredits = 2000f;
     /// <summary>Abstand, ab dem ein Bauschiff als „vor Ort“ gilt.</summary>
     public const float OnSiteRange = 30f;
+    /// <summary>Maßstab: „an der Baustelle“ = innerhalb <see cref="OnSiteRange"/> über den M-Grundradius hinaus (wächst mit dem Radius der Baustelle; bei 15 wie bisher 30).</summary>
+    public static float OnSite(Station site) => OnSiteRange + MathF.Max(0f, site.Radius - Station.BodyRadius);
 
     /// <summary>Stationstyp der Baustellen; null, wenn Baustellen abgeschaltet sind oder der Typ in dieser Welt fehlt (dann Direktbau).</summary>
     public static StationType? SiteType(Universe u) =>
@@ -249,7 +251,7 @@ public static class ConstructionRules
     /// <summary>Steht das zugeteilte Bauschiff (geparkt) an der Baustelle?</summary>
     public static bool BuilderOnSite(Universe u, Station site) =>
         site.Site is { } bs && bs.Builder.Value != 0 && u.Ships.TryGetValue(bs.Builder, out var b) && b.Transit is null
-        && b.Sector == site.Sector && Vec2.Distance(b.Position, site.Position) <= OnSiteRange;
+        && b.Sector == site.Sector && Vec2.Distance(b.Position, site.Position) <= OnSite(site);
 
     /// <summary>
     /// Notbau (SCHIFFE.md Abschnitt 10, Henne-Ei-Problem): Nur die fehlenden Materialien entstehen aus dem Nichts gegen Credits aus dem
@@ -463,7 +465,7 @@ public sealed class ConstructionSystem : ISimSystem
             .FirstOrDefault();
 
     static bool AtSite(Ship ship, Station site) =>
-        ship.Transit is null && ship.Sector == site.Sector && Vec2.Distance(ship.Position, site.Position) <= ConstructionRules.OnSiteRange;
+        ship.Transit is null && ship.Sector == site.Sector && Vec2.Distance(ship.Position, site.Position) <= ConstructionRules.OnSite(site);
 
     static void Think(Universe u, Ship ship)
     {

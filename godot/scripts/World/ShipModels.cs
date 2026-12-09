@@ -142,6 +142,8 @@ public sealed class ShipVisual
 	public readonly List<Node3D> Jaws = new();
 	/// <summary>Phase 32: Harpunenspitzen (<c>Harpoon_&lt;n&gt;</c>, Ursprung an der Mündung, lokal −Z = Abschussrichtung) — leer = Trossen vom Bug.</summary>
 	public readonly List<Node3D> Harpoons = new();
+	/// <summary>Grafik (Anker): sichtbare Werfergehäuse an den Harpunenmündungen (bleiben sichtbar, wenn die Spitze fliegt).</summary>
+	public readonly List<Node3D> Launchers = new();
 	/// <summary>Runde 43: Spitze des Kontaktwerkzeugs im Modellraum (Root) — vorderster Punkt (kleinstes Z) aller Rotor-Meshes; (0,0,-1) ohne Werkzeug.</summary>
 	public Vector3 TipLocal { get; internal set; } = new(0f, 0f, -1f);
 	/// <summary>Runde 43: Abstand Schiffsmitte → Werkzeugspitze in Welteinheiten entlang der Bugachse (TipLocal mal Maßstab).</summary>
@@ -184,6 +186,13 @@ public sealed class ShipVisual
 		if (_accentSet && c == _accent && energy == _accentEnergy) return;
 		_accent = c; _accentSet = true; _accentEnergy = energy;
 		foreach (var (mi, i, src) in Accents) mi.SetSurfaceOverrideMaterial(i, ShipModels.AccentVariant(src, c, energy));
+	}
+
+	/// <summary>Modellrunde: Akzent und Schub neu setzen (nach dem Zurücknehmen einer Überschreibung, z. B. herrenlos → übernommen).</summary>
+	public void ResetLook()
+	{
+		if (_accentSet) { _accentSet = false; SetAccent(_accent, _accentEnergy); }
+		int lv = _engineLevel; _engineLevel = -1; if (lv >= 0) SetEngine(lv / (float)(ShipModels.EngineLevels - 1));
 	}
 
 	/// <summary>Runde 12: Spaltbacken (<c>Jaw_*</c>) einmal auf- und zuklappen (beim Spalten).</summary>
@@ -474,6 +483,27 @@ public static class ShipModels
 	/// <summary>Gibt es ein Modell für diesen Schlüssel?</summary>
 	public static bool Has(string modelKey) => Scene(modelKey) is not null;
 
+	static string _ruleKey = "";
+	/// <summary>
+	/// Maßstab (Handy-Test A15): Größenfaktoren der Klassen aus der Kernregel <see cref="SpaceSim.Core.Model.EconomyRules.ShipSizeScales"/> — dieselbe Regel
+	/// wie die Werkzeugreichweite im Kern (<see cref="SpaceSim.Core.Model.ShipSizes"/>). Leere Regel = Faktoren aus ships.json (bisher).
+	/// </summary>
+	public static void ApplyRules(SpaceSim.Core.Model.EconomyRules rules)
+	{
+		string key = string.Join(",", rules.ShipSizeScales);
+		if (key == _ruleKey && _info is not null) return;
+		_ruleKey = key;
+		_info = null; Info();
+		if (rules.ShipSizeScales.Count > 0)
+			foreach (var k in _info!.Keys.ToList())
+			{
+				var i = _info[k];
+				var size = i.Size switch { "M" => SpaceSim.Core.Model.SlotSize.M, "L" => SpaceSim.Core.Model.SlotSize.L, "XL" => SpaceSim.Core.Model.SlotSize.XL, _ => SpaceSim.Core.Model.SlotSize.S };
+				_info[k] = i with { Scale = SpaceSim.Core.Model.ShipSizes.Scale(rules, size) };
+			}
+		_tipCache.Clear();
+	}
+
 	/// <summary>Maßstab (Halblänge im Spiel) eines Modells.</summary>
 	public static float ScaleOf(string modelKey) => BaseHalfLength * (Info().TryGetValue(modelKey, out var i) ? i.Scale : 1f);
 
@@ -499,6 +529,59 @@ public static class ShipModels
 
 	/// <summary>Daten aus ships.json (null ohne Eintrag).</summary>
 	public static ShipModelInfo? InfoOf(string modelKey) => Info().TryGetValue(modelKey, out var i) ? i : null;
+
+	/// <summary>Modellrunde: Modell für Schiffe ohne eigenes Modell (Altdaten, Modellschlüssel leer) — nie mehr ein Grundkörper.</summary>
+	public const string FallbackKey = "unit_trader_60";
+	public const string LodDir = "res://assets/ships_lod/";
+	static readonly Dictionary<string, PackedScene?> _lods = new();
+
+	/// <summary>Schlüssel, dessen Modell gezeigt wird: der eigene, sonst <see cref="FallbackKey"/>.</summary>
+	public static string ShownKey(string modelKey) => Has(modelKey) ? modelKey : FallbackKey;
+
+	/// <summary>
+	/// Modellrunde: Fern-LOD eines Schiffs (<c>assets/ships_lod/&lt;key&gt;.glb</c>, aus dem Modell dezimiert, ~360 Dreiecke, 3–4 Materialien) mit Akzentfarbe — ersetzt
+	/// den früheren Prismen-Grundkörper jenseits von <see cref="LodDistance"/>; ohne LOD-Datei das Vollmodell. Null nur, wenn es gar kein Modell gibt.
+	/// </summary>
+	public static Node3D? CreateLod(string modelKey, Color accent)
+	{
+		string key = ShownKey(modelKey);
+		if (!_lods.TryGetValue(key, out var scene))
+		{
+			string path = LodDir + key + ".glb";
+			scene = ResourceLoader.Exists(path) ? ResourceLoader.Load<PackedScene>(path) : null;
+			_lods[key] = scene;
+		}
+		if (scene is null) return Create(key, accent)?.Root;
+		var node = scene.Instantiate<Node3D>();
+		node.Name = "ShipLod";
+		node.Scale = Vector3.One * ScaleOf(key);
+		SurfaceDetail.Apply(node, ScaleOf(key), SurfaceDetail.ShipTile, false);   // gleiche Helligkeit wie das Vollmodell
+		SetLodAccent(node, accent);
+		return node;
+	}
+
+	/// <summary>Akzentfarbe eines LOD-Knotens setzen (geteilte Überschreibungen); Triebwerke leicht glimmend.</summary>
+	public static void SetLodAccent(Node3D node, Color accent)
+	{
+		void Walk(Node n)
+		{
+			foreach (var c in n.GetChildren())
+			{
+				if (c is MeshInstance3D mi && mi.Mesh is { } mesh)
+				{
+					mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+					for (int i = 0; i < mesh.GetSurfaceCount(); i++)
+					{
+						if (mesh.SurfaceGetMaterial(i) is not { } src) continue;
+						if (src.ResourceName == StationModels.AccentMaterial) mi.SetSurfaceOverrideMaterial(i, AccentVariant(src, accent));
+						else if (src.ResourceName == "Engine") mi.SetSurfaceOverrideMaterial(i, EngineVariant(src, 1));
+					}
+				}
+				Walk(c);
+			}
+		}
+		Walk(node);
+	}
 
 	/// <summary>Instanz des Modells mit Akzentfarbe; null ohne Modell.</summary>
 	public static ShipVisual? Create(string modelKey, Color accent)
@@ -538,11 +621,62 @@ public static class ShipModels
 		foreach (var r in v.Rotors) AddRotorMarker(r);   // Runde 18
 		ComputeToolTip(v, info);   // Runde 43: Bohrerspitze und Bohrerachsen messen
 		ComputeHull(v);            // Runde 45: Rumpfhülle für die Ankertrossen (Seilstart am Rumpf)
+		AddHarpoonLaunchers(v);    // Grafik (Anker): sichtbare Werfergehäuse an den Harpunenmündungen
 		v.Hardpoints = HardpointSet.Bind(node, info.Hardpoints);
 		v.SetAccent(accent);
 		v.SetEngine(0.2f);
 		return v;
 	}
+
+	static ArrayMesh? _launcherMesh;
+	static StandardMaterial3D? _launcherMat;
+
+	/// <summary>
+	/// Grafik (docs/GRAFIK.md, „Ankerpunkte der Miningschiffe“): ein Werfergehäuse je <c>Harpoon_*</c>-Knoten — Kasten mit Lauf, der Lauf endet an der
+	/// Mündung (Knotenursprung), das Gehäuse liegt dahinter (lokal +Z). Bleibt sichtbar, auch wenn die Harpunenspitze fliegt; ein geteiltes Netz und Material.
+	/// Maße im Modellraum (halbe Schiffslänge = 1).
+	/// </summary>
+	static void AddHarpoonLaunchers(ShipVisual v)
+	{
+		if (v.Harpoons.Count == 0) return;
+		_launcherMat ??= new StandardMaterial3D { AlbedoColor = new Color(0.30f, 0.31f, 0.34f), Metallic = 0.7f, Roughness = 0.45f, VertexColorUseAsAlbedo = true };
+		if (_launcherMesh is null)
+		{
+			var st = new SurfaceTool();
+			st.Begin(Mesh.PrimitiveType.Triangles);
+			void Add(Mesh m, Transform3D t, Color c)
+			{
+				var tmp = new SurfaceTool();
+				tmp.CreateFrom(m, 0);
+				var arr = tmp.CommitToArrays();
+				var vs = arr[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+				var ns = arr[(int)Mesh.ArrayType.Normal].AsVector3Array();
+				var idx = arr[(int)Mesh.ArrayType.Index].AsInt32Array();
+				int start = _launcherVerts;
+				for (int i = 0; i < vs.Length; i++) { st.SetColor(c); st.SetNormal((t.Basis * ns[i]).Normalized()); st.AddVertex(t * vs[i]); }
+				foreach (var ix in idx) st.AddIndex(start + ix);
+				_launcherVerts += vs.Length;
+			}
+			_launcherVerts = 0;
+			var dark = new Color(1f, 1f, 1f); var ring = new Color(1.6f, 1.0f, 0.35f);
+			// Gehäuse hinter der Mündung, Lauf nach vorn (−Z) bis zur Mündung, Ring an der Mündung
+			Add(new BoxMesh { Size = new Vector3(0.075f, 0.06f, 0.14f) }, new Transform3D(Basis.Identity, new Vector3(0f, 0f, 0.13f)), dark);
+			Add(new CylinderMesh { TopRadius = 0.022f, BottomRadius = 0.026f, Height = 0.08f, RadialSegments = 8, Rings = 1 }, new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2f), new Vector3(0f, 0f, 0.04f)), dark);
+			Add(new CylinderMesh { TopRadius = 0.032f, BottomRadius = 0.032f, Height = 0.014f, RadialSegments = 8, Rings = 1 }, new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2f), new Vector3(0f, 0f, 0.006f)), ring);
+			_launcherMesh = st.Commit();
+		}
+		int n = 0;
+		foreach (var h in v.Harpoons)
+		{
+			if (h.GetParent() is not Node3D parent) continue;
+			var t = h.Transform;
+			var mi = new MeshInstance3D { Name = $"Launcher_{n++}", Mesh = _launcherMesh, MaterialOverride = _launcherMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+			mi.Transform = new Transform3D(t.Basis.Orthonormalized(), t.Origin);
+			parent.AddChild(mi);
+			v.Launchers.Add(mi);
+		}
+	}
+	static int _launcherVerts;
 
 	/// <summary>Runde 43: misst die Werkzeugspitze (vorderster Punkt aller Rotor-Meshes im Root-Raum) und die Bohrerachsen einer Modellinstanz.</summary>
 	/// <summary>Runde 45: Rumpfhülle im Modellraum — Vereinigung der Mesh-AABBs unterhalb von <c>Hull</c>, ohne Werkzeuge/Werfer/Türme und ohne Drehmarken.</summary>
@@ -664,7 +798,7 @@ public static class ShipModels
 			float k = level / (float)(EngineLevels - 1);
 			b.EmissionEnabled = true;
 			if (b.Emission.Luminance < 0.05f) b.Emission = new Color(1f, 0.55f, 0.2f);
-			b.EmissionEnergyMultiplier = Mathf.Lerp(0.3f, 4f, k);
+			b.EmissionEnergyMultiplier = Mathf.Lerp(0.3f, 4f, k) * GfxVariant.P.EngineBoost;   // Grafik-Varianten: B/C glühen stärker
 		}
 		_overrides[key] = m;
 		return m;

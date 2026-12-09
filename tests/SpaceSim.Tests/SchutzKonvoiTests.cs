@@ -22,6 +22,7 @@ public class SchutzKonvoiTests
     internal static void RevertSchutz(WorldDef def)
     {
         var r = def.Rules ??= new EconomyRules();
+        KampfTests.RevertKampf(def);   // Kampf nach dem Handy-Test (zuerst): lebhafte Manöver, Stationsverteidigung aus
         ForschungsboniTests.RevertResearchEffects(def);   // Forschungsboni (zuerst): Projekte mit effects fehlen — Welt wie vorher
         WelleRTests.RevertWelleR(def);   // Welle R (zuerst): Spieltests 63–65 — ehrlicher Ausbau, Schürfer-Fonds, Koalition schont Freunde, Bandenkasse ohne Sitz
         WelleQTests.RevertWelleQ(def);   // Welle Q (zuerst): Spieltests 57–62 — Händlerzuschuss Firmen, Strafexpedition, Ausbaukosten, Vertrag, Koalitionszähler

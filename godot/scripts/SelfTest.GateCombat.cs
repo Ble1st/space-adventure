@@ -9,7 +9,7 @@ using SpaceSim.Core.Simulation;
 namespace SpaceAdventure;
 
 /// <summary>
-/// Selbsttest-Stufe Phase 31 (eigene Datei): Tor angreifen im Kriegstest (Bollwerk) — Tor wählen, „Tor angreifen“ (zwei Tipps), Schüsse treffen das Tor,
+/// Selbsttest-Stufe Phase 31 (eigene Datei): Tor angreifen im Kriegstest (Bollwerk) — Tor wählen, „Tor angreifen“ (ein Tipp), Schüsse treffen das Tor,
 /// Verbrechen bei beiden Endfraktionen, Zielkarte; Tor außer Betrieb (geschlossenes Modell, Zustandsschild, Routengrund), Wiederanlauf nach der Frist.
 /// </summary>
 public partial class SelfTest

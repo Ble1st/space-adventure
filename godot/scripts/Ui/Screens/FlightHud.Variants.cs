@@ -208,7 +208,7 @@ public partial class FlightHud
 
 	void ApplyFade()
 	{
-		foreach (var c in new Control[] { _miniTap, _chip, _credits, _security, _commandBtn, _fastBtn, _hamburger, _power, _shieldFocus, _scanBtn, _turnL, _turnR, _reverse, _slider })
+		foreach (var c in new Control[] { _miniTap!, _chip, _credits, _security, _commandBtn, _fastBtn, _hamburger, _power, _shieldFocus, _scanBtn, _turnL, _turnR, _reverse, _slider })
 			c.Modulate = new Color(1, 1, 1, _fade);
 		foreach (var b in new[] { _autopilotBtn, _autoMineBtn }) b.Modulate = new Color(1, 1, 1, b.On ? 1f : _fade);
 		foreach (var g in _groupButtons) g.Modulate = new Color(1, 1, 1, _fade);

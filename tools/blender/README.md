@@ -156,3 +156,10 @@ brauchen Blender:
 blender --background --factory-startup --python tools/blender/verify_ships.py
 blender --background --factory-startup --python tools/blender/verify_stations.py
 ```
+
+# Wracks, Behälter, Rakete, Erzbrocken, Fern-LOD
+
+`build_debris.py` baut `godot/assets/debris/` (Wracks je Größenklasse aus echten Schiffsrümpfen geschnitten, drei Frachtbehälter, Rakete,
+Erzbrocken, `debris.json`) und `godot/assets/ships_lod/<key>.glb` (dezimierte Fernmodelle). Optionen `--only wrecks,containers,missile,chunk,lod`,
+`--outdir DIR`. Braucht Blender 5.2 (oder `pip install bpy==5.2.5` in einer venv mit Python 3.13 und dann `…/bin/python tools/blender/build_debris.py`);
+Blender 4.0 aus apt bricht bei `set_sharp_from_angle` ab.

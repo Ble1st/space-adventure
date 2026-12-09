@@ -36,9 +36,10 @@ public class Phase30Tests
         var u = Standard();
         foreach (var t in u.StationTypes.Values)
         {
-            if (t.Size == StationSize.XS) { Assert.False(t.Dockable, t.Key); Assert.True(t.Radius < 10f, t.Key); continue; }
+            // Maßstab (Handy-Test A15): Radien × Regelfaktor (Kleinstationen eigener, kleinerer Faktor)
+            if (t.Size == StationSize.XS) { Assert.False(t.Dockable, t.Key); Assert.True(t.Radius < 10f * u.Rules.SmallStationRadiusScale, t.Key); continue; }
             Assert.True(t.Dockable, t.Key);
-            Assert.Equal(StationSizes.Radius(t.Size), t.Radius);
+            Assert.Equal(StationSizes.Radius(t.Size) * u.Rules.StationRadiusScale, t.Radius, 3);
         }
         Assert.Equal(StationSize.XL, u.StationTypes["headquarters"].Size);
         Assert.Equal(StationSize.L, u.StationTypes["shipyard"].Size);
@@ -395,10 +396,11 @@ public class Phase30Tests
         var sq = Squadrons.Create(u, police[0], "Test", out _)!;
         Squadrons.Join(u, sq, police[1], out _);
         var size = u.ShipClasses[u.ShipModels[police[0].ModelKey].ClassKey].Size;
-        float expect = size switch { SlotSize.S => 7f, SlotSize.M => 10f, SlotSize.L => 16f, _ => 24f };
-        Assert.Equal(expect, Squadrons.FormationGap(u, sq));
-        police[1].ModelKey = "bastion";   // Fregatte (L) im Verband → 16
-        Assert.Equal(16f, Squadrons.FormationGap(u, sq));
+        float expect = ShipSizes.FormationGap(u.Rules, size);   // Maßstab: S 7 · M 10 · L 16 · XL 24 × Größenfaktor der Regel
+        Assert.Equal(expect, Squadrons.FormationGap(u, sq), 3);
+        police[1].ModelKey = "bastion";   // Fregatte (L) im Verband → L-Abstand
+        Assert.Equal(ShipSizes.FormationGap(u.Rules, SlotSize.L), Squadrons.FormationGap(u, sq), 3);
+        Assert.Equal(16f, ShipSizes.FormationGap(null, SlotSize.L));
         var dir = new Vec2(0f, -1f);
         Assert.Equal(16f, Squadrons.Offset(Formation.Line, 1, dir, 16f).Length, 2);
         Assert.Equal(7f, Squadrons.Offset(Formation.Line, 1, dir).Length, 2);

@@ -21,7 +21,13 @@ public partial class MiningView : Node3D
 	readonly Node3D _laser, _targetRing;
 	readonly List<Node3D> _tractorBeams = new();
 	readonly List<MeshInstance3D> _chunks = new();
-	readonly SphereMesh _chunkMesh = new() { Radius = 0.7f, Height = 1.4f, RadialSegments = 8, Rings = 4 };
+	// Modellrunde: kantiges Felsstück (assets/debris/ore_chunk.glb) statt Kugel; Radius 0.7 wie zuvor
+	readonly Mesh _chunkMesh = ChunkOrSphere();
+	static Mesh ChunkOrSphere()
+	{
+		if (DebrisModels.ChunkMesh() is { } m) return m;
+		return new SphereMesh { Radius = 0.7f, Height = 1.4f, RadialSegments = 8, Rings = 4 };
+	}
 	readonly Dictionary<GoodId, Material> _oreMats = new();
 
 	/// <summary>Farbe einer Erzsorte (von der Hauptszene gesetzt, stammt aus den Inhaltsdaten).</summary>
