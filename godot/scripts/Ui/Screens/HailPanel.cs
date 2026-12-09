@@ -97,7 +97,9 @@ public sealed partial class HailPanel : Control
 		_captain.Visible = _view.Captain is { Count: > 0 };
 		if (_captain.Visible) _captain.Text = FitOption(_captain, _view.Captain!, Size.X - 32f);
 		if (hadCap != _captain.Visible) LayoutParts();
-		float w = MathF.Max(100f, _scroll.Size.X - 14f);
+		// Breite aus der Fläche, nicht aus der Rollliste: deren Breite hält die Mindestbreite der alten Zeilen fest (ui-check: „Befehl geben“ ragte nach dem
+		// Verkleinern seitlich über den Rahmen)
+		float w = MathF.Max(100f, Size.X - 34f);
 		foreach (var t in _view.Topics)
 		{
 			var b = new KitButton(t.Text, new Vector2(w, 60)) { AlignLeft = true, FontSize = 17, Sub = t.Possible ? t.Detail : t.Reason ?? "" };
@@ -106,6 +108,7 @@ public sealed partial class HailPanel : Control
 			b.Pressed += () => Topic?.Invoke(key);
 			_box.AddChild(b);
 		}
+		_scroll.Size = new Vector2(Size.X - 20, _scroll.Size.Y);
 	}
 
 	/// <summary>Erste Form, die in die Breite passt (gemessen mit der Schrift), sonst die kürzeste.</summary>

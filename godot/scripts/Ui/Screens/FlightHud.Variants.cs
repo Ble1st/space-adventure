@@ -322,6 +322,7 @@ public partial class FlightHud
 		public override void _Draw()
 		{
 			var font = ThemeDB.FallbackFont;
+			DrawnText.Clear(this);   // gemeldete Texte dieses Bildes (das ausgelassene „S“ der Raute bliebe sonst gemeldet stehen)
 			var rows = Rows();
 			if (_v == HudVariant.Radial) { DrawRing(rows, font); return; }
 			if (_v == HudVariant.Cluster)

@@ -37,7 +37,7 @@ public partial class SelfTest
 
 	void CheckPopup(Ui.Screens.IMapPopupHost host, string what)
 	{
-		Check(host.PopupOpen, $"RT: {what}: Kartenmenü offen");
+		Check(host.PopupOpen, $"RT: {what}: Kartenmenü offen (Meldung „{_m.HudRef.TestAlert}“, Hinweis „{_m.HudRef.TestToastText}“)");
 		if (host.Popup is not { } p) return;
 		var vis = GetViewport().GetVisibleRect();
 		foreach (var b in p.Buttons.Where(b => b.IsVisibleInTree()))
@@ -189,6 +189,7 @@ public partial class SelfTest
 		if (_rtDone > 0)
 		{
 			int g = f - _rtDone;
+			if (g == 6) { hud.HideAlert(); hud.Toast("", 0.01f); }   // eine Meldung vom Flug (Alarm über allem) darf das lange Drücken auf die Karte nicht schlucken
 			if (g == 8) LongPressAt(0, 0, sec.TestStationScreen(_rtFarStation) ?? Vector2.Zero);
 			if (g == 53) Tap(_rtAt, false);
 			if (g == 58) { CheckPopup(sec, "Funk"); TapPopup(sec, "hail", true); }
