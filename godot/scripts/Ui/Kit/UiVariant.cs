@@ -18,8 +18,11 @@ public static class UiVariant
 	static int Parse()
 	{
 		var a = Godot.OS.GetCmdlineUserArgs().FirstOrDefault(x => x.StartsWith("--ui-variant="));
-		return a is not null && int.TryParse(a["--ui-variant=".Length..], out int n) ? System.Math.Clamp(n, 0, 3) : 0;
+		// Nutzerentscheidung (docs/UI-VORSCHLAEGE.md): V2 „Kompakt-Cluster“ mit den Ergänzungen aus V1/V3 ist die Vorgabe; 0 = alte Oberfläche zum Vergleich
+		return a is not null && int.TryParse(a["--ui-variant=".Length..], out int n) ? System.Math.Clamp(n, 0, 3) : Default;
 	}
+	/// <summary>Vorgabe ohne Startargument: 2 (Kompakt-Cluster).</summary>
+	public const int Default = 2;
 	public static SpaceSim.Core.Ui.HudVariant Hud => (SpaceSim.Core.Ui.HudVariant)Current;
 	public static bool Slim => Current != 0;
 }

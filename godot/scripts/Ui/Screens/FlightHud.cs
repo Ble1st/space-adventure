@@ -28,6 +28,8 @@ public sealed class GroupView
 	public required BayState State;
 	public float Reload;
 	public bool Combat, On;
+	/// <summary>UI-Entscheidung (Symbole): Gruppen-/Schachtschlüssel für <see cref="KitIcon.ForBay"/> („laser“, „gun“ … bzw. „mining_laser“, „tractor“ …).</summary>
+	public string Key = "";
 }
 
 /// <summary>Pro Frame vom Main gelieferte HUD-Daten – die Oberfläche folgt den Daten, sie kennt keine Spielregeln.</summary>
@@ -347,7 +349,7 @@ public partial class FlightHud : Control, IScreen
 	public string TestStationAttackSub => _stationAttack.Sub;
 	public string TestTargetName => _tName.Text;
 	/// <summary>Runde 26: rechter Rand der Namenszeile und linker Rand des Radars (Kartenkoordinaten).</summary>
-	public (float NameRight, float RadarLeft) TestTargetNameEdge => (_tName.GetParent<Control>().Position.X + _tName.Position.X + _tName.Size.X, _radar.Position.X);
+	public (float NameRight, float RadarLeft) TestTargetNameEdge => (_tName.GetParent<Control>().Position.X + _tName.Position.X + _tName.Size.X, _radar.Visible ? _radar.Position.X : _card.Size.X);   // ohne Radar (schmale Zielkarte der Vorgabe) endet der Name am Kartenrand
 	/// <summary>Runde 20: Text der Kontexttaste („“ = verborgen).</summary>
 	public string TestContextLabel => _contextBtn.Visible ? (_contextBtn.Sub.Length > 0 ? $"{_contextBtn.Text}: {_contextBtn.Sub}" : _contextBtn.Text) : "";
 	/// <summary>Runde 44i: gezeichnete Zeilen der Kontexttaste ohne „…“ (leer = alles passt).</summary>
@@ -371,7 +373,13 @@ public partial class FlightHud : Control, IScreen
 		for (int i = 0; i < _groupButtons.Count; i++) if (_groupButtons[i].Visible) list.Add(($"Gruppe {_groupButtons[i].Text}", new Rect2(_groupButtons[i].Position, _groupButtons[i].Size)));
 		foreach (var (n, c) in new (string, Control)[] { ("FEUER", _allFire), ("Dauerfeuer", _autoFire), ("Nächster Gegner", _nextEnemy), ("Angriff", _stationAttack),
 			("Ziel folgen", _aimAssist), ("Ergeben", _surrender), ("Leistung", _power), ("Einzeln", _expand), ("Beschusswarnung", _hitWarning), ("Fluchtzeile", _escape), ("Zielkarte", _tName.GetParent().GetParent<Control>()) })
+		{
+			// UI-Entscheidung: Tasten, die die Anordnung gerade verbirgt (kontextuelle Kampftasten), liegen an keinem Platz
+			var item = n switch { "FEUER" => HudItem.FireBtn, "Dauerfeuer" => HudItem.AutoFire, "Nächster Gegner" => HudItem.NextEnemy, "Angriff" => HudItem.Attack, "Ziel folgen" => HudItem.AimAssist,
+				"Ergeben" => HudItem.Surrender, "Leistung" => HudItem.Power, "Einzeln" => HudItem.Expand, "Beschusswarnung" => HudItem.HitWarning, "Fluchtzeile" => HudItem.Escape, _ => HudItem.Card };
+			if (Layout is { } lh && lh.Hidden(item)) continue;
 			list.Add((n, new Rect2(c.Position, c.Size)));
+		}
 		return list;
 	}
 	/// <summary>Selbsttest: Zielkartenzeile Schild/Hülle, Beschusswarnung, Lage und Größe der Kampftasten.</summary>
@@ -441,7 +449,7 @@ public partial class FlightHud : Control, IScreen
 	public bool TestHeatVisible => _heatRow.Visible;
 	public string TestHeatText => _heatVal.Text;
 	public Rect2 TestHeatRowRect => _heatRow.GetGlobalRect();
-	public Rect2 TestStatusRect => _status.GetGlobalRect();
+	public Rect2 TestStatusRect => Slim && _miniTap is not null ? _miniTap.GetGlobalRect() : _status.GetGlobalRect();   // Vorgabe-Oberfläche: kleine Statusanzeige
 	public Rect2 TestCargoTextRect => _cargoText.GetGlobalRect();
 	Label _fuelVal = null!, _shieldVal = null!, _powerVal = null!;
 	// Phase 23: Leistungsverteilung
@@ -536,7 +544,7 @@ public partial class FlightHud : Control, IScreen
 	void SetContext(string verb, IReadOnlyList<string> options)
 	{
 		var font = ThemeDB.FallbackFont;
-		float room = _contextBtn.Size.X - 12f;
+		float room = _contextBtn.Size.X - (_contextBtn.Icon.Length > 0 ? 66f : 12f);   // mit Symbol (UI-Entscheidung) links 58 px weniger
 		int floor = SpaceSim.Core.Ui.UiLayout.FontFloor(_contextBtn.FontSize, UiKit.LayerFactor(_contextBtn));
 		foreach (var o in options)
 			if (font.GetStringSize($"{verb}: {o}", HorizontalAlignment.Left, -1, floor).X <= room) { _contextBtn.Text = $"{verb}: {o}"; _contextBtn.Sub = ""; return; }
@@ -832,7 +840,7 @@ public partial class FlightHud : Control, IScreen
 		{
 			int idx = i;
 			var g = At(this, new KitButton("", new Vector2(128, 64)) { FontSize = 17 }, 1000, 640 - i * 72);
-			g.Down += () => GroupDown?.Invoke(idx);
+			g.Down += () => GroupDown?.Invoke(GroupIndex(idx));   // UI-Entscheidung: ohne Gefecht stehen nur die Geräte-Gruppen (Zuordnung Taste → Gruppe)
 			_groupButtons.Add(g);
 		}
 		_expand = At(this, new KitButton("Einzeln", new Vector2(128, 64)) { FontSize = 16, Toggle = true }, 860, 640);
@@ -953,11 +961,13 @@ public partial class FlightHud : Control, IScreen
 			y -= 60f;
 			b.Position = new Vector2(r.Position.X, y);
 			b.Visible = _shelfOpen;
+			if (_shelfOpen && Slim) b.MoveToFront();   // UI-Entscheidung (V2): das Regal liegt über der linken Insel (Autopilot, Regler) — vorn, sonst schlucken diese die Tipps
 			y -= 6f;
 		}
 		var cam = _shelf["cam"];
 		_camPanel.Position = new Vector2(cam.Position.X + 178f, MathF.Max(80f, cam.Position.Y));
 		_camPanel.Visible = _shelfOpen && _camOpen;
+		if (_camPanel.Visible && Slim) _camPanel.MoveToFront();
 	}
 	public KitButton? TestShelf(string key) => _shelf.TryGetValue(key, out var b) ? b : null;
 	public KitButton? TestCamButton(string key) => _camButtons.TryGetValue(key, out var b) ? b : null;
@@ -973,6 +983,7 @@ public partial class FlightHud : Control, IScreen
 		if (_hailPanel is null) return;
 		if (open) { _hailPanel.Invalidate(); if (_scanOpen) SetScanOpen(false); _shelfOpen = false; LayoutShelf(); }
 		_hailPanel.Visible = open;
+		if (open && Slim) _hailPanel.MoveToFront();
 		if (open) _contextBtn.Visible = false;
 		_status.Visible = !open && !_scanOpen;
 		ApplyHidden();
@@ -983,6 +994,7 @@ public partial class FlightHud : Control, IScreen
 		if (_scanPanel is null) return;
 		if (open) { _scanPanel.Invalidate(); _shelfOpen = false; LayoutShelf(); }
 		_scanPanel.Visible = open;
+		if (open && Slim) _scanPanel.MoveToFront();
 		_status.Visible = !open;
 		_scanBtn.State = open ? KitButtonState.On : KitButtonState.Normal;
 		_scanBtn.QueueRedraw();
@@ -1196,7 +1208,8 @@ public partial class FlightHud : Control, IScreen
 	void LayoutForData(bool force = false)
 	{
 		// Einzelschächte nur, wenn eine Gruppe mehrere Schächte hat (sonst zeigt der Bogen schon jeden Schacht)
-		int groups = Math.Min(_d.Groups.Count, MaxGroups), bays = _d.Bays.Count > _d.Groups.Count || _d.Groups.Count > MaxGroups ? Math.Min(_d.Bays.Count, MaxBays) : 0;
+		RebuildGroupMap();
+		int groups = Math.Min(_groupMap.Count, MaxGroups), bays = _d.Bays.Count > _d.Groups.Count || _d.Groups.Count > MaxGroups ? Math.Min(_d.Bays.Count, MaxBays) : 0;
 		if (_d.InCombat) { groups = Math.Max(groups, _layoutGroups); bays = Math.Max(bays, _layoutBays); }
 		bool fire = _d.HasWeapons;
 		bool heat = _d.HeatActive;
@@ -1442,8 +1455,9 @@ public partial class FlightHud : Control, IScreen
 		for (int i = 0; i < _groupButtons.Count; i++)
 		{
 			var b = _groupButtons[i];
-			if (i >= d.Groups.Count || Layout is { } lg && lg.Hidden(HudItem.Group0 + i)) { b.Visible = false; continue; }
-			var g = d.Groups[i];
+			if (i >= _groupMap.Count || _groupMap[i] >= d.Groups.Count || Layout is { } lg && lg.Hidden(HudItem.Group0 + i)) { b.Visible = false; continue; }
+			var g = d.Groups[_groupMap[i]];
+			if (Slim) { b.Icon = KitIcon.ForBay(g.Key); b.Tip = KitIcon.Tip(b.Icon); }
 			b.Visible = true;
 			b.Text = g.Label;
 			b.Sub = g.Sub;

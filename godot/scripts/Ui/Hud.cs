@@ -104,8 +104,14 @@ public partial class Hud : CanvasLayer
 	readonly TargetMarker _marker = new();
 	Tween? _toastTween;
 
+	/// <summary>UI-Entscheidung: langes Drücken auf eine Symboltaste zeigt ihren Erklärtext als Hinweis.</summary>
+	void OnTip(SpaceAdventure.Ui.Kit.KitButton b, string text) { if (IsInstanceValid(this) && IsInsideTree()) { Toast(text, 2.5f); TestLastTip = text; } }
+	public string TestLastTip { get; private set; } = "";
+	public override void _ExitTree() => SpaceAdventure.Ui.Kit.KitButton.TipRequested -= OnTip;
+
 	public override void _Ready()
 	{
+		SpaceAdventure.Ui.Kit.KitButton.TipRequested += OnTip;
 		var root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
 		root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 		AddChild(root);

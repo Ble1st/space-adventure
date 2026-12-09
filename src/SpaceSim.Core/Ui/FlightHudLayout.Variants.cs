@@ -20,10 +20,12 @@ public enum HudVariant
 /// <paramref name="Combat"/>: Gefecht, Gegner im Sektor oder Angriffsziel gewählt; <paramref name="Target"/>: Ziel gewählt; <paramref name="CardOpen"/>:
 /// Zielkarte aufgeklappt (V2); <paramref name="RadialOpen"/>: Aktionsring offen (V3).
 /// </summary>
-public readonly record struct HudContext(bool Combat = false, bool Target = false, bool CardOpen = false, bool RadialOpen = false)
+/// <paramref name="Weapons"/>: ein angreifbares Ziel (Station/Tor) ist gewählt — FEUER und die Waffengruppen stehen bereit („ein Tipp auf FEUER“), die
+/// übrigen Kampftasten erst mit <paramref name="Combat"/>.
+public readonly record struct HudContext(bool Combat = false, bool Target = false, bool CardOpen = false, bool RadialOpen = false, bool Weapons = false)
 {
     /// <summary>Ungünstigster Fall für <see cref="FlightHudLayout.FitFactor"/>: alles sichtbar.</summary>
-    public static HudContext Worst => new(true, true, true, true);
+    public static HudContext Worst => new(true, true, true, true, true);
 }
 
 public sealed partial class FlightHudLayout
@@ -190,6 +192,9 @@ public sealed partial class FlightHudLayout
     void FillCluster(UiRect a, int groups, int bays, bool expanded, bool fire, bool heat, bool shield, HudContext ctx)
     {
         float x0 = a.X, y0 = a.Y, x1 = a.Right, y1 = a.Bottom;
+        // Nutzerentscheidung (V2 mit V1): FEUER und Kampftasten nur im Gefecht bzw. mit feindlichem Ziel/Warnung (Gruppen filtert die Ansicht);
+        // ⚡, Schild und Angriff (Ziel gewählt) bleiben
+        fire = fire && (ctx.Combat || ctx.Weapons);
         // oben: schmale Infoleiste (Sektor · Status · Kasse), rechts davon die drei Symboltasten
         float ix = x1 - 4f - SlimTap;
         foreach (var it in new[] { HudItem.Hamburger, HudItem.Fast, HudItem.Command }) { Set(it, ix, y0 + 2, SlimTap, SlimTap); ix -= SlimTap + 4f; }
@@ -217,6 +222,9 @@ public sealed partial class FlightHudLayout
         float ay = _rects[HudItem.Slider].Y - 8 - SlimTap;
         Set(HudItem.Autopilot, x0 + 10, ay, half, SlimTap);
         Set(HudItem.AutoMine, x0 + 10 + half + 8, ay, half, SlimTap);
+        // Scanliste/Funk (offen) zwischen Lagezeilen-Beginn und der linken Insel — nie über Autopilot/Regler (die lägen darüber und schluckten die Tipps)
+        var sp = _rects[HudItem.ScanPanel];
+        Set(HudItem.ScanPanel, sp.X, y0 + SlimTap + 6, sp.W, MathF.Max(0f, ay - 8 - (y0 + SlimTap + 6)));
         // ── rechter Daumen-Cluster: FEUER in der Ecke, Gruppen links daneben, Symboltasten darüber ──
         float fs = 128f;
         if (fire) Set(HudItem.FireBtn, x1 - 10 - fs, y1 - 10 - fs, fs, fs); else Hide(HudItem.FireBtn);
@@ -235,7 +243,8 @@ public sealed partial class FlightHudLayout
         float iconsTop = (ctx.Target ? cardTop + (ctx.CardOpen ? 118 : SlimTap) : cardTop) + 8f;
         var icons = new List<HudItem> { HudItem.Power };
         if (shield) icons.Add(HudItem.ShieldFocus); else Hide(HudItem.ShieldFocus);
-        icons.AddRange(CombatIcons);
+        if (ctx.Combat) icons.AddRange(CombatIcons);
+        else { foreach (var ci in CombatIcons) if (ci != HudItem.Attack) Hide(ci); icons.Add(HudItem.Attack); }
         float groupsTop = gn > 0 ? y1 - 10 - gn * SlimStep + 8f : y1 - 10;
         float fireTop = fire ? y1 - 10 - fs : y1 - 10;
         float iconsBottom = MathF.Min(groupsTop, fireTop) - 8f;

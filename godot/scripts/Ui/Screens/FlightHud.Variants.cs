@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using SpaceAdventure.Ui.Kit;
+using SpaceSim.Core.Model;
 using SpaceSim.Core.Ui;
 
 namespace SpaceAdventure.Ui.Screens;
@@ -24,16 +25,42 @@ public partial class FlightHud
 	float _fade = 1f;
 	HudContext _layoutCtx;
 
+	/// <summary>Selbsttest: zeigt die Vorgabe-Oberfläche gerade die Kampftasten (Gefecht, feindliches Ziel, Warnung)?</summary>
+	public bool TestCombatContext => _layoutCtx.Combat;
+	/// <summary>Selbsttest: Gefecht vortäuschen (Kampftasten sichtbar), z. B. für echte Tipps auf „Dauerfeuer“.</summary>
+	public bool TestForceCombat;
 	/// <summary>Selbsttest/Fotos: Aktionsring (V3) und Zielkarte (V2) von außen schalten.</summary>
 	public bool TestRadialOpen { get => _radialOpen; set { _radialOpen = value; LayoutForData(force: true); } }
 	public bool TestCardOpen { get => _cardOpen; set { _cardOpen = value; LayoutForData(force: true); } }
 	public KitButton? TestRadialButton => _radialBtn;
 
-	/// <summary>Zustand für die schlanken Varianten aus den aktuellen Daten.</summary>
+	/// <summary>
+	/// Zustand für die schlanken Varianten aus den aktuellen Daten. Nutzerentscheidung: Kampftasten nur im Gefecht bzw. mit feindlichem Ziel oder
+	/// Warnung (angekündigter Überfall, Beschuss, Ergeben ist ein Thema, Angriff scharf) — ein Gegner irgendwo im Sektor allein zählt nicht.
+	/// </summary>
 	HudContext VariantContext() => Var == HudVariant.Current ? default : new HudContext(
-		Combat: _d.InCombat || _d.EnemyNear || _d.CanAttackStation || _d.CanAttackGate || _d.StationAttackArmed || _d.HitWarning.Length > 0 || _d.AutoFireHint,
+		Combat: TestForceCombat || _d.InCombat || _d.TargetHostile || _d.AutoFireHint || _d.SurrenderRelevant || _d.HitWarning.Length > 0 || _d.StationAttackArmed || _d.AutoFireOn,
 		Target: _d.TargetHasInfo || _d.TargetCombat.Length > 0,
-		CardOpen: _cardOpen, RadialOpen: _radialOpen);
+		CardOpen: _cardOpen ^ CardAuto(), RadialOpen: _radialOpen,
+		Weapons: _d.CanAttackStation || _d.CanAttackGate || _d.StationAttackArmed);
+
+	/// <summary>
+	/// Zielkarte (V2) von selbst voll, wenn sie Kampfwerte trägt (Schild/Hülle des Gegners, Kräfte, Urteil zum Stationsangriff, Kapitän) — ein Tipp
+	/// klappt sie trotzdem um (<see cref="_cardOpen"/> kehrt den Vorschlag um).
+	/// </summary>
+	bool CardAuto() => Var == HudVariant.Cluster && (_d.TargetCombat.Length > 0 || _d.StationOdds.Length > 0 || _d.StationVerdict.Count > 0 || _d.TargetCaptain.Count > 0
+		|| _d.CanAttackStation || _d.CanAttackGate || _d.GateAttackBlocked.Length > 0);
+
+	/// <summary>Taste i → Gruppe in <see cref="FlightHudData.Groups"/>: ohne Gefecht nur Geräte-Gruppen (Bohrer, Traktor, Sprung …), sonst alle.</summary>
+	readonly List<int> _groupMap = new();
+	void RebuildGroupMap()
+	{
+		_groupMap.Clear();
+		var vc = VariantContext();
+		bool combat = Var == HudVariant.Current || vc.Combat || vc.Weapons;
+		for (int i = 0; i < _d.Groups.Count; i++) if (combat || !_d.Groups[i].Combat) _groupMap.Add(i);
+	}
+	int GroupIndex(int button) => button < _groupMap.Count ? _groupMap[button] : button;
 
 	/// <summary>Einmal in <c>_Ready</c>: Zusatzteile und das Aussehen der Variante.</summary>
 	void SetupVariant()
@@ -45,12 +72,16 @@ public partial class FlightHud
 		_miniTap.Pressed += () => CargoPressed?.Invoke();
 		_mini = new MiniStatus(v) { MouseFilter = MouseFilterEnum.Ignore };
 		_miniTap.AddChild(_mini);
+		// Richtungsschilde: die kleine Raute steht in der Statusanzeige an der Stelle des Kürzels „S“
+		_shieldRowDiamond.GetParent().RemoveChild(_shieldRowDiamond);
+		_miniTap.AddChild(_shieldRowDiamond);
 		AddChild(_miniTap);
 		MoveChild(_miniTap, 1);
-		// durchsichtigere Flächen (V3 fast nur Glas)
-		float bgA = v == HudVariant.Radial ? 0.28f : v == HudVariant.Minimal ? 0.5f : 0.62f;
+		// durchsichtigere Flächen (Nutzerentscheidung: Glas aus V3 auch für V2)
+		float bgA = v == HudVariant.Radial ? 0.28f : v == HudVariant.Minimal ? 0.5f : GlassAlpha;
 		SetPanelAlpha(_card, bgA, v == HudVariant.Radial ? 0.35f : 0.7f);
-		SetPanelAlpha(_topBar, v == HudVariant.Cluster ? 0.55f : 0f, v == HudVariant.Cluster ? 0.25f : 0f);
+		SetPanelAlpha(_topBar, v == HudVariant.Cluster ? 0.4f : 0f, v == HudVariant.Cluster ? 0.25f : 0f);
+		SetupIcons();
 		// Kopfzeilen schlanker: Symbole ohne Unterschrift (V1/V3), kürzere Texte der Automatik
 		_iconLabels = v == HudVariant.Cluster;
 		if (v != HudVariant.Cluster)
@@ -93,6 +124,22 @@ public partial class FlightHud
 
 	bool _iconLabels = true;
 
+	/// <summary>Deckkraft der Glasflächen in der Vorgabe-Oberfläche (V2 mit dem Glas aus V3).</summary>
+	public const float GlassAlpha = 0.4f;
+
+	/// <summary>UI-Entscheidung „Symbole zur Vereinfachung“: Symbol statt Text auf den Tasten; Text bleibt als feste Kennung (Selbsttest), Erklärtext beim langen Drücken.</summary>
+	void SetupIcons()
+	{
+		void I(KitButton b, string icon, bool tip = true) { b.Symbol = null; b.Icon = icon; if (tip) b.Tip = KitIcon.Tip(icon); }
+		I(_power, "power"); I(_nextEnemy, "nextenemy"); I(_aimAssist, "aim"); I(_autoFire, "autofire"); I(_surrender, "surrender");
+		I(_stationAttack, "attack_station", tip: false); I(_gateAttack, "attack_gate", tip: false);   // zwei Tipps (KitConfirm): kein Erklärtext, er würde das Scharfmachen schlucken
+		I(_allFire, "fire", tip: false);   // langes Drücken schaltet Dauerfeuer
+		I(_expand, "expand"); I(_autopilotBtn, "autopilot"); I(_autoMineBtn, "automine");
+		I(_commandBtn, "command"); I(_fastBtn, "time"); I(_hamburger, "pause"); I(_scanBtn, "menu");
+		_shieldFocus.Tip = KitIcon.Tip("shield");   // die Raute auf der Taste ist das Symbol
+		_autopilotBtn.Sub = ""; _autoMineBtn.Sub = "";
+		_power.Sub = ""; _nextEnemy.Sub = ""; _aimAssist.Sub = ""; _autoFire.Sub = ""; _surrender.Sub = "";
+	}
 	/// <summary>Symboltasten der Kopfzeile: Zeichnung für 72 breit, in schmaleren Tasten mittig; ohne Unterschrift etwas tiefer (V1/V3).</summary>
 	void IconOffset(KitButton g) { if (Slim) g.DrawSetTransform(new Vector2((g.Size.X - 72f) / 2f, _iconLabels ? -2f : 8f)); }
 	void IconLabel(KitButton g, string text)
@@ -124,6 +171,8 @@ public partial class FlightHud
 		bool strip = Var == HudVariant.Cluster;   // V2: Balken in der 48 hohen Leiste, Tippfläche darunter verlängert
 		_mini.Position = new Vector2(0, strip ? 3f : 0f); _mini.Size = new Vector2(s.W, strip ? FlightHudLayout.StripH - 6f : s.H);
 		_mini.Heat = _layoutHeat;
+		_mini.ShieldMark = _layoutShield;
+		_shieldRowDiamond.Position = _mini.Position + _mini.ShieldAnchor(14f);
 		if (!layout.Hidden(HudItem.Card))
 		{
 			var c = layout[HudItem.Card];
@@ -174,6 +223,21 @@ public partial class FlightHud
 	void ApplyVariant(FlightHudData d)
 	{
 		CompactCard();
+		if (Slim)
+		{
+			// Symboltasten: nur Zahlen bzw. kurze Zustände in der Unterzeile
+			_fastBtn.Sub = d.FastOn ? "×10" : "";
+			_scanBtn.Sub = d.ScanHostile > 0 ? $"{d.ScanHostile} feindl." : "";
+			_power.Sub = d.PowerMode switch { PowerMode.Weapons => "Waffen", PowerMode.Shield => "Schild", PowerMode.Engine => "Antrieb", _ => "" };
+			_nextEnemy.Sub = ""; _aimAssist.Sub = ""; _autoFire.Sub = d.AutoFireOn ? "AN" : ""; _surrender.Sub = "";
+			if (_stationAttack.Text != "Wirklich?") _stationAttack.Sub = d.StationVerdict.Count > 0 && d.StationCrime ? "Verbr." : d.StationHopeless ? "aussichtsl." : "";
+			if (_gateAttack.Text != "Wirklich?") _gateAttack.Sub = d.GateAttackBlocked.Length > 0 ? "gesperrt" : "";
+			_expand.Sub = $"{d.Bays.Count}";
+			string verb = d.ContextVerb.Length > 0 ? d.ContextVerb : d.ContextLabel.Split(':')[0];
+			_contextBtn.Icon = verb switch { "Andocken" or "Zu klein" => "dock", "Springen" => "gate", "Funk" => "hail", _ => "" };
+			_contextBtn.AlignLeft = _contextBtn.Icon.Length > 0;
+			_contextBtn.Tip = KitIcon.Tip(_contextBtn.Icon);
+		}
 		if (_mini is null) return;
 		_mini.HullPct = Math.Clamp(d.Hull, 0f, 100f);
 		_mini.ShieldPct = d.ShieldMax > 0f ? 100f * d.Shield / d.ShieldMax : -1f;
@@ -226,6 +290,16 @@ public partial class FlightHud
 		readonly HudVariant _v;
 		public float HullPct, ShieldPct = -1f, FuelPct = -1f, PowerPct, HeatPct, CargoUsed, CargoCap;
 		public bool Heat, Over;
+		/// <summary>Richtungsschilde: an der Stelle des Kürzels „S“ steht die Raute (eigenes Steuerelement darüber).</summary>
+		public bool ShieldMark;
+		/// <summary>Lage der Raute (Kantenmaß <paramref name="d"/>) in dieser Anzeige: wo sonst „S“ steht.</summary>
+		public Vector2 ShieldAnchor(float d)
+		{
+			int n = Rows().Length;
+			if (_v == HudVariant.Cluster) { int per = (n + 1) / 2; float cw = Size.X / per, rh = Size.Y / 2f; return new Vector2(cw * 1 + 1f, rh / 2f - d / 2f); }
+			if (_v == HudVariant.Radial) return new Vector2(Size.X - d, 0f);
+			float row = Size.Y / n; return new Vector2(0f, row * 1.5f - d / 2f);
+		}
 		public MiniStatus(HudVariant v) { _v = v; }
 
 		static Color HullCol(float p) => p > 60f ? UiKit.Green : p > 30f ? UiKit.Orange : UiKit.Red;
@@ -259,7 +333,7 @@ public partial class FlightHud
 				{
 					var (k, v, p, col) = rows[i];
 					float x = (i % per) * cw, y = (i / per) * rh;
-					UiKit.DrawText(this, 30 + i * 2, font, new Vector2(x + 2, y + rh / 2f + 5), k, 13, UiKit.Dim);
+					if (!(ShieldMark && k == "S")) UiKit.DrawText(this, 30 + i * 2, font, new Vector2(x + 2, y + rh / 2f + 5), k, 13, UiKit.Dim);
 					float bx = x + 18, bw = MathF.Max(10f, cw - 18 - 50);
 					DrawRect(new Rect2(bx, y + rh / 2f - 4, bw, 8), Back);
 					DrawRect(new Rect2(bx, y + rh / 2f - 4, bw * Math.Clamp(p, 0f, 100f) / 100f, 8), col);
@@ -273,7 +347,7 @@ public partial class FlightHud
 			{
 				var (k, v, p, col) = rows[i];
 				float y = i * row + row / 2f;
-				UiKit.DrawText(this, 30 + i * 2, font, new Vector2(0, y + 4.5f), k, 11, UiKit.Dim);
+				if (!(ShieldMark && k == "S")) UiKit.DrawText(this, 30 + i * 2, font, new Vector2(0, y + 4.5f), k, 11, UiKit.Dim);
 				float bx = 14, bw = Size.X - 14 - 52;
 				DrawRect(new Rect2(bx, y - 2.5f, bw, 5), Back);
 				DrawRect(new Rect2(bx, y - 2.5f, bw * Math.Clamp(p, 0f, 100f) / 100f, 5), col);

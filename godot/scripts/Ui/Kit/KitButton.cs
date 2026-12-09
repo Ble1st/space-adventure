@@ -38,6 +38,21 @@ public partial class KitButton : Control
 	public bool Flat;
 	/// <summary>Eigenes Symbol links; zeichnet mit den Draw-Methoden dieser Taste.</summary>
 	public Action<KitButton>? Symbol;
+	string _icon = "";
+	/// <summary>
+	/// UI-Entscheidung: Symbol aus <see cref="KitIcon"/> statt Text. Mittig ausgerichtete Tasten zeigen nur das Symbol (darunter <see cref="Sub"/> klein,
+	/// <see cref="Detail"/> wenn Platz); <see cref="Text"/> bleibt als feste Kennung (Selbsttest, Eingabe-Protokoll) und wird nicht gezeichnet.
+	/// Linksbündige Tasten zeigen Symbol links und den Text daneben.
+	/// </summary>
+	public string Icon { get => _icon; set { _icon = value ?? ""; QueueRedraw(); } }
+	/// <summary>Erklärtext bei langem Drücken (≥ <see cref="TipMs"/>); dann löst das Loslassen nicht aus. Leer = kein Erklärtext.</summary>
+	public string Tip = "";
+	public const ulong TipMs = 550;
+	/// <summary>Langes Drücken auf eine Taste mit <see cref="Tip"/> (die Ansicht zeigt den Text als kurzen Hinweis).</summary>
+	public static event Action<KitButton, string>? TipRequested;
+	bool _tipShown;
+	bool HasIcon => _icon.Length > 0 && KitIcon.Has(_icon);
+	bool IconOnly => HasIcon && !AlignLeft && Symbol == null;
 
 	/// <summary>Sofort beim Aufsetzen des Fingers (Einzelschuss), nicht erst beim Loslassen.</summary>
 	public event Action? Down;
@@ -82,10 +97,21 @@ public partial class KitButton : Control
 	}
 	static readonly System.Collections.Generic.HashSet<KitButton> _heldSet = new();
 	ulong _pressedAt;
-	void Press(int idx) { _finger = idx; _pressedAt = Time.GetTicksMsec(); _heldSet.Add(this); SetProcessInput(true); }
+	void Press(int idx) { _finger = idx; _pressedAt = Time.GetTicksMsec(); _heldSet.Add(this); SetProcessInput(true); _tipShown = false; _tipHeld = 0; SetProcess(Tip.Length > 0); }
+	double _tipHeld;
+	/// <summary>Langes Drücken: Haltezeit aus den Bildschritten (am Gerät Echtzeit, im Selbsttest mit festem Takt gleich der Spielzeit).</summary>
+	public override void _Process(double delta)
+	{
+		if (!_down || _finger < 0 || Tip.Length == 0 || _tipShown) { if (_finger < 0) SetProcess(false); return; }
+		_tipHeld += delta;
+		if (_tipHeld * 1000.0 < TipMs) return;
+		_tipShown = true;
+		InputLog.Log($"knopf {InputLog.Name(this)} lange gedrückt → Erklärtext");
+		TipRequested?.Invoke(this, Tip);
+	}
 	void Release() { _finger = -1; _heldSet.Remove(this); if (IsInsideTree()) SetProcessInput(false); }
 	public override void _ExitTree() => Release();
-	public override void _Ready() => SetProcessInput(_finger >= 0);   // _Input nur, solange ein Finger hält (Hunderte Tasten, sonst je Ereignis ein Aufruf)
+	public override void _Ready() { SetProcessInput(_finger >= 0); SetProcess(false); }   // _Input nur, solange ein Finger hält (Hunderte Tasten, sonst je Ereignis ein Aufruf)
 
 	/// <summary>
 	/// Zweiter Handytest A15 (adb-Tipps, „dropping inconsistent event“): setzt der haltende Finger (Index) außerhalb der Taste neu auf, ging sein Loslassen
@@ -122,7 +148,7 @@ public partial class KitButton : Control
 		else if (idx == _finger && !pressed && !motion)
 		{
 			bool canceled = Pointer.Canceled(@event);
-			bool fire = _down && inside && !canceled;   // Geräte-Eingabe: abgebrochene Geste (System übernimmt) ist kein Tipp
+			bool fire = _down && inside && !canceled && !_tipShown;   // Geräte-Eingabe: abgebrochene Geste (System übernimmt) ist kein Tipp; nach dem Erklärtext auch nicht
 			if (InputLog.Enabled) InputLog.Log($"knopf {InputLog.Name(this)} losgelassen idx{idx} → {(fire ? "löst aus" : canceled ? "kein Tipp (abgebrochen)" : !inside ? "kein Tipp (außerhalb)" : "kein Tipp")}{(Toggle && fire ? $", Umschalter {(!_on ? "an" : "aus")}" : "")}");
 			Release(); _down = false; QueueRedraw(); AcceptEvent();
 			if (fire) { if (Toggle) _on = !_on; Pressed?.Invoke(); }
@@ -167,7 +193,8 @@ public partial class KitButton : Control
 	{
 		var font = ThemeDB.FallbackFont;
 		bool left = Symbol != null || AlignLeft;
-		float room = left ? Size.X - (Symbol != null ? 58f : 14f) - 8f : Size.X - 12f;
+		float room = left ? Size.X - (Symbol != null || HasIcon ? 58f : 14f) - 8f : Size.X - 12f;
+		if (IconOnly) { foreach (var t in new[] { Sub, Detail }) if (t.Length > 0 && Fit(font, t, IconSub, Size.X - 8f) != t) return t; return ""; }
 		foreach (var (t, sz) in new[] { (Text, MainSize(font, room, left)), (Sub, left ? 12 : 13), (Detail, left ? 13 : 12) })
 			if (t.Length > 0 && Fit(font, t, sz, room) != t) return t;
 		return "";
@@ -197,9 +224,11 @@ public partial class KitButton : Control
 		var font = ThemeDB.FallbackFont;
 		DrawnText.Clear(this);
 		Color fg = _state == KitButtonState.Disabled ? UiKit.Dim : UiKit.White;
+		if (IconOnly) { DrawIconOnly(font, fg); DrawProgress(false); return; }
 		bool left = Symbol != null || AlignLeft;
 		// Gerätetest Phase 27: der Platz für ein Symbol (58 px) nur, wenn es eines gibt — linksbündige Tasten ohne Symbol kürzten sonst „Befehle“ zu „Befe…“
-		float tx = Symbol != null ? 58f : left ? 14f : 0f;
+		float tx = Symbol != null || HasIcon ? 58f : left ? 14f : 0f;
+		if (left && Symbol == null && HasIcon) KitIcon.Draw(this, _icon, new Rect2(10, (Size.Y - 38f) / 2f, 38, 38), fg);
 		float tw = left ? -1f : -1f;   // -1 = unbegrenzt
 		if (left)
 		{
@@ -225,6 +254,30 @@ public partial class KitButton : Control
 			// Gerätetest: Zustandszeile unten in der Taste (vorher rechts außerhalb gezeichnet: „Com…“ am Bildrand)
 			if (Detail.Length > 0) UiKit.DrawText(this, 2, font, new Vector2(6, Size.Y - 6), Fit(font, Detail, 12, Size.X - 12f), 12, DetailColor, HorizontalAlignment.Center, Size.X - 12f, Detail);
 		}
+		DrawProgress(left);
+	}
+
+	/// <summary>Unterzeile unter einem Symbol (Schriftgröße).</summary>
+	const int IconSub = 12;
+
+	/// <summary>Symbol mittig; darunter Unterzeile (klein), Zustandszeile nur bei ausreichender Höhe.</summary>
+	void DrawIconOnly(Font font, Color fg)
+	{
+		bool sub = Sub.Length > 0, det = Detail.Length > 0 && Size.Y >= 92f;
+		float bottom = (sub ? IconSub + 4f : 0f) + (det ? IconSub + 3f : 0f) + 6f;
+		float side = MathF.Max(12f, MathF.Min(Size.X - 18f, Size.Y - bottom - 8f));
+		side = MathF.Min(side, MathF.Max(28f, MathF.Min(Size.X, Size.Y) * 0.62f));
+		float top = MathF.Max(4f, (Size.Y - bottom - side) / 2f);
+		var col = _state switch { KitButtonState.Warn => UiKit.Orange, KitButtonState.Ready => UiKit.Green, _ => fg };
+		if (_on && _state == KitButtonState.Normal) col = UiKit.White;
+		KitIcon.Draw(this, _icon, new Rect2((Size.X - side) / 2f, top, side, side), col);
+		float y = top + side + 4f + IconSub * 0.8f;
+		if (sub) { UiKit.DrawText(this, 1, font, new Vector2(4, y), Fit(font, Sub, IconSub, Size.X - 8f), IconSub, UiKit.Dim, HorizontalAlignment.Center, Size.X - 8f, Sub); y += IconSub + 3f; }
+		if (det) UiKit.DrawText(this, 2, font, new Vector2(4, Size.Y - 6), Fit(font, Detail, IconSub, Size.X - 8f), IconSub, DetailColor, HorizontalAlignment.Center, Size.X - 8f, Detail);
+	}
+
+	void DrawProgress(bool left)
+	{
 		if (_state == KitButtonState.Busy)
 		{
 			// Prüfung Phase 28: bei linksbündiger Taste mit Zustandszeile (Waffenschacht) oben, sonst berührte „lädt nach“ den Balken

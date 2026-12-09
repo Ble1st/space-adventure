@@ -37,7 +37,10 @@ public partial class SelfTest
 				Check(fl.Scale.X == 1f && fl.Layout is { Compact: false }, $"E2: Faktor 1 bei {vis} → klassische Anordnung (Schicht {fl.Scale.X}, kompakt {fl.Layout?.Compact})");
 				if (Mathf.Abs(vis.X - 1280f) < 1f && Mathf.Abs(vis.Y - 720f) < 1f)
 					// UI-Umbau: Regler waagerecht unten rechts, RÜCK links daneben (Core: FlightHudLayout)
-					Check(fl.TestSliderRect == new Rect2(910, 624, 360, 86) && fl.TestReverseRect == new Rect2(830, 642, 72, 68),
+					// UI-Entscheidung: Vorgabe-Oberfläche (V2) — Regler und RÜCK genau an ihren Plätzen aus der Core-Anordnung; alte Oberfläche wie bisher
+					Check(Ui.Kit.UiVariant.Slim ? fl.Layout is { } l33 && fl.TestSliderRect == new Rect2(l33[HudItem.Slider].X, l33[HudItem.Slider].Y, l33[HudItem.Slider].W, l33[HudItem.Slider].H)
+							&& fl.TestReverseRect == new Rect2(l33[HudItem.Reverse].X, l33[HudItem.Reverse].Y, l33[HudItem.Reverse].W, l33[HudItem.Reverse].H)
+						: fl.TestSliderRect == new Rect2(910, 624, 360, 86) && fl.TestReverseRect == new Rect2(830, 642, 72, 68),
 						$"E2: 1280 × 720 Grundanordnung (Regler {fl.TestSliderRect}, RÜCK {fl.TestReverseRect})");
 				// Menüzeile „UI-Größe“
 				UiScale.TestPpi = 396f;
@@ -145,6 +148,7 @@ public partial class SelfTest
 			Check(Mathf.Abs(fl.SliderValue - 0.75f) < 0.06f, $"33b: Tipp auf 75 % des skalierten Schubreglers ergibt {fl.SliderValue:0.00}");
 			_m.TestSetSlider(0f);
 			_r33Fire = _m.TestFight.AutoFire;
+			fl.TestForceCombat = true; _m.TestUpdateHud();   // UI-Entscheidung: „Dauerfeuer“ steht nur im Gefecht — für den Tipp das Gefecht vortäuschen
 			_r33Tap = root.GetFinalTransform() * fl.TestAutoFireGlobal.GetCenter();
 			PushWindow(_r33Tap, true);
 			return false;
@@ -152,9 +156,10 @@ public partial class SelfTest
 		if (f == 166) { PushWindow(_r33Tap, false); return false; }
 		if (f == 170)
 		{
+			fl.TestForceCombat = false;
 			Check(_m.TestFight.AutoFire != _r33Fire, $"33b: echter Tipp auf „Dauerfeuer“ bei Faktor 1,3 schaltet um ({_r33Fire} → {_m.TestFight.AutoFire})");
 			// HUD-Neu (Leviathan, zehn Waffenschächte): Gruppen im Daumenbogen; aufgeklappt jeder Schacht einzeln (keine Sammeltaste mehr)
-			var d = new Ui.Screens.FlightHudData { HasWeapons = true };
+			var d = new Ui.Screens.FlightHudData { HasWeapons = true, InCombat = true };   // im Gefecht (Vorgabe-Oberfläche: Kampfgruppen nur dann)
 			d.Bays = Enumerable.Range(0, 10).Select(i => new Ui.Screens.BayView { Name = $"Laser {i + 1}", Place = "Turm", Detail = "", State = i % 2 == 0 ? SpaceSim.Core.Weapons.BayState.Ready : SpaceSim.Core.Weapons.BayState.Reloading }).ToList();
 			d.Groups = new[] { "Laser", "Rakete", "Geschütz" }.Select(l => new Ui.Screens.GroupView { Label = l, Sub = "1/3 bereit", State = SpaceSim.Core.Weapons.BayState.Ready, Combat = true }).ToList();
 			fl.Refresh(d);

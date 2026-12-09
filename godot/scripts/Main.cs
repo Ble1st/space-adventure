@@ -3004,7 +3004,9 @@ public partial class Main : Node3D
 		return true;
 	}
 	internal bool TestSelectShip(ShipId id) => SelectShip(id);
-	internal void TestNextEnemy() => SelectNextEnemy();
+	internal void TestNextEnemy() { SelectNextEnemy(); UpdateHud(); }   // UI-Entscheidung: die Kampftasten erscheinen mit feindlichem Ziel — sofort sichtbar machen
+	/// <summary>Selbsttest: HUD sofort aus dem aktuellen Stand neu füllen (kontextuelle Tasten der Vorgabe-Oberfläche).</summary>
+	internal void TestUpdateHud() => UpdateHud();
 	internal void TestSwitchRemote(ShipId id) => SwitchRemote(id);
 	/// <summary>
 	/// Runde 21 (Prüferhinweis): der eine Weg, ein Schiff zum Ziel zu machen (Tipp, „Nächster Gegner“, Überfallwarnung/-beginn): gilt das Ziel, endet die
@@ -3534,7 +3536,7 @@ public partial class Main : Node3D
 			if (!g.Combat)
 			{
 				var v = _bayViews[g.Members[0]];
-				gv.Add(new GroupView { Label = v.Name, Sub = v.Detail, State = v.State, Reload = v.Reload, Combat = false, On = bays[g.Members[0]].Key == "tractor" && _tractorOn || bays[g.Members[0]].Key == WeaponBays.Cloak.Key && PlayerData.Cloaked || bays[g.Members[0]].Key == WeaponBays.Jammer.Key && PlayerData.JammerOn
+				gv.Add(new GroupView { Key = bays[g.Members[0]].Key == "laser" ? "mining_laser" : bays[g.Members[0]].Key, Label = v.Name, Sub = v.Detail, State = v.State, Reload = v.Reload, Combat = false, On = bays[g.Members[0]].Key == "tractor" && _tractorOn || bays[g.Members[0]].Key == WeaponBays.Cloak.Key && PlayerData.Cloaked || bays[g.Members[0]].Key == WeaponBays.Jammer.Key && PlayerData.JammerOn
 					|| bays[g.Members[0]].Key == WeaponBays.Fighters.Key && SpaceSim.Core.Combat.Carriers.Launched(_session.U, PlayerData.Id).Count > 0 });
 				continue;
 			}
@@ -3542,7 +3544,7 @@ public partial class Main : Node3D
 			BayState st = rdy > 0 ? BayState.Ready : g.Members.Any(m => _bayStates[m] == BayState.OutsideArc) ? BayState.OutsideArc
 				: g.Members.Any(m => _bayStates[m] == BayState.Reloading) ? BayState.Reloading : g.Members.All(m => _bayStates[m] == BayState.NoAmmo) ? BayState.NoAmmo : BayState.NoTarget;
 			float rel = g.Members.Max(m => _bayViews[m].Reload);
-			gv.Add(new GroupView { Label = g.Label, Sub = $"{rdy}/{g.Members.Count} bereit", State = st, Reload = rel, Combat = true });
+			gv.Add(new GroupView { Key = g.Key, Label = g.Label, Sub = $"{rdy}/{g.Members.Count} bereit", State = st, Reload = rel, Combat = true });
 		}
 		d.Groups = gv;
 		FillCargoAndScan(d);   // UI-Umbau: Fracht im Status, Zähler in Kopfleiste und an „☰ Sektor“, Scanliste

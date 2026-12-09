@@ -64,15 +64,16 @@ public sealed partial class DockMenu
 
 	KitButton UndockButton(bool onFoot, Vector2 size, int font)
 	{
-		var b = onFoot ? new KitButton("Zu Fuß", size) { FontSize = font, State = KitButtonState.Disabled, Sub = "erst Schiff betreten" }
-			: new KitButton("Abdocken", size) { FontSize = font, State = KitButtonState.Ready };
+		// Text = feste Kennung wie im alten Menü (Selbsttest); gezeigt werden Symbol und Unterzeile
+		var b = onFoot ? new KitButton("Abdocken – du bist zu Fuß", size) { FontSize = font, State = KitButtonState.Disabled, Sub = "erst Schiff betreten", Icon = "undock" }
+			: new KitButton("Abdocken", size) { FontSize = font, State = KitButtonState.Ready, Sub = "Abdocken", Icon = "undock", Tip = KitIcon.Tip("undock") };
 		b.Pressed += () => UndockPressed?.Invoke();
 		return b;
 	}
 
 	KitButton AreaButton(DockAreaDef def, Vector2 size, int font, bool sub)
 	{
-		var b = new KitButton(def.Label, size) { AlignLeft = size.X > 140f, FontSize = font, Sub = sub ? def.Sub : "" };
+		var b = new KitButton(def.Label, size) { AlignLeft = size.X >= 120f, FontSize = font, Sub = sub ? def.Sub : "", Icon = KitIcon.Has(def.Id) ? def.Id : "" };
 		string id = def.Id;
 		b.Pressed += () => AreaSelected?.Invoke(id);
 		return b;
@@ -80,7 +81,7 @@ public sealed partial class DockMenu
 
 	KitButton MenuIcon()
 	{
-		var m = new KitButton("≡", new Vector2(64, 64)) { FontSize = 26, Sub = "Menü" };
+		var m = new KitButton("≡ Menü", new Vector2(64, 64)) { FontSize = 26, Sub = "Menü", Icon = "menu", Tip = "Spielmenü: Kamera, Ton, Speichern" };
 		m.Pressed += () => MenuPressed?.Invoke();
 		return m;
 	}
@@ -110,7 +111,7 @@ public sealed partial class DockMenu
 		At(card, UndockButton(onFoot, new Vector2(onFoot ? iw : iw - 64 - 8, 64), 22), 12, by);
 		if (!onFoot)
 		{
-			var leave = At(card, new KitButton("⇲", new Vector2(64, 64)) { FontSize = 22, Sub = "zu Fuß" }, cw - 12 - 64, by);
+			var leave = At(card, new KitButton("Schiff verlassen", new Vector2(64, 64)) { FontSize = 22, Sub = "zu Fuß", Icon = "leave", Tip = KitIcon.Tip("leave") }, cw - 12 - 64, by);
 			leave.Pressed += () => LeavePressed?.Invoke();
 			var band = At(card, new KitButton(cargoLine, new Vector2(iw, 64)) { AlignLeft = true, FontSize = 16, Sub = info + "  ▸ Inventar" }, 12, by - 8 - 64);
 			band.Pressed += () => InventoryPressed?.Invoke();
@@ -134,7 +135,7 @@ public sealed partial class DockMenu
 		At(card, Text($"{docked} Schiff{(docked == 1 ? "" : "e")} angedockt", 12, new Color(Dim, 0.8f)), 12, 62, leftW, 16);
 		if (!onFoot)
 		{
-			var band = At(card, new KitButton(cargoLine, new Vector2(leftW, 64)) { AlignLeft = true, FontSize = 15, Sub = "▸ Inventar" }, 12, cr.H - 12 - 64);
+			var band = At(card, new KitButton(cargoLine, new Vector2(leftW, 64)) { AlignLeft = true, FontSize = 15, Sub = "▸ Inventar", Icon = "inventory" }, 12, cr.H - 12 - 64);
 			band.Pressed += () => InventoryPressed?.Invoke();
 			At(card, Text(KitButton.Fit(ThemeDB.FallbackFont, info, 13, leftW), 13, Dim), 12, cr.H - 12 - 64 - 22, leftW, 18);
 		}
@@ -155,7 +156,7 @@ public sealed partial class DockMenu
 		At(card, MenuIcon(), rx, 12);
 		if (!onFoot)
 		{
-			var leave = At(card, new KitButton("⇲", new Vector2(64, 64)) { FontSize = 22, Sub = "zu Fuß" }, rx + rightW - 64, 12);
+			var leave = At(card, new KitButton("Schiff verlassen", new Vector2(64, 64)) { FontSize = 22, Sub = "zu Fuß", Icon = "leave", Tip = KitIcon.Tip("leave") }, rx + rightW - 64, 12);
 			leave.Pressed += () => LeavePressed?.Invoke();
 		}
 	}

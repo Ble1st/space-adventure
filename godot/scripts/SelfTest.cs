@@ -1754,7 +1754,10 @@ public partial class SelfTest : Node
 					Check(pl.Systems.Condition.Count > 0, "Testszenario: beschädigtes Modul");
 					Check(_m.View.WreckCount >= 1, "Testszenario: Wrack in der Sektoransicht");
 					Check(uni.Ships.Values.Any(s => SpaceSim.Core.Simulation.ThreatMap.IsRaider(s) && s.Sector == uni.PlayerSector), "Testszenario: Kaperschiff im Sektor");
-					Check(_m.HudRef.Flight.TestNextEnemyVisible, "„Nächster Gegner“ erreichbar, wenn ein Gegner im Sektor ist");
+					// UI-Entscheidung (V2 mit V1): Kampftasten erst im Gefecht bzw. mit feindlichem Ziel/Warnung — ein Kaperschiff irgendwo im Sektor allein blendet
+					// „Nächster Gegner“ nicht ein (alte Oberfläche: sichtbar)
+					Check(Ui.Kit.UiVariant.Slim ? !_m.HudRef.Flight.TestNextEnemyVisible || _m.HudRef.Flight.TestCombatContext : _m.HudRef.Flight.TestNextEnemyVisible,
+						"„Nächster Gegner“ nach der Regel der Oberfläche (alt: Gegner im Sektor; Vorgabe: nur im Gefecht/mit feindlichem Ziel)");
 					_m.TestSetFast(true);
 					int slot = pl.Fit.FindIndex(k => k is not null && k.StartsWith("reactor"));
 					SpaceSim.Core.Combat.ModuleDamage.EndFire(uni, pl, slot, "test");
@@ -2293,7 +2296,9 @@ public partial class SelfTest : Node
 					// Gerätetest Phase 28: über dem Dock-Menü links neben dem Fenster (oben verdeckte sie den Titel)
 					// Runde 45: die Karte liegt jetzt rechts (DockLayout.MenuCard) — linker Rand aus der echten Karte statt aus der Mitte gerechnet
 					float winLeft = hud.DockMenu.CardGlobal is { } card && card.Size.X > 0f ? card.Position.X : (_m.GetViewport().GetVisibleRect().Size.X - 580f) / 2f;
-					Check(a.End.X <= winLeft + 1f && a.Size.Y <= 160f, $"Meldung links neben dem Dock-Menü, verdeckt den Titel nicht ({a})");
+					// UI-Entscheidung (V2): das Dock-Menü ist eine Leiste unten — die Meldung liegt neben/über der Karte, nie auf ihr
+					bool beside = hud.DockMenu.CardGlobal is { } cg ? !a.Intersects(cg.Grow(-1f)) : a.End.X <= winLeft + 1f;
+					Check(beside && a.Size.Y <= 160f, $"Meldung neben dem Dock-Menü, verdeckt den Titel nicht ({a})");
 					// keine sichtbare Taste des Dock-Menüs unter der Meldung
 					var hidden = Buttons(hud.DockMenu).Where(b => b.IsVisibleInTree() && b.GetGlobalRect().Intersects(a)).Select(b => b.Text).ToList();
 					Check(hidden.Count == 0, $"Meldung verdeckt keine Taste des Dock-Menüs ({string.Join(",", hidden)})");
@@ -2530,6 +2535,7 @@ public partial class SelfTest : Node
 					Check(pl.ModelKey == "bastion" && SpaceSim.Core.Simulation.Squadrons.Get(uni, pl) is { Members.Count: 3 }, "Kriegstest: Bollwerk mit Verband aus zwei weiteren Bollwerken");
 					Check(_m.HudRef.Flight.TestStationOdds.Contains("Überlegen"), $"Zielkarte: Kräfteverhältnis mit Verband ({_m.HudRef.Flight.TestStationOdds})");   // Welle R (R4): vor dem Angriff steht Besitzer/Urteil vorn, das Kräfteverhältnis dahinter
 					_m.TestArmStation();
+					_m.TestUpdateHud();   // UI-Entscheidung: die Kampftasten erscheinen mit dem scharfen Angriff
 					Check(_m.TestFight.AutoFire && _m.TestAimAssist, "Angriff schaltet Dauerfeuer und „Ziel folgen“ ein");
 					// Runde 7: Layout mit dem Bollwerk — keine Kampftaste/-zeile überlappt eine andere, auch mit sechs Schächten
 					var lay = _m.HudRef.Flight.TestCombatLayout(6);
