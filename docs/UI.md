@@ -153,7 +153,8 @@ Aus den drei Vorschlägen (`docs/UI-VORSCHLAEGE.md`) gewählt: **V2 „Kompakt-C
   ⚡ Energie, Schild-Fokus und die Kampftasten darüber); Kontexttaste unten Mitte (Andocken/Springen/Funk mit Symbol), Lagezeilen links unter der Leiste.
 - **Kontextuell (aus V1):** Zielkarte nur mit Ziel (eingeklappt eine Zeile, mit Kampfwerten von selbst voll, Tipp klappt um); FEUER, Waffengruppen,
   Dauerfeuer, Nächster Gegner, Ziel folgen, Ergeben nur im Gefecht, mit feindlichem Ziel oder bei einer Warnung; FEUER und Waffengruppen auch, wenn ein
-  angreifbares Ziel (Station/Tor) gewählt ist. Geräte, ⚡ und Schild immer. Kein automatisches Ausblenden.
+  angreifbares Ziel (Station/Tor) gewählt ist. Geräte, ⚡ und Schild immer. Kein automatisches Ausblenden. Endet das Gefecht, bleiben die Kampftasten noch 2 s stehen
+  (`FlightHud.CombatHoldMs`), damit sie bei kurzem Flackern des Zustands nicht springen.
 - **Glas (aus V3):** Zielkarte und Kopfleiste 40 % deckend; Dock-Bereiche und Kommandozentrale 58 % (vorher 74 %).
 - **Dock-Menü:** Leiste unten über die ganze Breite — links Station, Kasse, Schiffe, Fracht (Inventar); Mitte Dienste als Kacheln mit Symbol und Namen;
   rechts Menü, Aussteigen und die große Taste „Abdocken“. Die Station bleibt oben frei sichtbar.

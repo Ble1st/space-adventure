@@ -39,7 +39,7 @@ public partial class FlightHud
 	/// Warnung (angekündigter Überfall, Beschuss, Ergeben ist ein Thema, Angriff scharf) — ein Gegner irgendwo im Sektor allein zählt nicht.
 	/// </summary>
 	HudContext VariantContext() => Var == HudVariant.Current ? default : new HudContext(
-		Combat: TestForceCombat || _d.InCombat || _d.TargetHostile || _d.AutoFireHint || _d.SurrenderRelevant || _d.HitWarning.Length > 0 || _d.StationAttackArmed || _d.AutoFireOn,
+		Combat: CombatHeld(TestForceCombat || _d.InCombat || _d.TargetHostile || _d.AutoFireHint || _d.SurrenderRelevant || _d.HitWarning.Length > 0 || _d.StationAttackArmed || _d.AutoFireOn),
 		Target: _d.TargetHasInfo || _d.TargetCombat.Length > 0,
 		CardOpen: _cardOpen ^ CardAuto(), RadialOpen: _radialOpen,
 		Weapons: _d.CanAttackStation || _d.CanAttackGate || _d.StationAttackArmed);
@@ -50,6 +50,17 @@ public partial class FlightHud
 	/// </summary>
 	bool CardAuto() => Var == HudVariant.Cluster && (_d.TargetCombat.Length > 0 || _d.StationOdds.Length > 0 || _d.StationVerdict.Count > 0 || _d.TargetCaptain.Count > 0
 		|| _d.CanAttackStation || _d.CanAttackGate || _d.GateAttackBlocked.Length > 0);
+
+	ulong _combatUntil;
+	/// <summary>Kampftasten bleiben nach dem Ende der Lage noch <see cref="CombatHoldMs"/> stehen — keine flackernden Tasten, wenn eine Warnung kurz wechselt
+	/// (ui-check: „instabil“ in der Warnphase).</summary>
+	public const ulong CombatHoldMs = 2000;
+	bool CombatHeld(bool raw)
+	{
+		ulong now = Time.GetTicksMsec();
+		if (raw) _combatUntil = now + CombatHoldMs;
+		return raw || now < _combatUntil;
+	}
 
 	/// <summary>Taste i → Gruppe in <see cref="FlightHudData.Groups"/>: ohne Gefecht nur Geräte-Gruppen (Bohrer, Traktor, Sprung …), sonst alle.</summary>
 	readonly List<int> _groupMap = new();
