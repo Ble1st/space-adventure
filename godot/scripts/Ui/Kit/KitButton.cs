@@ -15,6 +15,11 @@ public partial class KitButton : Control
 {
 	string _text = "";
 	public string Text { get => _text; set { _text = value; QueueRedraw(); } }
+	/// <summary>Kürzere Fassung der Hauptzeile, gezeichnet, wenn <see cref="Text"/> (auch verkleinert bis zur Untergrenze) nicht passt; <see cref="Text"/> bleibt die Kennung.</summary>
+	public string ShortText = "";
+	/// <summary>Gezeichnete Hauptzeile: <see cref="Text"/>, sonst <see cref="ShortText"/>, wenn der volle Text nicht in <paramref name="room"/> passt.</summary>
+	string ShownText(Font font, float room, int floorSize) =>
+		ShortText.Length > 0 && font.GetStringSize(_text, HorizontalAlignment.Left, -1, floorSize).X > room ? ShortText : _text;
 	string _sub = "";
 	/// <summary>Kleine zweite Zeile unter dem Text (z. B. „Bug · ±40°“).</summary>
 	public string Sub { get => _sub; set { _sub = value; QueueRedraw(); } }
@@ -195,7 +200,8 @@ public partial class KitButton : Control
 		bool left = Symbol != null || AlignLeft;
 		float room = left ? Size.X - (Symbol != null || HasIcon ? 58f : 14f) - 8f : Size.X - 12f;
 		if (IconOnly) { foreach (var t in new[] { Sub, Detail }) if (t.Length > 0 && Fit(font, t, IconSub, Size.X - 8f) != t) return t; return ""; }
-		foreach (var (t, sz) in new[] { (Text, MainSize(font, room, left)), (Sub, left ? 12 : 13), (Detail, left ? 13 : 12) })
+		string main = ShownText(font, room, SpaceSim.Core.Ui.UiLayout.FontFloor(FontSize, UiKit.LayerFactor(this)));
+		foreach (var (t, sz) in new[] { (main, MainSize(font, room, left, main)), (Sub, left ? 12 : 13), (Detail, left ? 13 : 12) })
 			if (t.Length > 0 && Fit(font, t, sz, room) != t) return t;
 		return "";
 	}
@@ -204,17 +210,18 @@ public partial class KitButton : Control
 	/// Runde 37 (Handytest r35 g21: „Station angreif…“ bei „groß“; g20: „Laser“ klebte am oberen Rand): Schriftgröße der Hauptzeile — erst kleiner bis zur
 	/// Untergrenze der Ebene (nie unter „klein“), dann erst „…“; links ausgerichtete Tasten mit Unter- und Zustandszeile halten oben und unten 4 px Rand.
 	/// </summary>
-	int MainSize(Font font, float room, bool left)
+	int MainSize(Font font, float room, bool left, string? text = null)
 	{
+		text ??= Text;
 		int size = FontSize;
 		if (left)
 		{
 			float rest = (Sub.Length > 0 ? 12 + 2 : 0) + (Detail.Length > 0 ? 13 + 2 : 0);
 			size = Math.Max(11, Math.Min(size, (int)MathF.Floor(Size.Y - 8f - rest)));
 		}
-		if (Text.Length == 0 || room <= 0f) return size;
+		if (text.Length == 0 || room <= 0f) return size;
 		int floor = Math.Min(size, SpaceSim.Core.Ui.UiLayout.FontFloor(FontSize, UiKit.LayerFactor(this)));
-		return SpaceSim.Core.Ui.UiLayout.FitFontSize(fs => font.GetStringSize(Text, HorizontalAlignment.Left, -1, fs).X, room, size, floor);
+		return SpaceSim.Core.Ui.UiLayout.FitFontSize(fs => font.GetStringSize(text, HorizontalAlignment.Left, -1, fs).X, room, size, floor);
 	}
 
 	public override void _Draw()
@@ -236,10 +243,11 @@ public partial class KitButton : Control
 			float room = Size.X - tx - 8f;   // Gerätetest: Text endet vor dem Rand (Innenabstand), zu lange Zeilen mit „…“
 			// Runde 35c (Prüfwerkzeug, Hamburger-Menü: Unterlänge der Hauptzeile berührte die Unterzeile): die Zeilen als Block nach ihren Schriftgrößen
 			// senkrecht mittig gesetzt (Abstand 3), statt an festen Anteilen der Höhe
-			int ms = MainSize(font, room, true);
+			string main = ShownText(font, room, SpaceSim.Core.Ui.UiLayout.FontFloor(FontSize, UiKit.LayerFactor(this)));
+			int ms = MainSize(font, room, true, main);
 			float total = ms + (Sub.Length > 0 ? 12 + 2 : 0) + (Detail.Length > 0 ? 13 + 2 : 0);
 			float y0 = MathF.Max(4f, (Size.Y - total) / 2f);
-			UiKit.DrawText(this, 0, font, new Vector2(tx, y0 + ms * 0.8f), Fit(font, Text, ms, room), ms, fg, full: Text);
+			UiKit.DrawText(this, 0, font, new Vector2(tx, y0 + ms * 0.8f), Fit(font, main, ms, room), ms, fg, full: main);
 			y0 += ms + 2f;
 			if (Sub.Length > 0) { UiKit.DrawText(this, 1, font, new Vector2(tx, y0 + 12 * 0.8f), Fit(font, Sub, 12, room), 12, UiKit.Dim, full: Sub); y0 += 12 + 2f; }
 			if (Detail.Length > 0) UiKit.DrawText(this, 2, font, new Vector2(tx, y0 + 13 * 0.8f), Fit(font, Detail, 13, room), 13, DetailColor, full: Detail);

@@ -179,11 +179,11 @@ public partial class FlightHud
 			_card.CustomMinimumSize = new Vector2(c.W, c.H); _card.Size = new Vector2(c.W, c.H);
 			_cardFull = c.H >= 100f;
 			CompactCard();
-			float tw = _cardFull ? c.W - 24f - 70f : c.W - 24f;
+			float tw = _cardFull ? c.W - 84f : c.W - 24f;
 			foreach (var l in new Control[] { _tName, _tInfo, _tArc, _tCombat }) l.CustomMinimumSize = new Vector2(tw, 0);
 			_tOdds.CustomMinimumSize = new Vector2(_cardFull ? c.W - 24f : tw, 0);
 			if (_tName.GetParent() is Control tv) tv.Size = new Vector2(_cardFull ? c.W - 24f : tw, tv.Size.Y);
-			_radar.Position = new Vector2(c.W - 70f, 6f);
+			_radar.Position = new Vector2(c.W - 72f, 6f);
 		}
 		if (_radialBtn is not null && layout.Has(HudItem.Radial))
 		{
@@ -333,11 +333,12 @@ public partial class FlightHud
 				{
 					var (k, v, p, col) = rows[i];
 					float x = (i % per) * cw, y = (i / per) * rh;
-					if (!(ShieldMark && k == "S")) UiKit.DrawText(this, 30 + i * 2, font, new Vector2(x + 2, y + rh / 2f + 5), k, 13, UiKit.Dim);
-					float bx = x + 18, bw = MathF.Max(10f, cw - 18 - 50);
+					if (!(ShieldMark && k == "S")) UiKit.DrawText(this, 30 + i * 2, font, new Vector2(x + 4, y + rh / 2f + 5), k, 13, UiKit.Dim);
+					// Zelle: Kürzel · Balken · Wert rechtsbündig mit 10 px Abstand zur nächsten Zelle (ui-check: „100“ lag über dem „S“ daneben)
+					float vw = MathF.Min(46f, cw * 0.32f), bx = x + 20, bw = MathF.Max(8f, cw - 20 - vw - 14);
 					DrawRect(new Rect2(bx, y + rh / 2f - 4, bw, 8), Back);
 					DrawRect(new Rect2(bx, y + rh / 2f - 4, bw * Math.Clamp(p, 0f, 100f) / 100f, 8), col);
-					UiKit.DrawText(this, 31 + i * 2, font, new Vector2(bx + bw + 4, y + rh / 2f + 5), v, 12, new Color(UiKit.Dim, 0.85f), HorizontalAlignment.Left, 44f);
+					UiKit.DrawText(this, 31 + i * 2, font, new Vector2(x + cw - 10 - vw, y + rh / 2f + 5), v, 11, new Color(UiKit.Dim, 0.85f), HorizontalAlignment.Right, vw);
 				}
 				return;
 			}

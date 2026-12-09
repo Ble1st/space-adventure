@@ -760,6 +760,8 @@ public partial class Hud : CanvasLayer
 	/// </summary>
 	public void Info(string text, float seconds = 2.5f)
 	{
+		// das Schiffsmenü hat keinen Meldungsstreifen — fremdes Geschehen im Sektor (Info) würde dort über den Werten liegen (ui-check: „Hinweis verdeckt Kasse“)
+		if (ShipMenu.Visible) return;
 		if (!_toastQuiet && _toast.Modulate.A > 0.3f && _toast.Text.Length > 0) return;
 		Toast(text, seconds);
 		_toastQuiet = true;

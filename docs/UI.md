@@ -142,3 +142,20 @@ Im Besitz öffnet Tippen auf ein Schiff ein **Detailfenster** (Zustand, Module, 
 - **Entscheidung „gesehen“:** in den Einstellungen (`user://settings.cfg`, Abschnitt `hints`; `Game/HintSettings`), nicht im Spielstand — man lernt das Spiel einmal, nicht je Spielstand. Schalter „Hinweise an/aus“ und „Zurücksetzen“ im Startbildschirm (Einstellungen) und im Pause-Menü unter „Einstellungen“ („Hinweise“, „Hinweise neu“). Prüfläufe zeigen keine Hinweise (außer Stufe 168).
 - **Hilfe (Kodex):** Kommandozentrale „Nachrichten → Hilfe“ und ☰ → „Hilfe“. Suchfeld (filtert beim Tippen, ohne Groß-/Kleinschreibung, Umlaute wie „oe“ gleichwertig; Treffer im Titel zuerst — `Help/HelpBook.Search`), Themen als Tasten mit Vorschau, Artikel in Absätzen; der Bereich rollt als Ganzes. Zurück-Taste: Artikel → Themenliste → Flug. Themen: Steuerung, Andocken, Handel, Bergbau, Kampf, Hitze, Raketen, Flotte, Politik, Aufträge, Treibstoff, Wurmlöcher, Sonnen, Kommandozentrale.
 - **Tutorial:** Startpaket „Tutorial“ (Szenario mit `tutorial: true`, steht vorn bei den regulären Paketen): Goldsucher 140 vor dem Stahlwerk Alpha, ruhige Lage. Acht Schritte — hinfliegen, andocken, kaufen, ablegen, 3 Erz abbauen, verkaufen, Kommandozentrale öffnen, Hilfe öffnen. Der reine Schrittprüfer `Help/TutorialRules` erkennt den Fortschritt aus dem Zustand (Abstand, Andockplatz) und der Spielerstatistik (Käufe, Verkäufe, Erz — Grundstand je Schritt); je Aufruf höchstens ein Schritt. Ziel in der Auftragszeile des Flug-HUD (grün, „Tutorial 2/8: …“, sonst in der Routenzeile), jeder neue Schritt als Toast mit Erklärung, Abschluss als große Meldung. Zustand gespeichert (`SaveGame.Tutorial`), nie im Hash; kein System liest ihn — die NPC-Welt bleibt unberührt.
+
+## 8. Vorgabe-Oberfläche: Kompakt-Cluster mit Symbolen (Nutzerentscheidung)
+
+Aus den drei Vorschlägen (`docs/UI-VORSCHLAEGE.md`) gewählt: **V2 „Kompakt-Cluster“ mit Ergänzungen aus V1 und V3, für alles; Symbole zur Vereinfachung.**
+`--ui-variant=0` zeigt die alte Oberfläche zum Vergleich.
+
+- **Flug:** schmale Infoleiste oben (Sektor + Kürzel, Statusbalken H/S/T/L/W/F mit Werten, Kasse; daneben Befehle, Zeit, Pause als Symbole); linke
+  Daumen-Insel (Menü-Regal ◀ ▶ RÜCK, waagerechter Regler, Autopilot | Auto-Mining); rechte Insel (FEUER in der Ecke, Waffen-/Gerätegruppen daneben,
+  ⚡ Energie, Schild-Fokus und die Kampftasten darüber); Kontexttaste unten Mitte (Andocken/Springen/Funk mit Symbol), Lagezeilen links unter der Leiste.
+- **Kontextuell (aus V1):** Zielkarte nur mit Ziel (eingeklappt eine Zeile, mit Kampfwerten von selbst voll, Tipp klappt um); FEUER, Waffengruppen,
+  Dauerfeuer, Nächster Gegner, Ziel folgen, Ergeben nur im Gefecht, mit feindlichem Ziel oder bei einer Warnung; FEUER und Waffengruppen auch, wenn ein
+  angreifbares Ziel (Station/Tor) gewählt ist. Geräte, ⚡ und Schild immer. Kein automatisches Ausblenden.
+- **Glas (aus V3):** Zielkarte und Kopfleiste 40 % deckend; Dock-Bereiche und Kommandozentrale 58 % (vorher 74 %).
+- **Dock-Menü:** Leiste unten über die ganze Breite — links Station, Kasse, Schiffe, Fracht (Inventar); Mitte Dienste als Kacheln mit Symbol und Namen;
+  rechts Menü, Aussteigen und die große Taste „Abdocken“. Die Station bleibt oben frei sichtbar.
+- **Symbole:** `KitIcon` (prozedural, einheitlicher Strich); `KitButton.Icon` zeichnet das Symbol, die Unterzeile trägt nur Zahlen/Zustände. Langes
+  Drücken (≥ 0,55 s) zeigt den Erklärtext (`KitButton.Tip`) als Hinweis, ohne die Taste auszulösen.

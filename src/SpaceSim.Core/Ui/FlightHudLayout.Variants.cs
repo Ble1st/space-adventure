@@ -209,7 +209,7 @@ public sealed partial class FlightHudLayout
         Lines(x0 + 10, y0 + SlimTap + 6, MathF.Min(380f, a.W * 0.34f));
         // Zielkarte rechts unter den Symboltasten — eingeklappt nur eine Zeile, angetippt voll
         float cardTop = y0 + 2 + SlimTap + 6;
-        if (ctx.Target) Set(HudItem.Card, x1 - 10 - 300, cardTop, 300, ctx.CardOpen ? 118 : SlimTap); else Hide(HudItem.Card);
+        if (ctx.Target) Set(HudItem.Card, x1 - 10 - 330, cardTop, 330, ctx.CardOpen ? 118 : SlimTap); else Hide(HudItem.Card);   // aufgeklappt so breit wie die alte Zielkarte (Zeilen 246, Radar)
         // ── linker Daumen-Cluster: unten Menü ◀ ▶ RÜCK, darüber der Regler, darüber Autopilot | Auto-Mining ──
         float by = y1 - 10 - 68;
         Set(HudItem.Scan, x0 + 10, by, SlimTap, 68);

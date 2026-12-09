@@ -76,6 +76,8 @@ public sealed partial class DockMenu
 		var b = new KitButton(def.Label, size) { AlignLeft = size.X >= 120f, FontSize = font, Sub = sub ? def.Sub : "", Icon = KitIcon.Has(def.Id) ? def.Id : "" };
 		string id = def.Id;
 		b.Pressed += () => AreaSelected?.Invoke(id);
+		// „Reparatur & Tanken“ passt in schmalen Kacheln nicht — erst kleinere Schrift (KitButton), dann nur der erste Teil (die Unterzeile nennt die Dienste)
+		if (def.Label.Contains(" & ")) b.ShortText = def.Label[..def.Label.IndexOf(" & ")];
 		return b;
 	}
 

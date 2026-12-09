@@ -1,5 +1,29 @@
 # Drei Vorschläge für eine schlankere Oberfläche
 
+## Entscheidung (umgesetzt)
+
+Nutzer: „V2 mit Ergänzungen von V1 und V3 – für alles. Aber Symbole trotzdem zur Vereinfachung.“ Umgesetzt (Vorgabe ohne Startargument;
+`--ui-variant=0` zeigt die alte Oberfläche zum Vergleich, `1`/`3` die beiden anderen Vorschläge):
+
+- **V2 „Kompakt-Cluster“** ist die Vorgabe: Infoleiste oben (48 hoch, Statusbalken, Kasse), linke Daumen-Insel (Menü ◀ ▶ RÜCK, Regler, Autopilot |
+  Auto-Mining), rechte Insel (FEUER in der Ecke, Gruppen, Symboltasten), Kontexttaste Mitte unten; Dock-Menü als Leiste unten.
+- **Aus V1**: Zielkarte nur mit Ziel; FEUER, Waffengruppen, Dauerfeuer, Nächster Gegner, Ziel folgen, Ergeben nur im Gefecht bzw. mit feindlichem
+  Ziel oder Warnung (angekündigter Überfall, Beschuss, scharfer Angriff). FEUER und die Waffengruppen stehen außerdem bereit, sobald ein angreifbares
+  Ziel (Station/Tor) gewählt ist — damit bleibt „ein Tipp auf FEUER greift an“. Geräte (Bohrer, Traktor, Sprung, Tarnung …), ⚡ und Schild immer.
+  **Kein** automatisches Ausblenden. Die Zielkarte (V2: einklappbar) klappt von selbst voll auf, wenn sie Kampfwerte trägt; ein Tipp kehrt das um.
+- **Aus V3**: durchsichtigere Glasflächen (Zielkarte 40 %, Kopfleiste 40 %; Dock-Bereiche und Kommandozentrale `UiKit.PanelBg` 58 % statt 74 %,
+  `UiKit.Card` 64 % statt 80 %).
+- **Symbole** (`godot/scripts/Ui/Kit/KitIcon.cs`, prozedural, ein Stil: Linien 7 % der Kante): Waffengruppen (Laser, Geschütz, Rakete, Kanone,
+  Abbaulaser, Bohrer, Traktor, Spalter, Bergen, Gas, Sprung, Tarnung, Täuschkörper, Störer, Jäger), FEUER, Dauerfeuer, Ziel folgen, Nächster Gegner,
+  Ergeben, Energie-Modus, Autopilot, Auto-Mining, Andocken/Springen/Funk (links in der Kontexttaste), Station/Tor angreifen, Menü (Regal), Befehle,
+  Zeit, Pause, Einzeln; im Dock-Menü alle Dienste, Fracht, Menü, Aussteigen, Abdocken. `KitButton.Icon` zeichnet das Symbol (mittig, darunter eine
+  kleine Unterzeile für Zahlen/Zustände: „1/2 bereit“, „×10“, „AN“, „4 feindl.“); Zustände bleiben sichtbar (Rahmenfarbe, Ladebalken, Puls).
+  `KitButton.Text` bleibt als feste Kennung (Selbsttest, Eingabe-Protokoll) und wird bei Symboltasten nicht gezeichnet.
+- **Langer Druck** (≥ 0,55 s) auf eine Symboltaste mit `Tip` zeigt einen kurzen Erklärtext als Hinweis und löst die Taste nicht aus (FEUER behält
+  „halten = Dauerfeuer“; Angriffstasten mit zwei Tipps haben keinen Erklärtext).
+
+Bilder vorher (alte Oberfläche) / nachher: `/home/user/space-adventure-scratch-archiv/ui-final/{vorher,nachher,vergleich}/`.
+
 Nutzerwunsch: „Drei Vorschläge für schlankere UI“. Diese Runde ist ein **Vorschlag zum Anschauen**: die heutige Oberfläche bleibt Vorgabe und unverändert,
 die drei Varianten lassen sich mit dem Startargument `--ui-variant=1|2|3` einschalten (Flug-HUD normal, Gefecht, Bergbau und das Dock-Menü; die
 Dock-Bereiche und die Kommandozentrale bleiben in allen Varianten wie heute). Nach der Wahl des Nutzers wird die gewählte Variante ausgebaut und zur Vorgabe.
