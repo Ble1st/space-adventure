@@ -593,6 +593,7 @@ class Builder:
         normalize="length": Laenge entlang Y = 2 * target_radius (Schiffe, Bug +Y)."""
         bm = self.bm
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+        self._attach_floating()
         if normalize == "none":
             return self._to_object(sharp_angle)
         # Zentrieren: XY auf Bounding-Box-Mitte, Z auf Box-Mitte
@@ -611,6 +612,50 @@ class Builder:
         for v in bm.verts:
             v.co *= k
         return self._to_object(sharp_angle)
+
+    def _attach_floating(self, max_gap=0.15, overlap=0.004):
+        """Lose Teile (eigene Netzinseln) bis zur Beruehrung an den Hauptkoerper schieben: kein frei fliegendes
+        Bauteil mehr. Nur Luecken bis max_gap * Ausdehnung werden geschlossen; deterministisch, Reihenfolge nach Groesse."""
+        bm = self.bm
+        bm.verts.ensure_lookup_table()
+        seen, islands = set(), []
+        for v in bm.verts:
+            if v.index in seen:
+                continue
+            stack, isl = [v], []
+            seen.add(v.index)
+            while stack:
+                a = stack.pop()
+                isl.append(a)
+                for e in a.link_edges:
+                    o = e.other_vert(a)
+                    if o.index not in seen:
+                        seen.add(o.index)
+                        stack.append(o)
+            islands.append(isl)
+        if len(islands) < 2:
+            return
+        islands.sort(key=len, reverse=True)
+        allv = [v.co for v in bm.verts]
+        ext = max(max(c[i] for c in allv) - min(c[i] for c in allv) for i in range(3))
+        attached = [v.co.copy() for v in islands[0]]
+        rest = islands[1:]
+        while rest:
+            best = None
+            for isl in rest:
+                for v in isl:
+                    for p in attached:
+                        d = (p - v.co).length_squared
+                        if best is None or d < best[0]:
+                            best = (d, isl, p - v.co)
+            d, isl, vec = best
+            gap = math.sqrt(d)
+            if gap <= max_gap * ext and gap > overlap * ext:
+                move = vec * (1.0 - overlap * ext / gap)
+                for v in isl:
+                    v.co += move
+            rest.remove(isl)
+            attached.extend(v.co.copy() for v in isl)
 
     def _to_object(self, sharp_angle):
         bm = self.bm

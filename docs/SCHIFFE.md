@@ -363,3 +363,6 @@ Werkzeug: Blender 5.2 als Python-Modul (`python3 -m venv …; pip install bpy==5
 Blender 4.0 aus apt kann die Skripte nicht ausführen (`set_sharp_from_angle` fehlt). Ein Neubau von `gas_refinery` damit ist laut `glb_diff.py`
 inhaltlich gleich zum Bestand. Selbsttest-Stufe 205 (`SelfTest.Models.cs`), Bilder: `--model-shots … --model-shots-debris=… --model-shots-lod=…
 --model-shots-derelict=…`, Szene im Handyformat: `--ui-shots <dir> --ui-shots-models`.
+
+## Schwebende Teile (2026-12-10)
+`stationkit.Builder.finish` ruft `_attach_floating`: lose Netzinseln (Lücke bis 15 % der Ausdehnung) werden bis zur Berührung an den Hauptkörper geschoben. Alle Schiffs- und Stationsmodelle neu exportiert; Prüfung per GLB-Analyse: keine Lücke > 2 %, außer animierte Rotoren (Bagger, Steinbruch).
