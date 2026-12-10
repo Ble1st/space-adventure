@@ -8,7 +8,7 @@ using static SpaceAdventure.Ui.Kit.UiKit;
 namespace SpaceAdventure.Ui.Screens;
 
 /// <summary>
-/// Träger (KAMPF.md „Träger und Bordjäger“): Abschnitt „Hangar“ im Reiter „Verband“ des Schiffsmenüs — Belegung, Jäger an Bord (Hülle), „Jäger starten“,
+/// Träger (KAMPF.md „Träger und Bordjäger“): Reiter „Hangar“ des Schiffsmenüs (eigenes Dock-Menü des Trägers) — Belegung, Jäger an Bord (Hülle), „Jäger starten“,
 /// „Jäger zurück“ und „Einschleusen“ für eigene S-Schiffe in der Nähe. Nur Anzeige; ausgeführt über <see cref="Carriers"/>.
 /// </summary>
 public sealed partial class ShipMenuScreen
@@ -40,14 +40,33 @@ public sealed partial class ShipMenuScreen
 		if (!u.Rules.Carriers || !Carriers.IsCarrier(s)) return 0f;
 		float y = 0f;
 		y = Line(p, y, w, "Hangar", Carriers.Line(u, s), Cyan);
-		foreach (var f in Carriers.Stowed(u, s.Id))
-			y = Line(p, y, w, "  an Bord", $"{ShipNames.Display(u, f)} · Hülle {f.Hull / System.MathF.Max(1f, f.MaxHull):0%}");
-		y += 4f;
 		var sid = s.Id;
-		var launch = At(p, new KitButton("Jäger starten", new Vector2(220, 56)) { FontSize = 17 }, 0, y);
+		// Eigenes Dock-Menü des Trägers: Übersicht aller angedockten Schiffe (Modell, Hülle, Tank, Fracht, Magazin) mit „Starten“ je Schiff
+		y += 4f;
+		if (Carriers.Stowed(u, s.Id).Count == 0) { At(p, Text("Kein Schiff an Bord.", 16, Dim), 0, y, w, 24); y += 30f; }
+		foreach (var f in Carriers.Stowed(u, s.Id))
+		{
+			string model = u.ShipModels.TryGetValue(f.ModelKey, out var fm) ? fm.Name : f.ModelKey;
+			float fuel = f.Stats.FuelCapacity > 0f ? f.TotalFuel / f.Stats.FuelCapacity : 1f;
+			string cargo = f.CargoCapacity > 0 ? $"Fracht {f.UsedVolume(u):0}/{f.CargoCapacity:0}" : "keine Fracht";
+			string role = f.Has(Capability.Combat) ? "bewaffnet" : "unbewaffnet";
+			var card = At(p, new Panel { MouseFilter = Control.MouseFilterEnum.Ignore }, 0, y, w, 78);
+			((Panel)card).AddThemeStyleboxOverride("panel", Box(new Color(0.05f, 0.1f, 0.16f, 0.8f), new Color(Cyan, 0.35f), 8, 1, 0));
+			float bw = 150f;
+			At(p, Text(KitButton.Fit(ThemeDB.FallbackFont, $"{ShipNames.Display(u, f)} · {model}", 17, w - bw - 36), 17, White), 12, y + 6, w - bw - 36, 24);
+			At(p, Text(KitButton.Fit(ThemeDB.FallbackFont, $"Hülle {f.Hull / System.MathF.Max(1f, f.MaxHull):0%} · Tank {fuel:0%} · {cargo} · {role}", 14, w - bw - 36), 14, Dim), 12, y + 34, w - bw - 36, 20);
+			At(p, Text(KitButton.Fit(ThemeDB.FallbackFont, SpaceSim.Core.Simulation.Commands.Describe(u, f) is { Length: > 0 } cd ? cd : "ohne Befehl", 13, w - bw - 36), 13, Dim), 12, y + 54, w - bw - 36, 18);
+			var fid = f.Id;
+			var one = At(p, new KitButton("Starten", new Vector2(bw, 56)) { FontSize = 16 }, w - bw - 10, y + 11);
+			if (Carriers.LaunchIssue(u, s) is { } lo) { one.State = KitButtonState.Disabled; one.Sub = KitButton.Fit(ThemeDB.FallbackFont, lo, 11, bw - 8); }
+			one.Pressed += () => { Carriers.TryLaunchOne(Ctx.U, Ctx.U.Ships[sid], fid, out _carrierMsg); Rebuild(); };
+			y += 86f;
+		}
+		y += 4f;
+		var launch = At(p, new KitButton("Alle starten", new Vector2(220, 56)) { FontSize = 17 }, 0, y);
 		if (Carriers.LaunchIssue(u, s) is { } li) { launch.State = KitButtonState.Disabled; launch.Sub = KitButton.Fit(ThemeDB.FallbackFont, li, 12, 210); }
 		launch.Pressed += () => { Carriers.TryLaunch(Ctx.U, Ctx.U.Ships[sid], out _carrierMsg); Rebuild(); };
-		var recall = At(p, new KitButton("Jäger zurück", new Vector2(220, 56)) { FontSize = 17 }, 236, y);
+		var recall = At(p, new KitButton("Alle zurück", new Vector2(220, 56)) { FontSize = 17 }, 236, y);
 		if (Carriers.RecallIssue(u, s) is { } ri) { recall.State = KitButtonState.Disabled; recall.Sub = KitButton.Fit(ThemeDB.FallbackFont, ri, 12, 210); }
 		recall.Pressed += () => { Carriers.TryRecall(Ctx.U, Ctx.U.Ships[sid], out _carrierMsg); Rebuild(); };
 		y += 62f;

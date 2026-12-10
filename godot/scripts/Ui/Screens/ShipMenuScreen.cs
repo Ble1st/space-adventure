@@ -34,7 +34,7 @@ public sealed partial class ShipMenuScreen : Control, IScreen, ISessionScreen, I
 	/// <summary>Anderes Schiff aus dem Verband/der Flotte öffnen.</summary>
 	public event Action<ShipId>? OtherShipRequested;
 
-	public enum Tab { Overview, Modules, Cargo, Command, Fleet }
+	public enum Tab { Overview, Modules, Cargo, Command, Fleet, Hangar }
 	public Tab Current = Tab.Overview;
 	long _builtTick = -1;
 	string _sig = "";
@@ -109,7 +109,10 @@ public sealed partial class ShipMenuScreen : Control, IScreen, ISessionScreen, I
 
 		// Reiter
 		float tx = 20f;
-		foreach (var (tab, label) in new[] { (Tab.Overview, "Übersicht"), (Tab.Modules, "Module"), (Tab.Cargo, "Inventar"), (Tab.Command, "Befehl"), (Tab.Fleet, "Verband") })
+		var tabs = new List<(Tab, string)> { (Tab.Overview, "Übersicht"), (Tab.Modules, "Module"), (Tab.Cargo, "Inventar"), (Tab.Command, "Befehl"), (Tab.Fleet, "Verband") };
+		if (u.Rules.Carriers && SpaceSim.Core.Combat.Carriers.IsCarrier(s)) tabs.Insert(4, (Tab.Hangar, "Hangar"));   // Träger: eigenes Dock-Menü mit Übersicht der angedockten Schiffe
+		if (Current == Tab.Hangar && !tabs.Any(t => t.Item1 == Tab.Hangar)) Current = Tab.Overview;
+		foreach (var (tab, label) in tabs)
 		{
 			var b = At(card, new KitButton(label, new Vector2(150, 56)) { FontSize = 17, State = Current == tab ? KitButtonState.On : KitButtonState.Normal }, tx, 78);
 			var t = tab;
@@ -126,6 +129,7 @@ public sealed partial class ShipMenuScreen : Control, IScreen, ISessionScreen, I
 			Tab.Modules => BuildModules(body, u, s, bw),
 			Tab.Cargo => BuildCargo(body, u, s, bw),
 			Tab.Command => BuildCommand(body, u, s, bw, active),
+			Tab.Hangar => BuildCarrier(body, u, s, bw),
 			_ => BuildFleet(body, u, s, bw),
 		};
 		body.CustomMinimumSize = new Vector2(bw, y + 12f);
@@ -274,7 +278,7 @@ public sealed partial class ShipMenuScreen : Control, IScreen, ISessionScreen, I
 
 	float BuildFleet(Control p, Universe u, Ship s, float w)
 	{
-		float y = BuildCarrier(p, u, s, w);   // Träger: Hangar (ShipMenuScreen.Carrier.cs)
+		float y = 0f;   // Träger: Hangar hat seit der Handytest-Runde einen eigenen Reiter (ShipMenuScreen.Carrier.cs)
 		var sq = Squadrons.Get(u, s);
 		if (sq is not null)
 		{

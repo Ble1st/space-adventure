@@ -180,8 +180,9 @@ public partial class CombatView : Node3D
 	/// <summary>Halblänge des Raketenmodells im Spiel.</summary>
 	public const float MissileHalf = 2.2f;
 
-	public void UpdateMissiles(Universe u)
+	public void UpdateMissiles(Universe u, float tickFraction = 0f)
 	{
+		float ahead = Mathf.Clamp(tickFraction, 0f, 1f) * SpaceSim.Core.Simulation.SimClock.TickInterval;   // Raketen gleiten zwischen den Ticks weiter (4 Ticks/s ruckelten sichtbar)
 		int n = 0;
 		foreach (var e in u.Fights.Encounters)
 		{
@@ -202,7 +203,7 @@ public partial class CombatView : Node3D
 					AddChild(node);
 					_missiles.Add(node);
 				}
-				var p = SpaceSim.Core.Combat.Missiles.PositionOf(u, e, f);
+				var p = SpaceSim.Core.Combat.Missiles.PositionOf(u, e, f, ahead);
 				var np = new Vector3(p.X, 0.6f, p.Y);
 				// Runde 11: Start sichtbar am Schacht/Werfer des feuernden Slots — erst entlang der Schachtrichtung (Senkrechtstart: „dir“ zeigt oft nach oben),
 				// dann weich auf die Flugbahn aus dem Core einschwenken (nur Darstellung; Treffer und Flugzeit bestimmt der Core)
@@ -212,7 +213,7 @@ public partial class CombatView : Node3D
 					Vector3? dir = f.FromStation.Value != 0 ? StationMuzzleDirOf?.Invoke(f.FromStation, f.Slot) : MuzzleDirOf?.Invoke(f.Shooter, f.Slot);
 					if (at is { } a0)
 					{
-						float t = 1f - f.Left / f.Total;
+						float t = 1f - Mathf.Max(0f, f.Left - f.Speed * ahead) / f.Total;
 						float rise = Mathf.Clamp(t / LaunchShare, 0f, 1f);
 						var early = a0 + (dir ?? Vector3.Up) * (LaunchRise * Mathf.Sin(rise * Mathf.Pi * 0.5f));
 						float w = Mathf.SmoothStep(0f, 1f, Mathf.Clamp((t - LaunchShare * 0.4f) / (LaunchShare * 1.6f), 0f, 1f));

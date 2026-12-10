@@ -1275,7 +1275,8 @@ public partial class Main : Node3D
 		SnapCam();
 		// Runde 45 (Befehlsstand): übernimmt die Person ein Schiff mit laufendem Befehl (Fernwechsel, Hangar), schaut sie zu — das Schiff
 		// führt den Befehl NPC-artig aus; andockende Handelsstopps öffnen kein Menü, X gibt die Steuerung zurück
-		if (p.Command is not null) { SetSpectate(true); return; }
+		if (p.Command is not null && !(p.DockedAt.Value != 0 && u.Stations.ContainsKey(p.DockedAt) && p.Transit is null)) { SetSpectate(true); return; }
+		if (p.Command is not null) _spectateHoldCmd = p.Command;   // angedockt übernommen: Dock-Menü wie früher, der Befehl läuft im Core weiter
 		SetSpectate(false);
 		if (u.Stations.TryGetValue(p.DockedAt, out var st))
 		{
@@ -1486,6 +1487,7 @@ public partial class Main : Node3D
 			_hud.Toast("Angedockt — „Schiff verlassen“, dann fliegt das Schiff allein weiter. Sonst fliegst du beim Ablegen mit.", 4.5f);
 			return;
 		}
+		_spectateHoldCmd = PlayerData.Command;   // X ist eine Ablehnung: kein sofortiges Wiedereintreten, bis ein neuer Befehl kommt
 		// läuft das Schiff gerade eine abstrakte Reise, hält es an Ort und Stelle an — die Person übernimmt dort die Steuerung
 		if (PlayerData.Transit is not null)
 		{
@@ -2142,6 +2144,12 @@ public partial class Main : Node3D
 		if (!_spectate && _docked != null && !_transition && _spectateHoldCmd is null && _session.U is { } su && !su.PlayerOnFoot && PlayerData.Command is not null
 			&& !(_hud.Screens.Current is CommandScreen || _hud.Screens.Current == _hud.ShipMenu))
 			SetSpectate(true);
+		// Handytest: „Befehlsstand bei manchen Schiffen ja, bei anderen nein“ — nur einzelne Wege (Flotte, Hangar, Wechsel) schalteten ihn ein; ein Befehl über
+		// Schiffsmenü, Funk, Verbände oder ein Schiff mit schon laufendem Befehl ließ das Schiff pausiert im Flug stehen. Eine Regel für alle: an Bord, im Flug,
+		// aktiver Befehl, nicht ausdrücklich per X abgelehnt (Haltemarke) → Befehlsstand.
+		if (!_spectate && _docked == null && !_transition && !_reenter && _spectateHoldCmd is null && _session.U is { } fu && !fu.PlayerOnFoot && PlayerData.Command is not null
+			&& PlayerData.DockedAt.Value == 0 && !(_hud.Screens.Current is CommandScreen || _hud.Screens.Current == _hud.ShipMenu))
+			SetSpectate(true);
 		if (_docked != null)   // Dock-Bildschirme aktualisieren sich selbst, gedrosselt (Marktpreise bewegen sich)
 		{
 			_dockRefresh += delta;
@@ -2574,6 +2582,7 @@ public partial class Main : Node3D
 		// Gerätetest Phase 28: Handels-Editor und alte Meldung („Kauf erfolgreich“) gehören zur vorigen Station
 		if (_hud.DockCtx.Station?.Id != id) _hud.DockTrade.ResetSession();
 		_docked = id;
+		_spectateHoldCmd = PlayerData.Command;   // Selbst angedockt (auch mit laufendem Befehl, z. B. Bauschiff): altes Verhalten = Dock-Menü; Befehlsstand erst bei neuem Befehl/Ablegen
 		PlayerData.DockedAt = id;   // Phase 12: Liegeplatz des aktiven Schiffs (Hangar, Taxi, Liegegebühr)
 		u.Events.Publish(new ShipDocked(PlayerData.Id, id));   // Runde 42b: Andocken über die Ansicht meldet der Bus (z. B. Transport-Ablieferung)
 		_transition = true;
@@ -4138,7 +4147,7 @@ public partial class Main : Node3D
 		_mining.UpdatePlayer(_player.Position, _mineTractor, _chunks.Chunks, time);
 		_mining.UpdateNpc(_view.ShipPosition, time);
 		_combat.UpdateBeams(ShipWorld, time);   // Runde 11: auch Schüsse des Spielers (vorher ohne Strahl: der Spieler ist kein Marker)
-		_combat.UpdateMissiles(u);   // Phase 28: Raketen im Flug
+		_combat.UpdateMissiles(u, (float)(_session.FractionalTick - u.Tick));   // Phase 28: Raketen im Flug
 	}
 
 	/// <summary>

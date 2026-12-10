@@ -50,12 +50,11 @@ public static class Carriers
     /// <summary>Freie Hangarplätze (Plätze − eingeschleust − gestartet).</summary>
     public static int FreeBays(Universe u, Ship carrier) => Bays(carrier) - Stowed(u, carrier.Id).Count - Launched(u, carrier.Id).Count;
 
-    /// <summary>Taugt dieses Schiff als Bordjäger (Klasse S, bewaffnet)? null = ja.</summary>
+    /// <summary>Passt dieses Schiff in den Hangar (Klasse S, jede Rolle — Händler, Schürfer, Jäger)? null = ja. Nur bewaffnete helfen im Gefecht.</summary>
     public static string? FighterIssue(Universe u, Ship s)
     {
         if (!u.ShipModels.TryGetValue(s.ModelKey, out var m) || !u.ShipClasses.TryGetValue(m.ClassKey, out var cls) || cls.Size != SlotSize.S)
             return "Nur Schiffe der Klasse S passen in den Hangar.";
-        if (!s.Has(Capability.Combat)) return "Nur bewaffnete Schiffe (Jäger).";
         if (IsCarrier(s)) return "Ein Träger passt in keinen Hangar.";
         return null;
     }
@@ -126,6 +125,15 @@ public static class Carriers
         return null;
     }
 
+    /// <summary>Startet ein einzelnes eingeschleustes Schiff (Hangar-Reiter); false mit Grund = nichts geändert.</summary>
+    public static bool TryLaunchOne(Universe u, Ship carrier, ShipId id, out string message)
+    {
+        if (LaunchIssue(u, carrier) is { } issue) { message = issue; return false; }
+        if (Launch(u, carrier, auto: false, only: id) == 0) { message = "Das Schiff ist nicht im Hangar."; return false; }
+        message = "Schiff gestartet — es begleitet den Träger.";
+        return true;
+    }
+
     /// <summary>Startet alle eingeschleusten Jäger; false mit Grund = nichts geändert.</summary>
     public static bool TryLaunch(Universe u, Ship carrier, out string message)
     {
@@ -136,9 +144,18 @@ public static class Carriers
     }
 
     /// <summary>Startet ohne Prüfung (Regeln oben). Steht der Träger im Gefecht, treten die Jäger auf seiner Seite bei. Anzahl gestartet.</summary>
-    public static int Launch(Universe u, Ship carrier, bool auto)
+    public static int Launch(Universe u, Ship carrier, bool auto, ShipId only = default)
     {
-        if (!u.Hangars.Remove(carrier.Id, out var list) || list.Count == 0) return 0;
+        if (!u.Hangars.TryGetValue(carrier.Id, out var all) || all.Count == 0) return 0;
+        List<Ship> list;
+        if (only.Value != 0)
+        {
+            list = all.Where(x => x.Id == only).ToList();
+            if (list.Count == 0) return 0;
+            foreach (var x in list) all.Remove(x);
+            if (all.Count == 0) u.Hangars.Remove(carrier.Id);
+        }
+        else { u.Hangars.Remove(carrier.Id); list = all; }
         var e = u.Fights.Of(carrier.Id);
         var cp = e?.Of(carrier.Id) is { Active: true } p ? p : null;
         for (int i = 0; i < list.Count; i++)
@@ -153,7 +170,7 @@ public static class Carriers
             f.NextThinkTick = u.Tick;
             u.AddShip(f);
             Escort(u, f, carrier);
-            if (e is not null && cp is not null && !u.Fights.IsEngaged(f.Id)) Reinforcements.JoinSide(u, e, f, cp.Side, "carrier", cp);
+            if (e is not null && cp is not null && f.Has(Capability.Combat) && !u.Fights.IsEngaged(f.Id)) Reinforcements.JoinSide(u, e, f, cp.Side, "carrier", cp);
         }
         u.Events.Publish(new CarrierLaunched(carrier.Id, list.Count, auto));
         return list.Count;

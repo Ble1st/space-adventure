@@ -76,18 +76,18 @@ public partial class SelfTest
 				spare.DockedAt = default; spare.Sector = c.Sector; spare.Position = c.Position + new Vec2(18f, 0f);
 				u.AddShip(spare);
 				_crSpare = spare.Id;
-				_m.TestOpenShipMenu(c.Id, Ui.Screens.ShipMenuScreen.Tab.Fleet);
+				_m.TestOpenShipMenu(c.Id, Ui.Screens.ShipMenuScreen.Tab.Hangar);
 				return false;
 			}
 			case 32:
 			{
-				Check(hud.Screens.Current == hud.ShipMenu && hud.ShipMenu.Current == Ui.Screens.ShipMenuScreen.Tab.Fleet, $"TR: Schiffsmenü im Reiter „Verband“ ({hud.Screens.Current?.Id})");
-				var b = hud.ShipMenu.TestButton("Jäger starten");
+				Check(hud.Screens.Current == hud.ShipMenu && hud.ShipMenu.Current == Ui.Screens.ShipMenuScreen.Tab.Hangar, $"TR: Schiffsmenü im Reiter „Verband“ ({hud.Screens.Current?.Id})");
+				var b = hud.ShipMenu.TestButton("Alle starten");
 				Check(b is not null && b.Overflow().Length == 0, "TR: „Jäger starten“ sichtbar, Text passt");
-				TapKit(b, true, "Jäger starten");
+				TapKit(b, true, "Alle starten");
 				return false;
 			}
-			case 34: TapKit(hud.ShipMenu.TestButton("Jäger starten"), false, "Jäger starten"); return false;
+			case 34: TapKit(hud.ShipMenu.TestButton("Alle starten"), false, "Alle starten"); return false;
 			case 38:
 			{
 				var c = u.Ships[u.PlayerShip];
@@ -103,7 +103,7 @@ public partial class SelfTest
 				var c = u.Ships[u.PlayerShip];
 				Check(!u.Ships.ContainsKey(_crSpare) && Carriers.Stowed(u, c.Id).Any(x => x.Id == _crSpare),
 					$"TR: echter Tipp schleust den Falken ein ({hud.ShipMenu.TestCarrierMessage}; {Carriers.Line(u, c)})");
-				var back = hud.ShipMenu.TestButton("Jäger zurück");
+				var back = hud.ShipMenu.TestButton("Alle zurück");
 				Check(back is not null && back.Overflow().Length == 0, "TR: „Jäger zurück“ sichtbar, Text passt");
 				return false;
 			}

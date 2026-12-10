@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using SpaceAdventure.Ui.Kit;
 
@@ -39,7 +40,7 @@ public partial class SpectateBar : Control
 		AddChild(_label);
 		_label.Position = new Vector2(112, 12);
 
-		_command.MouseFilter = MouseFilterEnum.Ignore;
+		_command.MouseFilter = MouseFilterEnum.Ignore; _command.ClipText = true; _command.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
 		_command.AddThemeFontSizeOverride("font_size", 17);
 		_command.AddThemeColorOverride("font_color", new Color(Ui.Kit.UiKit.White, 0.85f));
 		AddChild(_command);
@@ -57,11 +58,14 @@ public partial class SpectateBar : Control
 	/// <summary>Befehlsstand ausblenden.</summary>
 	public void HideSpectate() => Visible = false;
 
-	/// <summary>Lage an Fensterfläche, UI-Faktor und Safe Area (wie das Flug-HUD, Runde 33): unten links.</summary>
+	/// <summary>Lage an Fensterfläche, UI-Faktor und Safe Area (wie das Flug-HUD, Runde 33): oben links.</summary>
 	public void ApplyScale(Vector2 vp, float f, SpaceSim.Core.Ui.UiInsets insets)
 	{
 		f = f > 0.05f ? f : 1f;
 		Scale = new Vector2(f, f);
-		Position = new Vector2((insets.Left + 16f) / f, (vp.Y - insets.Bottom - 16f - 96f * f) / f);
+		// Handytest: unten links lag das X über dem Dauerhinweis der Steuerung — jetzt oben links unter der Kopfleiste (≈ 76 px), der Text bleibt schmal
+		Position = new Vector2((insets.Left + 16f) / f, (insets.Top + 80f) / f);
+		_command.CustomMinimumSize = new Vector2(MathF.Min(520f, MathF.Max(160f, vp.X / f - 112f - 16f - (insets.Left + 120f) / f)), 0);
+		_command.Size = new Vector2(_command.CustomMinimumSize.X, 24f);
 	}
 }

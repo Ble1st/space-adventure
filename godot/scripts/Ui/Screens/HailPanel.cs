@@ -55,17 +55,21 @@ public sealed partial class HailPanel : Control
 	void LayoutParts()
 	{
 		_bg.Position = Vector2.Zero; _bg.Size = Size;
+		// Handytest: Schließen-Taste und Antwortzeile fraßen unten ~110 px — bei niedriger Fläche blieb für die Themen kaum Platz. Jetzt sitzt „Funk aus“
+		// oben rechts neben dem Namen, die Antwort nur dann unten, wenn Text da ist; die Themenliste bekommt den ganzen Rest.
 		float w = Size.X - 32f;
+		float closeW = 112f;
 		bool cap = _captain.Visible;
-		_who.Size = new Vector2(w, 26); _captain.Size = new Vector2(w, 20);
+		_close.CustomMinimumSize = new Vector2(closeW, 48); _close.Size = new Vector2(closeW, 48);
+		_close.Position = new Vector2(Size.X - closeW - 8f, 6f);
+		_who.Size = new Vector2(MathF.Max(60f, w - closeW), 26); _captain.Size = new Vector2(MathF.Max(60f, w - closeW), 20);
 		_greet.Position = new Vector2(16, cap ? 56 : 36); _greet.Size = new Vector2(w, 44);
 		float top = cap ? 104 : 84;
-		float bottom = Size.Y - 8f - 56f;
-		_close.Position = new Vector2(Size.X - 130f, bottom);
-		_close.CustomMinimumSize = new Vector2(120, 56); _close.Size = new Vector2(120, 56);
-		_reply.Position = new Vector2(16, bottom - 50f); _reply.Size = new Vector2(w, 46);
+		float replyH = string.IsNullOrEmpty(_reply.Text) ? 0f : 48f;
+		float bottom = Size.Y - 8f;
+		_reply.Position = new Vector2(16, bottom - replyH); _reply.Size = new Vector2(w, MathF.Max(0f, replyH - 2f)); _reply.Visible = replyH > 0f;
 		_scroll.Position = new Vector2(10, top);
-		_scroll.Size = new Vector2(Size.X - 20, MathF.Max(60f, bottom - 54f - top));
+		_scroll.Size = new Vector2(Size.X - 20, MathF.Max(60f, bottom - replyH - top));
 	}
 
 	/// <summary>Neue Ansicht (jede HUD-Aktualisierung, solange offen) — neu aufbauen nur bei geänderten Themen.</summary>
@@ -81,11 +85,13 @@ public sealed partial class HailPanel : Control
 	public void SetReply(string text, bool ok)
 	{
 		if (_reply is null) return;
+		bool changed = string.IsNullOrEmpty(_reply.Text) != string.IsNullOrEmpty(text);
 		_reply.Text = text;
+		if (changed) LayoutParts();
 		_reply.AddThemeColorOverride("font_color", ok ? Green : Orange);
 	}
 
-	public void Invalidate() { _sig = ""; if (_reply is not null) _reply.Text = ""; }
+	public void Invalidate() { _sig = ""; if (_reply is not null) { _reply.Text = ""; LayoutParts(); } }
 
 	void Rebuild()
 	{
@@ -102,7 +108,7 @@ public sealed partial class HailPanel : Control
 		float w = MathF.Max(100f, Size.X - 34f);
 		foreach (var t in _view.Topics)
 		{
-			var b = new KitButton(t.Text, new Vector2(w, 60)) { AlignLeft = true, FontSize = 17, Sub = t.Possible ? t.Detail : t.Reason ?? "" };
+			var b = new KitButton(t.Text, new Vector2(w, Size.Y < 420f ? 54 : 60)) { AlignLeft = true, FontSize = 17, Sub = t.Possible ? t.Detail : t.Reason ?? "" };
 			b.State = t.Possible ? KitButtonState.Normal : KitButtonState.Disabled;
 			string key = t.Key;
 			b.Pressed += () => Topic?.Invoke(key);

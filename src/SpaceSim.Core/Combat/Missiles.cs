@@ -163,11 +163,12 @@ public static class Missiles
     }
 
     /// <summary>Position einer Rakete im räumlichen Gefecht (Darstellung): vom Start zum aktuellen Ziel nach dem Fortschritt.</summary>
-    public static Vec2 PositionOf(Universe u, Encounter e, MissileFlight f)
+    public static Vec2 PositionOf(Universe u, Encounter e, MissileFlight f, float aheadSeconds = 0f)
     {
         Vec2 to = SiegeTargets.Resolve(u, f.Siege) is { } st ? st.Position
             : e.Of(f.Target) is { } tp ? tp.Pos : f.From;
-        float k = f.Total > 0f ? Math.Clamp(1f - f.Left / f.Total, 0f, 1f) : 1f;
+        float left = MathF.Max(0f, f.Left - f.Speed * MathF.Max(0f, aheadSeconds));   // nur Darstellung: Zwischenstand zwischen zwei Ticks
+        float k = f.Total > 0f ? Math.Clamp(1f - left / f.Total, 0f, 1f) : 1f;
         return f.From + (to - f.From) * k;
     }
 }

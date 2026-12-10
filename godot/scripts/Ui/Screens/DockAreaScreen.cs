@@ -57,10 +57,13 @@ public abstract partial class DockAreaScreen : Control, IScreen, IMessageStrip
 	public void Close() => Visible = false;
 
 	/// <summary>Aktualisiert die Anzeige, wenn sich der Simulations-Tick geändert hat (Marktpreise bewegen sich).</summary>
+	/// <summary>Mindestabstand tickgetriebener Neuaufbauten (ms); Aktionen und Größenwechsel bauen sofort neu.</summary>
+	const ulong TickRebuildMinMs = 1500;
+	ulong _lastTickBuildMs;
 	public void Refresh()
 	{
 		if (!Visible || Ctx == null) return;
-		if (Ctx.U.Tick != _builtTick || _dirty) SafeRebuild();
+		if (_dirty || (Ctx.U.Tick != _builtTick && Time.GetTicksMsec() - _lastTickBuildMs >= TickRebuildMinMs)) { SafeRebuild(); _lastTickBuildMs = Time.GetTicksMsec(); }   // Handytest: Neuaufbau je Tick (≈ 2×/s) ruckelte — Tick-Anzeigen höchstens alle 1,5 s, Aktionen (_dirty) sofort
 	}
 
 	/// <summary>

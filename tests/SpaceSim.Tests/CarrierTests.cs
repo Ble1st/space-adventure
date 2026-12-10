@@ -159,6 +159,30 @@ public class CarrierTests
     }
 
     [Fact]
+    public void UnbewaffnetesKleinesSchiff_PasstInDenHangar_EinzelstartOhneGefechtsbeitritt()
+    {
+        var u = Package();
+        var c = Carrier(u);
+        var model = u.ShipModels["unit_trader_60"];
+        var cls = u.ShipClasses[model.ClassKey];
+        var at = u.StationsById().First(s => !s.IsBuildSite);
+        var t = ShipPurchase.Create(u, u.NewShipId(), model.Key, cls.Slots, model.Fit, ShipRole.Player, Controller.Player, u.PlayerActor, at, 0f);
+        t.DockedAt = default; t.Sector = c.Sector; t.Position = c.Position + new Vec2(10f, 0f);
+        t.Fit = t.Fit.Select(x => x is "weapon_laser_s" ? null : x).ToList(); t.RecomputeStats(u);
+        u.AddShip(t);
+        Assert.False(t.Has(Capability.Combat));
+        Assert.Equal(SlotSize.S, cls.Size);
+        Assert.Null(Carriers.StowIssue(u, c, t));
+        Assert.True(Carriers.TryStow(u, c, t, out var msg), msg);
+        int before = Carriers.Stowed(u, c.Id).Count;
+        Assert.True(Carriers.TryLaunchOne(u, c, t.Id, out msg), msg);
+        Assert.Equal(before - 1, Carriers.Stowed(u, c.Id).Count);   // die anderen bleiben an Bord
+        Assert.True(u.Ships.ContainsKey(t.Id));
+        Assert.Equal(c.Id, t.CarrierHome);
+        Assert.False(Carriers.TryLaunchOne(u, c, t.Id, out _));     // nicht mehr im Hangar
+    }
+
+    [Fact]
     public void NichtAktiverTraeger_StartetBeiGefechtsbeginn_JaegerAufSeinerSeite()
     {
         var u = Package();
