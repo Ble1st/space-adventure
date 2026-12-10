@@ -618,7 +618,8 @@ public static class ShipModels
 			}
 		}
 		Walk(node);
-		foreach (var r in v.Rotors) AddRotorMarker(r);   // Runde 18
+		// Handytest 2026-12-10: die leuchtenden Marker drehten als „Lampen“ mit dem Rad mit — die Modelle tragen ihre Warnstreifen selbst, keine Zusatzlampen mehr
+		// foreach (var r in v.Rotors) AddRotorMarker(r);   // Runde 18
 		ComputeToolTip(v, info);   // Runde 43: Bohrerspitze und Bohrerachsen messen
 		ComputeHull(v);            // Runde 45: Rumpfhülle für die Ankertrossen (Seilstart am Rumpf)
 		AddHarpoonLaunchers(v);    // Grafik (Anker): sichtbare Werfergehäuse an den Harpunenmündungen

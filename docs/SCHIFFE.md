@@ -365,4 +365,4 @@ inhaltlich gleich zum Bestand. Selbsttest-Stufe 205 (`SelfTest.Models.cs`), Bild
 --model-shots-derelict=…`, Szene im Handyformat: `--ui-shots <dir> --ui-shots-models`.
 
 ## Schwebende Teile (2026-12-10)
-`stationkit.Builder.finish` ruft `_attach_floating`: lose Netzinseln (Lücke bis 15 % der Ausdehnung) werden bis zur Berührung an den Hauptkörper geschoben. Alle Schiffs- und Stationsmodelle neu exportiert; Prüfung per GLB-Analyse: keine Lücke > 2 %, außer animierte Rotoren (Bagger, Steinbruch).
+`stationkit.Builder.finish` ruft `_attach_floating`: lose Netzinseln (Lücke bis 25 % der Ausdehnung) werden entlang der kürzesten Flächenverbindung (BVH, nicht Eckpunkt oder Umgebungsbox) an den Hauptkörper geschoben und sinken leicht ein; Rotoren und Türme (eigene Nodes) bleiben unberührt (`attach=False`). Alle Schiffs- und Stationsmodelle neu exportiert. Die leuchtenden Drehmarker am Werkzeug (`AddRotorMarker`, „Lampen drehen am Rad“) sind abgeschaltet; die Modelle tragen ihre Warnstreifen selbst.

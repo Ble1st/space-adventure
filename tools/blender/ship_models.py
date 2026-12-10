@@ -281,7 +281,7 @@ def build(key):
             w = (v.co - c0) * k
             rmax = max(rmax, math.hypot(w.x - cen.x, w.z - cen.z))
             v.co = qi @ (w - cen)
-        po = rb.finish(normalize="none")
+        po = rb.finish(normalize="none", attach=False)
         po.name = rb.name
         po.rotation_mode = "QUATERNION"
         po.rotation_quaternion = q

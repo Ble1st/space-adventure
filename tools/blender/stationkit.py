@@ -588,12 +588,13 @@ class Builder:
         return self
 
     # -------------------------------------------------- Abschluss
-    def finish(self, sharp_angle=21.0, target_radius=1.0, center_z=True, normalize="plane"):
+    def finish(self, sharp_angle=21.0, target_radius=1.0, center_z=True, normalize="plane", attach=True):
         """normalize="plane": groesste Ausdehnung in XY = target_radius (Stationen);
         normalize="length": Laenge entlang Y = 2 * target_radius (Schiffe, Bug +Y)."""
         bm = self.bm
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
-        self._attach_floating()
+        if attach:
+            self._attach_floating()
         if normalize == "none":
             return self._to_object(sharp_angle)
         # Zentrieren: XY auf Bounding-Box-Mitte, Z auf Box-Mitte
@@ -613,9 +614,11 @@ class Builder:
             v.co *= k
         return self._to_object(sharp_angle)
 
-    def _attach_floating(self, max_gap=0.15, overlap=0.004):
-        """Lose Teile (eigene Netzinseln) bis zur Beruehrung an den Hauptkoerper schieben: kein frei fliegendes
-        Bauteil mehr. Nur Luecken bis max_gap * Ausdehnung werden geschlossen; deterministisch, Reihenfolge nach Groesse."""
+    def _attach_floating(self, max_gap=0.25, overlap=0.004):
+        """Lose Teile (eigene Netzinseln) bis zur Beruehrung an den Hauptkoerper schieben: kein frei fliegendes Bauteil
+        mehr. Abstand und Richtung kommen von den Flaechen (BVH), nicht von Eckpunkten oder Umgebungsboxen. Nur Luecken
+        bis max_gap * Ausdehnung werden geschlossen; deterministisch, Reihenfolge nach Groesse."""
+        from mathutils.bvhtree import BVHTree
         bm = self.bm
         bm.verts.ensure_lookup_table()
         seen, islands = set(), []
@@ -638,24 +641,45 @@ class Builder:
         islands.sort(key=len, reverse=True)
         allv = [v.co for v in bm.verts]
         ext = max(max(c[i] for c in allv) - min(c[i] for c in allv) for i in range(3))
-        attached = [v.co.copy() for v in islands[0]]
+
+        def tree(isls):
+            vs = [v for isl in isls for v in isl]
+            idx = {v.index: i for i, v in enumerate(vs)}
+            faces = {f.index: f for v in vs for f in v.link_faces}
+            polys = [tuple(idx[x.index] for x in f.verts) for f in faces.values()]
+            if not polys:
+                return None, vs
+            return BVHTree.FromPolygons([v.co.copy() for v in vs], polys, epsilon=0.0), vs
+
+        attached = [islands[0]]
         rest = islands[1:]
         while rest:
+            ta, va = tree(attached)
             best = None
             for isl in rest:
-                for v in isl:
-                    for p in attached:
-                        d = (p - v.co).length_squared
-                        if best is None or d < best[0]:
-                            best = (d, isl, p - v.co)
+                ti, vi = tree([isl])
+                if ta is None or ti is None:
+                    continue
+                if ta.overlap(ti):
+                    best = (0.0, isl, None)
+                    break
+                for v in vi:                       # Inselpunkt -> Hauptflaeche
+                    hit = ta.find_nearest(v.co)
+                    if hit[0] is not None and (best is None or hit[3] < best[0]):
+                        best = (hit[3], isl, hit[0] - v.co)
+                for v in va:                       # Hauptpunkt -> Inselflaeche
+                    hit = ti.find_nearest(v.co)
+                    if hit[0] is not None and (best is None or hit[3] < best[0]):
+                        best = (hit[3], isl, v.co - hit[0])
+            if best is None:
+                break
             d, isl, vec = best
-            gap = math.sqrt(d)
-            if gap <= max_gap * ext and gap > overlap * ext:
-                move = vec * (1.0 - overlap * ext / gap)
+            if vec is not None and overlap * ext < d <= max_gap * ext:
+                move = vec.normalized() * (d + 5.0 * overlap * ext)   # etwas einsinken, damit es sichtbar fest sitzt
                 for v in isl:
                     v.co += move
             rest.remove(isl)
-            attached.extend(v.co.copy() for v in isl)
+            attached.append(isl)
 
     def _to_object(self, sharp_angle):
         bm = self.bm

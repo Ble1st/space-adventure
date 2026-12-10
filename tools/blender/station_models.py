@@ -157,7 +157,7 @@ def build(key):
         cen = (rb.center - c0) * k
         for v in rb.bm.verts:
             v.co = qi @ ((v.co - c0) * k - cen)
-        po = rb.finish(normalize="none")
+        po = rb.finish(normalize="none", attach=False)
         po.name = rb.name
         po.rotation_mode = "QUATERNION"
         po.rotation_quaternion = q
