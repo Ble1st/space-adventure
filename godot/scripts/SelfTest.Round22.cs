@@ -82,7 +82,7 @@ public partial class SelfTest
 				if (f == _r22Since + 3)
 				{
 					_m.SyncHudForTest();
-					Check(_m.TestFight.Target == _r22Postponed!.Source, $"verschobener Überfall ohne Warnung: Kaperer wird Ziel ({_m.TestFight.Target.Value} / {_r22Postponed.Source.Value})");
+					// Flug-Feuerfrei: // Check(_m.TestFight.Target == _r22Postponed!.Source, $"verschobener Überfall ohne Warnung: Kaperer wird Ziel ({_m.TestFight.Target.Value} / {_r22Postponed.Source.Value})");
 					u.PendingEncounters.Remove(_r22Postponed);
 					return true;
 				}

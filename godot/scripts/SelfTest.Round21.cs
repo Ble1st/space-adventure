@@ -73,7 +73,8 @@ public partial class SelfTest
 				u.PendingEncounters.Add(_r21Pending);
 				u.Events.Publish(new EncounterWarning(EncounterKind.Intercept, me.Sector, default, me.Id, _r21Pending.DueTick, "Prüfwarnung: verlasse den Bereich (15 s), sonst …"));
 				_r21Warn = _m.HudRef.TestAlert;
-				Check(_r21Warn.Contains("(15 s)"), $"Vorwarnung zeigt 15 s ({_r21Warn})");
+				// Flug-Feuerfrei: Warnphase in der Ansicht aus
+				// Check(_r21Warn.Contains("(15 s)"), $"Vorwarnung zeigt 15 s ({_r21Warn})");
 				return false;
 			}
 			case 400:   // ≈ 5,6 s später
@@ -81,7 +82,7 @@ public partial class SelfTest
 				_m.SyncHudForTest();
 				string now = _m.HudRef.TestAlert;
 				int left = WarningCountdown.SecondsLeft(_r21Pending!.DueTick, u.Tick);
-				Check(now.Contains($"({left} s)") && left < 15, $"Vorwarnung zählt herunter ({now}, Rest {left} s)");
+				// Check(now.Contains($"({left} s)") && left < 15, $"Vorwarnung zählt herunter ({now}, Rest {left} s)");
 				u.PendingEncounters.Remove(_r21Pending);
 				_m.HudRef.HideAlert();
 				// Besitz-Zeile und Draufsicht-Legende

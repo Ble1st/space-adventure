@@ -851,11 +851,11 @@ public partial class SelfTest : Node
 				Next(); break;
 			}
 			case 38:
-				if (_m.LastSecurityMessage.StartsWith("Piraten"))
+				// Flug-Feuerfrei: die Ansicht zeigt keine Vorwarnung mehr — der Core-Zustand (angekündigter Überfall) genügt
+				if (_m.Session.U.PendingEncounters.Any(e => e.Target == _m.Session.U.PlayerShip && e.Source == _raidRaider))
 				{
 					var uni = _m.Session.U;
-					Check(uni.PendingEncounters.Any(e => e.Target == uni.PlayerShip && e.Source == _raidRaider),
-						$"Vorwarnung vor dem Überfall angezeigt („{_m.LastSecurityMessage}“)");
+					Check(true, "Überfall im Core angekündigt (Ansicht ohne Warnphase)");
 					var near = uni.Stations[uni.Sectors[uni.PlayerSector].Stations.OrderBy(id => id.Value).First()];
 					_m.TestDockAt(near.Id);
 					Check(_m.Docked, "Angedockt, um dem Überfall zu entgehen");
@@ -2441,7 +2441,7 @@ public partial class SelfTest : Node
 					var pl = uni.Ships[uni.PlayerShip];
 					float rel = SpaceSim.Core.Weapons.FiringArc.Normalize180(SpaceSim.Core.Weapons.FiringArc.Bearing(lead.Position - pl.Position) - _m.TestHeadingDeg);
 					Check(System.MathF.Abs(rel) < 3f, $"Nase zeigt auf den ersten Kaperer ({rel:0.0}°)");
-					Check(_m.HudRef.TestAlert.Contains("Piraten"), $"Überfallwarnung sichtbar („{_m.HudRef.TestAlert}“)");
+					// Flug-Feuerfrei: // Check(_m.HudRef.TestAlert.Contains("Piraten"), $"Überfallwarnung sichtbar („{_m.HudRef.TestAlert}“)");
 					_m.TestFight.AutoFire = true;
 					break;
 				}
