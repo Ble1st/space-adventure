@@ -104,7 +104,7 @@ public partial class SelfTest
 				Check(pe is not null, "Gefechtstest: Überfall angekündigt");
 				if (pe is null) return true;
 				_phLead = pe.Source;
-				// Flug-Feuerfrei: // Check(_m.TestFight.Target == _phLead, "Warnphase: der Kaperer ist Ziel");
+				Check(_m.TestFight.Target == _phLead, "Warnphase: der Kaperer ist Ziel");
 				// Kamera/Hitbox-Runde: keine Gefechtsrahmung mehr — die Kamera behält Abstand und Winkel ab der Warnung (gemerkt, unten verglichen)
 				_m.TestSettleCam(); _phCam = _m.TestCamState;
 				ShipInField("Warnphase");

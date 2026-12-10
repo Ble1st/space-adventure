@@ -552,7 +552,7 @@ public partial class Main : Node3D
 		if (p.Stats.UsesContact && _chunks.Nearest(u.Sectors[u.PlayerSector], p.Position, SpaceSim.Core.Mining.ContactMining.ContactRange + SpaceSim.Core.Mining.ContactMining.BowOffset + 1f) is { } startRock)
 			_player.Heading = AimAssist.Bearing(p.Position, startRock.Position);
 		if (u.PlayerOnFoot || u.Stations.ContainsKey(p.DockedAt)) EnterActiveShip();   // Phase 12: gespeichert angedockt bzw. zu Fuß in einer Station (oder in ein angedocktes Schiff gewechselt) → Andock-Menü
-		// else AnnouncePending();   // Flug-Feuerfrei: keine Warnphase in der Ansicht
+		else AnnouncePending();
 	}
 
 	/// <summary>
@@ -1829,7 +1829,6 @@ public partial class Main : Node3D
 			case EncounterEnded end when end.Sector == _session.U.PlayerSector && end.Cause == EncounterCause.Assault:
 				LastCombatMessage = MaskUnknownFactions(end.Message); _hud.Toast(LastCombatMessage, 4f); break;   // Punkt 16b
 			// Phase 11: Vorwarnung, Ausgang von Überfall/Kontrolle, Überfälle in deinem Sektor, Verbrechen
-			/* Flug-Feuerfrei: Vorwarnung-Meldung und Countdown
 			case EncounterWarning w when w.Target == _session.U.PlayerShip:
 				// Runde 15/16: schon in der Warnphase Ziel (Kamera, Randpfeil) — auch wenn das Warnsignal gerade gesperrt ist (vorher hing alles am Signal);
 				// ein laufendes Gefechtsziel bleibt
@@ -1837,7 +1836,6 @@ public partial class Main : Node3D
 				Sting("sting_warning");
 				_sfx.Play(SfxId.Click); Danger("Überfall droht", MaskUnknownFactions(w.Message), WarnSeconds(w.DueTick)); LastSecurityMessage = MaskUnknownFactions(w.Message);   // Punkt 16b
 				StartCountdown(w.DueTick); break;
-			*/
 			case HeatLockChanged hl when hl.Ship == _session.U.PlayerShip:
 				if (hl.Locked) Danger("Überhitzt", SpaceSim.Core.Combat.Heat.Warning(_session.U, PlayerData));
 				else _hud.Toast("Abgekühlt — Waffen wieder frei.", 3f);
@@ -3274,14 +3272,13 @@ public partial class Main : Node3D
 
 	void UpdateHud()
 	{
-		// TickCountdown();   // Flug-Feuerfrei
+		TickCountdown();
 		TickMissileWarning();   // Raketenlenkung: Raketenwarnung (Main.Guidance.cs)
 		int commsUnread = SpaceSim.Core.Comms.Comms.Unread(_session.U);   // Runde 40: Comms-Zähler echt (Hamburger-Menü + Kommando-Knopf)
 		_hud.Flight.SetCommandBadge(commsUnread);
 		_hud.Command.SetCommsBadge(commsUnread);
 		// Runde 22 (Handy-Test h3: „Kein Ziel“ neben dem angekündigten Kaperer): ein verschobener Überfall (kam während eines Gefechts fällig) wird ohne neue
 		// Warnung neu terminiert — auch dann ist der ankündigende Kaperer Ziel, solange kein anderes gewählt ist
-		/* Flug-Feuerfrei: automatische Zielwahl der Warnphase
 		if (_fight.Target.Value == 0 && !_fight.AtStation && !_fight.AtGate && _docked is null
 			&& _session.U.PendingEncounters.Where(p => p.Target == _session.U.PlayerShip && p.Kind == EncounterKind.Raid && p.Source.Value != 0).OrderBy(p => p.DueTick).FirstOrDefault() is { } pr
 			&& _pendingTargeted != (pr.Source, pr.DueTick))   // einmal je Ankündigung — danach darf der Spieler frei wählen (z. B. eine Station zum Andocken)
@@ -3289,7 +3286,6 @@ public partial class Main : Node3D
 			_pendingTargeted = (pr.Source, pr.DueTick);
 			TakeShipTarget(pr.Source);
 		}
-		*/
 		var u = _session.U;
 		var sector = u.Sectors[u.PlayerSector];
 		var pos = new Vec2(_player.Position.X, _player.Position.Z);
