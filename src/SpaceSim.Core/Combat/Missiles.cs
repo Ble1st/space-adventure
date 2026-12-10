@@ -46,7 +46,7 @@ public static class Missiles
     {
         if (shooter is not null && u.Rules.AmmoActive)
             shooter.Systems.MissilesMissing = MathF.Min(shooter.Stats.MissileCapacity, shooter.Systems.MissilesMissing + 1f);
-        float speed = MathF.Max(1f, m.Stat("missileSpeed"));
+        float speed = MathF.Max(1f, m.Stat("missileSpeed") * MathF.Max(0.1f, u.Rules.MissileSpeedFactor));
         var f = new MissileFlight
         {
             Shooter = shooter?.Id ?? default, FromStation = fromStation?.Id ?? default, Owner = shooter?.Owner ?? fromStation?.Owner ?? default, Side = side, Module = m.Key,
@@ -111,7 +111,7 @@ public static class Missiles
         if (u.Rng.NextDouble() < pdShip) { u.Events.Publish(new MissileResolved(e.Id, e.Sector, f.Shooter, f.Target, default, "intercepted", 0f, 0f)); return; }
         int sector = ShieldSectors.Incoming(u, e, tp, e.Of(f.Shooter) is { InSpace: true } sp ? sp.Pos : f.From);   // Richtungsschilde: aus Richtung des Werfers
         var profile = new TargetProfile(ShieldSectors.Facing(u, target, sector), target.Stats.Armor, tp.Speed, Gunnery.Signature(u, target));
-        var res = Hit.Roll(u.Rng, w, profile, 0f, 1f, r);
+        var res = Hit.ScaleForShip(Hit.Roll(u.Rng, w, profile, 0f, 1f, r), target, r);
         float dealt = Hit.Apply(u, target, res, 0f, sector);
         if (dealt > 0f) ModuleDamage.OnHullHit(u, target, dealt);
         if (res.Hit) e.Hits++;

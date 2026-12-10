@@ -25,6 +25,9 @@ public class KampfTests
         var r = def.Rules ??= new EconomyRules();
         r.CombatManeuvers = false;
         r.StrafeRuns = false;
+        r.ShipDamageFactor = 1f;
+        r.MissileSpeedFactor = 1f;
+        r.HeavyShipDamageFactor = 1f;
         r.FactionDefendsStations = false;
     }
 
@@ -355,5 +358,31 @@ public class KampfTests
     {
         var (min, max, _) = Fly(true);
         Assert.True(max < 20f && min > 3f, $"schwer: nah und frontal ({min:0.0}..{max:0.0})");
+    }
+
+    // ── längere Gefechte, schnellere Raketen ──
+    [Fact]
+    public void SchiffsschadenFaktor_SkaliertSchaden_SchwerLaengerAlsLeicht()
+    {
+        var u = War(on: false);
+        var r = new EconomyRules { ShipDamageFactor = 0.6f, HeavyShipDamageFactor = 0.5f, StrafeHeavyMass = 25f };
+        var light = u.Ships.Values.First(s => s.Stats.Mass < 25f);
+        var h = new HitResult(true, 1f, 10f, 2f, 20f);
+        var l = Hit.ScaleForShip(h, light, r);
+        Assert.Equal(12f, l.HullDamage, 3);
+        Assert.Equal(6f, l.ShieldDamage, 3);
+        light.Stats.Mass = 30f;
+        var hv = Hit.ScaleForShip(h, light, r);
+        Assert.Equal(6f, hv.HullDamage, 3);
+        Assert.Equal(h, Hit.ScaleForShip(h, light, new EconomyRules()));
+        Assert.False(Hit.ScaleForShip(new HitResult(false, 0.2f, 0, 0, 0), light, r).Hit);
+    }
+
+    [Fact]
+    public void Raketentempo_Faktor_WirdAufDasModulTempoGerechnet()
+    {
+        var def = TestWorlds.Def(fuel: false, research: false);
+        Assert.Equal(1f, def.Rules!.MissileSpeedFactor);
+        Assert.True(WorldBuilder.Parse(WorldBuilder.DefaultWorldJson()).Rules!.MissileSpeedFactor > 1f);
     }
 }

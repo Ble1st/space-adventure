@@ -646,3 +646,10 @@ Nutzerwunsch: Begegnung und Vorwarnung bleiben, keine Kameraänderung, aber dyna
 - **Leicht** (Masse < 25): Anflug mit Bug zum Ziel, nah am Ziel geradeaus durch (Vorbeiflug), danach Strecke bis 1,3 × Wunschabstand, dann Wende mit gedrosseltem Tempo und neuer Anflug.
 - **Schwer** (Fregatte, Zerstörer, Schlachtkreuzer, Träger, schwerer Frachter): frontal heran bis ½ Wunschabstand, bleibt nah, gemächlich vor/zurück, Bug immer zum Ziel.
 - Haken unter Beschuss (Jink) und Zielwechsel nach Bedrohung bleiben wie bisher. Fliehen, Halten und Belagerung unverändert. Der Weltzustand/Hash ändert sich nur bei Gefechten im Spielersektor.
+
+### Nachtrag: längere Gefechte, schnellere Raketen (2026-12-10)
+
+Regeln in `Model/EconomyRules.Kampf.cs` (Code 1 = wie bisher, Standardwelt: Werte unten; `KampfTests.RevertKampf` und `TestWorlds.Def` setzen sie auf 1, damit ältere Kampftests kalibriert bleiben):
+- `shipDamageFactor` 0,6: Schaden aus Schüssen und Raketen auf **Schiffe** wird mit dem Faktor multipliziert (`Hit.ScaleForShip`, aus `Gunnery` und `Missiles`); Stationen und Tore unberührt, Trefferchance unverändert. `heavyShipDamageFactor` 0,7 zusätzlich für Schiffe ab Masse `strafeHeavyMass` (Fregatte, Zerstörer, Schlachtkreuzer, Träger): ein schweres Schiff nimmt 0,42 × Schaden, hält also gut 2,4-mal so lange durch.
+- `missileSpeedFactor` 1,7: Flugtempo der Raketen = `missileSpeed` × Faktor (Reichweite, Trefferregel, Abwehr unverändert; die Ansicht liest das Tempo aus dem Flug).
+- Stufe „Funk“: Ergeben liegt schon im Funkmenü („Fracht abwerfen“, `Hail` Thema `drop`); die Kampftasten sind mit Waffen ohnehin dauerhaft sichtbar — kein UI-Umbau nötig.

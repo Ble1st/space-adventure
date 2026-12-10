@@ -77,6 +77,13 @@ public static class Hit
         return Damage(dmg, w.Type, t, chance, r);
     }
 
+    /// <summary>Schaden auf ein Schiff nach <see cref="EconomyRules.ShipDamageFactor"/> (und Schwerfaktor) skaliert; Treffer/Chance unverändert.</summary>
+    public static HitResult ScaleForShip(in HitResult h, Ship target, EconomyRules r)
+    {
+        float f = r.ShipDamageFactor * (target.Stats.Mass >= r.StrafeHeavyMass ? r.HeavyShipDamageFactor : 1f);
+        return !h.Hit || f == 1f ? h : h with { ShieldDamage = h.ShieldDamage * f, ArmorAbsorbed = h.ArmorAbsorbed * f, HullDamage = h.HullDamage * f };
+    }
+
     /// <summary>Signatur (Zielgröße) einer Klassengröße aus den Regeln.</summary>
     public static float Signature(EconomyRules r, SlotSize size)
     {

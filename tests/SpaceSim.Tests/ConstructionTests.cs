@@ -693,6 +693,7 @@ public class ConstructionTests
         BanditenTests.RevertBandits(def);   // Ausbau Punkt 17: die Banditenfraktion kam nach v17 (die eingefrorene Kette kennt sie nicht)
         Runde38Tests.RevertRunde38(def);
         WelleOTests.RevertWelleO(def);   // Welle O: die Regel nennt die Bauschiff-Teile (gespeicherte Regel, kein Inhalt)
+        KampfTests.RevertKampf(def);   // Flug-Feuerfrei: Schadensfaktor, Raketentempo und Flugmuster sind Regeln jünger als v10
         var u = SpaceSim.Core.Content.WorldBuilder.Build(def);
         var v10 = ToV10Json(SaveGameJson.Write(u, Now));
         Assert.Contains("\"Version\":10", v10);

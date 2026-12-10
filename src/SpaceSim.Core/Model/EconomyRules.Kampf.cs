@@ -41,6 +41,16 @@ public sealed partial class EconomyRules
     public float StrafeTurnSpeedShare = 0.6f;
 
     /// <summary>
+    /// Längere Gefechte zwischen Schiffen: Schaden aus Schüssen und Raketen auf ein Schiff wird mit diesem Faktor multipliziert (Stationen und Tore
+    /// unberührt). 1 = wie bisher.
+    /// </summary>
+    public float ShipDamageFactor = 1f;
+    /// <summary>Raketen fliegen so viel schneller (Flugtempo = missileSpeed × Faktor; Reichweite und Treffer unverändert). 1 = wie bisher.</summary>
+    public float MissileSpeedFactor = 1f;
+    /// <summary>Zusätzlicher Faktor, wenn das getroffene Schiff schwer ist (Masse ab <see cref="StrafeHeavyMass"/>): Fregatten und Schlachtschiffe halten länger aus.</summary>
+    public float HeavyShipDamageFactor = 1f;
+
+    /// <summary>
     /// Fraktion verteidigt ihre Station gegen den Spieler: auch Regierungsstationen rufen Polizei und Kriegsschiffe aus der Nähe (Alarm wie bei
     /// Wirtschaftsstationen), fehlen Verteidiger, kauft die Fraktion aus ausgebbarem Geld Polizei nach, und nach einer anhaltenden Belagerung erklärt sie dem
     /// Spieler den Krieg (nur mit <see cref="AiWarOnPlayer"/>).
