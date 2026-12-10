@@ -213,3 +213,15 @@ Balance Seed 11, 40k      Preise im Zielbereich, Karte zusammenhängend
 Schiffsmodelle            34/34 mit eigenem GLB
 Stationsmodelle           40/40 mit eigenem GLB
 ```
+
+## 9. Zielläufe des Spielerbots (2026-12-10, Stand `d014e75`)
+
+Bot mit `--ziel` (Stopp bei Kasse ≥ 10 Mio Cr, ≥ 5 eigenen Sektoren und eigenem HQ), Startpaket Miner, Standardwelt, höchstens 2 Mio Ticks, nacheinander; Ausgaben in `/home/gerd/space-adventure-scratch-archiv/spielerbot-ziel/seed11…13`.
+
+| Seed | Ergebnis | HQ | Höchststand Sektoren | Kasse |
+|---|---|---|---|---|
+| 11 | **Ziel bei Tick 425 524 (29,6 h)** | Tick 152 200 | 8 (per Vertrag eingegliedert, kein Krieg) | 10,04 Mio |
+| 12 | **nicht erreicht** (2 Mio Ticks) | Tick 500 400 | 6 (Eroberung ab 64 h), dann 3 | Höchststand 6,46 Mio bei 80 h, dann ≈ 0 |
+| 13 | **nicht gleichzeitig erreicht** | Tick 501 200 | 6 bei ≈ 80 h (Kasse da 7,6 Mio), danach 4 | 10 Mio erst bei 96,5 h (da 4 Sektoren), Ende 13,7 Mio |
+
+Befund (Seed 12, Analyse der Ausgabedateien): kein Vertragsweg (HQ erst bei 500 k, „per Vertrag 0“), Sektoren durch Krieg erobert (14 Kriegserklärungen), Koalition Orsk/Darvos bildete sich bei 968 k → 475 Belagerungen gegen den Spieler, 54 Stationen und 240 Schiffe verloren. Danach verbrauchte der Bot die Kasse selbst: Umbuchung in Stationskassen (−13,6 Mio über den Lauf, bis −790 k/h), Flottentreibstoff (bis 358 k/h bei 129 Schiffen, 70 davon Kampf), Flottenabgabe (Welle B, 200–280 k/h); ab Stunde 100 ist die Bilanz neutral, die Kasse bleibt ≈ 30 k. Seed 13 hielt die Kasse, verlor aber Sektoren (6 → 4) an Gegenangriffe. Mögliche kleine Änderungen (nicht umgesetzt): Bot-Kassenpuffer für Stationsumbuchungen und Kaufstopp bei Treibstoff + Abgabe > ≈ 60 % der Handelseinnahmen; Kriegserklärung nur ohne drohende Koalition; Ursache prüfen, warum der Vertragsweg in Seed 12 nie griff.
