@@ -51,6 +51,7 @@ public static class CombatManeuvers
         if (r.StrafeRuns && input.Move == CombatMove.Approach && input.Wanted > 0f)
         {
             var sstep = Strafe(input, ship.Stats.Mass >= r.StrafeHeavyMass, seconds, r);
+            if (input.Arena > 0f && sstep.Pos.Length > input.Arena) sstep = new CombatPilotStep(sstep.Pos * (input.Arena / sstep.Pos.Length), sstep.Dir, sstep.Speed);   // Gefechtsfläche
             var sthreat = Threat(u, e, p);
             if (sthreat is not null || ship.Systems.ShieldPauseUntil > u.Tick)
             {
@@ -97,12 +98,20 @@ public static class CombatManeuvers
         if (heavy)
         {
             var hd = CombatAutopilot.Turn(i.Dir, toward, turn);
-            float near = i.Wanted * 0.5f;
+            float near = i.Wanted * 0.5f;   // (ein Mindestabstand vom Körper kippte den Kriegstest — Polizei stünde weiter weg; Überlappung mit der Station ist nur Optik)
             float travel = dist > near ? MathF.Min(full, dist - near) : dist < near * 0.5f ? -full * 0.25f : 0f;
             return new CombatPilotStep(i.Pos + hd * travel, hd, MathF.Abs(travel) / seconds);
         }
+        if (i.TargetRadius > 0f && dist > 1e-4f)   // Station/Tor: am Körper vorbei zielen (seitlich versetzt), nicht durch den Mittelpunkt
+        {
+            var off = new Vec2(-toward.Y, toward.X) * ((i.OrbitSign >= 0f ? 1f : -1f) * (i.TargetRadius + 8f));
+            var aim = i.Target + off - i.Pos;
+            float al = aim.Length;
+            if (al > 1e-4f) toward = aim * (1f / al);
+        }
         float facing = i.Dir.X * toward.X + i.Dir.Y * toward.Y;   // > 0: Bug zeigt zum Ziel
-        float pass = i.Wanted * Math.Clamp(r.StrafePassShare, 0.05f, 1f), ext = i.Wanted * MathF.Max(1f, r.StrafeExtendShare);
+        float pass = MathF.Max(i.Wanted * Math.Clamp(r.StrafePassShare, 0.05f, 1f), i.TargetRadius + 6f), ext = MathF.Max(i.Wanted * MathF.Max(1f, r.StrafeExtendShare), pass * 2f);   // Vorbeiflug dreht ab Körperradius+6, Reichweite beachtet unten
+        if (i.Reach > 0f) { pass = MathF.Min(pass, MathF.Max(i.Reach * 0.6f, i.TargetRadius + 6f)); ext = MathF.Min(ext, MathF.Max(i.Reach * 1.2f, pass * 1.5f)); }
         Vec2 dir; float speed = full;
         if (facing > 0f && dist > pass) dir = CombatAutopilot.Turn(i.Dir, toward, turn);          // Anflug
         else if (facing > 0f) dir = i.Dir;                                                           // Vorbeiflug: geradeaus durch

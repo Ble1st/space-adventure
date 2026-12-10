@@ -93,6 +93,8 @@ public class WelleATests
     {
         var u = World(oldScale: !once);
         u.Rules.FleetAttackOnce = once;
+        u.Rules.StrafeRuns = false;   // Flug-Feuerfrei: der Test misst die Meldehäufigkeit der alten Regel bei dauerhaftem Belagerungskontakt (kein Vorbeiflug)
+        u.Rules.ShipDamageFactor = 1f; u.Rules.HeavyShipDamageFactor = 1f; u.Rules.MissileSpeedFactor = 1f;
         var st = St(u, 17);
         var falcon = Own(u, "falcon", St(u, 18));
         var ev = Capture(u);

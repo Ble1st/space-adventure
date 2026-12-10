@@ -672,7 +672,7 @@ def wheel(b, name, center, R, teeth=10):
     return rb
 
 
-def drum(b, name, center, half, r, rows=6):
+def drum(b, name, center, half, r, rows=6, axle=0.0):
     """Schneidwalze quer zur Flugrichtung: dreht um die Querachse (X), Zaehne in Schraubenlinien,
     Warnstreifen laengs auf der Walze."""
     rb = rotor(b, name, center, (1, 0, 0), spin="quer (Steuerbord-Achse)")
@@ -680,13 +680,15 @@ def drum(b, name, center, half, r, rows=6):
     rb.cyl(r, half * 2, M("Steel"), seg=12, loc=c, rot=(0, 90, 0))
     for sx in (-1, 1):
         rb.cyl(r * 1.08, 0.3, M("Hazard"), seg=12, loc=c + V(sx * (half - 0.15), 0, 0), rot=(0, 90, 0))
+    if axle > 0:
+        rb.cyl(axle, (half + 1.4) * 2, M("Steel"), seg=8, loc=c, rot=(0, 90, 0))   # Achse (Stange) bis in die Seitenwangen
     for i in range(rows * 3):
         t = i / (rows * 3 - 1)
         x = -half * 0.85 + 1.7 * half * t
         for f in range(2):
             a = math.radians(f * 180 + t * 540)
             d = V(0, math.cos(a), math.sin(a))
-            rb.lathe([(0.2, 0), (0, 0.65)], M("HullDark"), seg=4, loc=c + V(x, 0, 0) + d * r * 0.95, rot=qdir(d))
+            rb.lathe([(0.34, 0), (0.18, 0.4), (0, 0.78)], M("HullDark"), seg=6, cap_bottom=True, loc=c + V(x, 0, 0) + d * r * 0.9, rot=qdir(d))   # Zaehne: geschlossener Fuss, kraeftiger, ragen nicht in den Bug
     rb.box(half * 1.6, 0.18, 0.12, M("Hazard"), loc=c + V(0, 0, r * 1.02))
     return rb
 
@@ -1613,16 +1615,19 @@ def strip_miner(b):
     cargo_bay(b, S, y0, n, c=0.3, rib=False, frames=False)
     for k in range(0, n + 1, 5):
         band(b, S, y0 - SEG * k, mat="HullDark", g=1.08, t=0.35, c=0.3)
-    drum(b, "Rotor_Drum", (0, 11.7, -0.2), 4.2, 1.6, rows=6)
+    drum(b, "Rotor_Drum", (0, 12.3, -0.2), 4.2, 1.6, rows=6, axle=0.42)
     harpoons(b, (2.5, 8.8, 2.05), (0.3, 1, 0.3), s=2.2)
     harpoons(b, (0, 9.0, -2.1), (0, 1, -0.3), s=2.2, pair=False, up=(0, 0, -1))
     for s in (1, -1):
-        b.box(0.8, 3.0, 3.4, M("Hazard"), loc=(s * 4.6, 10.8, -0.2))
+        # gelbe Seitenwangen (dicker, Abstand zur Walze), Stahlstrebe zum Rumpf; die Walzenachse (Stange) im Rotor laeuft in die Wangen
+        b.box(0.75, 2.6, 2.9, M("Hazard"), loc=(s * 5.65, 11.6, -0.2))
+        b.box(0.85, 0.55, 0.6, M("Steel"), loc=(s * 4.35, 9.3, -0.2))
     T = [(y0, 0.0, 0.0, 2.0), (y0 - 0.6, 0.8, 0.6, 2.3), (-8.0, 0.8, 0.6, 2.3), (-8.6, 0.0, 0.0, 2.0)]
     b.loft(T, M("Steel"), shape="round", n=8)
     C = [(8.8, 0.0, 0.0, 2.2), (8.2, 0.8, 0.7, 2.4), (6.4, 0.9, 0.8, 2.4), (5.8, 0.6, 0.5, 2.3)]
     b.loft(C, M("Hull"), shape="round", n=8)
-    b.loft([(8.0, 0.7, 0.14, 2.75), (7.2, 0.82, 0.14, 2.85)], M("Window"), shape="round", n=8)
+    # Cockpit-Kuppel (Glas) ragt aus der Kanzel heraus; frueher lag das Fensterband innen in der Kanzel und war unsichtbar
+    b.loft([(8.5, 0.35, 0.12, 3.0), (7.9, 0.72, 0.36, 3.05), (6.9, 0.8, 0.4, 3.05), (6.2, 0.6, 0.2, 3.0)], M("Glass"), shape="round", n=10)
     b.box(0.08, 6.0, 1.2, M("Accent"), loc=(3.44, -6.0, 0.0))
     b.box(0.08, 6.0, 1.2, M("Accent"), loc=(-3.44, -6.0, 0.0))
     for x, z in ((-1.3, 0.7), (1.3, 0.7), (-1.3, -0.7), (1.3, -0.7)):

@@ -209,7 +209,7 @@ public static class GateCombat
                 var tShip = u.Ships[target.Ship];
                 if (Missiles.IsMissile(m)) { Missiles.Launch(u, e, null, null, target.Side == 0 ? 1 : 0, m, w, target.Ship, default, best, e.Spatial ? g.Position : default, k); continue; }
                 int shSec = ShieldSectors.Incoming(u, e, target, g.Position);   // Richtungsschilde: aus Richtung des Tors
-                var hit = Hit.Roll(u.Rng, w, new TargetProfile(ShieldSectors.Facing(u, tShip, shSec), tShip.Stats.Armor, target.Speed, Gunnery.Signature(u, tShip)), best, 1f, r);
+                var hit = Hit.ScaleForShip(Hit.Roll(u.Rng, w, new TargetProfile(ShieldSectors.Facing(u, tShip, shSec), tShip.Stats.Armor, target.Speed, Gunnery.Signature(u, tShip)), best, 1f, r), tShip, r);
                 e.Shots++;
                 float hull = Hit.Apply(u, tShip, hit, 0f, shSec);
                 if (hull > 0f) ModuleDamage.OnHullHit(u, tShip, hull);

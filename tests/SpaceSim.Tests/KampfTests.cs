@@ -385,4 +385,20 @@ public class KampfTests
         Assert.Equal(1f, def.Rules!.MissileSpeedFactor);
         Assert.True(WorldBuilder.Parse(WorldBuilder.DefaultWorldJson()).Rules!.MissileSpeedFactor > 1f);
     }
+
+    [Fact]
+    public void Strafe_Koerperradius_UndGefechtsflaeche_WerdenEingehalten()
+    {
+        var r = new EconomyRules { CombatManeuvers = true, StrafeRuns = true };
+        // schweres Schiff vor großer Station: geht frontal heran
+        var heavy = new CombatPilotInput(new Vec2(60f, 0f), new Vec2(-1f, 0f), 12f, new Vec2(0f, 0f), CombatMove.Approach, 20f, 45f, 1f, TargetRadius: 30f);
+        var pos = heavy.Pos;
+        for (int t = 0; t < 400; t++) { var s = CombatManeuvers.Strafe(heavy with { Pos = pos }, true, 0.25f, r); pos = s.Pos; heavy = heavy with { Dir = s.Dir }; }
+        Assert.True(pos.Length < 40f, $"schwer geht frontal heran ({pos.Length:0.0})");
+        // leichtes Schiff: dreht ab Körperradius + 6 ab, fliegt nicht durch den Mittelpunkt
+        var light = new CombatPilotInput(new Vec2(80f, 0f), new Vec2(-1f, 0f), 12f, new Vec2(0f, 0f), CombatMove.Approach, 20f, 45f, 1f, TargetRadius: 30f);
+        float min = float.MaxValue; pos = light.Pos;
+        for (int t = 0; t < 600; t++) { var s = CombatManeuvers.Strafe(light with { Pos = pos }, false, 0.25f, r); pos = s.Pos; light = light with { Dir = s.Dir }; if (t > 5) min = MathF.Min(min, pos.Length); }
+        Assert.True(min > 8f, $"Vorbeiflug nicht durch den Mittelpunkt ({min:0.0})");
+    }
 }

@@ -200,6 +200,10 @@ public partial class ModelShots : Node
 			jv.AnimateJaws(ShipVisual.JawSeconds * 0.5f);
 			_phase = 2; Place(); _wait = 4;
 		}
+		else if (_phase == 1 && _visual is { Rotors.Count: > 0 })
+		{
+			_phase = 2; Place(); _wait = 4;   // Schaufelrad/Walze von vorn
+		}
 		else Next();
 	}
 }

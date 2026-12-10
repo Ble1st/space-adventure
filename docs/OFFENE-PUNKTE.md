@@ -187,7 +187,15 @@ Helligkeitsmittel Bastion nah 50,7 → 57,4, Werft nah 38,6 → 44,6). Spielgraf
 - **Test auf einem echten Handy:** Bedienung, Leistung, Speicher — bisher nur headless und Desktop. **Weiter offen:** in dieser
   Umgebung gibt es kein Gerät; auch das lavapipe-Vulkan aus Abschnitt 5 ist ein Software-Renderer und sagt nichts über
   Leistung oder Treiberfehler auf einem Mali/Adreno-Telefon.
-- **Langzeitmotivation:** mehr Forschungsprojekte, eine Geschichte, Kampagnenziele.
+- **Langzeitmotivation:** Ziele gibt es schon viele; es fehlt nur eine **erzählte** Ebene.
+  Vorhanden: **25 Forschungsprojekte** (151 000 FP, bei Nennrate erst nach ≈ 300 000 Ticks fertig; 16 mit Voraussetzungen, 17 mit
+  Boni wie Abbau, Nachladen, Schild, Werftpreise, Sprungtechnik; dazu Freischaltungen von Modulen/Modellen und fünf
+  Forschungsrezepte; Frühzugang, Rückschritt, Forschung für Geld — `docs/FORSCHUNG.md`), 10 Pilotenränge (Anwärter bis Admiral),
+  das Endspielziel Supermacht (`superpowerGoal`, alle 11 Sektoren; Eingliederung, Stationskauf, Koalition, Strafexpedition,
+  Wellen I–R), Aufträge (Lieferung, Transport, Kopfgeld, Geleit, Patrouille, Schmuggel, Forschung, Fahrgäste, Panne,
+  Schiffsüberführung), eigenes Hauptquartier und eigene Stationen, Tutorial und Hilfe.
+  **Wirklich offen:** eine Geschichte/Kampagne mit vorgegebenen Zielen und Abschnitten, Erzähltexte, ein Abspann beim Erreichen
+  der Supermacht; weitere Forschungsprojekte sind nur Zugabe (die vorhandenen sind im Normalspiel noch gar nicht ausgeschöpft).
 - **KI und Sprungantriebe:** erledigt — Schmuggler springen seit Ausbaupunkt 5, Kriegsschiffe/Polizei/Piraten seit „KI springt“
   (`aiJumpDrives`, FORSCHUNG.md). Die veraltete Aussage „nur der Spieler nutzt den Antrieb“ in SCHIFFSSLOTS.md ist korrigiert.
   Das Tarnfeld nutzen weiter nur Spieler und Schmuggler.

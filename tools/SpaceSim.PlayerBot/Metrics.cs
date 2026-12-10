@@ -14,6 +14,16 @@ public sealed class Metrics
     public readonly Dictionary<string, float> Costs = new();
     public string Phase = "";
     public int PlayerCrimes; public float EarnedSales, EarnedTrade; public int Purchases, Seats, Exceptions;
+    /// <summary>Lauf-Ziel „--ziel“: Kasse ≥ 10 Mio, ≥ 5 Sektoren in Spielerhand und ein eigenes Hauptquartier (wird beim ersten Erreichen geloggt).</summary>
+    public bool GoalMet
+    {
+        get
+        {
+            bool ok = P.Wallet >= 10_000_000f && PlayerSeats.OwnSectors(U).Count >= 5 && PlayerHq.Current(U) is not null;
+            if (ok) Mark("Lauf-Ziel", $"Kasse {P.Wallet:0}, {PlayerSeats.OwnSectors(U).Count} Sektoren, eigenes HQ");
+            return ok;
+        }
+    }
     public bool AllGoals => GoalNames.All(Reached.ContainsKey);
     public Empire? Emp;
     public static readonly string[] GoalNames = { "HQ eigen", "10 Sektoren", "Alle Sektoren", "Polizei", "Militär", "Supermacht", "Krieg", "Handelsnetz", "Gericht", "Geld" };

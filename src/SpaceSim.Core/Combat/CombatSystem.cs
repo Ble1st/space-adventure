@@ -161,7 +161,9 @@ public sealed class CombatSystem : ISimSystem
             if (reference is not null) refPos = reference.Pos;
             else if (!d.Siege.IsNone && SiegeTargets.Resolve(u, d.Siege) is { } stRef) refPos = stRef.Position;   // Phase 28: Belagerung (Phase 31: Station oder Tor)
             else { _steps.Add(new CombatPilotStep(p.Pos, p.Dir, 0f)); continue; }
-            var input = new CombatPilotInput(p.Pos, p.Dir, speed, refPos, d.Move, d.Distance, CombatSense.MaxRange(u, ship), (i % 2 == 0) ? 1f : -1f);
+            float bodyR = reference is null && !d.Siege.IsNone && SiegeTargets.Resolve(u, d.Siege) is { } stBody ? stBody.Radius : 0f;
+            float arena = u.Sectors.TryGetValue(e.Sector, out var asec) ? MathF.Max(50f, asec.ArenaRadius(u.Rules)) : 0f;
+            var input = new CombatPilotInput(p.Pos, p.Dir, speed, refPos, d.Move, d.Distance, CombatSense.MaxRange(u, ship), (i % 2 == 0) ? 1f : -1f, bodyR, arena);
             _steps.Add(CombatManeuvers.Step(u, e, p, ship, input, seconds));   // Lebhafte Manöver (ohne Regel = Autopilot)
         }
         for (int i = 0; i < e.Participants.Count; i++)

@@ -12,7 +12,9 @@ namespace SpaceSim.Core.Combat;
 /// <param name="Wanted">Gewünschter Abstand der Taktik.</param>
 /// <param name="Reach">Eigene größte Waffenreichweite (0 = unbewaffnet; „Halten“ fliegt nur heran, wenn das Ziel außer Reichweite ist).</param>
 /// <param name="OrbitSign">Drehsinn beim Kreisen (+1/−1, fest je Teilnehmer).</param>
-public readonly record struct CombatPilotInput(Vec2 Pos, Vec2 Dir, float MaxSpeed, Vec2 Target, CombatMove Move, float Wanted, float Reach, float OrbitSign);
+/// <param name="TargetRadius">Körperradius des Ziels (Station, Tor; Schiff 0): Vorbeiflug und Frontalabstand halten ihn ein.</param>
+/// <param name="Arena">Radius der Gefechtsfläche um den Ursprung (0 = unbegrenzt): die Bewegung bleibt darin.</param>
+public readonly record struct CombatPilotInput(Vec2 Pos, Vec2 Dir, float MaxSpeed, Vec2 Target, CombatMove Move, float Wanted, float Reach, float OrbitSign, float TargetRadius = 0f, float Arena = 0f);
 
 /// <summary>Phase 25: Ergebnis eines Schritts: neue Position, neue Blickrichtung, gefahrenes Tempo (Einheiten je Sekunde).</summary>
 public readonly record struct CombatPilotStep(Vec2 Pos, Vec2 Dir, float Speed);

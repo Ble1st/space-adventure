@@ -58,6 +58,7 @@ for (int i = 0; i < args.Length; i++)
         case "--defense": Empire.Defense = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
         case "--diverse": Empire.Diverse = true; break;
         case "--nostop": Empire.NoStop = true; break;
+        case "--ziel": Empire.GoalStop = true; break;   // Stopp, sobald Kasse >= 10 Mio, >= 5 eigene Sektoren und eigenes HQ
         case "--nowellej": Empire.WelleJBot = false; break;   // Welle J: alter Bot (kein Rumpf-Feldzug, Banditen nur per Krieg, --noflood ohne Bauschiffe)
         case "--sinks": Empire.Sinks = true; break;
         case "--sinkreserve": Empire.SinkReserve = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
@@ -75,7 +76,7 @@ for (int i = 0; i < args.Length; i++)
     var known = new HashSet<string>(genNames) { "--world", "--start", "--seed", "--ticks", "--out", "--every", "--load", "--save-at", "--save-every", "--richgate", "--only",
         "--dominion", "--domwar", "--banditonly", "--austerity", "--ausinfl", "--nodonate", "--banditfirst", "--domshare", "--domforemen", "--mixed", "--s4",
         "--supply", "--needbig", "--noflood", "--refinery", "--haulerfb", "--flagswaps", "--stripcap", "--cleanup", "--cleanupauto", "--hqpolicy", "--cleanupat",
-        "--warcap", "--seccap", "--persector", "--peaceextras", "--diverse", "--nofund", "--focus", "--defense", "--nostop", "--nowellei", "--nomuster", "--capfleet", "--hunter", "--mix", "--wellec", "--welled", "--wellef", "--welleg",
+        "--warcap", "--seccap", "--persector", "--peaceextras", "--diverse", "--nofund", "--focus", "--defense", "--nostop", "--ziel", "--nowellei", "--nomuster", "--capfleet", "--hunter", "--mix", "--wellec", "--welled", "--wellef", "--welleg",
         "--welleh2", "--wellej", "--nowellej", "--noh12", "--probe3", "--sites", "--run", "--fuelreport", "--fightreport", "--shelfreport", "--sectorreport",
         "--wellem", "--expel", "--wlreport", "--opexp", "--noop", "--wellen", "--welleo", "--wellep", "--welleq", "--nowellep", "--nowelleq", "--sinks", "--sinkreserve", "--upall", "--upto", "--noup", "--atkprobe", "--yardprobe", "--flowprobe", "--mineprobe", "--treasuryprobe", "--weller", "--noweller", "--rcut", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
     var bad = args.Where(a => a.StartsWith("--", StringComparison.Ordinal) && !known.Contains(a)).ToList();
@@ -464,7 +465,7 @@ var wd = new Thread(() =>
 wd.Start();
 long lastTick = -1; int stuck = 0;
 Empire.SinkOutDir = outDir; Directory.CreateDirectory(outDir);
-while (u.Tick < ticks && (Empire.NoStop || !metrics.AllGoals))
+while (u.Tick < ticks && (Empire.NoStop || !(Empire.GoalStop ? metrics.GoalMet : metrics.AllGoals)))
 {
     if (saveEvery > 0 && savePrefix is not null && u.Tick >= nextSave) { nextSave = (u.Tick / saveEvery + 1) * saveEvery; File.WriteAllText($"{savePrefix}{u.Tick / saveEvery * saveEvery}.json", SaveGameJson.Write(u, DateTimeOffset.UtcNow)); }
     if (saveAt >= 0 && u.Tick >= saveAt && saveFile is not null) { File.WriteAllText(saveFile, SaveGameJson.Write(u, DateTimeOffset.UtcNow)); saveAt = -1; log.Event("Spielstand gespeichert " + saveFile); }

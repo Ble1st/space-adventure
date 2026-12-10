@@ -41,7 +41,7 @@ Ausgangswelt: Alpha (Eisen, Kupfer, Wasser, Energie), Beta (Silizium, Elektronik
 ### Schiffsbauteile und Treibstoff (entschieden, siehe SCHIFFSSLOTS.md)
 | Station | Stellt her | Hinweis |
 |---|---|---|
-| **Antriebs- und Reaktorwerk** | Reaktoren, Speicherbänke, Triebwerke, Treibstofftanks, Frachtmodule | Stufe nach Stationsgröße (klein Mk1, mittel Mk2, Hub Mk3) |
+| **Antriebs- und Reaktorwerk** | Reaktoren, Speicherbänke, Triebwerke, Treibstofftanks, Frachtmodule | Stufe nach Stationsgröße (klein Mk1, mittel Mk2, XL/L-Station Mk3; Stand 2026-12-10) |
 | **Waffen- und Schildwerk** | Geschütze, Schilde, Panzerung | gleiche Staffelung |
 | **Systemwerk** | Laser, Traktor, Sensoren, Automatisierung; später Sprungantrieb und Tarnfeld | gleiche Staffelung |
 | **Treibstoffraffinerie** | 3 Wasserstoff + 1 Energie → 4 Treibstoff | Startwerte |
@@ -146,7 +146,7 @@ Dagegen: weniger Preise für Zwischenprodukte (schlechter lesbar), Klumpenrisiko
 
 ### Empfehlung
 Statt harter Fusionen: ein Stationstyp besteht aus **Modulen** (`recipes: [...]`, `services: [...]`), frei kombinierbar in der JSON. Die Systeme laufen schon pro Rezept; neu wäre nur eine `IStationService`-Schnittstelle für Dienste im Dock-Panel.
-Drei Größen: **klein** (ein Rezept, am Feld), **mittel** (zwei bis drei Rezepte), **Hub** (Dienste + Handel, höchstens einer pro Sektor).
+Drei Größen: **klein** (ein Rezept, am Feld), **mittel** (zwei bis drei Rezepte), **XL/L-Station** (Dienste + Handel; Stand 2026-12-10: keine Hub-Quote, Platz regelt `StationPlacement.Check` nach Radius).
 Zuerst Servicehubs und Werft bündeln. Bei den Produktionsketten nur Wasserkomplex, Energiekomplex und Halbleiterwerk, weil deren Zwischenprodukte kaum separat gehandelt werden. Den Rest getrennt lassen, damit die Märkte lebendig bleiben.
 
 ## 5. Funktionen, Dienste und Regierungsstationen (Planung)
@@ -188,16 +188,16 @@ Hier geht es um Machtstrukturen (siehe [POLITIK.md](POLITIK.md)). Alle sind **Di
 
 | Form | Größe | Wer baut sie | Dienste | Anzahl |
 |---|---|---|---|---|
-| **Hauptquartier** | Hub | Staat | `headquarters`, `treasury`, `diplomacy`, `police_hq` | genau eines je Fraktion |
+| **Hauptquartier** | XL | Staat | `headquarters`, `treasury`, `diplomacy`, `police_hq` | genau eines je Fraktion |
 | **Firmensitz** | Medium | Firma, Konzern | `headquarters_company`, `treasury`, Verträge | eines je Akteur |
 | **Sektor-HQ** (Sektorbehörde) | Medium | Staat, Konzern mit Dominanz im Sektor | `sector_authority`, `customs`, `police_base`, Baugenehmigung | höchstens eine je Sektor und Besitzer |
 | **Büro** | Dienst an Station | Kleinfirma | `office` (Konto, Zoll auf der eigenen Station) | eines je Station |
 | **Polizeiwache** | Dienst oder Klein | jede Fraktion mit Station | `police` (Scan, Zoll, Kopfgeldbüro) | je Station |
 | **Patrouillenbasis** | Medium | Staat, Konzern | `police_base` (Heimat, Tanken, Reparieren für Polizeischiffe) | je Sektor mit Bedarf |
 
-- **Hauptquartier als Hub:** Pro Sektor gibt es höchstens eine Hub-Station, also konkurriert das Hauptquartier mit anderen Großstationen (zum Beispiel einer Werft) um den Platz. Das Warum: Es macht das HQ zu einem greifbaren Ziel und bindet es an knappen Raum.
-- **Hub-Konflikt:** Auch die Werft für Kapitalschiffe ist eine Hub-Werft (SCHIFFE.md). Da es pro Sektor nur einen Hub gibt, liegen Hauptquartier und Kapitalwerft in verschiedenen Sektoren, oder die Hauptstadt hat nur eines von beiden. Das ist gewollt (Entscheidung zwischen Verwaltung und Rüstung), aber noch nicht abschließend festgelegt.
-- **Sektor-HQ ist keine Hub-Station:** Es ist mittelgroß, damit jeder kontrollierte Sektor eine bekommen kann, ohne den Hubplatz zu blockieren. Das Hauptquartier liegt in der Hauptstadt, die Sektorbehörden in den übrigen Sektoren.
+- **Hauptquartier als XL-Station (Stand 2026-12-10):** Es gibt keine Hub-Quote je Sektor; das Hauptquartier (XL) konkurriert mit anderen Großstationen (zum Beispiel einer Werft) über die gemeinsame Platzregel `StationPlacement.Check` um den Platz. Das Warum: Es macht das HQ zu einem greifbaren Ziel und bindet es an knappen Raum.
+- **Platzkonflikt (Stand 2026-12-10):** Auch die Werft für Kapitalschiffe ist eine Großstation (L/XL, SCHIFFE.md). Hauptquartier und Kapitalwerft liegen nur dann im selben Sektor, wenn der Platz nach Radius reicht; sonst entscheidet sich die Hauptstadt zwischen Verwaltung und Rüstung. Das ist gewollt.
+- **Sektor-HQ ist keine XL-Station (Stand 2026-12-10):** Es ist mittelgroß, damit jeder kontrollierte Sektor eine bekommen kann, ohne den Platz für XL/L-Stationen zu blockieren. Das Hauptquartier liegt in der Hauptstadt, die Sektorbehörden in den übrigen Sektoren.
 - **Voraussetzungen:** Eine Sektorbehörde braucht mindestens **Dominanz** im Sektor (über 50 % Einfluss). Ein Hauptquartier braucht die Größenklasse Staat. Beide sind bankrottgeschützt und `Government` (siehe unten); ihr Verlust folgt eigenen Regeln.
 - **Verlust:** Fällt ein Hauptquartier aus, folgt eine Regierungskrise. Fällt eine Sektorbehörde aus, sinkt die Kontrolle im Sektor auf Präsenz oder Einfluss.
 
