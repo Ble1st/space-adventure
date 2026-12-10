@@ -631,3 +631,11 @@ Bildzeit) schob ihn wieder hinaus. Vorher: Station im Bild Schritt **Median 170 
 (kopflos mit 64×64-Fenster nicht sichtbar — deshalb fiel es im Selbsttest nie auf). Jetzt: kein Rückzug angedockt, der Blickpunkt wird direkt aus der
 gedrehten Kameralage berechnet (`Main.DockFocus`, Lochkamera) — Station im Bild max **0,18 px** je Bild, 0 Richtungswechsel; die Kamera kreist gleichmäßig
 (Schritt ∝ Bildzeit, Drehung 0,07–0,13° je Bild).
+
+## Handytest-Runde: Träger-Landung, Hangar-Reiter, alle S-Schiffe (2026-12-10)
+
+- **Alle kleinen Schiffe in den Hangar:** `Carriers.FighterIssue` verlangt nur noch Klasse S (kein Kampfvermögen mehr). Unbewaffnete gestartete Schiffe treten keinem Gefecht bei (`Launch` prüft `Combat`).
+- **Hangar-Reiter** (eigenes Dock-Menü des Trägers) im Schiffsmenü: Karte je Schiff an Bord mit Modell, Hülle, Tank, Fracht, Befehl; Tasten „Starten“ (`Carriers.TryLaunchOne`), „Übernehmen“ (`TryBoard`: starten, Befehl beenden, selbst fliegen), „Alle starten“, „Alle zurück“, „Einschleusen: …“.
+- **Landen:** das aktive Schiff (S) in Reichweite (`CarrierDockRange`) eines eigenen Trägers bekommt die Kontexttaste „Im Träger landen: …“ (`ContextKind.Carrier`, nach Station, vor Tor). `Carriers.TryDockActive`: die Person wechselt an Bord des Trägers (`SwitchRemote`), das kleine Schiff liegt im Hangar, der Hangar-Reiter öffnet sich.
+- Weitere Punkte der Runde: Befehlsstand für jedes Schiff mit Befehl im Flug (X = Ablehnung bis zum nächsten Befehl), X oben links, Dock-Menü bleibt beim selbst angedockten Schiff mit Befehl (Bauschiff), Funkfenster mit mehr Platz für Themen, Raketen gleiten zwischen den Ticks, Menü-Neuaufbau je Tick auf höchstens alle 1,5 s gedrosselt.
+- Offen: schwebende Teile in Modellen (`float.py`-Messung: Nomad, Skimmer, Gasraffinerie, Pharmalabor, Banditenfreistatt, Anreicherungsanlage, Werft, Baustelle) — braucht Blender; Raketengeschwindigkeit (35–45 u/s) unverändert.

@@ -183,6 +183,34 @@ public class CarrierTests
     }
 
     [Fact]
+    public void AktivesSchiff_LandetImTraeger_PersonWechseltAnBord_UndUebernimmtWieder()
+    {
+        var u = Package();
+        var c = Carrier(u);
+        var small = OwnFalcon(u, c, new Vec2(12f, 0f));
+        Assert.True(PlayerFleet.SwitchRemote(u, small.Id, out var m0), m0);   // der Spieler fliegt den kleinen Falken, der Träger steht daneben
+        Assert.Equal(small.Id, u.PlayerShip);
+        Assert.Same(c, Carriers.NearestFor(u, small));
+        small.Position = c.Position + new Vec2(200f, 0f);
+        Assert.Null(Carriers.NearestFor(u, small));                    // zu weit
+        Assert.NotNull(Carriers.DockActiveIssue(u, c, small));
+        small.Position = c.Position + new Vec2(12f, 0f);
+        int before = Carriers.Stowed(u, c.Id).Count;
+        Assert.True(Carriers.TryDockActive(u, c, small, out var msg), msg);
+        Assert.Equal(c.Id, u.PlayerShip);                                // die Person ist an Bord des Trägers
+        Assert.False(u.Ships.ContainsKey(small.Id));
+        Assert.Equal(before + 1, Carriers.Stowed(u, c.Id).Count);
+        Assert.False(Carriers.TryDockActive(u, c, c, out _));           // der Träger landet nicht in sich selbst
+        // Hangar-Reiter „Übernehmen“: starten und selbst fliegen, der Träger bleibt zurück
+        Assert.True(Carriers.TryBoard(u, c, small.Id, out msg), msg);
+        Assert.Equal(small.Id, u.PlayerShip);
+        Assert.Equal(0, small.CarrierHome.Value);
+        Assert.True(u.Ships.ContainsKey(small.Id));
+        Assert.Equal(before, Carriers.Stowed(u, c.Id).Count);
+        Assert.False(Carriers.TryBoard(u, c, small.Id, out _));         // nur vom aktiven Träger aus, und nicht mehr im Hangar
+    }
+
+    [Fact]
     public void NichtAktiverTraeger_StartetBeiGefechtsbeginn_JaegerAufSeinerSeite()
     {
         var u = Package();

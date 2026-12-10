@@ -60,13 +60,13 @@ public static class Carriers
     }
 
     /// <summary>Kann <paramref name="fighter"/> jetzt in <paramref name="carrier"/> einschleusen (Spielerknopf)? null = ja.</summary>
-    public static string? StowIssue(Universe u, Ship carrier, Ship fighter)
+    public static string? StowIssue(Universe u, Ship carrier, Ship fighter, bool allowActive = false)
     {
         if (!Active(u)) return "Träger sind abgeschaltet.";
         if (!IsCarrier(carrier)) return "Kein Träger.";
         if (fighter.Id == carrier.Id) return "Der Träger kann sich nicht selbst aufnehmen.";
         if (fighter.Owner != carrier.Owner) return "Gehört nicht dem Besitzer des Trägers.";
-        if (fighter.Id == u.PlayerShip) return "Das aktive Schiff kann nicht einschleusen.";
+        if (fighter.Id == u.PlayerShip && !allowActive) return "Das aktive Schiff kann nicht einschleusen.";
         if (fighter.CarrierHome.Value != 0 && fighter.CarrierHome != carrier.Id) return "Gehört zu einem anderen Träger.";
         if (FighterIssue(u, fighter) is { } fi) return fi;
         if (fighter.IsRental) return "Leihschiffe nicht.";
@@ -80,6 +80,54 @@ public static class Carriers
             return $"Zu weit vom Träger (höchstens {u.Rules.CarrierDockRange:0} m).";
         if (fighter.CarrierHome != carrier.Id && FreeBays(u, carrier) <= 0) return "Hangar voll.";
         return null;
+    }
+
+    /// <summary>Kann das aktive Schiff (die Person an Bord) jetzt in <paramref name="carrier"/> landen? null = ja.</summary>
+    public static string? DockActiveIssue(Universe u, Ship carrier, Ship active)
+    {
+        if (active.Id != u.PlayerShip || u.PlayerOnFoot) return "Nur das aktive Schiff mit der Person an Bord kann selbst landen.";
+        if (carrier.Owner != u.PlayerActor) return "Gehört nicht dir.";
+        return StowIssue(u, carrier, active, allowActive: true);
+    }
+
+    /// <summary>Eigener Träger in Landereichweite des aktiven Schiffs (nächster zuerst, Id als Gleichstand), den es aufnehmen würde; null = keiner.</summary>
+    public static Ship? NearestFor(Universe u, Ship active)
+    {
+        Ship? best = null; float bd = float.MaxValue;
+        foreach (var c in u.ShipsById())
+        {
+            if (c.Id == active.Id || c.Sector != active.Sector || !IsCarrier(c) || DockActiveIssue(u, c, active) is not null) continue;
+            float d = Vec2.Distance(c.Position, active.Position);
+            if (d < bd) { bd = d; best = c; }
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// Das aktive Schiff landet im Träger: Die Person wechselt an Bord des Trägers (er wird aktives Schiff), das kleine Schiff liegt im Hangar.
+    /// Ein laufender Befehl des Trägers bleibt (<see cref="PlayerFleet.SwitchRemote"/>). false mit Grund = nichts geändert.
+    /// </summary>
+    public static bool TryDockActive(Universe u, Ship carrier, Ship active, out string message)
+    {
+        if (DockActiveIssue(u, carrier, active) is { } issue) { message = issue; return false; }
+        string name = ShipNames.Display(u, active);
+        if (!PlayerFleet.SwitchRemote(u, carrier.Id, out var sw)) { message = sw; return false; }
+        Stow(u, carrier, active, "manual");
+        message = $"{name} im Hangar gelandet — du bist jetzt an Bord von {ShipNames.Display(u, carrier)} ({Bays(carrier) - FreeBays(u, carrier)} von {Bays(carrier)} Plätzen belegt).";
+        return true;
+    }
+
+    /// <summary>Ein Schiff aus dem Hangar starten und selbst übernehmen (Hangar-Reiter „Übernehmen“). false mit Grund = nichts geändert.</summary>
+    public static bool TryBoard(Universe u, Ship carrier, ShipId id, out string message)
+    {
+        if (carrier.Id != u.PlayerShip) { message = "Nur vom aktiven Träger aus."; return false; }
+        if (!TryLaunchOne(u, carrier, id, out message)) return false;
+        if (!u.Ships.TryGetValue(id, out var f)) { message = "Das Schiff ist nicht mehr da."; return false; }
+        Commands.Cancel(u, f, "übernommen");
+        f.CarrierHome = default; f.CarrierReturnSince = -1; f.CarrierFought = false;
+        if (!PlayerFleet.SwitchRemote(u, id, out var sw)) { message = sw; return false; }
+        message = $"Du fliegst jetzt {ShipNames.Display(u, f)} — der Träger bleibt hier.";
+        return true;
     }
 
     static bool InMission(Universe u, Ship s)

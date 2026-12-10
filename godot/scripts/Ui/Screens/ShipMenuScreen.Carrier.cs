@@ -52,12 +52,17 @@ public sealed partial class ShipMenuScreen
 			string role = f.Has(Capability.Combat) ? "bewaffnet" : "unbewaffnet";
 			var card = At(p, new Panel { MouseFilter = Control.MouseFilterEnum.Ignore }, 0, y, w, 78);
 			((Panel)card).AddThemeStyleboxOverride("panel", Box(new Color(0.05f, 0.1f, 0.16f, 0.8f), new Color(Cyan, 0.35f), 8, 1, 0));
-			float bw = 150f;
+			float bw = 220f;
 			At(p, Text(KitButton.Fit(ThemeDB.FallbackFont, $"{ShipNames.Display(u, f)} · {model}", 17, w - bw - 36), 17, White), 12, y + 6, w - bw - 36, 24);
 			At(p, Text(KitButton.Fit(ThemeDB.FallbackFont, $"Hülle {f.Hull / System.MathF.Max(1f, f.MaxHull):0%} · Tank {fuel:0%} · {cargo} · {role}", 14, w - bw - 36), 14, Dim), 12, y + 34, w - bw - 36, 20);
 			At(p, Text(KitButton.Fit(ThemeDB.FallbackFont, SpaceSim.Core.Simulation.Commands.Describe(u, f) is { Length: > 0 } cd ? cd : "ohne Befehl", 13, w - bw - 36), 13, Dim), 12, y + 54, w - bw - 36, 18);
 			var fid = f.Id;
-			var one = At(p, new KitButton("Starten", new Vector2(bw, 56)) { FontSize = 16 }, w - bw - 10, y + 11);
+			float half = (bw - 6f) / 2f;
+			var board = At(p, new KitButton("Übernehmen", new Vector2(half, 56)) { FontSize = 13 }, w - bw - 10, y + 11);
+			if (s.Id != u.PlayerShip) { board.State = KitButtonState.Disabled; board.Sub = "nur vom aktiven Träger"; }
+			else if (Carriers.LaunchIssue(u, s) is { } bo) { board.State = KitButtonState.Disabled; board.Sub = KitButton.Fit(ThemeDB.FallbackFont, bo, 10, half - 6); }
+			board.Pressed += () => { Carriers.TryBoard(Ctx.U, Ctx.U.Ships[sid], fid, out _carrierMsg); Rebuild(); };
+			var one = At(p, new KitButton("Starten", new Vector2(half, 56)) { FontSize = 14 }, w - bw - 10 + half + 6f, y + 11);
 			if (Carriers.LaunchIssue(u, s) is { } lo) { one.State = KitButtonState.Disabled; one.Sub = KitButton.Fit(ThemeDB.FallbackFont, lo, 11, bw - 8); }
 			one.Pressed += () => { Carriers.TryLaunchOne(Ctx.U, Ctx.U.Ships[sid], fid, out _carrierMsg); Rebuild(); };
 			y += 86f;

@@ -2881,6 +2881,7 @@ public partial class SelfTest : Node
 			case 162: if (BlueprintMercStage(_frame - _stageStart)) Next(); break;   // Lücken IP2: Bauplan speichern/kaufen, Söldner anheuern (SelfTest.BlueprintMerc.cs)
 			case 160: if (UniverseEventStage(_frame - _stageStart)) Next(); break;   // Universumsereignisse: Frachtfund erzwungen, Toast/Marker, Behälter per Traktor-Tipp (SelfTest.UniverseEvents.cs)
 			case 156: if (HailStage(_frame - _stageStart)) Next(); break;   // Funk Stufe 1: Scanliste → 📡 Funk → Gespräch mit Kaperer und Station (SelfTest.Hail.cs)   // Nutzerwünsche: Aussteigen mit einem Tipp, Befehl angedockt, Debug-Spawn, Schiffsmenü (SelfTest.DockFlow.cs)
+			case 207: if (CarrierLandStage(_frame - _stageStart)) Next(); break;   // Träger-Landung: Kontexttaste, Hangar-Reiter, Übernehmen (SelfTest.CarrierLand.cs)
 			case 205: if (ModelsStage(_frame - _stageStart)) Next(); break;   // Modellrunde
 			case 206: if (KameraStage(_frame - _stageStart)) Next(); break;   // Kamera/Hitbox-Runde: ruhige Kamera im Gefecht und angedockt, Zeitraffer gesperrt, Hitboxen nach Umriss, Fach ☰ (SelfTest.Kamera.cs)   // Modellrunde: keine Grundkörper — Modelle für alle Schiffe/Stationen, Wracks, Behälter, herrenlose Schiffe, Fern-LOD (SelfTest.Models.cs)
 			case 159: if (DerelictStage(_frame - _stageStart)) Next(); break;   // Herrenlose Schiffe: Pannenauftrag per Tipp angenommen, Pannenschiff per Funk übernommen und zur Station gebracht, Schiff liefern per Tipp, herrenloses Schiff übernommen (SelfTest.Derelict.cs)
@@ -2910,7 +2911,7 @@ public partial class SelfTest : Node
 
 	void Next() { _stage++; _stageStart = _frame; Ui.Screens.CommandScreen.TestHoldRebuild = false; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
-	const int LastStage = 206;
+	const int LastStage = 207;
 	string _p25RaiderEnd = "";
 	int _p25RaiderFight;
 	List<SectorId> _p8Sectors = new(); readonly HashSet<string> _p8Types = new(); int _p8Over;

@@ -1943,7 +1943,11 @@ public partial class Main : Node3D
 		if (_startMenu) { StartMenuCamera((float)deltaD); return; }   // Runde 45: Hauptmenü ohne laufende Welt — nichts tickt; UI-Umbau: die ruhende Welt dreht sich langsam hinter dem Startbildschirm
 		float delta = (float)deltaD;
 		if (TestFrameJitter) delta *= (Engine.GetProcessFrames() % 3) switch { 0 => 0.5f, 1 => 1.6f, _ => 0.9f };   // Selbsttest: ungleichmäßige Bildzeiten wie am Handy
-		if (_reenter) EnterActiveShip();   // Phase 12: aktives Schiff liegt woanders (Fernwechsel, Taxi, Leihschiff)
+		if (_reenter)
+		{
+			EnterActiveShip();   // Phase 12: aktives Schiff liegt woanders (Fernwechsel, Taxi, Leihschiff)
+			if (_pendingHangarMenu is { } hid && _session.U.Ships.ContainsKey(hid) && _session.U.PlayerShip == hid) { _pendingHangarMenu = null; _hud.ShipMenu.Current = SpaceAdventure.Ui.Screens.ShipMenuScreen.Tab.Hangar; OpenShipMenu(hid); }
+		}
 		_jumpCooldown = Mathf.Max(0f, _jumpCooldown - delta);
 		_splitReload = Mathf.Max(0f, _splitReload - delta);
 		_hitFlash = Mathf.Max(0f, _hitFlash - delta);
@@ -2467,7 +2471,15 @@ public partial class Main : Node3D
 	}
 
 	/// <summary>Kontexttaste: nahe einer Station „Andocken“, am Gate „Springen“ (vorhandene Logik).</summary>
-	(ContextKind Kind, int Id) Context() => ContextChoice.Pick(NearestStation(out _), NearestGate(60f), _targetStation, _targetGate);
+	(ContextKind Kind, int Id) Context() => ContextChoice.Pick(NearestStation(out _), NearestGate(60f), _targetStation, _targetGate, NearbyCarrier()?.Id);
+
+	/// <summary>Eigener Träger in Landereichweite des aktiven Schiffs (Core: <see cref="SpaceSim.Core.Combat.Carriers.NearestFor"/>); nie zu Fuß/im Befehlsstand/beim Dock-Übergang.</summary>
+	Ship? NearbyCarrier()
+	{
+		var u = _session.U;
+		if (!u.Rules.Carriers || u.PlayerOnFoot || _spectate || _transition || _docked != null) return null;
+		return SpaceSim.Core.Combat.Carriers.NearestFor(u, PlayerData);
+	}
 
 	void ContextAction()
 	{
@@ -2475,6 +2487,7 @@ public partial class Main : Node3D
 		var ctx = Context();
 		if (ctx.Kind == ContextKind.Dock) { _sfx.Play(SfxId.Click); Dock(new StationId(ctx.Id)); return; }
 		if (ctx.Kind == ContextKind.Jump) { _sfx.Play(SfxId.Click); Jump(new GateId(ctx.Id)); return; }
+		if (ctx.Kind == ContextKind.Carrier) { _sfx.Play(SfxId.Click); LandInCarrier(new ShipId(ctx.Id)); return; }
 		_hud.Toast("Nichts in Reichweite – näher an Station oder Gate fliegen");
 	}
 
@@ -2494,6 +2507,23 @@ public partial class Main : Node3D
 		}
 		return best;
 	}
+
+	/// <summary>Das aktive (kleine) Schiff landet im eigenen Träger: Die Person wechselt an Bord des Trägers, sein Hangar-Reiter öffnet sich (eigenes Dock-Menü des Trägers).</summary>
+	void LandInCarrier(ShipId carrierId)
+	{
+		var u = _session.U;
+		SyncPlayerData();
+		if (!u.Ships.TryGetValue(carrierId, out var c)) return;
+		CancelAutopilot();
+		SetAutoMining(false, announce: false);
+		bool ok = SpaceSim.Core.Combat.Carriers.TryDockActive(u, c, PlayerData, out var msg);
+		_sfx.Play(ok ? SfxId.Dock : SfxId.Click);
+		_hud.Toast(msg, 4.5f);
+		if (!ok) return;
+				_pendingHangarMenu = carrierId;
+	}
+	/// <summary>Nach dem Landen: Hangar-Reiter des Trägers öffnen, sobald die Ansicht auf den Träger umgesetzt ist (EnterActiveShip).</summary>
+	ShipId? _pendingHangarMenu;
 
 	void DockAtNearest() { if (NearestStation(out _) is { } sid) Dock(sid); }
 
@@ -3471,6 +3501,12 @@ public partial class Main : Node3D
 			// Runde 44i (Handytest u19/u21: „Andocken: Hauptquartier – Födera…“): kürzere Namensformen, notfalls zweizeilig
 			d.ContextVerb = SpaceSim.Core.Simulation.Docking.Allows(u, cst, PlayerData) ? "Andocken" : "Zu klein";
 			d.ContextNameOptions = SpaceSim.Core.Model.StationNames.Candidates(u, cst);
+		}
+		else if (ctx.Kind == ContextKind.Carrier && u.Ships.TryGetValue(new ShipId(ctx.Id), out var ccar))
+		{
+			d.ContextVerb = "Im Träger landen";
+			d.ContextNameOptions = new[] { SpaceSim.Core.Model.ShipNames.Display(u, ccar), $"#{ccar.Id.Value}" };
+			d.ContextLabel = $"Im Träger landen: {SpaceSim.Core.Model.ShipNames.Display(u, ccar)}";
 		}
 		else if (ctx.Kind == ContextKind.Jump && u.Gates.TryGetValue(new GateId(ctx.Id), out var cg))
 			d.ContextLabel = $"Springen: {u.Sectors[u.Gates[cg.Target].Sector].Name}";
