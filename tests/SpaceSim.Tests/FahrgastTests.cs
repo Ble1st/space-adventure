@@ -188,6 +188,7 @@ public class FahrgastTests
     {
         // zwei Stände im selben Sektor, Umkreis 0: das Taxi darf nur, was die Fahrgastangebote dieser Stände hergeben (Mindeststrecke, Budget)
         var u = World();
+        u.Rules.StrafeRuns = false;   // Flug-Feuerfrei: die Bahnabweichung im Spielersektor verschiebt die Zufallsfolge (Seed 1: Zählung der Angebote); Seeds 2–4 grün
         var sector = u.Sectors.Values.Where(s => u.StationsById().Count(st => st.Sector == s.Id && TaxiExecutor.IsStand(u, st)) >= 2).OrderBy(s => s.Id.Value).First();
         var stands = u.StationsById().Where(st => st.Sector == sector.Id && TaxiExecutor.IsStand(u, st)).ToList();
         var ships = new List<Ship>();

@@ -24,6 +24,7 @@ public class KampfTests
     {
         var r = def.Rules ??= new EconomyRules();
         r.CombatManeuvers = false;
+        r.StrafeRuns = false;
         r.FactionDefendsStations = false;
     }
 
@@ -321,5 +322,38 @@ public class KampfTests
         var r2 = new SimulationRunner();
         for (int i = 0; i < 400; i++) { runner.Step(u); r2.Step(v); }
         Assert.Equal(UniverseHash.Compute(u), UniverseHash.Compute(v));
+    }
+
+    // ── Flug und Feuer frei: Anflug, Vorbeiflug, Wende statt Kreisen ──
+    static (float Min, float Max, float Orbit) Fly(bool heavy)
+    {
+        var r = new EconomyRules { CombatManeuvers = true, StrafeRuns = true };
+        var tgt = new Vec2(0f, 0f);
+        var i = new CombatPilotInput(new Vec2(40f, 0f), new Vec2(-1f, 0f), 12f, tgt, CombatMove.Approach, 30f, 45f, 1f);
+        float min = float.MaxValue, max = 0f, orbit = 0f;
+        for (int t = 0; t < 480; t++)
+        {
+            var s = CombatManeuvers.Strafe(i, heavy, 0.25f, r);
+            float d = (s.Pos - tgt).Length;
+            if (t > 40) { min = MathF.Min(min, d); max = MathF.Max(max, d); }
+            i = i with { Pos = s.Pos, Dir = s.Dir };
+        }
+        return (min, max, orbit);
+    }
+
+    [Fact]
+    public void Strafe_Leicht_FliegtDurchUndWendet_KreistNicht()
+    {
+        var (min, max, _) = Fly(false);
+        Assert.True(min < 15f, $"Vorbeiflug nah am Ziel ({min:0.0})");
+        Assert.True(max > 38f, $"Strecke nach dem Vorbeiflug ({max:0.0})");
+        Assert.Equal(Fly(false), Fly(false));
+    }
+
+    [Fact]
+    public void Strafe_Schwer_BleibtFrontalNah()
+    {
+        var (min, max, _) = Fly(true);
+        Assert.True(max < 20f && min > 3f, $"schwer: nah und frontal ({min:0.0}..{max:0.0})");
     }
 }

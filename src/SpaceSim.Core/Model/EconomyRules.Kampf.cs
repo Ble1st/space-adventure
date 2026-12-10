@@ -26,6 +26,21 @@ public sealed partial class EconomyRules
     public float ManeuverJinkShare = 0.35f;
 
     /// <summary>
+    /// Flug und Feuer frei (kein Kreisen): leichte Schiffe fliegen Anflug – Vorbeiflug – Strecke – Wende – neuer Anflug (der Bug zeigt beim Anflug zum Ziel,
+    /// beim Vorbeiflug geradeaus, sie fliegen immer in Blickrichtung); schwere Schiffe (Masse ab <see cref="StrafeHeavyMass"/>) gehen frontal heran und
+    /// bleiben nah. Aus = altes Verhalten (Angriffslauf, Abdrehen, Kreisen). Nur mit <see cref="CombatManeuvers"/>. Kein Zufall.
+    /// </summary>
+    public bool StrafeRuns;
+    /// <summary>Gesamtmasse, ab der ein Schiff frontal statt im Vorbeiflug kämpft.</summary>
+    public float StrafeHeavyMass = 25f;
+    /// <summary>Vorbeiflug: so nah (Anteil des Wunschabstands) fliegt das Schiff gerade durch, ohne zum Ziel zu drehen.</summary>
+    public float StrafePassShare = 0.3f;
+    /// <summary>Strecke nach dem Vorbeiflug bis zur Wende (Anteil des Wunschabstands).</summary>
+    public float StrafeExtendShare = 1.3f;
+    /// <summary>Tempo in der Wende (Anteil des Höchsttempos).</summary>
+    public float StrafeTurnSpeedShare = 0.6f;
+
+    /// <summary>
     /// Fraktion verteidigt ihre Station gegen den Spieler: auch Regierungsstationen rufen Polizei und Kriegsschiffe aus der Nähe (Alarm wie bei
     /// Wirtschaftsstationen), fehlen Verteidiger, kauft die Fraktion aus ausgebbarem Geld Polizei nach, und nach einer anhaltenden Belagerung erklärt sie dem
     /// Spieler den Krieg (nur mit <see cref="AiWarOnPlayer"/>).

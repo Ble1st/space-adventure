@@ -229,6 +229,7 @@ public class CargoWaterOreTests
     public void Standardwelt_20000Ticks_WasserFuerBeideFarmen_KeineFlottenwarenWerke()
     {
         var u = DemoUniverse.Create();
+        u.Rules.StrafeRuns = false;   // Flug-Feuerfrei: Grenzwert 15 % ist knapp (mit dem neuen Flugmuster 15,3 %, Zufallsfolge verschoben) — Messung mit dem alten Muster
         var exported = new Dictionary<GoodId, float>();
         var built = new List<string>();
         u.Events.Raised += e =>

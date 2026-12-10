@@ -48,6 +48,18 @@ public static class CombatManeuvers
     {
         var r = u.Rules;
         if (!r.CombatManeuvers || seconds <= 0f || input.Move == CombatMove.Flee) return CombatAutopilot.Step(input, seconds, r);
+        if (r.StrafeRuns && input.Move == CombatMove.Approach && input.Wanted > 0f)
+        {
+            var sstep = Strafe(input, ship.Stats.Mass >= r.StrafeHeavyMass, seconds, r);
+            var sthreat = Threat(u, e, p);
+            if (sthreat is not null || ship.Systems.ShieldPauseUntil > u.Tick)
+            {
+                Vec2 from = sthreat is not null && sthreat.InSpace ? sthreat.Pos : input.Target;
+                long t = u.Tick + Offset(ship.Id, Math.Max(8, r.ManeuverPeriodTicks));
+                sstep = Jink(input, sstep, from, t, seconds, r);
+            }
+            return sstep;
+        }
         var (cycle, frac) = Phase(u, ship.Id);
         float sign = (input.OrbitSign >= 0f ? 1f : -1f) * ((cycle & 1) == 0 ? 1f : -1f);   // Flankenwechsel je Zyklus
         CombatPilotStep step;
@@ -68,6 +80,35 @@ public static class CombatManeuvers
             step = Jink(input, step, from, t, seconds, r);
         }
         return step;
+    }
+
+    /// <summary>
+    /// Flug und Feuer frei: das Schiff fliegt immer in Blickrichtung. Leicht: auf das Ziel zu (Bug zum Ziel, Waffen tragen); nah am Ziel geradeaus durch
+    /// (Vorbeiflug), abgewandt weiter bis <see cref="EconomyRules.StrafeExtendShare"/> × Wunschabstand, dann wenden (Drehung mit der Wendegeschwindigkeit
+    /// bei gedrosseltem Tempo) und neuer Anflug. Schwer: frontal heran, nah bleiben, nur gemächlich vor und zurück. Zustandslos, rein.
+    /// </summary>
+    public static CombatPilotStep Strafe(in CombatPilotInput i, bool heavy, float seconds, EconomyRules r)
+    {
+        var to = i.Target - i.Pos;
+        float dist = to.Length;
+        var toward = dist > 1e-4f ? to * (1f / dist) : i.Dir;
+        float full = MathF.Max(0f, i.MaxSpeed) * seconds;
+        float turn = r.CombatTurnRate * seconds;
+        if (heavy)
+        {
+            var hd = CombatAutopilot.Turn(i.Dir, toward, turn);
+            float near = i.Wanted * 0.5f;
+            float travel = dist > near ? MathF.Min(full, dist - near) : dist < near * 0.5f ? -full * 0.25f : 0f;
+            return new CombatPilotStep(i.Pos + hd * travel, hd, MathF.Abs(travel) / seconds);
+        }
+        float facing = i.Dir.X * toward.X + i.Dir.Y * toward.Y;   // > 0: Bug zeigt zum Ziel
+        float pass = i.Wanted * Math.Clamp(r.StrafePassShare, 0.05f, 1f), ext = i.Wanted * MathF.Max(1f, r.StrafeExtendShare);
+        Vec2 dir; float speed = full;
+        if (facing > 0f && dist > pass) dir = CombatAutopilot.Turn(i.Dir, toward, turn);          // Anflug
+        else if (facing > 0f) dir = i.Dir;                                                           // Vorbeiflug: geradeaus durch
+        else if (dist < ext && facing < 0.5f) dir = i.Dir;                                           // Strecke nach dem Vorbeiflug
+        else { dir = CombatAutopilot.Turn(i.Dir, toward, turn); speed = full * Math.Clamp(r.StrafeTurnSpeedShare, 0.1f, 1f); }   // Wende
+        return new CombatPilotStep(i.Pos + dir * speed, dir, speed / seconds);
     }
 
     /// <summary>Abdrehen: schräg vom Ziel weg (seitlich im Drehsinn), der Bug bleibt zum Ziel; weiter als 1,3 × Wunschabstand nur noch seitlich.</summary>

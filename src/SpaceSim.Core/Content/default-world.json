@@ -53,6 +53,7 @@
   "economicStationPointDefense": [0, 0.2, 0.3],
   "economicStationAlarm": true,
   "combatManeuvers": true,
+  "strafeRuns": true,
   "factionDefendsStations": true,
   "navalBattles": true,
   "warDefense": true,
