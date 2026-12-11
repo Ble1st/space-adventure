@@ -53,6 +53,7 @@ public static class WorldBuilder
     {
         if (def.Rules?.MissileGuidance != true) GuidanceContent.Strip(def);
         if (def.Rules?.ShipHeat != true) HeatContent.Strip(def);
+        if (def.Rules?.HeavyModules != true) HeavyModuleContent.Strip(def);   // L-Module aus: Laser/Reaktor/Schild/Panzerung L fehlen, alte Fits (Welt bitgleich zu davor)
         if (def.Rules?.Carriers != true) CarrierContent.Strip(def);
         if (def.Rules?.ResearchExpansion != true) ResearchExpansionContent.Strip(def);   // Ausbau Punkt 7 aus: Medizin, Pharmalabor, neue Projekte fehlen (Welt bitgleich zu davor)   // Träger aus: Trägerklasse und -modell fehlen (Welt bitgleich zu davor)   // Hitze aus: Kühlermodule fehlen (Welt bitgleich zu davor)   // Raketenlenkung aus: ihre Inhalte fehlen (Welt bitgleich zu davor)
         WelleBContent.Apply(def);   // Welle B: größere Werftziele großer Module (Regel 0 = nichts)

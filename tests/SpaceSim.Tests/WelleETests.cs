@@ -148,12 +148,12 @@ public class WelleETests
         var before = yard.Market[laser].Target;
         CapitalOrders.Step(u);   // Reservieren und Ziele setzen
         float res = o.Reserved.GetValueOrDefault(laser.Value);
-        Assert.Equal(6f - res, o.Raised.GetValueOrDefault(laser.Value), 3);
-        Assert.True(yard.Market[laser].Target >= 6f - res);
-        // Offene Nachfrage der Welt nach Laserkanonen M enthält den Aufschlag
+        Assert.Equal(4f - res, o.Raised.GetValueOrDefault(laser.Value), 3);
+        Assert.True(yard.Market[laser].Target >= 4f - res);
+        // Offene Nachfrage der Welt nach Laserkanonen M (4 im Leviathan) enthält den Aufschlag
         var open = new float[u.GoodIdBound + 1];
         ProductionDemand.OpenDemand(u, open);
-        Assert.True(open[laser.Value] >= 6f - res - yard.Market[laser].Amount - 0.01f);
+        Assert.True(open[laser.Value] >= 4f - res - yard.Market[laser].Amount - 0.01f);
         _ = before; _ = yardBefore;
     }
 
