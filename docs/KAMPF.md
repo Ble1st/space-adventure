@@ -718,6 +718,12 @@ Kriegstest (HQ Beta, Standardregeln, `armorMaxShare` 0,5, alle Begleiter Bollwer
 
 Test `Kriegstest_WenigeBollwerke_ZerstoerenKeinHq` (1 und 2 Bollwerke: HQ fällt nicht).
 
+Folgen der Nutzerentscheidung in anderen Tests (gemessen, keine Regel außer `armorMaxShare` und der Paketgröße geändert):
+- **Tore** (`Phase31Tests`, drei Bollwerke): Nebentor und Haupttor liegen weiterhin in den alten Fenstern (Torpanzerung ist niedrig, 30/25). Der Test entfernt dafür das vierte Paketschiff.
+- **Wirtschaftsstation Farm Beta** (`WirtschaftsabwehrTests`, Fall in Sekunden, vorher → jetzt): Zerstörer allein ohne Verteidiger 188 → 423 (Test jetzt ≥ 360 statt ≥ 600; `economicStationHullFactor` 6 brachte nur 490 und wurde nicht übernommen); Zerstörer + 2 Hornissen ohne Verteidiger 78 → 318; mit Verteidigern hält die Station gegen Zerstörer allein, Zerstörer + 2 Hornissen und **drei Bollwerke** (Angreifer verloren nach 620 s, Hülle 6 %); **vier Bollwerke** nehmen sie mit Verteidigern nach 373 s, ohne nach 312 s (vorher 79/69). Der Zwölf-Minuten-Test gilt jetzt für vier Bollwerke.
+- Pakettest-Zählungen (Runde 16/18/21/36, Phase 28) auf vier Schiffe / drei Begleiter angepasst; `ScaleTests` ist eine Rechenzeitmessung (8,9 ms/Tick unter Last, nicht regelbedingt).
+
+
 Messung `DuellDauerTests` (Standardwelt, Seed 3; Dauer in s räumlich / Linie, Ziel Bollwerk 2–4 min = 120–240 s, Leviathan 5–8 min = 300–480 s; „flieht“ bei etwa 30 % Hülle):
 
 | `armorMaxShare` | Bollwerk räumlich | Bollwerk Linie | Leviathan räumlich | Leviathan Linie |

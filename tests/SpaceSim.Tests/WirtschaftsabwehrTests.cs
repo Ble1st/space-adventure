@@ -148,6 +148,7 @@ public class WirtschaftsabwehrTests
         new object[] { "Bollwerk allein", new[] { "bastion" } },
         new object[] { "Zerstörer + 2 Hornissen", new[] { "destroyer", "corvette", "corvette" } },
         new object[] { "drei Bollwerke", new[] { "bastion", "bastion", "bastion" } },
+        new object[] { "vier Bollwerke", new[] { "bastion", "bastion", "bastion", "bastion" } },
     };
 
     static Universe WarOld()
@@ -183,17 +184,18 @@ public class WirtschaftsabwehrTests
         {
             // allein: nie in zehn Minuten
             Assert.True(Holds10(res[true]), $"{name} mit Verteidigern: {res[true]}");
-            Assert.True(Holds10(res[false]), $"{name} ohne Verteidiger: {res[false]}");
+            // ohne Verteidiger: Panzeranteil (armorMaxShare) lässt den Zerstörer die Station in ~7 min nehmen (vorher 3 min, Bollwerk nie in 10 min)
+            Assert.True(!res[false].Fell || res[false].Seconds >= 360, $"{name} ohne Verteidiger: {res[false]}");
             return;
         }
         // mit Verteidigern hält die Station mindestens sechs Minuten (oder schlägt den Angriff ab)
         Assert.True(!res[true].Fell || res[true].Seconds >= 360, $"{name} mit Verteidigern: {res[true]}");
         // ohne Hilfe darf ein klar überlegener Verband sie nehmen, aber nicht im Handstreich
         Assert.True(!res[false].Fell || res[false].Seconds >= 200, $"{name} ohne Verteidiger: {res[false]}");
-        if (models.All(m => m == "bastion"))
+        if (models.Length >= 4 && models.All(m => m == "bastion"))   // Panzeranteil (armorMaxShare): drei Bollwerke genügen gegen Verteidiger nicht mehr, vier schon
         {
-            Assert.True(res[true].Fell && res[true].Seconds <= 720, $"drei Bollwerke schaffen es mit Verteidigern in höchstens zwölf Minuten: {res[true]}");
-            Assert.True(res[false].Fell, "drei Bollwerke schaffen es ohne Hilfe");
+            Assert.True(res[true].Fell && res[true].Seconds <= 720, $"vier Bollwerke schaffen es mit Verteidigern in höchstens zwölf Minuten: {res[true]}");
+            Assert.True(res[false].Fell, "vier Bollwerke schaffen es ohne Hilfe");
         }
     }
 

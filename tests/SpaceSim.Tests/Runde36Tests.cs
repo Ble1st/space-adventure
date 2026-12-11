@@ -331,7 +331,7 @@ public class Runde36Tests
         var u = War();
         var me = u.Ships[u.PlayerShip];
         var wing = u.ShipsById().Where(s => s.IsPlayer && s.Id != me.Id && s.Command is FollowCommand).ToList();
-        Assert.Equal(2, wing.Count);
+        Assert.Equal(3, wing.Count);
         var foreign = u.StationsById().First(st => st.Sector == me.Sector && st.Owner != me.Owner && st.Dockable && !st.IsBuildSite);
         // Kette: drittes Schiff folgt dem ersten Begleiter
         var chain = Own(u, "nomad", foreign);

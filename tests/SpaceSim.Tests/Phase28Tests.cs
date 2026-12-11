@@ -1493,7 +1493,7 @@ public class Phase28Tests
         for (int i = 0; i < 80 && u.Fights.IsEngaged(me.Id); i++) runner.Step(u);
         Assert.False(u.Fights.IsEngaged(me.Id), "zurückgezogen");
         var sw = Assert.Single(ev.OfType<SiegeWithdrawn>());
-        Assert.Equal(2, sw.Wingmen);
+        Assert.Equal(3, sw.Wingmen);
         Assert.StartsWith("Rückzug: Angriff auf Sektor-HQ Beta abgebrochen", sw.Message);
         Assert.Null(Siege.Of(u, hq.Id));
         Assert.Contains(ev, x => x is EncounterEnded { Cause: EncounterCause.Siege });

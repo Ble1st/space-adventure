@@ -52,7 +52,7 @@ public class Runde18Tests
         var u = TestWorlds.Default(fuel: false, research: false, startOption: "war");
         var me = u.Ships[u.PlayerShip];
         var wing = u.ShipsById().Where(s => s.IsPlayer && s.Id != me.Id && s.Command is FollowCommand).ToList();
-        Assert.Equal(2, wing.Count);
+        Assert.Equal(3, wing.Count);
         var foreign = u.StationsById().First(st => st.Sector == me.Sector && st.Owner != me.Owner && st.Dockable && !st.IsBuildSite);
         foreach (var w in wing) w.DockedAt = foreign.Id;
         // Führer fliegt: Runde 36 — wer trotzdem angedockt an einer fremden Station liegt, zahlt (Mitgliedschaft befreit nicht; Begleiter in Formation haben

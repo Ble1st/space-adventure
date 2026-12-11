@@ -81,7 +81,7 @@ public class Runde21Tests
             p.Position = hq.Position + new Vec2(40f, 0f);
         }
         var (own, def, ships) = WarInfo.SiegeOdds(u, hq, me);
-        Assert.Equal(3, ships);
+        Assert.Equal(4, ships);
         Assert.False(WarInfo.SiegeHopeless(u, hq, me), $"{WarInfo.SiegeOddsText(u, hq, me)} ({own:0} : {def:0})");
         // allein (Verband verlässt den Sektor) weiterhin aussichtslos
         foreach (var w in u.Ships.Values.Where(s => s.IsPlayer && s.Id != me.Id).ToList()) u.MoveShip(w, u.Gates[u.Sectors[me.Sector].Gates[0]].Target is var g ? u.Gates[g].Sector : me.Sector);

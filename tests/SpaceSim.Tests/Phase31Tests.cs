@@ -475,6 +475,8 @@ public class Phase31Tests
         u.Rules.GateCombat = true; u.Rules.StationGunsActive = false;
         var me = u.Ships[u.PlayerShip];
         var gate = u.Gates[new GateId(gateId)];
+        if (Squadrons.Get(u, me) is { } sq0)   // die Gebührenwerte gelten für Bollwerk + zwei Begleiter; das Paket hat einen dritten (Kriegstest-Verband, Panzeranteil)
+            foreach (var id in sq0.Members.Skip(3).ToList()) Departures.RemoveShip(u, u.Ships[id], DepartureReason.Sold, "test");
         var group = Squadrons.Get(u, me) is { } sq ? sq.Members.Select(id => u.Ships[id]).ToList() : new List<Ship> { me };
         var away = u.Sectors.Keys.OrderBy(k => k.Value).First(k => k != gate.Sector);
         foreach (var s in u.ShipsById().ToList())

@@ -87,10 +87,10 @@ public class Runde16Tests
         var u = TestWorlds.Default(fuel: false, research: false, startOption: "war");
         u.Rules.PlayerFleetUpkeepBySize = new();   // Ausgleich nach dem Bot-Test: Unterhalt nach Größenklasse (Fregatten teurer) aus – der Test prüft den einheitlichen Satz je Schiff
         var me = u.Ships[u.PlayerShip];
-        Assert.Equal(2, Hangar.UpkeepShips(u, u.PlayerActor));   // die zwei Bollwerke des Verbands
+        Assert.Equal(3, Hangar.UpkeepShips(u, u.PlayerActor));   // die drei Bollwerke des Verbands
         float perMin = Hangar.RunningCostsPerMinute(u, u.PlayerActor);
-        Assert.Equal(2 * u.Rules.ShipUpkeepPerTick * SimClock.TicksPerSecond * 60f, perMin, 3);
-        Assert.Equal("Unterhalt 2 Schiffe −4,8 Cr/min", Hangar.RunningCostsText(u, u.PlayerActor));
+        Assert.Equal(3 * u.Rules.ShipUpkeepPerTick * SimClock.TicksPerSecond * 60f, perMin, 3);
+        Assert.Equal("Unterhalt 3 Schiffe −7,2 Cr/min", Hangar.RunningCostsText(u, u.PlayerActor));
         float w0 = u.WalletOf(me).Credits;
         var runner = new SimulationRunner();
         for (int i = 0; i < 4 * 60 * 5; i++) runner.Step(u);   // fünf Minuten; HangarSystem bucht alle 50 Ticks
