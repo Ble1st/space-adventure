@@ -243,11 +243,23 @@ public sealed class CommsSystem : ISimSystem, ISimEventListener
             case MissionCompleted mc:
                 Comms.Add(u, mc.Client, "mission_completed", new() { ["mission"] = mc.Mission.ToString(), ["amount"] = mc.Paid.ToString("0", System.Globalization.CultureInfo.InvariantCulture), ["message"] = mc.Message, ["deadline"] = DeadlineArg(u, mc.Mission) }, u.Rules.InboxMessageTicks);
                 break;
+            // Bauauftrag an der Werft: fertig, Teile fehlen (nach 4 Spielstunden), beendet ohne Schiff (Storno meldet der Bildschirm selbst)
+            case PlayerShipOrderReady sr:
+                Comms.Add(u, YardOwner(u, sr.Yard), "shiporder_ready", new() { ["order"] = sr.Order.ToString(), ["label"] = sr.Label, ["message"] = sr.Text }, u.Rules.InboxMessageTicks);
+                break;
+            case PlayerShipOrderMissing sm:
+                Comms.Add(u, YardOwner(u, sm.Yard), "shiporder_missing", new() { ["order"] = sm.Order.ToString(), ["label"] = sm.Label, ["message"] = sm.Text }, u.Rules.InboxMessageTicks);
+                break;
+            case PlayerShipOrderEnded se when se.Reason != "cancelled":
+                Comms.Add(u, YardOwner(u, se.Yard), "shiporder_ended", new() { ["order"] = se.Order.ToString(), ["label"] = se.Label, ["message"] = se.Text }, u.Rules.InboxMessageTicks);
+                break;
             case MissionFailed mf:
                 Comms.Add(u, mf.Client, "mission_failed", new() { ["mission"] = mf.Mission.ToString(), ["reason"] = mf.Reason, ["message"] = mf.Message, ["deadline"] = DeadlineArg(u, mf.Mission) }, u.Rules.InboxMessageTicks);
                 break;
         }
     }
+
+    static ActorId YardOwner(Universe u, StationId yard) => u.Stations.TryGetValue(yard, out var st) ? st.Owner : default;
 
     /// <summary>Runde 42c: Args einer Auftrags-Nachricht inkl. Frist-Tick („deadline“) — die Anzeige rechnet „noch …“ daraus zur Anzeigezeit.</summary>
     static Dictionary<string, string> MissionArgs(Universe u, int missionId, string message) =>
@@ -316,6 +328,7 @@ public static class CommsText
     {
         string F() => m.Args.TryGetValue("faction", out var fs) && int.TryParse(fs, out var fv) && u.Factions.TryGetValue(new FactionId(fv), out var fac) ? fac.Name : "?";
         string Msg() => m.Args.TryGetValue("message", out var s) ? s : "";
+        string Lbl() => m.Args.TryGetValue("label", out var l) ? l : "";
         var (subj, body) = m.Kind switch
         {
             "war_declared" => ($"Kriegserklärung – {F()}", Msg().Length > 0 ? Msg() : $"{F()} erklärt dir den Krieg."),
@@ -345,6 +358,9 @@ public static class CommsText
             "mission_offer" => OfferText(u, m, "Auftrag angeboten", F(), Msg()),
             "mission_accepted" => ("Auftrag angenommen", Msg()),
             "mission_completed" => ("Auftrag erfüllt", m.Args.TryGetValue("amount", out var am) ? $"{Msg()} Belohnung {am} Cr." : Msg()),
+            "shiporder_ready" => ($"Schiff fertig – {Lbl()}", Msg()),
+            "shiporder_missing" => ($"Bauauftrag: Teile fehlen – {Lbl()}", Msg()),
+            "shiporder_ended" => ($"Bauauftrag beendet – {Lbl()}", Msg()),
             "mission_failed" => ($"Auftrag gescheitert{(m.Args.TryGetValue("reason", out var rs) ? $" ({rs})" : "")}", Msg()),
             _ => (m.Kind, Msg()),
         };

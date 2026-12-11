@@ -23,6 +23,7 @@ public class SchutzKonvoiTests
     {
         HeavyModuleTests.RevertHeavy(def);   // L-Module (zuerst): Laser/Reaktor/Schild/Panzerung L fehlen, alte Fits von Leviathan und Albatros
         var r = def.Rules ??= new EconomyRules();
+        BauauftragTests.RevertShipOrders(def);   // Bauauftrag an der Werft (zuerst): Spieler-Bauaufträge aus
         KampfTests.RevertKampf(def);   // Kampf nach dem Handy-Test (zuerst): lebhafte Manöver, Stationsverteidigung aus
         ForschungsboniTests.RevertResearchEffects(def);   // Forschungsboni (zuerst): Projekte mit effects fehlen — Welt wie vorher
         WelleRTests.RevertWelleR(def);   // Welle R (zuerst): Spieltests 63–65 — ehrlicher Ausbau, Schürfer-Fonds, Koalition schont Freunde, Bandenkasse ohne Sitz

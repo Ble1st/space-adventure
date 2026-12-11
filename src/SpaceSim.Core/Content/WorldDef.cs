@@ -329,6 +329,10 @@ public sealed class ShipDealerDef
     public List<string>? Classes { get; set; }
     public string MaxSize { get; set; } = "XL";
     public float Assembly { get; set; }
+    /// <summary>Bauauftrag an der Werft: Helgen S/M (fehlt = 2).</summary>
+    public int? Slipways { get; set; }
+    /// <summary>Bauauftrag an der Werft: Großdocks L/XL (fehlt = 1).</summary>
+    public int? LargeDocks { get; set; }
 }
 
 /// <summary>

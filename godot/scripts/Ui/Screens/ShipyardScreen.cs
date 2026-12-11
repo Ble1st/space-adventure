@@ -4,6 +4,7 @@ using Godot;
 using SpaceAdventure.Ui.Kit;
 using SpaceSim.Core.Model;
 using SpaceSim.Core.Services;
+using SpaceSim.Core.Simulation;
 using static SpaceAdventure.Ui.Kit.UiKit;
 
 namespace SpaceAdventure.Ui.Screens;
@@ -14,6 +15,8 @@ namespace SpaceAdventure.Ui.Screens;
 /// <see cref="IStationService.Execute"/>. Je Modell Preis, Werte (ShipStats des Werks-Fits) und Material aus
 /// <see cref="ShipDealerService.Quote"/>: was im Stationslager liegt und was fehlt. Kleine Schiffe gibt es auch an der
 /// Handelsstation. Nach dem Kauf fliegt der Spieler das neue Schiff, das alte bleibt im Hangar dieser Station.
+/// Bauauftrag an der Werft (docs/SCHIFFE.md): fehlen Teile, heißt die Taste „In Auftrag geben“ („order:&lt;Kaufschlüssel&gt;“); die eigenen Aufträge
+/// dieser Werft stehen oben als Karten (Teile n/m → Montage m:ss → abholbereit) mit „Abholen“ (Restzahlung) bzw. „Stornieren“ (zwei Tipps).
 /// </summary>
 public sealed partial class ShipyardScreen : DockAreaScreen, ISessionScreen
 {
@@ -50,6 +53,8 @@ public sealed partial class ShipyardScreen : DockAreaScreen, ISessionScreen
 		_rows = 0;
 		_locked = 0;
 		_buy.Clear();
+		_orderButtons.Clear();
+		_orderStatus.Clear();
 		_scroll = null;
 		float assembly = u.StationTypes.TryGetValue(Ctx.Station.TypeKey, out var t) && t.ShipDealer is { } sd ? sd.Assembly : 0f;
 		// Tankanzeige-Runde (ui-check 2340×1080 bei 1,15: Kopfzeile gekürzt): zweizeilig umbrechen statt kürzen
@@ -67,6 +72,8 @@ public sealed partial class ShipyardScreen : DockAreaScreen, ISessionScreen
 		var box = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
 		box.AddThemeConstantOverride("separation", 6);
 		_scroll.AddChild(box);
+		// Bauauftrag an der Werft: eigene Aufträge dieser Station zuerst
+		foreach (var order in PlayerShipOrders.AtYard(u, Ctx.Station.Id)) box.AddChild(OrderRow(order, w - 14));
 		foreach (var o in svc.Offers(u, Ctx.Station, Ctx.Ship))
 		{
 			// Baupläne des Spielers („blueprint:<Id>“) stehen wie Modelle in der Liste — gleiche Kaufregel, nur der Fit kommt aus dem Bauplan
@@ -82,9 +89,13 @@ public sealed partial class ShipyardScreen : DockAreaScreen, ISessionScreen
 	{
 		var u = Ctx.U;
 		bool can = o.Amount >= 1f;
+		// Bauauftrag an der Werft: fehlen Teile (und das Modell ist erforscht), wird aus „Kaufen“ „In Auftrag geben“
+		bool orderMode = !can && u.Rules.PlayerShipOrders && q.Locked is null && q.Missing.Count > 0;
+		string? orderWhy = orderMode ? PlayerShipOrders.OrderIssue(u, Ctx.Station, Ctx.Ship, q) : null;
+		bool canOrder = orderMode && orderWhy is null;
 		var row = new Control { CustomMinimumSize = new Vector2(w, 112), MouseFilter = MouseFilterEnum.Pass };
 		var bg = new Panel { MouseFilter = MouseFilterEnum.Ignore };
-		bg.AddThemeStyleboxOverride("panel", Box(Card, can ? Edge : new Color(Dim, 0.25f), 10, 1, 0));
+		bg.AddThemeStyleboxOverride("panel", Box(Card, can || canOrder ? Edge : new Color(Dim, 0.25f), 10, 1, 0));
 		row.AddChild(bg);
 		bg.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 		At(row, new ShipSketch { MouseFilter = MouseFilterEnum.Ignore }, 8, 22, 64, 64);
@@ -100,19 +111,64 @@ public sealed partial class ShipyardScreen : DockAreaScreen, ISessionScreen
 		string material = q.Missing.Count == 0
 			? "Material im Lager: " + string.Join(", ", q.Materials.Select(n => $"{n.Units:0}× {u.Goods[n.Good].Name}"))
 			: "Fehlt im Lager: " + string.Join(", ", q.Missing.Select(n => $"{n.Units:0}× {u.Goods[n.Good].Name}"));
+		if (orderMode)
+			material += canOrder
+				? $" — Auftrag: Anzahlung {PlayerShipOrders.Deposit(u, o.Price):0} Cr, Montage {u.Rules.PlayerOrderAssemblyOf(q.Class.Size) / (SimClock.TicksPerSecond * 60f):0.#} min, sobald alle Teile da sind"
+				: $" — Auftrag nicht möglich: {orderWhy}";
 		// Phase 13: gesperrte Modelle bleiben sichtbar — statt des Materials steht, welche Forschung fehlt
 		if (q.Locked is { } locked) material = $"Nicht erforscht: {Ctx.U.Research.LockOf(UnlockKind.Model, q.Model.Key)?.Name ?? locked} — die Fraktion dieser Werft muss es erst erforschen.";
 		float matEnd = WrappedText(row, material, 84, 56, w - 84 - 190, 13, q.Locked is not null ? new Color(0.75f, 0.6f, 1f) : q.Missing.Count == 0 ? Green : Orange, 18);   // mehrzeilig, endet vor der Kauftaste
 		// Runde 37 (Handytest r35 n44/g54: „1× Kinetisches Geschütz“ lag auf dem Kartenrand): die Karte wächst mit der Materialliste
 		if (matEnd + 8f > 112f) row.CustomMinimumSize = new Vector2(w, matEnd + 8f);
 		At(row, Text(q.Affordable ? $"{o.Price:0} Cr" : $"zu teuer · {o.Price:0} Cr", 20, q.Affordable ? Orange : Red, HorizontalAlignment.Right), w - 316, 6, 300, 28);
-		var b = At(row, new KitButton("Kaufen", new Vector2(150, 56)) { FontSize = 18, State = can ? KitButtonState.Ready : KitButtonState.Disabled }, w - 166, 44);
+		var b = At(row, new KitButton(orderMode ? "In Auftrag geben" : "Kaufen", new Vector2(150, 56)) { FontSize = orderMode ? 15 : 18, State = can || canOrder ? KitButtonState.Ready : KitButtonState.Disabled }, w - 166, 44);
 		if (q.Locked is not null) _locked++;
 		string key = o.Key;
 		if (can) b.Pressed += () => Execute(key);
+		else if (canOrder) b.Pressed += () => Execute(ShipDealerService.OrderKeyFor(key));
 		_buy[key] = b;
 		return row;
 	}
+
+	/// <summary>Bauauftrag an der Werft: Karte eines eigenen Auftrags (Zustand aus dem Core, Abholen/Stornieren über den Dienst).</summary>
+	Control OrderRow(CapitalOrder order, float w)
+	{
+		var u = Ctx.U;
+		bool ready = order.ReadyTick >= 0;
+		var row = new Control { CustomMinimumSize = new Vector2(w, 96), MouseFilter = MouseFilterEnum.Pass };
+		var bg = new Panel { MouseFilter = MouseFilterEnum.Ignore };
+		bg.AddThemeStyleboxOverride("panel", Box(new Color(0.10f, 0.18f, 0.30f, 0.95f), ready ? Green : Cyan, 10, 2, 0));
+		row.AddChild(bg);
+		bg.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		float tw = w - 28f - 166f;
+		var title = Text($"Bauauftrag: {order.Label}", 17, White); title.ClipText = true; title.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+		At(row, title, 14, 6, tw, 24);
+		string status = PlayerShipOrders.Status(u, order);
+		_orderStatus[order.Id] = status;
+		var ls = Text(status, 15, ready ? Green : Orange); ls.ClipText = true; ls.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+		At(row, ls, 14, 34, tw, 22);
+		string miss = PlayerShipOrders.MissingText(u, order);
+		string l3 = miss.Length > 0 ? "Fehlt noch: " + miss : $"Preis {order.Price:0} Cr · Anzahlung {order.Escrow:0} Cr gezahlt";
+		float end = WrappedText(row, l3, 14, 60, tw, 13, Dim, 18);
+		if (end + 8f > 96f) row.CustomMinimumSize = new Vector2(w, end + 8f);
+		int id = order.Id;
+		if (ready)
+		{
+			var b = At(row, new KitButton("Abholen", new Vector2(150, 56)) { FontSize = 18, Sub = $"{PlayerShipOrders.Rest(order):0} Cr" }, w - 166, 20);
+			if (PlayerShipOrders.PickupIssue(u, order, inPerson: true) is null) { b.State = KitButtonState.Ready; b.Pressed += () => Execute($"{ShipDealerService.PickupPrefix}{id}"); }
+			else b.State = KitButtonState.Disabled;
+			_orderButtons[$"pickup:{id}"] = b;
+		}
+		else if (PlayerShipOrders.CancelIssue(u, order) is null)
+		{
+			var b = At(row, new KitButton("Stornieren", new Vector2(150, 56)) { FontSize = 16 }, w - 166, 20);
+			_confirm.Wire(b, $"cancelorder:{id}", "Stornieren", () => Execute($"{ShipDealerService.CancelPrefix}{id}"), $"−{PlayerShipOrders.CancelFee(u, order):0} Cr Gebühr");
+			_orderButtons[$"cancel:{id}"] = b;
+		}
+		return row;
+	}
+
+	readonly KitConfirm _confirm = new();
 
 	/// <summary>Phase 7: Chancen der Güteklassen aus den Regeln, z. B. „Standard 70 % · Verbessert 20 % · Elite 8 % · Meisterwerk 2 %“.</summary>
 	static string QualityOdds(Universe u) => string.Join(" · ", u.Rules.QualityChances.Take(4)
@@ -143,6 +199,12 @@ public sealed partial class ShipyardScreen : DockAreaScreen, ISessionScreen
 	/// <summary>Phase 13: Zeilen mit gesperrtem (nicht erforschtem) Modell.</summary>
 	public int TestLockedRows => _locked;
 	public string TestMessage => _message;
+	readonly System.Collections.Generic.Dictionary<string, KitButton> _orderButtons = new();
+	readonly System.Collections.Generic.Dictionary<int, string> _orderStatus = new();
+	/// <summary>Selbsttest Bauauftrag: Knopf „Abholen“ („pickup:&lt;Id&gt;“) bzw. „Stornieren“ („cancel:&lt;Id&gt;“) einer Auftragskarte.</summary>
+	public KitButton? TestOrderButton(string key) => _orderButtons.TryGetValue(key, out var b) && IsInstanceValid(b) ? b : null;
+	/// <summary>Selbsttest Bauauftrag: angezeigter Zustand einer Auftragskarte („“ = keine Karte).</summary>
+	public string TestOrderStatus(int id) => _orderStatus.TryGetValue(id, out var s) ? s : "";
 	string _warning = "";
 	/// <summary>Selbsttest Welle B: angezeigte Kaufwarnung („“ = keine).</summary>
 	public string TestWarning => _warning;

@@ -143,6 +143,7 @@ public static class WorldBuilder
                 {
                     Classes = sd.Classes is null ? null : new List<string>(sd.Classes),
                     MaxSize = ParseSize(sd.MaxSize, $"Stationstyp '{t.Key}'"), Assembly = sd.Assembly,
+                    Slipways = Math.Max(0, sd.Slipways ?? 2), LargeDocks = Math.Max(0, sd.LargeDocks ?? 1),   // Bauauftrag an der Werft
                 };
             }
             if (t.Construction is { } cons)

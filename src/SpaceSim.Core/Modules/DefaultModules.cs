@@ -114,6 +114,7 @@ public sealed class SecurityModule : ISimModule
          .Add(new NavySystem(), NavySystem.Interval)   // Phase 28: Kriegsschiffe der Fraktionen
          .Add(new Combat.StationDefenseSystem(), Combat.StationDefense.Interval)   // Stationsverteidigung gegen den Spieler (ohne Regel/Spielerangriff nichts)
          .Add(new CapitalOrderSystem(), CapitalOrderSystem.Interval)   // Welle E: Großkampfschiff-Aufträge an Werften (ohne Regel nichts)
+         .Add(new PlayerShipOrderSystem(), PlayerShipOrderSystem.Interval)   // Bauauftrag an der Werft: Spieleraufträge (ohne Auftrag nichts)
          .Add(new OutpostDefenseSystem(), OutpostDefenseSystem.Interval)   // Phase 30: Waffenstellungen eröffnen das Feuer
          .Add(new OutpostBuilderSystem(), OutpostBuilderSystem.Interval);  // Phase 30: Fraktionen/Piraten stellen Kleinstationen auf
 }

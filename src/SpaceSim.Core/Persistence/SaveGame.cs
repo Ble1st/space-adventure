@@ -595,6 +595,9 @@ public sealed class ShipDealerSave
     public List<string>? Classes { get; set; }
     public string MaxSize { get; set; } = "XL";
     public float Assembly { get; set; }
+    /// <summary>Bauauftrag an der Werft: Helgen/Großdocks (additiv; fehlt = 2/1).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? Slipways { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? LargeDocks { get; set; }
 }
 
 /// <summary>Lagerposten eines Stationstyps (Phase 5a): GoodId, Anfangs- und Wunschbestand.</summary>

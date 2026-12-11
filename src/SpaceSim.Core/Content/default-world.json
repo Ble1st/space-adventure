@@ -189,6 +189,13 @@
   "capitalThreat": 4,
   "capitalRichFactor": 5,
   "capitalKeepInPeace": true,
+  "playerShipOrders": true,
+  "playerOrderAssemblyTicks": [240, 480, 960, 1200],
+  "playerOrderDepositShare": 0.25,
+  "playerOrderCancelFeeShare": 0.1,
+  "playerOrderMax": 3,
+  "playerOrderMaxXl": 1,
+  "playerOrderReminderTicks": 57600,
   "siegeMuster": true,
   "siegeMusterShare": 0.75,
   "siegeMusterTicks": 2400,
@@ -1471,7 +1478,9 @@
      "skiff"
     ],
     "maxSize": "S",
-    "assembly": 0.1
+    "assembly": 0.1,
+    "slipways": 1,
+    "largeDocks": 0
    },
    "stocks": {
     "drill_head_s": [1, 3],

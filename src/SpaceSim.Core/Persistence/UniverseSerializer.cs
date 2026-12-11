@@ -299,7 +299,8 @@ public static class UniverseSerializer
                 Services = new List<string>(t.Services),
                 Stocks = t.Stocks.Count == 0 ? null : t.Stocks.Select(x => new StationStockSave { Good = x.Good.Value, Amount = x.Amount, Target = x.Target }).ToList(),
                 ShipDealer = t.ShipDealer is { } sd
-                    ? new ShipDealerSave { Classes = sd.Classes is null ? null : new List<string>(sd.Classes), MaxSize = sd.MaxSize.ToString(), Assembly = sd.Assembly }
+                    ? new ShipDealerSave { Classes = sd.Classes is null ? null : new List<string>(sd.Classes), MaxSize = sd.MaxSize.ToString(), Assembly = sd.Assembly,
+                        Slipways = sd.Slipways == 2 ? null : sd.Slipways, LargeDocks = sd.LargeDocks == 1 ? null : sd.LargeDocks }
                     : null,
                 Construction = t.Construction?.ToDictionary(kv => kv.Key.Value, kv => kv.Value),
                 Government = Content.WorldBuilder.GovernmentKey(t.Government),
@@ -764,7 +765,8 @@ public static class UniverseSerializer
                 Stocks = t.Stocks is null ? new List<StationStock>() : t.Stocks.Select(x => new StationStock(new GoodId(x.Good), x.Amount, x.Target)).ToList(),
                 // Phase 5c: Schiffshändler (fehlt in älteren Ständen = keiner; die Migration v7→v8 ergänzt die Werft)
                 ShipDealer = t.ShipDealer is { } sd
-                    ? new ShipDealerConfig { Classes = sd.Classes is null ? null : new List<string>(sd.Classes), MaxSize = Enum.Parse<SlotSize>(sd.MaxSize, ignoreCase: true), Assembly = sd.Assembly }
+                    ? new ShipDealerConfig { Classes = sd.Classes is null ? null : new List<string>(sd.Classes), MaxSize = Enum.Parse<SlotSize>(sd.MaxSize, ignoreCase: true), Assembly = sd.Assembly,
+                        Slipways = sd.Slipways ?? 2, LargeDocks = sd.LargeDocks ?? 1 }
                     : null,
                 Construction = t.Construction?.ToDictionary(kv => new GoodId(kv.Key), kv => kv.Value),
                 // Phase 10: fehlt in älteren Ständen = keine Regierungsform, Einfluss 1, eroberbar und zerstörbar
