@@ -3,7 +3,7 @@ using SpaceSim.Core.Model;
 namespace SpaceSim.Core.Simulation;
 
 /// <summary>Ergebnis eines Befehls an eine Mehrfachauswahl: wie viele Einheiten (Verband oder Einzelschiff) ihn bekamen und die Gründe der übrigen.</summary>
-public sealed record SelectionResult(int Given, IReadOnlyList<string> Refused, string Message)
+public sealed record SelectionResult(int Given, IReadOnlyList<string> Refused, string Message, int AcceptedShips = 0)
 {
     public bool Any => Given > 0;
 }
@@ -90,7 +90,7 @@ public static class FleetSelection
     /// </summary>
     public static SelectionResult Give(Universe u, IReadOnlyList<Ship> selection, Func<Ship, ShipCommand?> make)
     {
-        int given = 0;
+        int given = 0, accepted = 0;
         var refused = new List<string>();
         var done = new HashSet<SquadronId>();
         string first = "";
@@ -99,22 +99,83 @@ public static class FleetSelection
             if (Squadrons.Get(u, s) is { } sq && sq.Members.Count > 1)
             {
                 if (done.Contains(sq.Id)) continue;
-                if (!selection.Any(x => x.Id == sq.Leader)) { refused.Add($"#{s.Id.Value}: folgt {sq.Name} (Anführer wählen)"); continue; }
+                if (!selection.Any(x => x.Id == sq.Leader)) { refused.Add($"{OrderMove.ShipName(u, s.Id)}: folgt {sq.Name} (Anführer wählen)"); continue; }
                 done.Add(sq.Id);
                 var lead = u.Ships[sq.Leader];
                 if (make(lead) is not { } scmd) { refused.Add($"{sq.Name}: kein passendes Ziel"); continue; }
-                if (Squadrons.Command(u, sq, scmd, out var sm)) { given++; if (first.Length == 0) first = sm; }
+                if (Squadrons.Command(u, sq, scmd, out var sm)) { given++; accepted += selection.Count(x => x.Squadron == sq.Id); if (first.Length == 0) first = sm; }
                 else refused.Add($"{sq.Name}: {sm}");
                 continue;
             }
-            if (s.Id == u.PlayerShip && !u.PlayerOnFoot) { refused.Add($"#{s.Id.Value}: aktives Schiff – du steuerst selbst"); continue; }
-            if (make(s) is not { } cmd) { refused.Add($"#{s.Id.Value}: kein passendes Ziel"); continue; }
-            if (Commands.Give(u, s, cmd, out var m)) { given++; if (first.Length == 0) first = $"#{s.Id.Value}: {m}"; }
-            else refused.Add($"#{s.Id.Value}: {m}");
+            if (s.Id == u.PlayerShip && !u.PlayerOnFoot) { refused.Add($"{OrderMove.ShipName(u, s.Id)}: aktives Schiff – du steuerst selbst"); continue; }
+            if (make(s) is not { } cmd) { refused.Add($"{OrderMove.ShipName(u, s.Id)}: kein passendes Ziel"); continue; }
+            if (Commands.Give(u, s, cmd, out var m)) { given++; accepted++; if (first.Length == 0) first = $"{OrderMove.ShipName(u, s.Id)}: {m}"; }
+            else refused.Add($"{OrderMove.ShipName(u, s.Id)}: {m}");
         }
         string msg = given == 0 ? "Kein Schiff hat den Befehl erhalten."
             : given == 1 ? first : $"{Commands.Count(given, "Einheit", "Einheiten")} erhielten den Befehl.";
         if (refused.Count > 0) msg += $" {Commands.Count(refused.Count, "verweigert", "verweigert")}: " + string.Join("; ", refused);
-        return new SelectionResult(given, refused, msg);
+        return new SelectionResult(given, refused, msg, accepted);
     }
+
+    // ── Befehlsraster und Ziele für eine Auswahl (gemeinsam für „Verbände“ und die Mehrfachauswahl im Besitz) ──
+
+    /// <summary>Befehle im Raster (Reihenfolge).</summary>
+    public static readonly string[] Kinds = { CommandKinds.Hold, CommandKinds.Return, CommandKinds.GoTo, CommandKinds.Patrol, CommandKinds.Guard, CommandKinds.Escort,
+        CommandKinds.Follow, CommandKinds.Trade, CommandKinds.Mine, CommandKinds.Attack, CommandKinds.Supply };
+    /// <summary>Befehle, die erst ein Ziel brauchen.</summary>
+    public static readonly string[] Targeted = { CommandKinds.GoTo, CommandKinds.Patrol, CommandKinds.Guard, CommandKinds.Escort, CommandKinds.Follow, CommandKinds.Attack };
+
+    /// <summary>Befehl ohne Ziel für ein Schiff (Halten, Heimkehr, Handel, Schürfen, Versorgen); null für Befehle mit Ziel oder unbekannte.</summary>
+    public static ShipCommand? SimpleCommand(Universe u, string kind, Ship s) => kind switch
+    {
+        CommandKinds.Hold => new HoldCommand(),
+        CommandKinds.Return => new ReturnCommand(),
+        CommandKinds.Trade => new TradeCommand(DefaultLimits(u, s)),
+        CommandKinds.Mine => new MineCommand(DefaultLimits(u, s)),
+        CommandKinds.Supply => new SupplyCommand(ThreatMap.Where(u, s).Sector),
+        _ => null,
+    };
+
+    static AutoLimits DefaultLimits(Universe u, Ship s) => new(s.Sector, u.Rules.AutoRadiusJumps, u.Rules.AutoMaxBuyFactor, u.Rules.AutoReserve);
+
+    /// <summary>Eine Zielwahl für einen Befehl mit Ziel (<paramref name="Command"/> ist für jedes Schiff derselbe).</summary>
+    public sealed record TargetOption(string Label, string Sub, ShipCommand Command);
+
+    static int Hops(Universe u, SectorId from, SectorId to) => from == to ? 0 : u.FindRoute(from, to)?.Count ?? int.MaxValue;
+    static string SectorLabel(Universe u, SectorId id) => u.Sectors.TryGetValue(id, out var s) ? s.Name : "?";
+
+    /// <summary>Mögliche Ziele für <paramref name="kind"/> (nach Entfernung vom Anführer <paramref name="lead"/> geordnet); leer bei Befehlen ohne Ziel.</summary>
+    public static List<TargetOption> Targets(Universe u, string kind, IReadOnlyList<Ship> selection, Ship lead)
+    {
+        var options = new List<TargetOption>();
+        switch (kind)
+        {
+            case CommandKinds.GoTo:
+            case CommandKinds.Guard:
+                foreach (var st in u.Stations.Values.Where(s => !s.IsBuildSite && Intel.Knowledge.KnowsStation(u, s.Id))
+                    .OrderBy(s => Hops(u, lead.Sector, s.Sector)).ThenBy(s => s.Id.Value).Take(24))
+                    options.Add(new(st.Name, SectorLabel(u, st.Sector), kind == CommandKinds.GoTo ? new GoToCommand(default, default, st.Id) : new GuardCommand(st.Id)));
+                break;
+            case CommandKinds.Patrol:
+                foreach (var sec in u.Sectors.Values.OrderBy(s => Hops(u, lead.Sector, s.Id)).ThenBy(s => s.Id.Value))
+                    options.Add(new(sec.Name, "", new PatrolCommand(new[] { sec.Id })));
+                break;
+            case CommandKinds.Escort:
+            case CommandKinds.Follow:
+                foreach (var other in PlayerFleet.Owned(u).Where(s => !selection.Any(x => x.Id == s.Id)).OrderBy(s => s.Id.Value))
+                    options.Add(new(ShipNames.Display(u, other), other.Id == u.PlayerShip ? "aktiv" : SectorLabel(u, other.Sector),
+                        kind == CommandKinds.Escort ? new EscortCommand(other.Id) : new FollowCommand(other.Id)));
+                break;
+            case CommandKinds.Attack:
+                foreach (var t in FleetTargets.Attack(u, lead).Take(24)) options.Add(new(t.Label, t.Sub, t.Command));
+                break;
+        }
+        return options;
+    }
+
+    /// <summary>Ergebniszeile für den Spieler: „4 von 5 übernommen – #7: kein Frachtraum“ (<paramref name="total"/> = Zahl der gewählten Schiffe).</summary>
+    public static string Summary(SelectionResult r, int total) =>
+        r.Given == 0 && r.Refused.Count == 0 ? "Kein Schiff hat den Befehl erhalten."
+        : $"{r.AcceptedShips} von {total} übernommen" + (r.Refused.Count > 0 ? " – " + string.Join("; ", r.Refused) : "");
 }
