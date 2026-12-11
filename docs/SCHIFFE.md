@@ -238,6 +238,21 @@ Zerstörer, Schlachtkreuzer, sofern bezahlbar und lieferbar). `ShipClass.KitCoun
 `weapon_laser_m` (M, 14 Schaden, 70 m), `weapon_massdriver_s_mk2` (13), `missile_launcher_s_mk2` (38, Magazin 8), `power_bank_s_mk2` (35), `point_defense_s_mk2` (0,5),
 `reactor_m` (M, 24). M-Slots an M/L-Kampfklassen (Schild, Bugwaffe, Panzerung, Reaktor); kleinere Module passen weiter (FitRules unverändert).
 
+### L-Module (Schwerer Laser und L-Ausstattung)
+Nutzerentscheidung: jede Slotart (außer Werkzeug) hat auch eine Größe-L-Variante, damit Schiffe mit L-Slots sie bestücken können (Triebwerk L = `fusion_drive_l` gab es schon).
+Alle Stufe 2, damit das Waffen- und Schildwerk (`maxTier` 2) und das Antriebs- und Reaktorwerk (`maxTier` 3) sie über die normale Modulfabrik herstellen (kein Eingriff in `maxTier`).
+
+| Modul | Slot | Werte | Leistung | Masse | Kosten |
+|---|---|---|---|---|---|
+| `weapon_laser_l` „Schwere Laserkanone“ | Waffe L, Energie | 30 Schaden, 3 s, 85 m, Treffer 0,8, Nachführung 0,5 (träge gegen kleine, schnelle Ziele) | 12 (Spitze 4) | 8 | 6 Elektronik, 4 Kupfer, 5 Titan, 2 Platin |
+| `reactor_l` „Fusionsreaktor L“ | Reaktor L | 40 Leistung | – | 12 | 10 Stahl, 6 Elektronik, 5 Titan |
+| `shield_l` „Schildgenerator L“ | Schild L | 220 / 2,2 | 7 | 7 | 6 Wafer, 5 Elektronik, 3 Titan, 4 Gas |
+| `armor_plating_l` „Panzerplattierung L“ | Panzerung L | 160 | – | 14 | 7 Hüllenplatten, 4 Titan |
+
+Hergestellt: Laser/Schild/Panzerung L im Waffen- und Schildwerk, Reaktor L im Antriebs- und Reaktorwerk. Werftregale (`stocks` Werft, `yardLargeModuleKeys`) führen alle vier wie die M-Module. Kein Upgradepfad, keine Forschungssperre.
+Fits: Leviathan — Reaktor L ×3, zwei Schwere Laser in den Bug-L-Slots, die zwei Raketenwerfer Mk2 wandern in M-Slots (4 statt 6 Laser M), Schild L ×2, Panzerung L ×2;
+Albatros (Träger) — Reaktor L ×2, Schild L, Panzerung L. Andere Klassen haben keine L-Waffen-/Reaktor-/Schild-/Panzerungs-Slots (Fregatte, Zerstörer nur Triebwerk L, Großschürfer Werkzeug L).
+
 Werftregale der neuen Module klein ([0, 1]: Wunschbestand 1) — größere Regale zogen Elektronik/Titan aus der Kette der Mk1-Reaktoren (Werft Delta 70 % der Zeit leer).
 Neue Module ohne Platin (Platin bleibt der Luxusgüterkette).
 

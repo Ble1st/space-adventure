@@ -21,6 +21,7 @@ public class SchutzKonvoiTests
     /// <summary>Punkt 3 zurücknehmen (Referenz-Hash-Tests; erste Zeile in <see cref="BalanceFixTests.RevertBalanceFix"/> und <see cref="GasNebulaTests.RevertGas"/>).</summary>
     internal static void RevertSchutz(WorldDef def)
     {
+        HeavyModuleTests.RevertHeavy(def);   // L-Module (zuerst): Laser/Reaktor/Schild/Panzerung L fehlen, alte Fits von Leviathan und Albatros
         var r = def.Rules ??= new EconomyRules();
         KampfTests.RevertKampf(def);   // Kampf nach dem Handy-Test (zuerst): lebhafte Manöver, Stationsverteidigung aus
         ForschungsboniTests.RevertResearchEffects(def);   // Forschungsboni (zuerst): Projekte mit effects fehlen — Welt wie vorher

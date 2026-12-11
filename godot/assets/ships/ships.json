@@ -1303,7 +1303,7 @@
             1.0,
             -0.0
           ],
-          "module": "missile_launcher_s_mk2"
+          "module": "weapon_laser_l"
         },
         {
           "slot": 5,
@@ -1318,7 +1318,7 @@
             1.0,
             -0.0
           ],
-          "module": "missile_launcher_s_mk2"
+          "module": "weapon_laser_l"
         },
         {
           "slot": 6,
@@ -1334,7 +1334,7 @@
             -1.0
           ],
           "node": "Turret_6",
-          "module": "weapon_laser_m"
+          "module": "missile_launcher_s_mk2"
         },
         {
           "slot": 7,
@@ -1350,7 +1350,7 @@
             -1.0
           ],
           "node": "Turret_7",
-          "module": "weapon_laser_m"
+          "module": "missile_launcher_s_mk2"
         },
         {
           "slot": 8,
