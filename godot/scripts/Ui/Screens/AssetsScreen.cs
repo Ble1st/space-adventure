@@ -20,11 +20,11 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 {
 	public override string Id => "cc.assets";
 	/// <summary>Gerätetest Phase 27: Auswahl und Meldung bei neuer Sitzung zurücksetzen.</summary>
-	public void ResetSession() { _tab = "ships"; _detailShip = null; _message = ""; }
+	public void ResetSession() { _tab = "ships"; _detailShip = null; _message = ""; ResetMulti(); }
 
 	string _tab = "ships";
 	/// <summary>Welle O, ui-check: Reiter direkt setzen („ships“, „stations“ …).</summary>
-	public void TestSetTab(string tab) { _tab = tab; _detailShip = null; Invalidate(); }
+	public void TestSetTab(string tab) { _tab = tab; _detailShip = null; if (tab != "ships") ResetMulti(); Invalidate(); }
 	ShipId? _detailShip;
 	string _message = "";
 	readonly KitConfirm _confirm = new();   // Phase 18: „Abwerfen“ erst beim zweiten Tipp
@@ -43,6 +43,7 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 
 	protected override void BuildContent(Control inner)
 	{
+		_mButtons.Clear();
 		var u = Ctx.U;
 		var ship = Ctx.Player;
 		int myShips = u.Ships.Values.Count(s => s.IsPlayer);
@@ -65,14 +66,14 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 		{
 			var b = At(inner, new KitButton(label, new Vector2(130, 40)) { FontSize = 17, State = _tab == id ? KitButtonState.On : KitButtonState.Normal }, tx, 76);
 			string t = id;
-			b.Pressed += () => { _tab = t; _detailShip = null; Invalidate(); };
+			b.Pressed += () => { _tab = t; _detailShip = null; if (t != "ships") ResetMulti(); Invalidate(); };
 			tx += 136;
 		}
 
 		// ── Inhalt je Tab ──
 		switch (_tab)
 		{
-			case "ships": BuildShips(inner, u, ship, myShips); break;
+			case "ships": if (_multi) BuildShipsMulti(inner, u); else BuildShips(inner, u, ship, myShips); BuildMultiToggle(inner); break;
 			case "stations": BuildStations(inner, u); break;   // eigene Stationen: Kasse, Lager, Produktion, Umbuchung
 			case "contracts": EmptyTab(inner, "Du besitzt noch keine Verträge."); break;
 			case "storage": EmptyTab(inner, "Du besitzt noch kein Lager."); break;
@@ -276,7 +277,7 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 		else if (SpaceSim.Core.Simulation.PlayerShipOrders.CancelIssue(u, order) is null)
 		{
 			var b = At(row, new KitButton("Stornieren", new Vector2(120, 56)) { FontSize = 15 }, w - 134, 8);
-			_confirm.Wire(b, $"cancelorder:{id}", "Stornieren", () => CancelOrder(id), $"−{SpaceSim.Core.Simulation.PlayerShipOrders.CancelFee(u, order):0} Cr");
+			_confirm.Wire(b, $"cancelorder:{id}", "Stornieren", () => CancelOrder(id), $"−{SpaceSim.Core.Simulation.PlayerShipOrders.CancelFee(u, order) + SpaceSim.Core.Simulation.PlayerShipOrders.CancelClawback(order):0} Cr");
 		}
 		return row;
 	}
@@ -299,7 +300,7 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 		var o = SpaceSim.Core.Simulation.PlayerShipOrders.Find(u, id);
 		if (SpaceSim.Core.Simulation.PlayerShipOrders.CancelIssue(u, o) is { } why) { _message = why; Invalidate(); return; }
 		float refund = SpaceSim.Core.Simulation.PlayerShipOrders.Cancel(u, o!);
-		_message = $"{o!.Label} storniert — {refund:0} Cr zurück, Teile zurück ins Regal.";
+		_message = refund >= 0f ? $"{o!.Label} storniert — {refund:0} Cr zurück, Teile zurück ins Regal." : $"{o!.Label} storniert — {-refund:0} Cr nachgezahlt (selbst gelieferte Teile).";
 		Invalidate();
 	}
 

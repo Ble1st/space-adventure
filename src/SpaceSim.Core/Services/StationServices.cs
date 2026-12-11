@@ -55,6 +55,9 @@ public sealed class StationServices
         // Bars: Dienst „bar“ an bewohnten Stationen (Typliste in den Regeln, nicht in der Dienstliste des Typs)
         if (_byKey.TryGetValue(Bars.Bars.ServiceKey, out var bar) && bar.IsAvailable(u, station) && !list.Contains(bar))
             list.Add(bar);
+        // Schiffshändler: Dienst „shipstock“ an Stationen mit Vorratsdaten im Typ (nicht in der Dienstliste des Typs)
+        if (_byKey.TryGetValue(ShipStockService.ServiceKey, out var stock) && stock.IsAvailable(u, station) && !list.Contains(stock))
+            list.Add(stock);
         // Welle D (4): eigene Stationen mit Regalware (z. B. Behörden mit Hüllenplatten) nehmen Lieferungen des Spielers über „trade“ an, auch ohne
         // Handelsdienst im Typ — sonst konnte der Spieler seine eigenen Reparaturstationen nicht beliefern
         if (Simulation.PlayerStationFunding.TradeOpen(u, station) && _byKey.TryGetValue(TradeService.ServiceKey, out var tr) && !list.Contains(tr) && tr.IsAvailable(u, station))
@@ -84,6 +87,7 @@ public sealed class StationServices
         registry.Register(new BlackMarketService()); // Schwarzmarkt (Hehler im Piratenversteck)
         registry.Register(new Intel.IntelService());  // Ausbau Punkt 16: Intel an Behörden
         registry.Register(new Bars.BarService());     // Bars: Gerüchte, Söldner, Rubbellos
+        registry.Register(new ShipStockService());    // Schiffshändler: fertige Schiffe sofort (Vorrat)
         return registry;
     }
 }

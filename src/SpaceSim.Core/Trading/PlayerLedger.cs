@@ -349,6 +349,7 @@ public static class PlayerLedger
         if (capped > 0f) u.Events.Publish(new Events.LedgerApplied(ship.Id, st.Id, good, capped, paid * p - revenue, true));
         OnSold(u, ship, st, good, paid, EffectivePrice(u, p, revenue, paid), before);
         Simulation.FleetLevy.Note(u, ship, st, revenue);   // Welle B (3)
+        Simulation.PlayerShipOrders.NoteSupply(u, ship, st, good, paid, revenue);   // Bauauftrag: Eigenlieferung für den eigenen Auftrag (Storno-Rückforderung)
         return new Booking(paid, revenue, capped, capPrice);
     }
 

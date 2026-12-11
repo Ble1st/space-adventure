@@ -373,7 +373,8 @@ public partial class SectorView : Node3D
 			Vec2 followDir = default; bool followMoving = false;
 			if (follower) target = FollowStep(u, u.Squadrons[ship!.Squadron], s.Id, s.Position, playerPos!.Value, delta, out followDir, out followMoving);
 
-			var desired = follower ? default : Avoidance.Desired(s.Id, s.Position, neighbours);
+			bool towedNow = u.Tows.Count > 0 && SpaceSim.Core.Flight.Towing.OfTowed(u, s.Id) is not null;   // Abschleppen: das gezogene Schiff hängt am Seil — kein Ausweichversatz, kein Schubglühen
+			var desired = follower || towedNow ? default : Avoidance.Desired(s.Id, s.Position, neighbours);
 			m.Offset = m.Offset.Lerp(new Vector3(desired.X, 0, desired.Y), 1f - Mathf.Exp(-5f * delta));
 			m.Recoil = m.Recoil.Lerp(Vector3.Zero, 1f - Mathf.Exp(-6f * delta));
 			// Runde 43: der Anflug an den Fels läuft im Core in Schritten (Tempo je Tick) — Ansicht glättet nur die Anzeige dieser kurzen Strecke
@@ -403,9 +404,10 @@ public partial class SectorView : Node3D
 			if (m.Visual is { } vis && !m.Far)
 			{
 				// Runde 11: Schub nach Bewegung, Werkzeuge drehen bei Kontaktabbau (ContactMining.Spin), Türme zum Gefechtsziel
-				vis.SetEngine(m.Derelict ? 0f : s.Moving || followMoving ? 1f : 0.15f);
+				vis.SetEngine(m.Derelict || towedNow ? 0f : s.Moving || followMoving ? 1f : 0.15f);
 				if (ship is not null)
 				{
+					vis.ApplyFit(ship.Fit);   // Geschütze je Modul: Waffenoptik je Slot nach dem Fit (nur ein Stringvergleich je Stellung, solange sich nichts ändert)
 					vis.Spin(SpaceSim.Core.Mining.ContactMining.Spin(ship.Stats, s.Mining && (contact || !ship.Stats.UsesContact) ? SpaceSim.Core.Mining.ContactState.Mining : SpaceSim.Core.Mining.ContactState.NoContact), delta);
 					if (vis.Hardpoints.TurretCount > 0 && u.Fights.IsEngaged(s.Id) && CombatTarget(u, s.Id) is { } aim) vis.Hardpoints.AimAll(aim, delta);   // Runde 13: nur im Gefecht
 					vis.AnimateJaws(delta);

@@ -131,7 +131,7 @@ def write_meta(ships):
                  "Bei allen ist die lokale Z-Achse die Drehachse und der Node-Ursprung liegt auf ihr "
                  "(spin beschreibt die Richtung im Schiff). contactRadius = Radius der Werkzeugfront "
                  "quer zur Flugrichtung, relativ zur Halblaenge 1.",
-        "hardpoints": "Je Waffen-/PD-Slot der Klasse genau eine sichtbare Stellung, in Slot-Reihenfolge. "
+        "hardpoints": "Je Waffen-/PD-Slot der Klasse genau eine sichtbare Stellung, in Slot-Reihenfolge (der Rumpf traegt nur den Sockel, die Waffe kommt aus godot/assets/weapons, size = Massstab der Waffe bzw. Schachtfeld [Breite, Tiefe]). "
                       "slot = Index in shipClasses[].slots, kind = gun (starre Bugwaffe) | turret (Drehturm) | "
                       "missile (Schachtfeld in der Huelle; bei missile_boat Werferkasten) | pd (Punktverteidigung), "
                       "pos = Muendung bzw. Schachtoeffnung, dir = Grund-Schussrichtung, beides im Godot-Modellraum "

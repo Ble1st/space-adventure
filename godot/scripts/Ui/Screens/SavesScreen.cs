@@ -160,6 +160,8 @@ public sealed partial class SavesScreen : Control
 	// ── Selbsttest / ui-check ──
 	public KitButton? TestBack { get; private set; }
 	public Label? TestMessage { get; private set; }
+	/// <summary>Selbsttest: zuletzt gesetzte Meldung (unabhängig davon, ob der Bildschirm schon neu aufgebaut wurde — der Aufbau wartet, solange eine Taste gehalten wird).</summary>
+	public string TestMessageText => _msg;
 	public LineEdit? TestEdit => _edit;
 	public KitButton? TestSaveButton => _save;
 	public KitButton? TestLoadButton(string id) => _loadButtons.TryGetValue(id, out var b) && IsInstanceValid(b) && b.IsInsideTree() ? b : null;

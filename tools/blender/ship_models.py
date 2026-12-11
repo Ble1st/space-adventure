@@ -311,21 +311,30 @@ def build(key):
             e["node"] = hp["node"]
         if hp.get("empty"):
             e["empty"] = True
+        sz = hp.get("size")
+        if isinstance(sz, tuple):
+            e["size"] = [round(sz[0] * k, 4), round(sz[1] * k, 4)]   # Schachtfeld: Breite (X) x Tiefe (Z)
+        elif sz is not None:
+            e["size"] = round(sz * k, 4)                               # Turm: Massstab der Waffenmodelle (s = 1)
         info["hardpoints"].append(e)
     ROTOR_INFO[key] = info
     return ob
 
 
 # ---------------------------------------------------------------- Geschuetzstellungen (Hardpoints)
-def _hp(b, slot, kind, pos, d, ax, node=None, empty=False):
+def _hp(b, slot, kind, pos, d, ax, node=None, empty=False, size=None):
     b.hardpoints.append({"slot": slot, "kind": kind, "pos": Vector(pos), "dir": Vector(d), "ax": ax,
-                         "node": node, "empty": empty})
+                         "node": node, "empty": empty, "size": size})
 
 
 def hp_turret(b, slot, base, s=0.5, twin=False, up=True, side=0, length=1.6, kind="turret", empty=False,
               node=None, heavy=False):
-    """Drehturm als eigener Node Turret_<slot>: Ursprung auf der Drehachse (Sockelmitte), Drehachse nach
-    Export = lokales +Y, Rohr in Ruhe nach lokal -Z (Bugrichtung). up=False: Bauchturm, side=+-1: Flanke."""
+    """Drehturm-SOCKEL als eigener Node Turret_<slot>: Ursprung auf der Drehachse (Sockelmitte), Drehachse nach
+    Export = lokales +Y, Rohr in Ruhe nach lokal -Z (Bugrichtung). up=False: Bauchturm, side=+-1: Flanke.
+    Seit "Geschuetze je Modul" traegt der Rumpf nur den Sockel (Ring bzw. PD-Sockel); die Waffe selbst ist ein
+    eigenes Modell (build_weapons.py) und wird zur Laufzeit je nach Fit aufgesetzt. twin/length/heavy/empty
+    beschreiben die alte Fest-Optik und sind nur noch Auslieferungsform: empty=True = Slot ist im Standard-Fit leer.
+    Muendung (pos) = Ruhewert der alten Optik; die Laufzeit nimmt die Muendung des aufgesetzten Waffenmodells."""
     if side:
         q = Euler((0, math.radians(90 * side), 0)).to_quaternion()
     elif up:
@@ -337,58 +346,33 @@ def hp_turret(b, slot, base, s=0.5, twin=False, up=True, side=0, length=1.6, kin
     rb.kind, rb.q, rb.center, rb.axis, rb.spin = kind, q, Vector(base), q @ Vector((0, 0, 1)), ""
     if kind == "pd":
         rb.cyl(0.45 * s, 0.3 * s, M("HullDark"), seg=6, loc=(0, 0, 0.15 * s))
-        rb.sphere(0.42 * s, M("Steel"), seg=6, rings=4, loc=(0, 0, 0.3 * s), half=True)
-        p0 = V(0, 0.2 * s, 0.55 * s)
-        tip = p0 + V(0, length * s, 0)
-        rb.strut(p0, tip, 0.06 * s, M("HullDark"), seg=4)
-        rb.box(0.14 * s, 0.14 * s, 0.1 * s, M("LightRed"), loc=(0, -0.25 * s, 0.6 * s))
+        tip = V(0, 0.2 * s + length * s, 0.55 * s)
     else:
         rb.cyl(0.78 * s, 0.3 * s, M("HullDark"), seg=8, loc=(0, 0, 0.15 * s))
-        hx = [(-0.62, -0.7), (0.62, -0.7), (0.78, 0.15), (0.4, 0.62), (-0.4, 0.62), (-0.78, 0.15)]
-        rb.prism([(x * s, y * s) for x, y in hx], 0.5 * s, M("Steel"), loc=(0, 0, 0.55 * s), top_scale=0.82)
-        rb.box(0.9 * s, 0.14 * s, 0.05 * s, M("Accent"), loc=(0, -0.38 * s, 0.81 * s))
-        zb = 0.55 * s
-        if heavy:
-            # Schwere Laserkanone (L): breiterer Sockel mit Schutzring, zwei dicke Rohre mit Kuehlmantel und
-            # Muendungsbremse, am Rohrende eine leuchtende Linse (Emitter), mittig ein Gehaeuseaufsatz
-            rb.cyl(1.0 * s, 0.14 * s, M("HullDark"), seg=10, loc=(0, 0, 0.07 * s))
-            rb.box(0.5 * s, 0.9 * s, 0.22 * s, M("Armor"), loc=(0, 0.1 * s, 1.0 * s))
-            for o in (-0.3, 0.3):
-                a = V(o * s, 0.35 * s, zb + 0.08 * s)
-                bb = a + V(0, length * s, 0)
-                rb.strut(a, bb, 0.15 * s, M("HullDark"), seg=6)
-                rb.strut(a, a + V(0, 0.55 * length * s, 0), 0.2 * s, M("Steel"), seg=6)
-                rb.cyl(0.19 * s, 0.28 * s, M("Steel"), seg=6, loc=bb - V(0, 0.14 * s, 0), rot=(-90, 0, 0))
-                rb.sphere(0.12 * s, M("Light"), seg=6, rings=4, loc=bb + V(0, 0.02 * s, 0))
-            tip = V(0, 0.35 * s + length * s, zb + 0.08 * s)
-        elif empty:
-            tip = V(0, 0.0, 0.81 * s)
-            rb.box(0.5 * s, 0.5 * s, 0.06 * s, M("HullDark"), loc=(0, 0, 0.8 * s))
-        else:
-            for o in ((-0.22, 0.22) if twin else (0.0,)):
-                a = V(o * s, 0.45 * s, zb)
-                bb = a + V(0, length * s, 0)
-                rb.strut(a, bb, 0.09 * s, M("HullDark"), seg=5)
-                rb.cyl(0.13 * s, 0.2 * s, M("HullDark"), seg=5, loc=bb - V(0, 0.1 * s, 0), rot=(-90, 0, 0))
-            tip = V(0, 0.45 * s + length * s, zb)
+        tip = V(0, 0.45 * s + length * s, 0.55 * s)
     M4 = Matrix.Translation(Vector(base)) @ q.to_matrix().to_4x4()
     bmesh.ops.transform(rb.bm, matrix=M4, verts=rb.bm.verts)
     if not hasattr(b, "parts"):
         b.parts = []
     b.parts.append(rb)
-    _hp(b, slot, kind, M4 @ tip, q @ Vector((0, 1, 0)), Vector(base).x, node=name, empty=empty)
+    _hp(b, slot, kind, M4 @ tip, q @ Vector((0, 1, 0)), Vector(base).x, node=name, empty=empty, size=s)
     return rb
 
 
+GUN_REF = 2.0   # Laenge der starren Waffenmodelle (gun_*.glb in build_weapons.py)
+
+
 def hp_gun(b, slot, p, length, r=0.11):
-    """Starre Bugwaffe (Rohr nach vorn), Muendung = Rohrende."""
+    """Starre Bugwaffe: der Rumpf traegt nur einen kurzen Stumpf an der Rohrwurzel p, die Waffe (gun_*.glb) sitzt
+    zur Laufzeit dort; Muendung = p + length nach vorn."""
     p = Vector(p)
-    gun(b, p, length, r)
-    _hp(b, slot, "gun", p + V(0, length, 0), (0, 1, 0), p.x)
+    b.box(r * 3.2, 0.5, r * 3.0, M("Steel"), loc=p + Vector((0, 0.05, 0)))
+    _hp(b, slot, "gun", p + V(0, length, 0), (0, 1, 0), p.x, size=length / GUN_REF)
 
 
 def hp_shafts(b, slot, c, rows=2, cols=2, cell=0.34, d=(0, 0, 1), down=False):
-    """Raketenschaechte in der Huelle: Schachtfeld mit Rahmen und dunklen Oeffnungen, Austritt nach d
+    """Raketenschaechte: die Huelle traegt nur die flache Grundplatte, das Schachtfeld (missile_*.glb, Grundflaeche
+    1 x 1 skaliert auf Breite x Tiefe) wird zur Laufzeit je nach Werfermodul aufgesetzt, Austritt nach d
     (Standard: nach oben). Position = Mitte der Oeffnungen."""
     c = Vector(c)
     sg = -1 if down else 1
@@ -396,13 +380,7 @@ def hp_shafts(b, slot, c, rows=2, cols=2, cell=0.34, d=(0, 0, 1), down=False):
         d = (0, 0, -1)
     w, h = cols * cell + 0.16, rows * cell + 0.16
     b.box(w + 0.1, h + 0.1, 0.06, M("Accent"), loc=c)
-    b.box(w, h, 0.09, M("Steel"), loc=c + V(0, 0, 0.02 * sg))
-    for i in range(cols):
-        for jj in range(rows):
-            o = V((i - (cols - 1) / 2) * cell, (jj - (rows - 1) / 2) * cell, 0.05 * sg)
-            b.box(cell * 0.72, cell * 0.72, 0.06, M("HullDark"), loc=c + o)
-            b.box(cell * 0.3, cell * 0.3, 0.07, M("LightRed"), loc=c + o)
-    _hp(b, slot, "missile", c + V(0, 0, 0.085 * sg), d, c.x)
+    _hp(b, slot, "missile", c + V(0, 0, 0.03 * sg), d, c.x, size=(w, h))
 
 
 def V(x, y, z):
@@ -1443,11 +1421,7 @@ def missile_boat(b):
     for s in (1, -1):
         P = [(2.4, 0.85, 0.75), (1.8, 0.95, 0.85), (-3.6, 0.95, 0.85), (-4.4, 0.6, 0.55)]
         b.loft(P, M("Steel"), c=0.2, x=s * 1.85)
-        for i in range(3):
-            for j in range(4):
-                b.box(0.34, 0.12, 0.26, M("HullDark"), loc=(s * 1.85 + (i - 1) * 0.55, 2.42, (j - 1.5) * 0.4))
-                b.box(0.2, 0.13, 0.12, M("LightRed"), loc=(s * 1.85 + (i - 1) * 0.55, 2.41, (j - 1.5) * 0.4))
-        b.box(1.95, 0.08, 1.75, M("Accent"), loc=(s * 1.85, 2.38, 0.0))
+        b.box(1.95, 0.08, 1.75, M("Accent"), loc=(s * 1.85, 2.38, 0.0))   # Grundplatte; das Schachtfeld (Optik je Werfermodul) sitzt zur Laufzeit davor
         band(b, P, -0.8, x=s * 1.85, c=0.2, g=1.06)
         b.box(1.0, 0.8, 0.06, M("Hazard"), loc=(s * 1.85, 1.2, 0.87))
     fin(b, [(0.2, 0), (-1.6, 0), (-2.0, 1.0), (-1.0, 1.0)], 0.1, (0, -4.6, 0.55))
@@ -1456,7 +1430,7 @@ def missile_boat(b):
         engine(b, (x, -7.1, 0.0), 0.45, housing=False)
     navl(b, 2.85, -2.0, 0.0)
     for s in (1, -1):
-        _hp(b, 3 if s < 0 else 4, "missile", (s * 1.85, 2.48, 0.0), (0, 1, 0), s * 1.85)
+        _hp(b, 3 if s < 0 else 4, "missile", (s * 1.85, 2.42, 0.0), (0, 1, 0), s * 1.85, size=(1.95, 1.75))   # Austritt nach vorn
     hp_turret(b, 5, (0, -2.4, 0.5), s=0.4)
     hp_turret(b, 7, (0, 0.9, 0.62), s=0.36, kind="pd")
 
@@ -1477,8 +1451,8 @@ def bastion(b):
     b.mast((1.0, -3.6, 3.4), 2.2, light="Light")
     b.mast((-1.0, -3.6, 3.4), 2.2, light="LightRed")
     sensor(b, (0, -1.6, 3.4), r=0.45)
-    hp_shafts(b, 3, (-1.0, 8.4, 1.42), rows=2, cols=3)
-    hp_shafts(b, 4, (1.0, 8.4, 1.42), rows=2, cols=3)
+    hp_shafts(b, 3, (-1.0, 8.4, 1.72), rows=2, cols=3)
+    hp_shafts(b, 4, (1.0, 8.4, 1.72), rows=2, cols=3)
     hp_turret(b, 5, (0, 5.4, 2.85), s=1.0, twin=True)
     hp_turret(b, 6, (0, 1.0, 2.95), s=1.05, length=2.0)
     hp_turret(b, 12, (4.0, 3.8, 2.0), s=0.6, kind="pd")
@@ -1521,9 +1495,7 @@ def gunboat(b):
         b.loft(W, M("Armor"), x=s * 2.7)
         p = V(s * 2.7, 6.3, -0.1)
         b.cyl(0.42, 1.0, M("HullDark"), seg=8, loc=p, rot=(-90, 0, 0))
-        b.strut(p, p + V(0, 3.6, 0), 0.2, M("HullDark"), seg=6)
-        b.cyl(0.3, 0.6, M("HullDark"), seg=6, loc=p + V(0, 3.5, 0), rot=(-90, 0, 0))
-        _hp(b, 2 if s < 0 else 3, "gun", p + V(0, 3.8, 0), (0, 1, 0), p.x)
+        _hp(b, 2 if s < 0 else 3, "gun", p + V(0, 3.8, 0), (0, 1, 0), p.x, size=3.8 / GUN_REF)   # Rohr = Waffenoptik (gun_*.glb), hier nur das Gehaeuse
         b.box(0.06, 3.2, 0.7, M("Accent"), loc=(s * 3.58, 3.4, -0.1))
     visor(b, S, 3.6, width=2.0, mat="Glass")
     hp_turret(b, 4, (0, 0.4, 1.3), s=0.75, length=1.8)

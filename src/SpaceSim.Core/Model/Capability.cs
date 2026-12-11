@@ -54,5 +54,5 @@ public static class CapabilityDefaults
     };
 
     /// <summary>Nur die Spielerrolle wird vom Spieler gesteuert, alle anderen von der KI.</summary>
-    public static Controller ControllerFor(ShipRole role) => role == ShipRole.Player ? Controller.Player : role == ShipRole.Derelict ? Controller.None : Controller.Ai;
+    public static Controller ControllerFor(ShipRole role) => role == ShipRole.Player ? Controller.Player : role is ShipRole.Derelict or ShipRole.Ferry ? Controller.None : Controller.Ai;
 }

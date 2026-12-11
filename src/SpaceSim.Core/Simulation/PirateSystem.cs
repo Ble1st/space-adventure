@@ -208,6 +208,7 @@ public sealed class PirateSystem : ISimSystem
             if (where != sector || ThreatMap.NearStation(u, sector, pos)) continue;
             if (reach > 0f && Vec2.Distance(pos, from!.Value) > reach) continue;
             float value = ThreatMap.CargoValue(u, s);
+            if (s.Role == ShipRole.Ferry) value += ShipDealers.FerryLootValue(u, s);   // Schiffshändler: ein überführtes Neuschiff ist selbst die Beute
             if (value < u.Rules.MinLootValue) continue;
             // Phase 24: Kaperer meiden bewaffnete Opfer (Waffenstärke ÷ 6, gewichtet)
             float aversion = 1f + u.Rules.RaiderArmedAversion * MathF.Min(2f, s.Stats.WeaponPower / 6f);

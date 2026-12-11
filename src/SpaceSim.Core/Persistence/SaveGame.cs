@@ -87,6 +87,7 @@ public sealed class SaveGame
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Bars.BarSave? Bar { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleBSave? WelleB { get; set; }   // Welle B: Flottenabgabe, Spenden
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.CapitalOrderSave? CapitalOrders { get; set; }   // Welle E: Großkampfschiff-Aufträge
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.ShipDealerStateSave? ShipDealers { get; set; }   // Schiffshändler: Vorrat und Überführungen
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleCSave? WelleC { get; set; }   // Welle C: weiches Ansehen
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleISave? WelleI { get; set; }   // Welle I
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleJSave? WelleJ { get; set; }   // Welle J
@@ -99,6 +100,8 @@ public sealed class SaveGame
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleOSave? WelleO { get; set; }   // Welle O
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WellePSave? WelleP { get; set; }   // Welle P
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Simulation.WelleQSave? WelleQ { get; set; }   // Welle Q
+    /// <summary>Abschleppen (additiv, v17 bleibt): Schlepps [ziehendes Schiff, gezogenes Schiff, Beginn-Tick]; fehlt = keine.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<long[]>? Tows { get; set; }
     /// <summary>Phase 28 (additiv, v17 bleibt): laufende Kriege und Friedensschlüsse je Fraktionspaar; fehlt = keine.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<WarSave>? Wars { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<long[]>? PeaceSince { get; set; }
@@ -549,6 +552,8 @@ public sealed class StationTypeSave
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<StationStockSave>? Stocks { get; set; }
     /// <summary>Schiffshändler (Phase 5c, v8); fehlt = Station verkauft keine Schiffe.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public ShipDealerSave? ShipDealer { get; set; }
+    /// <summary>Schiffshändler mit fertigen Schiffen (additiv); fehlt = kein Vorrat.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DealerStockSave? DealerStock { get; set; }
     /// <summary>Eigene Stückliste für den Bau (Phase 8, v11; GoodId → Einheiten); fehlt = Regel.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<int, float>? Construction { get; set; }
     /// <summary>Regierungsform (Phase 10, v13: headquarters, company_seat, sector_hq, office, police); fehlt = keine.</summary>
@@ -588,6 +593,13 @@ public sealed class ExportBatchSave { public int Good { get; set; } public float
 
 /// <summary>Planet eines Sektors (Phase 14, v17).</summary>
 public sealed class PlanetSave { public string Name { get; set; } = ""; public string Color { get; set; } = ""; public float Radius { get; set; } }
+
+/// <summary>Schiffshändler mit fertigen Schiffen eines Stationstyps: Vorratsmodelle und Obergrenze.</summary>
+public sealed class DealerStockSave
+{
+    public List<string> Models { get; set; } = new();
+    public int Max { get; set; }
+}
 
 /// <summary>Schiffshändler eines Stationstyps (Phase 5c): erlaubte Klassen (null = alle), Höchstgröße als Text, Montagegebühr.</summary>
 public sealed class ShipDealerSave

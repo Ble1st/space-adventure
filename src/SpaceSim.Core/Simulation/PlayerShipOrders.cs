@@ -40,7 +40,7 @@ public static class PlayerShipOrders
 
     /// <summary>Klassengröße eines Auftrags (KI: Klasse des Modells, Leviathan XL).</summary>
     public static SlotSize SizeOf(Universe u, CapitalOrder o) =>
-        o.IsPlayer ? o.Size : u.ShipModels.TryGetValue(o.ModelKey, out var m) && u.ShipClasses.TryGetValue(m.ClassKey, out var c) ? c.Size : SlotSize.XL;
+        o.IsPlayer || o.IsDealer ? o.Size : u.ShipModels.TryGetValue(o.ModelKey, out var m) && u.ShipClasses.TryGetValue(m.ClassKey, out var c) ? c.Size : SlotSize.XL;
 
     /// <summary>L/XL montiert im Großdock, S/M auf einer Helling.</summary>
     public static bool IsLarge(SlotSize s) => s >= SlotSize.L;
@@ -58,7 +58,7 @@ public static class PlayerShipOrders
         u.CapitalOrders?.Orders.Count(o => o.Yard == yard.Id && Assembling(o) && IsLarge(SizeOf(u, o)) == large) ?? 0;
 
     /// <summary>Montagezeit (Ticks): Spieler je Klassengröße, KI <see cref="EconomyRules.CapitalAssemblyTicks"/>.</summary>
-    public static int AssemblyTicks(Universe u, CapitalOrder o) => o.IsPlayer ? u.Rules.PlayerOrderAssemblyOf(o.Size) : u.Rules.CapitalAssemblyTicks;
+    public static int AssemblyTicks(Universe u, CapitalOrder o) => o.IsPlayer || o.IsDealer ? u.Rules.PlayerOrderAssemblyOf(o.Size) : u.Rules.CapitalAssemblyTicks;
 
     /// <summary>
     /// Muss ein vollständiger KI-Auftrag warten? Nur, wenn ein Spielerauftrag an dieser Werft im selben Platz montiert und alle Plätze belegt sind —
@@ -72,14 +72,18 @@ public static class PlayerShipOrders
         return Busy(u, yard, large) >= Math.Max(1, Capacity(u, yard, large));
     }
 
-    /// <summary>Wartende, vollständige Aufträge derselben Platzart an dieser Werft, die vor diesem kamen (Warteschlange nach Auftrags-Id).</summary>
+    /// <summary>
+    /// Wartende, vollständige Aufträge derselben Platzart an dieser Werft, die vor diesem kamen (Warteschlange nach Auftrags-Id). Schiffshändler-Bestellungen
+    /// kommen nach allen anderen: sie zählen nie vor einem Spieler-/KI-Auftrag, vor ihnen zählen alle anderen wartenden.
+    /// </summary>
     public static int Ahead(Universe u, CapitalOrder o)
     {
         bool large = IsLarge(SizeOf(u, o));
-        return u.CapitalOrders?.Orders.Count(x => x != o && x.Yard == o.Yard && x.Id < o.Id && x.AssemblyStart < 0 && IsLarge(SizeOf(u, x)) == large && x.MaterialComplete) ?? 0;
+        return u.CapitalOrders?.Orders.Count(x => x != o && x.Yard == o.Yard && x.AssemblyStart < 0 && IsLarge(SizeOf(u, x)) == large && x.MaterialComplete
+            && (o.IsDealer ? !x.IsDealer || x.Id < o.Id : !x.IsDealer && x.Id < o.Id)) ?? 0;
     }
 
-    static bool CanStart(Universe u, Station yard, CapitalOrder o)
+    internal static bool CanStart(Universe u, Station yard, CapitalOrder o)
     {
         bool large = IsLarge(o.Size);
         return Busy(u, yard, large) < Capacity(u, yard, large) && Ahead(u, o) == 0;
@@ -194,23 +198,70 @@ public static class PlayerShipOrders
         return null;
     }
 
-    /// <summary>Storno: Teile zurück ins Regal, Anzahlung minus Gebühr zurück in die Kasse, Gebühr an die Werft. Aufrufer hat <see cref="CancelIssue"/> geprüft.</summary>
-    public static float Cancel(Universe u, CapitalOrder o) => End(u, o, "cancelled", CancelFee(u, o));
+    /// <summary>
+    /// Eigenlieferung (Hook aus <see cref="Trading.PlayerLedger.BookSale"/>, jede Spieler-Verkaufsbuchung): verkauft der Auftraggeber (oder ein Schiff seines
+    /// Akteurs) an diese Werft eine Ware, die ein offener, noch nicht montierter Auftrag von ihm braucht, merkt sich der erste solche Auftrag Einheiten und Erlös.
+    /// Ohne Spieleraufträge nichts (NPC-Welt unverändert).
+    /// </summary>
+    public static void NoteSupply(Universe u, Ship ship, Station st, GoodId good, float units, float revenue)
+    {
+        if (u.CapitalOrders is not { } state || units <= 0f) return;
+        foreach (var o in state.Orders)
+        {
+            if (!o.IsPlayer || o.Player != ship.Owner || o.Yard != st.Id || o.AssemblyStart >= 0 || !o.Need.ContainsKey(good.Value)) continue;
+            o.SuppliedUnits[good.Value] = o.SuppliedUnits.GetValueOrDefault(good.Value) + units;
+            o.SuppliedValue[good.Value] = o.SuppliedValue.GetValueOrDefault(good.Value) + MathF.Max(0f, revenue);
+            return;
+        }
+    }
 
-    static float End(Universe u, CapitalOrder o, string reason, float fee)
+    /// <summary>
+    /// Rückforderung beim Storno (Lücke „fehlende Teile selbst an die Werft verkaufen, dann stornieren“): für jede Ware der Erlös der selbst gelieferten Einheiten,
+    /// höchstens so viele wie der Auftrag von der Ware braucht (anteilig nach Durchschnittspreis). Diese Teile gehörten zum eigenen Auftrag — beim Storno bleiben sie im Werftregal,
+    /// bezahlt werden sie nicht noch einmal. Ehrlicher Storno (nichts selbst geliefert): 0.
+    /// </summary>
+    public static float CancelClawback(CapitalOrder o)
+    {
+        float claw = 0f;
+        foreach (var (g, units) in o.SuppliedUnits)
+        {
+            if (units <= 0f) continue;
+            float n = MathF.Min(units, o.Need.GetValueOrDefault(g));   // höchstens der Bedarf des Auftrags (auch noch nicht reservierte: Storno im selben Takt)
+            claw += o.SuppliedValue.GetValueOrDefault(g) * n / units;
+        }
+        return claw;
+    }
+
+    /// <summary>Was ein Storno jetzt zurückzahlt (Anzahlung − Gebühr − Rückforderung, nie unter 0; den Rest der Rückforderung zahlt die Kasse).</summary>
+    public static float CancelRefund(Universe u, CapitalOrder o) => MathF.Max(0f, o.Escrow - CancelFee(u, o) - CancelClawback(o));
+
+    /// <summary>
+    /// Storno: Teile zurück ins Regal, Anzahlung minus Gebühr minus Rückforderung selbst gelieferter Teile zurück in die Kasse (übersteigt die Rückforderung
+    /// die Anzahlung, zahlt die Kasse den Rest, höchstens bis 0), Gebühr und Rückforderung an die Werft. Aufrufer hat <see cref="CancelIssue"/> geprüft.
+    /// Rückgabe: Saldo für die Kasse (negativ = Nachzahlung).
+    /// </summary>
+    public static float Cancel(Universe u, CapitalOrder o) => End(u, o, "cancelled", CancelFee(u, o), CancelClawback(o));
+
+    static float End(Universe u, CapitalOrder o, string reason, float fee, float claw = 0f)
     {
         var yard = u.Stations.GetValueOrDefault(o.Yard);
         CapitalOrders.ReleaseParts(u, yard, o);
-        if (yard is null) fee = 0f;
+        if (yard is null) { fee = 0f; claw = 0f; }
         fee = MathF.Min(fee, o.Escrow);
-        float refund = MathF.Max(0f, o.Escrow - fee);
-        if (yard is not null) yard.Credits += fee;
-        if (u.Actors.TryGetValue(o.Player, out var a)) a.Treasury.Credits += refund;
+        float back = o.Escrow - fee - claw;   // < 0: Nachzahlung aus der Kasse
+        var a = u.Actors.GetValueOrDefault(o.Player);
+        if (back < 0f) back = -MathF.Min(-back, MathF.Max(0f, a?.Treasury.Credits ?? 0f));
+        float toYard = o.Escrow - back;
+        if (yard is not null) yard.Credits += toYard;
+        if (a is not null) a.Treasury.Credits += back;
+        float refund = back;
         o.Escrow = 0f;
         u.CapitalOrders?.Orders.Remove(o);
         string where = yard?.Name ?? "der Werft";
         string text = reason == "cancelled"
-            ? $"Bauauftrag {o.Label} storniert — {refund:0} Cr zurück (Gebühr {fee:0} Cr), Teile zurück ins Regal."
+            ? (claw > 0f
+                ? $"Bauauftrag {o.Label} storniert — {(refund >= 0f ? $"{refund:0} Cr zurück" : $"{-refund:0} Cr nachgezahlt")} (Gebühr {fee:0} Cr, selbst gelieferte Teile {claw:0} Cr zurückgefordert), Teile bleiben im Regal."
+                : $"Bauauftrag {o.Label} storniert — {refund:0} Cr zurück (Gebühr {fee:0} Cr), Teile zurück ins Regal.")
             : $"Bauauftrag {o.Label}: {where} gibt es nicht mehr — Anzahlung {refund:0} Cr zurück.";
         u.Events.Publish(new PlayerShipOrderEnded(o.Id, o.Yard, o.Label, reason, refund, fee, text));
         return refund;

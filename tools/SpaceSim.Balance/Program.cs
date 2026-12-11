@@ -58,6 +58,8 @@ if (opts.TryGetValue("welleb", out var welleBOpt) && welleBOpt == "off")
 if (opts.TryGetValue("shieldsectors", out var shSecOpt)) worldDef.Rules.ShieldSectors = shSecOpt == "on";
 // Sonnen: --suns on|off (aus = WorldBuilder lässt die Sonnen weg, Welt bitgleich)
 if (opts.TryGetValue("suns", out var sunOpt)) worldDef.Rules.Suns = sunOpt == "on";
+// Schiffshändler: --shipdealers on|off (aus = kein Vorrat, keine Nachbestellung); --dealerbuys N = Testkauf eines Vorratsschiffs alle N Ticks
+if (opts.TryGetValue("shipdealers", out var sdOpt)) worldDef.Rules.ShipDealers = sdOpt == "on";
 // Wurmlöcher: --wormholes on|off (aus = keine stabilen Paare, keine instabilen; Welt bitgleich)
 if (opts.TryGetValue("wormholes", out var whOpt)) worldDef.Rules.Wormholes = whOpt == "on";
 // KI springt: --aijump on|off (aus = KI nutzt keine Sprungantriebe)
@@ -283,6 +285,8 @@ u.Events.Raised += e => bsStats.On(u, e);
 int aiJumps = 0, aiJumpAborts = 0;   // KI springt
 u.Events.Raised += e => { if (e is SpaceSim.Core.Events.ShipDriveJumped j && u.Ships.TryGetValue(j.Ship, out var js) && !js.IsPlayer && js.Owner != u.PlayerActor) aiJumps++; else if (e is SpaceSim.Core.Events.JumpChargeAborted a && u.Ships.TryGetValue(a.Ship, out var asx) && !asx.IsPlayer && asx.Owner != u.PlayerActor) aiJumpAborts++; };
 var capStats = new CapitalStats();   // Welle E: Großkampfschiff-Aufträge
+var dealerStats = new DealerStats(Int(opts, "dealerbuys", 0));   // Schiffshändler
+u.Events.Raised += e => dealerStats.On(u, e);
 u.Events.Raised += e => capStats.On(u, e);
 u.Events.Raised += e => wnStats.On(u, e);   // Welle N
 // Welle J: Revanchekriege, Groll, Besitzwechsel von Stationen (mit Grund), aufgegebenes Gefolge
@@ -920,7 +924,7 @@ u.Events.Raised += e =>
             }
             break;
         }
-        case ShipRemoved srm when !departedShips.Contains(srm.Ship.Value) && srm.Reason != "stowed": removedWithoutReason++; break;   // Träger: eingeschleuste Jäger bestehen weiter (kein Abgang)
+        case ShipRemoved srm when !departedShips.Contains(srm.Ship.Value) && srm.Reason is not ("stowed" or "dealer_stock" or "dealer_test"): removedWithoutReason++; break;   // Träger: eingeschleuste Jäger bestehen weiter; Schiffshändler: Überführung wird Vorrat, Testkauf verlässt die Welt (kein Abgang)
         case StationDeparted stdp:
         {
             string sk = $"{u.StationTypes.GetValueOrDefault(stdp.TypeKey)?.Name ?? stdp.TypeKey} {DepartureNames.German(stdp.Reason)} ({stdp.Detail})";
@@ -1067,6 +1071,7 @@ for (int t = 0, chunk = 0; t <= ticks; chunk = Math.Min(every, ticks - t), t += 
             if (hintProbe is null) runner.Run(u, step);
             else for (int i = 0; i < step; i++) { runner.Run(u, 1); hintProbe.Observe(u); }   // Runde 28: Preisgedächtnis je Tick wie in der Sitzung
             done += step;
+            dealerStats.Tick(u);   // Schiffshändler: Testkauf und Proben
             if (tradeProbe is not null && u.Tick % PlayerTradeProbe.Every == 0) tradeProbe.Sample(u);   // Runde 23: --probe spielerhandel
             if (cashProbe is not null && u.Tick % CashProbe.Every == 0) cashProbe.Sample(u);
             if (yardProbe is not null && u.Tick % YardProbe.Every == 0) yardProbe.Sample(u);
@@ -1458,6 +1463,7 @@ if (u.Modules.Count > 0)
         Console.WriteLine(bsStats.Line(u));
         Console.WriteLine($"KI-Sprünge: {aiJumps} ausgeführt, {aiJumpAborts} abgebrochen; Schiffe mit Antrieb {u.Ships.Values.Count(s => !s.IsPlayer && s.Owner != u.PlayerActor && SpaceSim.Core.Flight.JumpDrive.Fitted(u, s))}");
         Console.WriteLine(capStats.Line(u));
+        foreach (var dl in dealerStats.Lines(u)) Console.WriteLine(dl);
         Console.WriteLine(wnStats.Line());
         var (wmP, wmT, wmShare) = CoalitionRules.Share(u);
         Console.WriteLine($"Welle M: KI-Eingliederungen {wmAnnex} (Konkurrenz gemeldet {wmRival}), Koalitionen {wmCoalition} (aufgelöst {wmCoalitionEnd}, jetzt {(CoalitionRules.Current(u) is { } wmc ? string.Join("+", wmc.Members) : "keine")}), "

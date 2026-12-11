@@ -1637,6 +1637,7 @@ public partial class Main : Node3D
 	void OnSimEvent(SimEvent e)
 	{
 		if (JumpCloakEvent(e)) return;   // Sprungantrieb und Tarnfeld (Main.JumpCloak.cs)
+		if (TowEvent(e)) return;   // Abschleppen (Main.Towing.cs)
 		if (CounterEvent(e)) return;   // Raketenlenkung (Main.Guidance.cs)
 		if (CarrierEvent(e)) return;   // Träger (Main.Carrier.cs)
 		if (BuildEvent(e)) return;   // eigene Stationen (Main.Build.cs)
@@ -2029,8 +2030,9 @@ public partial class Main : Node3D
 		AnchorPin(throttle, turn, frozen);   // Phase 32: Verankerung hält das Schiff am Fels, Schub/Wenden reißt sie
 		// Phase 23: Stellung „Antrieb“ hebt das Höchsttempo (Core-Regel ShipSystems.SpeedFactor)
 		float engine = SpaceSim.Core.Combat.ShipSystems.SpeedFactor(_session.U, PlayerData);
-		_player.Step(dt, turn, dir, throttle, speedScale * fuelCap * engine, _view, brake: hold);
+		_player.Step(dt, turn, dir, throttle, speedScale * fuelCap * engine * TowSpeedFactor(), _view, brake: hold);   // Abschleppen: Last bremst (Main.Towing.cs)
 		SyncRescueSpeed();   // Tankerrettung: Tanken braucht Stillstand (Main.Rescue.cs)
+		StepTowing(dt);
 		if (!_player.Locked)
 		{
 			PlayerFuel.ConsumeFlown(_session.U, PlayerData, new Vector2(_player.Position.X - before.X, _player.Position.Z - before.Z).Length());
@@ -2354,6 +2356,7 @@ public partial class Main : Node3D
 		LastJumpMessage = check.Message;
 		if (check.Message.Length > 0) _hud.Toast(check.Message);
 		var far = u.Gates[u.Gates[gateId].Target];
+		TowReleaseFor("jumped", "Sprung durchs Tor — der Strahl löst sich.");
 		JumpDrive.Abort(u, PlayerData, "moved", "Torsprung");   // Sprungantrieb: ein Torsprung beendet das Laden
 		u.MoveShip(PlayerData, far.Sector);
 		u.PlayerSector = far.Sector;
@@ -2630,6 +2633,7 @@ public partial class Main : Node3D
 		if (SpaceSim.Core.Simulation.Docking.Issue(u, st, PlayerData) is { } why) { _hud.Toast(why, 3f); CancelAutopilot(); return; }
 		// Gerätetest Phase 28: Handels-Editor und alte Meldung („Kauf erfolgreich“) gehören zur vorigen Station
 		if (_hud.DockCtx.Station?.Id != id) _hud.DockTrade.ResetSession();
+		TowReleaseFor("docked", "Angedockt — der Strahl löst sich.");   // Abschleppen: ohne Hangar-Mitnahme
 		_docked = id;
 		_spectateHoldCmd = PlayerData.Command;   // Selbst angedockt (auch mit laufendem Befehl, z. B. Bauschiff): altes Verhalten = Dock-Menü; Befehlsstand erst bei neuem Befehl/Ablegen
 		PlayerData.DockedAt = id;   // Phase 12: Liegeplatz des aktiven Schiffs (Hangar, Taxi, Liegegebühr)
@@ -2754,7 +2758,7 @@ public partial class Main : Node3D
 		if (@event is InputEventKey { Pressed: true, Echo: false } key)
 		{
 			if (key.Keycode == Key.F) _fireRequested = true;
-			else if (key.Keycode == Key.G) { _tractorOn = !_tractorOn; _sfx.Play(SfxId.Click); }
+			else if (key.Keycode == Key.G) { if (!TowDown()) { _tractorOn = !_tractorOn; _sfx.Play(SfxId.Click); } }   // Abschleppen: gewähltes Schiff / Schlepp lösen
 			else if (key.Keycode == Key.M) SetAutoMining(!_miner.Enabled);
 			return;
 		}
@@ -3561,7 +3565,7 @@ public partial class Main : Node3D
 			if (!g.Combat)
 			{
 				var v = _bayViews[g.Members[0]];
-				gv.Add(new GroupView { Key = bays[g.Members[0]].Key == "laser" ? "mining_laser" : bays[g.Members[0]].Key, Label = v.Name, Sub = v.Detail, State = v.State, Reload = v.Reload, Combat = false, On = bays[g.Members[0]].Key == "tractor" && _tractorOn || bays[g.Members[0]].Key == WeaponBays.Cloak.Key && PlayerData.Cloaked || bays[g.Members[0]].Key == WeaponBays.Jammer.Key && PlayerData.JammerOn
+				gv.Add(new GroupView { Key = bays[g.Members[0]].Key == "laser" ? "mining_laser" : bays[g.Members[0]].Key, Label = v.Name, Sub = v.Detail, State = v.State, Reload = v.Reload, Combat = false, On = bays[g.Members[0]].Key == "tractor" && (_tractorOn || CurrentTow is not null) || bays[g.Members[0]].Key == WeaponBays.Cloak.Key && PlayerData.Cloaked || bays[g.Members[0]].Key == WeaponBays.Jammer.Key && PlayerData.JammerOn
 					|| bays[g.Members[0]].Key == WeaponBays.Fighters.Key && SpaceSim.Core.Combat.Carriers.Launched(_session.U, PlayerData.Id).Count > 0 });
 				continue;
 			}
@@ -3629,6 +3633,7 @@ public partial class Main : Node3D
 			if (GasBay(i, bay)) continue;   // Gasernte (Main.Gas.cs)
 			if (CounterBay(i, bay)) continue;   // Raketenlenkung: Täuschkörper, Störsender (Main.Guidance.cs)
 			if (CarrierBay(i, bay)) continue;   // Träger: Bordjäger (Main.Carrier.cs)
+			if (TowBay(i, bay)) continue;   // Abschleppen: Taste „Traktor“ bei gewähltem Schiff/Schlepp (Main.Towing.cs)
 			if (bay.Key == WeaponBays.Contact.Key)
 			{
 				// Phase 29: Kontaktwerkzeug — reine Anzeige, Zustand aus der Core-Regel (OreChunks.Contact im selben Bild)
@@ -3763,6 +3768,7 @@ public partial class Main : Node3D
 		}
 		if (bays[index].Key == "tractor")
 		{
+			if (TowDown()) return;   // Abschleppen: gewähltes Schiff verbinden bzw. Schlepp lösen
 			_tractorOn = !_tractorOn;
 			_sfx.Play(SfxId.Click);
 			_hud.Toast(_tractorOn ? "Traktorstrahl an" : "Traktorstrahl aus");
@@ -4203,6 +4209,7 @@ public partial class Main : Node3D
 
 		double time = Time.GetTicksMsec() / 1000.0;
 		_mining.UpdatePlayer(_player.Position, _mineTractor, _chunks.Chunks, time);
+		ShowTow();   // Abschleppen: Seil
 		_mining.UpdateNpc(_view.ShipPosition, time);
 		_combat.UpdateBeams(ShipWorld, time);   // Runde 11: auch Schüsse des Spielers (vorher ohne Strahl: der Spieler ist kein Marker)
 		_combat.UpdateMissiles(u, (float)(_session.FractionalTick - u.Tick));   // Phase 28: Raketen im Flug
@@ -4218,6 +4225,7 @@ public partial class Main : Node3D
 		if (u.Ships.TryGetValue(u.PlayerShip, out var me))
 		{
 			_player.SetModel(me.ModelKey, ShipModels.AccentOf(u, me.Owner));
+			_player.Visual?.ApplyFit(me.Fit);   // Geschütze je Modul: Waffenoptik je Slot nach dem echten Fit (Umbau am Ausrüster wirkt sofort)
 			_player.Animate(SpaceSim.Core.Mining.ContactMining.Spin(me.Stats, _spectate ? (me.AnchorRock != 0 ? SpaceSim.Core.Mining.ContactState.Mining : SpaceSim.Core.Mining.ContactState.NoContact) : _chunks.LastContact), delta);   // Befehlsstand: Werkzeug dreht nach Core-Anker
 			if (_player.Visual is { Hardpoints.TurretCount: > 0 } pv && ShipWorld(_fight.Target) is { } aim) pv.Hardpoints.AimAll(aim, delta);
 			else if (_player.Visual is { Hardpoints.TurretCount: > 0 } sv && _fight.AtStation && _targetStation is { } ts && u.Stations.TryGetValue(ts, out var tst))

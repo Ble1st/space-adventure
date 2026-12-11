@@ -584,4 +584,11 @@ nicht still, gibt der Tanker auf. Der Befehl „Versorgen“ (Welle D) fließt j
 „Tanker schicken“ (Comms-Aktion `rescue:<ShipId>`: eigener Tanker, sonst Minizisterne; Vorschau mit Kosten).
 
 **Speichern.** Additiv (Save bleibt v17): `OrderSave.Inner` (der unterbrochene Befehl), `StationSave.TankerRespawnAt`; die Minizisterne ist ein normales Schiff mit
-`HomeBase`. Die Migrationsbasis streicht Modell und Regeln. Tests: `TankerRescueTests` (12), Selbsttest-Stufe 211.
+`HomeBase`. Die Migrationsbasis streicht Modell und Regeln. Tests: `TankerRescueTests` (12), Selbsttest-Stufe 214.
+### Mehrfachwahl im Besitz
+Besitz → Schiffe hat den Schalter „Mehrfachwahl“ (neben den Reitern). An: Schiffszeilen sind Tasten mit ☐/☑, Zähler „n gewählt“, „Alle“/„Keine“; rechts die Aktionskarte
+mit Anführer, Formation, „Verband bilden“ und dem Befehlsraster (Ziele einmal gewählt, gelten für alle). Aus: die Auswahl wird geleert, die Einzelansicht
+(Zeile = Detailfenster) kehrt zurück. Die Logik liegt im Core (`FleetSelection`): `Kinds`/`Targeted` (Raster), `SimpleCommand` (Befehle ohne Ziel), `Targets`
+(Zielliste je Befehl; der Verbandsbildschirm nutzt dieselben), `Summary` („4 von 5 übernommen – Name: Grund“; `SelectionResult.AcceptedShips` zählt Schiffe,
+auch die eines Verbands). Ausführung wie im Verbandsbildschirm über `FleetSelection.Give`/`Form` (Befehlskapazität, ehrliche Kapazität unverändert).
+Tests: `MehrfachwahlTests`; Selbsttest-Stufe 213 (`SelfTest.Mehrfachwahl.cs`); ui-check-Zustände `kz-besitz-mehrfach`, `kz-besitz-mehrfach-ergebnis`.

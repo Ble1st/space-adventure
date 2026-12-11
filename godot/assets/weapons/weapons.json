@@ -1,0 +1,285 @@
+{
+  "about": "Austauschbare Waffenoptiken (tools/blender/build_weapons.py). Ursprung = Sockelmitte, oben = +Y, Rohr nach -Z; Massstab s = 1 entspricht Turmgroesse 1. 'muzzle' = Muendung im Raum der Waffe (mal Stellungsmassstab). 'modules' ordnet Waffenmodule ihrer Optik zu, 'fallback' je Stellungsart, 'empty' = Abdeckung bei leerem Slot.",
+  "weapons": {
+    "laser_s": {
+      "file": "laser_s.glb",
+      "kind": "turret",
+      "muzzle": [
+        0.0,
+        0.55,
+        -2.05
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    },
+    "laser_s_mk2": {
+      "file": "laser_s_mk2.glb",
+      "kind": "turret",
+      "muzzle": [
+        0.0,
+        0.55,
+        -2.2
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    },
+    "laser_m": {
+      "file": "laser_m.glb",
+      "kind": "turret",
+      "muzzle": [
+        0.0,
+        0.55,
+        -2.3
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    },
+    "laser_l": {
+      "file": "laser_l.glb",
+      "kind": "turret",
+      "muzzle": [
+        0.0,
+        0.63,
+        -2.75
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    },
+    "massdriver_s": {
+      "file": "massdriver_s.glb",
+      "kind": "turret",
+      "muzzle": [
+        0.0,
+        0.55,
+        -2.7
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    },
+    "massdriver_s_mk2": {
+      "file": "massdriver_s_mk2.glb",
+      "kind": "turret",
+      "muzzle": [
+        0.0,
+        0.55,
+        -2.9
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    },
+    "pd": {
+      "file": "pd.glb",
+      "kind": "pd",
+      "muzzle": [
+        0.0,
+        0.55,
+        -1.7
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    },
+    "pd_mk2": {
+      "file": "pd_mk2.glb",
+      "kind": "pd",
+      "muzzle": [
+        0.0,
+        0.6,
+        -1.9
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    },
+    "missile_s": {
+      "file": "missile_s.glb",
+      "kind": "missile",
+      "muzzle": [
+        0.0,
+        0.15,
+        -0.0
+      ],
+      "dir": [
+        0.0,
+        1.0,
+        0.0
+      ]
+    },
+    "missile_s_mk2": {
+      "file": "missile_s_mk2.glb",
+      "kind": "missile",
+      "muzzle": [
+        0.0,
+        0.16,
+        -0.0
+      ],
+      "dir": [
+        0.0,
+        1.0,
+        0.0
+      ]
+    },
+    "missile_optical": {
+      "file": "missile_optical.glb",
+      "kind": "missile",
+      "muzzle": [
+        0.0,
+        0.15,
+        -0.0
+      ],
+      "dir": [
+        0.0,
+        1.0,
+        0.0
+      ]
+    },
+    "missile_radar": {
+      "file": "missile_radar.glb",
+      "kind": "missile",
+      "muzzle": [
+        0.0,
+        0.15,
+        -0.0
+      ],
+      "dir": [
+        0.0,
+        1.0,
+        0.0
+      ]
+    },
+    "cap": {
+      "file": "cap.glb",
+      "kind": "turret",
+      "muzzle": [
+        0.0,
+        0.37,
+        -0.0
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    },
+    "gun_laser": {
+      "file": "gun_laser.glb",
+      "kind": "gun",
+      "muzzle": [
+        0.0,
+        0.0,
+        -2.0
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    },
+    "gun_laser_mk2": {
+      "file": "gun_laser_mk2.glb",
+      "kind": "gun",
+      "muzzle": [
+        0.0,
+        0.0,
+        -2.0
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    },
+    "gun_laser_m": {
+      "file": "gun_laser_m.glb",
+      "kind": "gun",
+      "muzzle": [
+        0.0,
+        0.0,
+        -2.0
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    },
+    "gun_massdriver": {
+      "file": "gun_massdriver.glb",
+      "kind": "gun",
+      "muzzle": [
+        0.0,
+        0.0,
+        -2.0
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    },
+    "gun_massdriver_mk2": {
+      "file": "gun_massdriver_mk2.glb",
+      "kind": "gun",
+      "muzzle": [
+        0.0,
+        0.0,
+        -2.0
+      ],
+      "dir": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    }
+  },
+  "gunVariants": {
+    "laser_s": "gun_laser",
+    "laser_s_mk2": "gun_laser_mk2",
+    "laser_m": "gun_laser_m",
+    "laser_l": "gun_laser_m",
+    "massdriver_s": "gun_massdriver",
+    "massdriver_s_mk2": "gun_massdriver_mk2"
+  },
+  "modules": {
+    "weapon_laser_s": "laser_s",
+    "weapon_laser_s_mk2": "laser_s_mk2",
+    "weapon_laser_m": "laser_m",
+    "weapon_laser_l": "laser_l",
+    "weapon_massdriver_s": "massdriver_s",
+    "weapon_massdriver_s_mk2": "massdriver_s_mk2",
+    "missile_launcher_s": "missile_s",
+    "missile_launcher_s_mk2": "missile_s_mk2",
+    "missile_launcher_optical_s": "missile_optical",
+    "missile_launcher_radar_s": "missile_radar",
+    "point_defense_s": "pd",
+    "point_defense_s_mk2": "pd_mk2"
+  },
+  "fallback": {
+    "turret": "laser_s",
+    "gun": "gun_laser",
+    "missile": "missile_s"
+  },
+  "empty": "cap"
+}

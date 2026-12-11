@@ -187,3 +187,14 @@ Der Menüpunkt „Notruf“ (Hamburger-Menü, nur mit Treibstoff) ruft jetzt ein
 (Treibstoffraffinerie Beta) unterwegs · im Sektor · ~1 min · ca. 5670 Cr — Schiff anhalten (Schub 0), bis getankt ist“) und als Routenzeile im Flug-HUD:
 Anflug → „Bitte anhalten (Schub 0) – Tanker wartet“ → „Tanken 40 %“. Tanken geht nur im Stillstand (Schubregler auf STOPP, nicht von Hand steuern). Ohne
 Tanker erreichbar bleibt der alte Sofort-Notruf als letzte Rettung. Gestrandete Flottenschiffe melden sich im Posteingang mit „Tanker schicken“.
+„Stornieren“. Dock-Bereich „Hangar“ derselben Werft: abholbereite Aufträge als Karte („Abholbereit: … · Restzahlung X Cr“, „Abholen“), laufende als
+Infozeile. Fertigmeldung als Toast und Comms „Schiff fertig“. Regeln: docs/SCHIFFE.md „Bauauftrag an der Werft“.
+
+## 11. Schiffshändler: „Sofort lieferbar“
+Dock-Bereich „Werft“ (an Kolonie, Erzhütten und Gasraffinerie heißt er „Schiffshändler“, Unterzeile „n sofort lieferbar“; an der Handelsstation
+„4 Modelle · n sofort“). Oben steht der Abschnitt „Sofort lieferbar“ mit einer Karte je Vorratsmodell: vorrätig = Name · Güteklasse (farbig, wenn besser
+als Standard), Werte des gewürfelten Fits, „Fertig im Hangar · Werftpreis + 15 % Händleraufschlag“, Preis und „Kaufen“ (ein Tipp, Dienst `shipstock`,
+Schlüssel `stock:<Id>`); ausverkauft = graue Karte mit dem Zustand aus dem Core (`ShipDealers.Status`): „Ausverkauft – bestellt bei Werft X (Teile 3/7 |
+Montage 1:20 | fertig, Restzahlung offen)“, „– unterwegs von Werft X“, „– Händler wartet auf Geld“, „– Werften ausgelastet“, „– keine Werft erreichbar“.
+An der Handelsstation folgt darunter „Werft: auf Bestellung bauen“ mit den bisherigen Modellzeilen und Bauaufträgen. Regeln: docs/SCHIFFE.md
+„Schiffshändler“. Selbsttest-Stufe 212.

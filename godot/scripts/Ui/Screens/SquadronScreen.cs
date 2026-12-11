@@ -23,14 +23,14 @@ public sealed partial class SquadronScreen : CommandScreen, ISessionScreen
 	readonly HashSet<int> _sel = new();
 	ShipId? _leader;
 	Formation _formation = Formation.Wedge;
+	/// <summary>Selbsttest: gewählte Formation für einen neuen Verband (und Nachsetzen, wenn ein Tipp unter Last verloren ging).</summary>
+	public Formation TestFormation { get => _formation; set { _formation = value; Invalidate(); } }
 	string? _pending;
 	string _message = "";
 	bool _msgOk = true;
 
-	/// <summary>Befehle im Raster (Reihenfolge); mit Ziel → Zielliste darunter.</summary>
-	static readonly string[] Kinds = { CommandKinds.Hold, CommandKinds.Return, CommandKinds.GoTo, CommandKinds.Patrol, CommandKinds.Guard, CommandKinds.Escort,
-		CommandKinds.Follow, CommandKinds.Trade, CommandKinds.Mine, CommandKinds.Attack, CommandKinds.Supply };
-	static readonly string[] Targeted = { CommandKinds.GoTo, CommandKinds.Patrol, CommandKinds.Guard, CommandKinds.Escort, CommandKinds.Follow, CommandKinds.Attack };
+	static string[] Kinds => FleetSelection.Kinds;
+	static string[] Targeted => FleetSelection.Targeted;
 
 	readonly Dictionary<string, KitButton> _buttons = new();
 	readonly Dictionary<int, KitButton> _shipButtons = new();
@@ -208,18 +208,8 @@ public sealed partial class SquadronScreen : CommandScreen, ISessionScreen
 		var sel = FleetSelection.Ships(u, _sel.Select(v => new ShipId(v)));
 		if (sel.Count == 0) { Say("Zuerst Schiffe wählen.", false); return; }
 		if (Targeted.Contains(kind)) { _pending = _pending == kind ? null : kind; _message = ""; Invalidate(); return; }
-		Run(u, sel, s => kind switch
-		{
-			CommandKinds.Hold => new HoldCommand(),
-			CommandKinds.Return => new ReturnCommand(),
-			CommandKinds.Trade => new TradeCommand(DefaultLimits(u, s)),
-			CommandKinds.Mine => new MineCommand(DefaultLimits(u, s)),
-			CommandKinds.Supply => new SupplyCommand(ThreatMap.Where(u, s).Sector),
-			_ => null,
-		});
+		Run(u, sel, s => FleetSelection.SimpleCommand(u, kind, s));
 	}
-
-	static AutoLimits DefaultLimits(Universe u, Ship s) => new(s.Sector, u.Rules.AutoRadiusJumps, u.Rules.AutoMaxBuyFactor, u.Rules.AutoReserve);
 
 	void Run(Universe u, IReadOnlyList<Ship> sel, Func<Ship, ShipCommand?> make)
 	{
@@ -234,46 +224,15 @@ public sealed partial class SquadronScreen : CommandScreen, ISessionScreen
 
 	float BuildTargets(Control det, Universe u, IReadOnlyList<Ship> sel, Ship lead, string kind, float y)
 	{
-		var options = new List<(string Label, string Sub, Func<Ship, ShipCommand?> Make, ShipCommand Probe)>();
-		switch (kind)
-		{
-			case CommandKinds.GoTo:
-			case CommandKinds.Guard:
-				foreach (var st in u.Stations.Values.Where(s => !s.IsBuildSite && SpaceSim.Core.Intel.Knowledge.KnowsStation(u, s.Id))
-					.OrderBy(s => Hops(u, lead.Sector, s.Sector)).ThenBy(s => s.Id.Value).Take(24))
-				{
-					var sid = st.Id;
-					ShipCommand c = kind == CommandKinds.GoTo ? new GoToCommand(default, default, sid) : new GuardCommand(sid);
-					options.Add((st.Name, SectorName(u, st.Sector), _ => c, c));
-				}
-				break;
-			case CommandKinds.Patrol:
-				foreach (var sec in u.Sectors.Values.OrderBy(s => Hops(u, lead.Sector, s.Id)).ThenBy(s => s.Id.Value))
-				{
-					ShipCommand c = new PatrolCommand(new[] { sec.Id });
-					options.Add((sec.Name, "", _ => c, c));
-				}
-				break;
-			case CommandKinds.Escort:
-			case CommandKinds.Follow:
-				foreach (var other in PlayerFleet.Owned(u).Where(s => !sel.Any(x => x.Id == s.Id)).OrderBy(s => s.Id.Value))
-				{
-					var oid = other.Id;
-					ShipCommand c = kind == CommandKinds.Escort ? new EscortCommand(oid) : new FollowCommand(oid);
-					options.Add((ShipNames.Display(u, other), other.Id == u.PlayerShip ? "aktiv" : Where(u, other), _ => c, c));
-				}
-				break;
-			case CommandKinds.Attack:
-				foreach (var t in FleetTargets.Attack(u, lead).Take(24)) { var c = t.Command; options.Add((t.Label, t.Sub, _ => c, c)); }
-				break;
-		}
+		var options = FleetSelection.Targets(u, kind, sel, lead);
 		var scroll = At(det, new KitScroll { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass }, 14, y, 596, 136);
 		var grid = new GridContainer { Columns = 3, MouseFilter = MouseFilterEnum.Ignore };
 		grid.AddThemeConstantOverride("h_separation", 6);
 		grid.AddThemeConstantOverride("v_separation", 6);
 		scroll.AddChild(grid);
-		foreach (var (label, sub, make, probe) in options)
+		foreach (var (label, sub, probe) in options)
 		{
+			Func<Ship, ShipCommand?> make = _ => probe;
 			bool ok = sel.Any(s => Commands.Check(u, s, probe) is null);
 			var b = new KitButton(Fit(label, 13, 176), new Vector2(190, 64)) { FontSize = 13, Sub = Fit(sub, 12, 176), State = ok ? KitButtonState.Normal : KitButtonState.Disabled };
 			if (ok) { var mk = make; b.Pressed += () => Run(u, FleetSelection.Ships(u, _sel.Select(v => new ShipId(v))), mk); }

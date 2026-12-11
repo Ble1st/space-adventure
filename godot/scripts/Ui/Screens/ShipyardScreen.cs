@@ -38,6 +38,9 @@ public sealed partial class ShipyardScreen : DockAreaScreen, ISessionScreen
 
 	IStationService? Service =>
 		Ctx.Services.ForStation(Ctx.U, Ctx.Station).FirstOrDefault(s => s.Key == ShipDealerService.ServiceKey);
+	/// <summary>Schiffshändler: fertige Schiffe sofort (Dienst „shipstock“; Kolonie, Hütten, Gasraffinerie, Handelsstation).</summary>
+	IStationService? StockService =>
+		Ctx.Services.ForStation(Ctx.U, Ctx.Station).FirstOrDefault(s => s.Key == ShipStockService.ServiceKey);
 
 	protected override void Rebuild()
 	{
@@ -55,15 +58,19 @@ public sealed partial class ShipyardScreen : DockAreaScreen, ISessionScreen
 		_buy.Clear();
 		_orderButtons.Clear();
 		_orderStatus.Clear();
+		_stockStatus.Clear();
 		_scroll = null;
+		var svc = Service;
+		var stockSvc = StockService;
 		float assembly = u.StationTypes.TryGetValue(Ctx.Station.TypeKey, out var t) && t.ShipDealer is { } sd ? sd.Assembly : 0f;
 		// Tankanzeige-Runde (ui-check 2340×1080 bei 1,15: Kopfzeile gekürzt): zweizeilig umbrechen statt kürzen
 		WrappedText(inner, _message.Length > 0 ? _message
-			: $"Preis = Bausatz + Module + {assembly * 100f:0}\u00A0% Montage. Güteklasse wird gewürfelt: {QualityOdds(u)}",
+			: svc is null && stockSvc is not null
+				? $"Fertige Schiffe sofort: Werftpreis + {u.Rules.DealerMarkup * 100f:0}\u00A0% Händleraufschlag, Güteklasse steht schon fest. Verkauftes bestellt der Händler an einer Werft nach."
+				: $"Preis = Bausatz + Module + {assembly * 100f:0}\u00A0% Montage. Güteklasse wird gewürfelt: {QualityOdds(u)}",
 			0, 0, w, 14, _message.Length > 0 ? (_msgOk ? Green : Red) : new Color(Dim, 0.85f), 18);
 
-		var svc = Service;
-		if (svc is null) { At(inner, Text("Diese Station verkauft keine Schiffe.", 16, new Color(Dim, 0.8f)), 0, 48, w, 26); return; }
+		if (svc is null && stockSvc is null) { At(inner, Text("Diese Station verkauft keine Schiffe.", 16, new Color(Dim, 0.8f)), 0, 48, w, 26); return; }
 		// Welle B (7): Kaufwarnung über der Befehlskapazität (Hinweis, kein Verbot) — aus dem Core (ShipyardWarning)
 		float top = 42f;
 		_warning = ShipyardWarning.For(u, Ctx.Ship) ?? "";
@@ -72,6 +79,27 @@ public sealed partial class ShipyardScreen : DockAreaScreen, ISessionScreen
 		var box = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
 		box.AddThemeConstantOverride("separation", 6);
 		_scroll.AddChild(box);
+		// Schiffshändler: „Sofort lieferbar“ zuerst — je Vorratsmodell die fertigen Schiffe bzw. eine Ausverkauft-Karte mit dem Zustand aus dem Core
+		if (stockSvc is not null)
+		{
+			box.AddChild(Text("Sofort lieferbar", 17, Cyan));
+			var offers = stockSvc.Offers(u, Ctx.Station, Ctx.Ship);
+			foreach (var model in ShipDealers.Models(u, Ctx.Station))
+			{
+				bool any = false;
+				foreach (var item in ShipDealers.StockAt(u, Ctx.Station.Id).Where(i => i.ModelKey == model.Key))
+				{
+					var offer = offers.FirstOrDefault(x => x.Key == $"{ShipStockService.Prefix}{item.Id}");
+					if (offer.Key is null) continue;
+					box.AddChild(StockRow(offer, item, model, w - 14));
+					_rows++;
+					any = true;
+				}
+				if (!any) box.AddChild(SoldOutRow(model, w - 14));
+			}
+			if (svc is not null) box.AddChild(Text("Werft: auf Bestellung bauen", 17, Cyan));
+		}
+		if (svc is null) return;
 		// Bauauftrag an der Werft: eigene Aufträge dieser Station zuerst
 		foreach (var order in PlayerShipOrders.AtYard(u, Ctx.Station.Id)) box.AddChild(OrderRow(order, w - 14));
 		foreach (var o in svc.Offers(u, Ctx.Station, Ctx.Ship))
@@ -130,6 +158,53 @@ public sealed partial class ShipyardScreen : DockAreaScreen, ISessionScreen
 		return row;
 	}
 
+	/// <summary>Schiffshändler: Karte eines fertigen Vorratsschiffs (Güteklasse, Werte des gewürfelten Fits, Preis mit Händleraufschlag, „Kaufen“).</summary>
+	Control StockRow(ServiceOffer o, DealerStockItem item, ShipModel model, float w)
+	{
+		var u = Ctx.U;
+		bool can = o.Amount >= 1f;
+		var row = new Control { CustomMinimumSize = new Vector2(w, 96), MouseFilter = MouseFilterEnum.Pass };
+		var bg = new Panel { MouseFilter = MouseFilterEnum.Ignore };
+		bg.AddThemeStyleboxOverride("panel", Box(Card, can ? Green : new Color(Dim, 0.25f), 10, can ? 2 : 1, 0));
+		row.AddChild(bg);
+		bg.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		At(row, new ShipSketch { MouseFilter = MouseFilterEnum.Ignore }, 8, 16, 64, 64);
+		float tw = w - 84 - 176;
+		var title = Text($"{model.Name} · {ShipQualityNames.Name(item.Quality)}", 18, item.Quality == ShipQuality.Standard ? White : Orange);
+		title.ClipText = true; title.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+		At(row, title, 84, 4, tw, 26);
+		var s = u.ShipClasses.TryGetValue(model.ClassKey, out var cls) ? ShipDealers.StatsOf(u, cls, item) : new ShipStats();
+		At(row, Text($"Fracht {s.Cargo:0} m³ · Hülle {s.Hull:0} · Tempo {s.Speed:0.0}{(u.Rules.FuelActive ? $" · Tank {s.FuelCapacity:0}" : "")}", 14, Dim), 84, 32, tw, 22);
+		WrappedText(row, $"Fertig im Hangar · Werftpreis + {u.Rules.DealerMarkup * 100f:0}\u00A0% Händleraufschlag", 84, 56, tw, 13, Green, 18);
+		bool affordable = u.WalletOf(Ctx.Ship).Credits >= o.Price;
+		At(row, Text(affordable ? $"{o.Price:0} Cr" : $"zu teuer · {o.Price:0} Cr", 20, affordable ? Orange : Red, HorizontalAlignment.Right), w - 316, 6, 300, 28);
+		var b = At(row, new KitButton("Kaufen", new Vector2(150, 56)) { FontSize = 18, State = can ? KitButtonState.Ready : KitButtonState.Disabled }, w - 166, 36);
+		string key = o.Key;
+		if (can) b.Pressed += () => Execute(key);
+		_buy[key] = b;
+		_stockStatus[model.Key] = "";
+		return row;
+	}
+
+	/// <summary>Schiffshändler: Karte eines ausverkauften Vorratsmodells — Zustand der Nachbestellung aus dem Core (<see cref="ShipDealers.Status"/>).</summary>
+	Control SoldOutRow(ShipModel model, float w)
+	{
+		var u = Ctx.U;
+		string status = ShipDealers.Status(u, Ctx.Station, model) ?? "";
+		_stockStatus[model.Key] = status;
+		var row = new Control { CustomMinimumSize = new Vector2(w, 72), MouseFilter = MouseFilterEnum.Pass };
+		var bg = new Panel { MouseFilter = MouseFilterEnum.Ignore };
+		bg.AddThemeStyleboxOverride("panel", Box(Card, new Color(Dim, 0.25f), 10, 1, 0));
+		row.AddChild(bg);
+		bg.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		float tw = w - 28f;
+		var title = Text(model.Name, 18, new Color(White, 0.7f)); title.ClipText = true; title.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+		At(row, title, 14, 4, tw, 26);
+		float end = WrappedText(row, status, 14, 34, tw, 14, Orange, 18);
+		if (end + 8f > 72f) row.CustomMinimumSize = new Vector2(w, end + 8f);
+		return row;
+	}
+
 	/// <summary>Bauauftrag an der Werft: Karte eines eigenen Auftrags (Zustand aus dem Core, Abholen/Stornieren über den Dienst).</summary>
 	Control OrderRow(CapitalOrder order, float w)
 	{
@@ -162,7 +237,7 @@ public sealed partial class ShipyardScreen : DockAreaScreen, ISessionScreen
 		else if (PlayerShipOrders.CancelIssue(u, order) is null)
 		{
 			var b = At(row, new KitButton("Stornieren", new Vector2(150, 56)) { FontSize = 16 }, w - 166, 20);
-			_confirm.Wire(b, $"cancelorder:{id}", "Stornieren", () => Execute($"{ShipDealerService.CancelPrefix}{id}"), $"−{PlayerShipOrders.CancelFee(u, order):0} Cr Gebühr");
+			_confirm.Wire(b, $"cancelorder:{id}", "Stornieren", () => Execute($"{ShipDealerService.CancelPrefix}{id}"), PlayerShipOrders.CancelClawback(order) > 0f ? $"−{PlayerShipOrders.CancelFee(u, order) + PlayerShipOrders.CancelClawback(order):0} Cr Abzug" : $"−{PlayerShipOrders.CancelFee(u, order):0} Cr Gebühr");
 			_orderButtons[$"cancel:{id}"] = b;
 		}
 		return row;
@@ -177,7 +252,7 @@ public sealed partial class ShipyardScreen : DockAreaScreen, ISessionScreen
 	/// <summary>Führt ein Angebot über den Dienst aus, zeigt dessen Meldung und übernimmt bei Erfolg das neue aktive Schiff in den Kontext.</summary>
 	public ServiceResult Execute(string offer)
 	{
-		var svc = Service;
+		var svc = offer.StartsWith(ShipStockService.Prefix, StringComparison.Ordinal) ? StockService : Service;
 		var r = svc is null
 			? new ServiceResult(false, 0f, 0f, "Dienst ist an dieser Station nicht verfügbar.")
 			: svc.Execute(Ctx.U, Ctx.Station, Ctx.Ship, new ServiceRequest(offer, default, 0f));
@@ -205,6 +280,9 @@ public sealed partial class ShipyardScreen : DockAreaScreen, ISessionScreen
 	public KitButton? TestOrderButton(string key) => _orderButtons.TryGetValue(key, out var b) && IsInstanceValid(b) ? b : null;
 	/// <summary>Selbsttest Bauauftrag: angezeigter Zustand einer Auftragskarte („“ = keine Karte).</summary>
 	public string TestOrderStatus(int id) => _orderStatus.TryGetValue(id, out var s) ? s : "";
+	readonly System.Collections.Generic.Dictionary<string, string> _stockStatus = new();
+	/// <summary>Selbsttest Schiffshändler: Zustand der Karte eines Vorratsmodells („“ = vorrätig, sonst „Ausverkauft – …“; null = keine Karte).</summary>
+	public string? TestStockStatus(string modelKey) => _stockStatus.TryGetValue(modelKey, out var s) ? s : null;
 	string _warning = "";
 	/// <summary>Selbsttest Welle B: angezeigte Kaufwarnung („“ = keine).</summary>
 	public string TestWarning => _warning;

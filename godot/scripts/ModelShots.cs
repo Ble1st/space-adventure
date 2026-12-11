@@ -92,7 +92,8 @@ public partial class ModelShots : Node
 	static IEnumerable<string> Glbs(string dir) =>
 		DirAccess.GetFilesAt(dir).Where(f => f.EndsWith(".glb")).Select(f => f[..^4]).OrderBy(f => f, System.StringComparer.Ordinal);
 
-	static readonly Dictionary<string, float> _radius = SpaceSim.Core.Content.WorldBuilder.BuildDefault().StationTypes.ToDictionary(kv => kv.Key, kv => kv.Value.Radius);
+	static readonly SpaceSim.Core.Model.Universe _world = SpaceSim.Core.Content.WorldBuilder.BuildDefault();
+	static readonly Dictionary<string, float> _radius = _world.StationTypes.ToDictionary(kv => kv.Key, kv => kv.Value.Radius);
 
 	void Next()
 	{
@@ -105,7 +106,16 @@ public partial class ModelShots : Node
 		switch (kind)
 		{
 			case "ship":
-				var v = ShipModels.Create(key, accent);
+				// Variante „modell+slot=modul+slot=modul“ (z. B. bastion+3=weapon_laser_m): Werks-Fit mit ersetzten Slots, Waffenoptik folgt dem Fit
+				var parts = key.Split('+');
+				var v = ShipModels.Create(parts[0], accent);
+				if (v != null && parts.Length > 1 && _world.ShipModels.TryGetValue(parts[0], out var sm))
+				{
+					var fit = new List<string?>(sm.Fit);
+					foreach (var p in parts.Skip(1))
+						if (p.Split('=') is [var si, var mod] && int.TryParse(si, out int slot) && slot >= 0 && slot < fit.Count) fit[slot] = mod.Length == 0 || mod == "leer" ? null : mod;
+					v.ApplyFit(fit);
+				}
 				_visual = v;
 				model = v?.Root;
 				if (v != null) v.SetEngine(0.6f);
