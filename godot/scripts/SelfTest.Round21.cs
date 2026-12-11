@@ -62,7 +62,7 @@ public partial class SelfTest
 				if (raider.Transit is not null) u.FinishTransit(raider);
 				if (raider.Sector != u.PlayerSector) u.MoveShip(raider, u.PlayerSector);
 				raider.Position = gate.Position + new Vec2(30f, 60f); raider.DockedAt = default; raider.Order = null; raider.NextThinkTick = u.Tick + 100000;
-				_m.TestNextEnemy();
+				_m.TestSelectShip(raider.Id);   // Stufe A: keine Taste „Nächster Gegner“, Auswahl per Antippen
 				_m.SyncHudForTest();
 				Check(_m.TestFight.Target == raider.Id && !_m.TestAtGate && !hud.TestGateAttackVisible,
 					$"„Nächster Gegner“: Ziel Kaperer, Torangriff und „Tor angreifen“ weg ({_m.TestFight.Target.Value}, {_m.TestAtGate}, {hud.TestGateAttackVisible})");
@@ -73,7 +73,8 @@ public partial class SelfTest
 				u.PendingEncounters.Add(_r21Pending);
 				u.Events.Publish(new EncounterWarning(EncounterKind.Intercept, me.Sector, default, me.Id, _r21Pending.DueTick, "Prüfwarnung: verlasse den Bereich (15 s), sonst …"));
 				_r21Warn = _m.HudRef.TestAlert;
-				Check(_r21Warn.Contains("(15 s)"), $"Vorwarnung zeigt 15 s ({_r21Warn})");
+				// Stufe A: Warnung als Funkmeldung ohne Countdown (Dauer egal)
+				Check(_r21Warn.Contains("Prüfwarnung") && !System.Text.RegularExpressions.Regex.IsMatch(_r21Warn, @"\d+ s"), $"Vorwarnung ohne Countdown ({_r21Warn})");
 				return false;
 			}
 			case 400:   // ≈ 5,6 s später
@@ -81,7 +82,7 @@ public partial class SelfTest
 				_m.SyncHudForTest();
 				string now = _m.HudRef.TestAlert;
 				int left = WarningCountdown.SecondsLeft(_r21Pending!.DueTick, u.Tick);
-				Check(now.Contains($"({left} s)") && left < 15, $"Vorwarnung zählt herunter ({now}, Rest {left} s)");
+				Check(now.Length == 0 || (now.Contains("Prüfwarnung") && !System.Text.RegularExpressions.Regex.IsMatch(now, @"\d+ s")), $"Vorwarnung zählt nicht herunter ({now}, Rest {left} s)");
 				u.PendingEncounters.Remove(_r21Pending);
 				_m.HudRef.HideAlert();
 				// Besitz-Zeile und Draufsicht-Legende

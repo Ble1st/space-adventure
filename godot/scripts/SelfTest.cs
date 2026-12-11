@@ -851,7 +851,7 @@ public partial class SelfTest : Node
 				Next(); break;
 			}
 			case 38:
-				if (_m.LastSecurityMessage.StartsWith("Piraten"))
+				if (_m.LastSecurityMessage.Contains("Funk") && !System.Text.RegularExpressions.Regex.IsMatch(_m.LastSecurityMessage, @"\d+ s"))   // Stufe A: Funkmeldung ohne Countdown statt „Piraten! … (15 s)“
 				{
 					var uni = _m.Session.U;
 					Check(uni.PendingEncounters.Any(e => e.Target == uni.PlayerShip && e.Source == _raidRaider),
@@ -1398,14 +1398,13 @@ public partial class SelfTest : Node
 					var owner = uni.Sectors[uni.PlayerSector].Owner;
 					SpaceSim.Core.Simulation.Wanted.Report(uni, raider.Owner, owner, "piracy");   // Kopfgeld ausgeschrieben
 					_m.TestFace(raider.Position);
-					_m.TestNextEnemy();
-					Check(_m.TestFight.Target == raider.Id, "„Nächster Gegner“ wählt das Kaperschiff");
+					Check(_m.TestSelectShip(raider.Id) && _m.TestFight.Target == raider.Id, "Kaperschiff per Antippen als Ziel");   // Stufe A: keine Taste „Nächster Gegner“
 					var keys = _m.TestBayKeys.ToList();
 					int wi = keys.FindIndex(k => k.StartsWith(SpaceSim.Core.Combat.PlayerGunnery.BayPrefix));
 					Check(keys.Count(k => k.StartsWith(SpaceSim.Core.Combat.PlayerGunnery.BayPrefix)) == 2, $"zwei Waffenschächte ({string.Join(",", keys)})");
 					var hud = _m.HudRef.Flight;
-					Check(hud.TestBayRect(wi).Size.Y >= 56f && hud.TestAutoFireRect.Size.Y >= 56f && hud.TestNextEnemyRect.Size.Y >= 56f, "Kampftasten mindestens 56 px");
-					Check(hud.TestNextEnemyVisible, "Taste „Nächster Gegner“ sichtbar");
+					Check(hud.TestBayRect(wi).Size.Y >= 56f && hud.TestAutoFireRect.Size.Y >= 56f, "Kampftasten mindestens 56 px");
+					Check(!hud.TestNextEnemyVisible, "Taste „Nächster Gegner“ unter simpleCombat ausgeblendet");
 					_p25Shots = uni.Fights.Of(pl.Id)?.Shots ?? 0;
 					_p25Charge = pl.Charge;
 					_p25Ammo = pl.AmmoLoaded;
@@ -1859,10 +1858,14 @@ public partial class SelfTest : Node
 				Check(_m.LastCombatMessage?.Contains("Polizei") == true, $"Meldung zum Polizeigefecht ({_m.LastCombatMessage})");
 				_m.TestSetFast(false);
 				_m.SyncHudForTest();
-				Check(_m.HudRef.Flight.TestSurrenderVisible, "Taste „Ergeben“ im Gefecht sichtbar");
-				var rr = _m.HudRef.Flight.TestSurrenderRect;
-				Check(rr.Size.X >= 56f && rr.Size.Y >= 56f, "„Ergeben“ mindestens 56 px");
-				_m.HudRef.Flight.TestPressSurrender();
+				// Stufe A: keine Taste „Ergeben“ — Ergeben (Strafe zahlen) läuft über den Funk (Hail-Thema „Strafe zahlen“ bzw. „Fracht abwerfen“)
+				Check(!_m.HudRef.Flight.TestSurrenderVisible, "Taste „Ergeben“ unter simpleCombat ausgeblendet");
+				{
+					var fg = uni.Fights.Of(pl.Id)!;
+					var polTarget = uni.ShipsById().FirstOrDefault(s => s.Id != pl.Id && SpaceSim.Core.Simulation.ThreatMap.IsPolice(s) && fg.Of(s.Id) is { Active: true });
+					Check(polTarget is not null && _m.TestHailPress(polTarget.Id, "Kontrolle"), "Funk: „Kontrolle akzeptieren“ (= Ergeben bei der Polizei) angetippt");
+					_m.TestCloseHail();
+				}
 				Check(!uni.Fights.IsEngaged(pl.Id), "nach dem Ergeben nicht mehr im Gefecht");
 				Check(!uni.Player.Wanted.ContainsKey(_p27Faction), "Strafe bezahlt — Fahndung gelöscht");
 				Check(uni.PlayerWallet.Credits < 40_000f, "Strafe aus der Kasse");
@@ -2244,8 +2247,10 @@ public partial class SelfTest : Node
 					pl.Cargo[uni.FindGood("food")!.Id] = 10f;
 					SpaceSim.Core.Combat.Engage.StartRaid(uni, raider, pl, uni.Sectors[uni.PlayerSector]);
 					_m.SyncHudForTest();
-					Check(_m.HudRef.Flight.TestSurrenderVisible && _m.HudRef.Flight.TestSurrenderEnabled, "„Ergeben“ im Überfall-Gefecht sichtbar und aktiv");
-					_m.HudRef.Flight.TestPressSurrender();
+					// Stufe A: keine Ergeben-Taste, Ergeben läuft über den Funk („Fracht abwerfen“)
+					Check(!_m.HudRef.Flight.TestSurrenderVisible, "Überfall-Gefecht: Taste „Ergeben“ ausgeblendet");
+					Check(_m.TestHailPress(raider.Id, "Fracht abwerfen"), "Funk: „Fracht abwerfen“ im Überfall-Gefecht freigegeben und angetippt");
+					_m.TestCloseHail();
 					Check(!uni.Fights.IsEngaged(pl.Id), "Ergeben gegenüber Kaperern beendet das Gefecht");
 					// ohne Fracht: Taste sichtbar, deaktiviert mit Grund
 					pl.Cargo.Clear();
@@ -2256,7 +2261,9 @@ public partial class SelfTest : Node
 					raider2.Position = pl.Position + new Vec2(0f, -30f); raider2.DockedAt = default;
 					SpaceSim.Core.Combat.Engage.StartRaid(uni, raider2, pl, uni.Sectors[uni.PlayerSector]);
 					_m.SyncHudForTest();
-					Check(_m.HudRef.Flight.TestSurrenderVisible && !_m.HudRef.Flight.TestSurrenderEnabled, "ohne Fracht: „Ergeben“ sichtbar, deaktiviert");
+					Check(!_m.HudRef.Flight.TestSurrenderVisible, "ohne Fracht: keine Ergeben-Taste");
+					Check(!_m.TestHailPress(raider2.Id, "Fracht abwerfen") && _m.HudRef.Flight.Hail.TestTopic("Fracht abwerfen") is not null, "ohne Fracht: Funk-Thema „Fracht abwerfen“ sichtbar, gesperrt");
+					_m.TestCloseHail();
 					if (uni.Fights.Of(pl.Id) is { } e2 && e2.Of(pl.Id) is { Active: true } pp) SpaceSim.Core.Combat.Engage.Leave(uni, e2, pp, SpaceSim.Core.Model.CombatExit.Fled);
 					Next();
 				}
@@ -2441,7 +2448,7 @@ public partial class SelfTest : Node
 					var pl = uni.Ships[uni.PlayerShip];
 					float rel = SpaceSim.Core.Weapons.FiringArc.Normalize180(SpaceSim.Core.Weapons.FiringArc.Bearing(lead.Position - pl.Position) - _m.TestHeadingDeg);
 					Check(System.MathF.Abs(rel) < 3f, $"Nase zeigt auf den ersten Kaperer ({rel:0.0}°)");
-					Check(_m.HudRef.TestAlert.Contains("Piraten"), $"Überfallwarnung sichtbar („{_m.HudRef.TestAlert}“)");
+					Check(_m.HudRef.TestAlert.Contains("Funk") && !System.Text.RegularExpressions.Regex.IsMatch(_m.HudRef.TestAlert, @"\d+ s"), $"Überfallwarnung als Funkmeldung ohne Countdown sichtbar („{_m.HudRef.TestAlert}“)");
 					_m.TestFight.AutoFire = true;
 					break;
 				}
@@ -2450,9 +2457,9 @@ public partial class SelfTest : Node
 				var me = uni.Ships[uni.PlayerShip];
 				if (uni.Fights.IsEngaged(me.Id))
 				{
-					if (_m.TestFight.Target.Value == 0 || !uni.Ships.ContainsKey(_m.TestFight.Target)) _m.TestNextEnemy();
+					if (_m.TestFight.Target.Value == 0 || !uni.Ships.ContainsKey(_m.TestFight.Target)) _m.TestSelectShip(_p28Raider);
 					if (SpaceSim.Core.Combat.PlayerCombat.PositionOf(uni, _m.TestFight.Target) is { } tp) _m.TestFace(tp.Pos);
-					if (_p28SeenMissile == 0) { _p28SeenMissile = 1; _m.SyncHudForTest(); Check(_m.HudRef.Flight.TestSurrenderVisible && _m.HudRef.Flight.TestSurrenderEnabled, "im Gefecht „Ergeben“ sichtbar und aktiv (Fracht an Bord)"); }
+					if (_p28SeenMissile == 0) { _p28SeenMissile = 1; _m.SyncHudForTest(); Check(!_m.HudRef.Flight.TestSurrenderVisible && SpaceSim.Core.Combat.PlayerSurrender.Issue(uni) is null, "im Gefecht keine Ergeben-Taste, Ergeben per Funk möglich (Fracht an Bord)"); }
 				}
 				if (!uni.Ships.ContainsKey(_p28Raider))
 				{
@@ -2493,7 +2500,7 @@ public partial class SelfTest : Node
 					_m.SyncHudForTest();
 					Check(_m.TestFight.Target == _p28Raider, $"Überfall: das angreifende Schiff ist automatisch Ziel ({_m.TestFight.Target.Value})");
 					Check((_m.LastCombatMessage ?? "").Contains("Ziel gewählt"), $"Meldung nennt das Ziel und Dauerfeuer ({_m.LastCombatMessage})");
-					Check(_m.HudRef.Flight.TestAimAssistVisible && _m.HudRef.Flight.TestAimAssistOn, "Taste „Ziel folgen“ sichtbar und an");
+					Check(!_m.HudRef.Flight.TestAimAssistVisible, "Taste „Ziel folgen“ unter simpleCombat ausgeblendet");
 					_m.HudRef.Flight.TestPressAutoFire();   // nur Dauerfeuer — gewendet wird über die Zielhilfe
 				}
 				if (_p28SeenMissile == 1 && SpaceSim.Core.Combat.PlayerCombat.PositionOf(uni, _m.TestFight.Target) is { } tp && f % 30 == 0)
@@ -2572,7 +2579,7 @@ public partial class SelfTest : Node
 					_p28SeenMissile = 0;
 					// Runde 5: im Gefecht nennt die Fluchtzeile, wer noch reicht (dieselbe Regel wie die Simulation)
 					_m.SyncHudForTest();
-					Check(!uni.Fights.IsEngaged(uni.PlayerShip) || _m.HudRef.Flight.TestEscapeStatus.StartsWith("Flucht:"), $"Fluchtzeile im Gefecht ({_m.HudRef.Flight.TestEscapeStatus})");
+					Check(_m.HudRef.Flight.TestEscapeStatus.Length == 0, $"Stufe A: keine Fluchtzeile im Gefecht ({_m.HudRef.Flight.TestEscapeStatus})");
 					// Runde 5: ohne Verband ist der Angriff aussichtslos — Zielkarte und Taste warnen
 					var me5 = uni.Ships[uni.PlayerShip];
 					if (SpaceSim.Core.Simulation.Squadrons.Get(uni, me5) is { } sq5)

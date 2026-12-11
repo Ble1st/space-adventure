@@ -72,4 +72,15 @@ public partial class Main
 
 	internal HailTarget? TestHailTarget => _hailTarget;
 	internal void TestOpenHail(HailTarget t) => OpenHailTo(t);
+	/// <summary>Stufe A: Selbsttest — Funk zum Schiff öffnen und das Thema (Teil des Tastentexts) antippen, wenn es freigegeben ist; false = Thema fehlt oder gesperrt.</summary>
+	internal bool TestHailPress(ShipId ship, string topicPart)
+	{
+		OpenHailTo(HailTarget.OfShip(ship));
+		var b = _hud.Flight.Hail.TestTopic(topicPart);
+		if (b is null || b.State == Ui.Kit.KitButtonState.Disabled) return false;
+		b.TestPress();
+		return true;
+	}
+	/// <summary>Stufe A: Selbsttest — offene Funkansicht des Ziels schließen.</summary>
+	internal void TestCloseHail() => CloseHail();
 }
