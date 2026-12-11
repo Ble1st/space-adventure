@@ -259,6 +259,8 @@ public sealed class Universe
     public Simulation.WelleOState? WelleO { get; set; }   // Welle O
     public Simulation.WellePState? WelleP { get; set; }   // Welle P
     public Simulation.WelleQState? WelleQ { get; set; }   // Welle Q
+    /// <summary>Abschleppen per Traktorstrahl (<see cref="Flight.Towing"/>): höchstens ein Schlepp je ziehendem Schiff; leer = nie benutzt. Gespeichert (additiv) und gehasht nur, wenn welche bestehen.</summary>
+    public List<Flight.Tow> Tows { get; } = new();
     public int NextWormholeId { get; set; } = 1;
     /// <summary>Phase 28: laufende Kriege zwischen Fraktionen (Reihenfolge der Erklärung; gespeichert und gehasht, wenn welche laufen). Regeln in <see cref="Simulation.Wars"/>.</summary>
     public List<War> Wars { get; } = new();
@@ -398,6 +400,7 @@ public sealed class Universe
         Compact(Ships);
         Simulation.Squadrons.OnShipRemoved(this, s);   // Phase 12: Verband verlassen, Anführer folgt nach
         Fights.OnShipRemoved(id);   // Phase 24: aus dem Gefecht ausscheiden
+        if (Tows.Count > 0) Flight.Towing.OnShipRemoved(this, id);   // Abschleppen: der Strahl hängt im Leeren
         Events.Publish(new ShipRemoved(id, reason));
         // Träger: eingeschleuste Bordjäger gehen mit ihrem Träger verloren (Verkauf ist gesperrt, solange Jäger an Bord sind)
         if (Hangars.Remove(id, out var lost) && lost.Count > 0) Events.Publish(new Events.CarrierFightersLost(id, lost.Count, reason));

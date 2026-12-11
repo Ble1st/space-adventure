@@ -32,7 +32,8 @@ public static class Materializer
                 result.Add(new ShipSnapshot(ship.Id, ship.Role, Vec2.Lerp(p.PrevPos, p.Pos, f), p.Dir, true));
                 continue;
             }
-            result.Add(new ShipSnapshot(ship.Id, ship.Role, ship.Position, new Vec2(0, -1), false,
+            var towDir = u.Tows.Count > 0 ? Flight.Towing.OfTowed(u, id) : null;   // Abschleppen: das gezogene Schiff blickt wie der Schlepper
+            result.Add(new ShipSnapshot(ship.Id, ship.Role, ship.Position, towDir?.Dir ?? new Vec2(0, -1), towDir is not null,
                 Mining: ship.Role == ShipRole.Miner && ship.MinePhase == MinePhase.Mining));
         }
         foreach (var id in u.Tracker.TransitIn(sector))
