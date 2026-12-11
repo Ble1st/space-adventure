@@ -835,7 +835,7 @@ def pip(b):
     navl(b, 2.15, 0.2, 0.3)
     hp_turret(b, 6, (0, -0.6, 1.2), s=0.3)
 
-@ship("nomad", "S", "Fracht-Skiff (Katamaran): schmaler Mittelrumpf mit zwei angeformten Frachtgondeln gleicher Laenge mit gleichen Triebwerken (steuerbord dick mit 4 Segmenten = 70, backbord schlanker mit 2 Segmenten = 30), Fensterband, Gondelduesen", cargo=100)
+@ship("nomad", "S", "Fracht-Skiff (Katamaran): schmaler Mittelrumpf mit zwei gleichen angeformten Frachtgondeln (je 3 Segmente), je ein Triebwerk mit Gehaeuse bündig am Gondelheck, Fensterband", cargo=100)
 def nomad(b):
     S = [(5.0, 0.0, 0.0), (3.8, 0.55, 0.35), (2.0, 0.8, 0.55), (-4.2, 0.8, 0.55), (-4.8, 0.6, 0.4)]
     b.loft(S, M("Hull"))
@@ -843,7 +843,7 @@ def nomad(b):
     # beide Gondeln gleich lang (Antrieb symmetrisch); die Kapazitaet (70 bzw. 30) zeigt sich nur an
     # Dicke und Torzahl innerhalb gleicher Laenge
     L4 = 4 * SEG
-    for s, n, w in ((1, 4, 0.75), (-1, 2, 0.55)):
+    for s, n, w in ((1, 3, 0.65), (-1, 3, 0.65)):   # beide Gondeln gleich (Nutzerwunsch: symmetrisch)
         y0 = 1.8
         P = [(y0 + 0.6, 0.0, 0.0, -0.05), (y0, w, w * 0.8, -0.05), (y0 - L4, w, w * 0.8, -0.05),
              (y0 - L4 - 0.6, 0.45, 0.36, -0.05)]
@@ -851,11 +851,11 @@ def nomad(b):
         ys = y0 - (L4 - n * SEG) / 2
         cargo_bay(b, P, ys, n, x=s * 1.45, sides=(s,))
         b.beam(V(s * 0.75, y0 - 0.6, 0.0), V(s * 0.8, y0 - 0.6, 0.0), 0.4, M("HullDark"))
-        engine(b, (s * 1.45, y0 - L4 - 0.95, -0.05), 0.42, housing=False)
+        engine(b, (s * 1.45, y0 - L4 - 0.6, -0.05), 0.42)   # mit Gehaeuse bündig am Gondelheck (schwebte vorher hinter der Gondel)
     visor(b, S, 3.0, width=0.7, length=1.0)
     stripe(b, S, 1.8, -3.8, width=0.28)
     fin(b, [(0.2, 0), (-1.0, 0), (-1.3, 0.7), (-0.6, 0.7)], 0.1, (0, -3.4, 0.5))
-    engine(b, (0, -5.0, 0.0), 0.4)
+    # kein Mitteltriebwerk mehr: der Katamaran fliegt mit den beiden Gondeltriebwerken (das kleine Mitteltriebwerk wirkte zufaellig)
     navl(b, 2.3, -0.6, 0.0)
     hp_turret(b, 6, (0, -1.4, 0.55), s=0.3)
 
