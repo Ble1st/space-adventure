@@ -186,10 +186,11 @@ Helligkeitsmittel Bastion nah 50,7 → 57,4, Werft nah 38,6 → 44,6). Spielgraf
   - **Maulwurf:**
     - Die gelben Wangen hingen frei in der Luft: `widen()` schiebt starre Teile mit ihrem Schwerpunkt um x·(F−1) nach außen, bei F = 1,495 rund 2,8 Einheiten. Die Walze (Rotor, x = 0) bleibt dabei stehen, ihre Achse endete vor den Wangen.
     - Jetzt werden Endlagen angegeben und durch F geteilt: Walze breiter (halbe Breite 5,2), Achse durch die Wange, Lagerkappe außen, Stahl-Tragarm Rumpf → Wange.
-  - **Offen (gering):**
-    - bastion/warden: Geschützrohre über dem Fenster.
-    - `gate.glb`: unterer Kasten der Zollstation mit ≈ 0,26 Einheiten Spalt, im Spiel vom Fachwerk verdeckt.
-    - water_plant (Schüssel) und platinum_refinery (Kuppel) überstrahlen.
+  - **Erledigt (2026-12-11, Modelle 12):**
+    - bastion/warden: Geschütze versetzt. Warden: Bugrohre seitlich auf die Flügel (x ±1,9). Bastion: Zwillingsturm hinter das Brückenfenster (y 3,8), Massetreiberturm nach y 0. `verify_engine_symmetry.py` ohne Befund.
+    - `gate.glb`: Der Zollgang schwebte frei (0,65 Arbeitseinheiten ≈ 0,22 Exporteinheiten bis zu den Innenringen). Neuer Dark-Querbalken schließt den Spalt, Modell jetzt ein zusammenhängendes Stück.
+    - water_plant: Wasserfläche der Schüssel war `Ice` mit Emission, jetzt neues Material `Water` (dunkler, kaum Emission). platinum_refinery: Kuppel war metallisches `Gold`, jetzt `GoldDome` (matt, in der `SurfaceDetail`-Liste). Andere Stationen unverändert.
+    - Bilder: `/home/gerd/space-adventure-scratch-archiv/modelle12/{vorher,nachher}`.
   - Prüfhilfen liegen im Scratchpad dieser Sitzung (`float.py` für schwebende Teile, Blender-Orthoansichten). Sie sind nicht eingecheckt.
 - `tools/SpaceSim.PlayerBot` und `tools/SpaceSim.Balance` zielen auf net10.0, `src/SpaceSim.Core` auf net8.0, Godot auf net9.0.
   Gebaut wird mit SDK 10.x (`~/.dotnet/dotnet` oder `/usr/share/dotnet`). Das SDK 8 unter `~/.dotnet` bricht mit `NETSDK1045` ab.

@@ -33,7 +33,7 @@ public static class SurfaceDetail
 	/// <summary>Materialien mit Plattenstruktur (Rumpf, Panzer, Akzent, Tor-Rahmen).</summary>
 	static readonly HashSet<string> Detailed = new()
 	{
-		"ShipHull", "ShipPanel", "ShipArmor", "Hull", "HullDark", "Armor", "Steel", "Accent", "Container", "Rust", "Hazard", "Copper", "Gold",
+		"ShipHull", "ShipPanel", "ShipArmor", "Hull", "HullDark", "Armor", "Steel", "Accent", "Container", "Rust", "Hazard", "Copper", "Gold", "GoldDome",
 		"Trim", "Dark", "Scorch",
 	};
 	/// <summary>Materialien, die auf Stationen Fensterreihen tragen.</summary>
