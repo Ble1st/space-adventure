@@ -363,6 +363,7 @@ public partial class Main : Node3D
 		string? shotDir = shotIdx >= 0 && shotIdx + 1 < args.Length ? args[shotIdx + 1] : null;
 		if (selftest || shotDir != null)
 		{
+			if (selftest) Game.GameSession.TestForceSimpleCombat = false;   // Stufe A: alte Kampf-HUD-Stufen laufen mit der Regel aus; Stufe 208 schaltet sie an
 			_allSystems = true;   // Phase 14: Selbsttest/Bildschirmfotos mit Treibstoff und Forschung (Standardwelt: beide aus); der Selbsttest prüft die Standardwelt am Ende
 			SaveService.UseFile(selftest ? "selftest.json" : "ui-shots.json");
 			SaveService.ClearDir();   // immer frisch beginnen (eigenes Verzeichnis user://test-saves/…)
@@ -569,6 +570,13 @@ public partial class Main : Node3D
 		_pendingTargeted = (raider.Id, warn.DueTick);
 		TakeShipTarget(raider.Id);   // Runde 15: Ziel schon in der Warnphase (Gefechtskamera, Randpfeil); Runde 21: gemeinsamer Weg
 		float secs = Mathf.Max(1f, (warn.DueTick - u.Tick) / (float)SimClock.TicksPerSecond);
+		if (u.Rules.SimpleCombat)
+		{
+			// Stufe A: Funkmeldung ohne Countdown; Ergeben/Zahlen über den Funk (Scan-Liste „Funk“)
+			_hud.Alert($"Funk: {u.ActorName(raider.Owner)} nimmt Kurs auf dich. Andocken, kämpfen oder per Funk verhandeln.", secs + 1f);
+			LastSecurityMessage = _hud.TestAlert;
+			return;
+		}
 		_hud.Alert($"Piraten! {u.ActorName(raider.Owner)} nimmt Kurs auf dich — Angriff in {secs:0} s. Andocken oder kämpfen („Nächster Gegner“, „Dauerfeuer“).", secs + 1f);
 		LastSecurityMessage = _hud.TestAlert;
 		StartCountdown(warn.DueTick);
@@ -577,6 +585,9 @@ public partial class Main : Node3D
 	// Runde 21 (Handy-Test c01_w1..w3: „Angriff in 15 s“ blieb stehen): die Vorwarnung zählt herunter (Restzeit aus PendingEncounter.DueTick)
 	string? _warnText, _warnShown; long _warnDue;
 	(ShipId, long) _pendingTargeted;   // Runde 22
+	/// <summary>Stufe A: entfernt „(15 s)“ und „in 15 s“ aus einer Warnmeldung (kein Countdown im HUD).</summary>
+	internal static string StripCountdown(string m) =>
+		System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(m, @"\s*\(\d+ s\)", ""), @"\s+in \d+ s\b", "");
 	float WarnSeconds(long due) => SpaceSim.Core.Combat.WarningCountdown.SecondsLeft(due, _session.U.Tick) + 1f;
 	void StartCountdown(long due) { _warnText = _hud.TestAlert.Length > 0 ? _hud.TestAlert : null; _warnShown = _warnText; _warnDue = due; }
 	void TickCountdown()
@@ -1772,7 +1783,7 @@ public partial class Main : Node3D
 			// Gerätetest Phase 28: Überfall auf dich — das angreifende Schiff wird Ziel, Hinweis auf Dauerfeuer/Zielhilfe
 			case EncounterStarted raid when raid.Cause == EncounterCause.Raid && raid.Defender == _session.U.PlayerShip:
 				TakeShipTarget(raid.Attacker);   // Runde 21: räumt Tor-/Stationswahl samt Angriff ab
-				LastCombatMessage = MaskUnknownFactions($"Überfall! Ziel gewählt: {(_session.U.Ships.TryGetValue(raid.Attacker, out var ra) ? SpaceSim.Core.Combat.PlayerCombat.Describe(_session.U, ra) : "Kaperschiff")} — " + (_fight.AutoFire ? "Dauerfeuer läuft." : "„Dauerfeuer“ an?") + " „Ziel folgen“ hält es im Bugwinkel.");   // Runde 22: je nach Zustand; Punkt 16b: Fraktion ggf. maskiert
+				LastCombatMessage = MaskUnknownFactions($"Überfall! Ziel gewählt: {(_session.U.Ships.TryGetValue(raid.Attacker, out var ra) ? SpaceSim.Core.Combat.PlayerCombat.Describe(_session.U, ra) : "Kaperschiff")} — " + (_session.U.Rules.SimpleCombat ? "Feuern oder per Funk verhandeln." : (_fight.AutoFire ? "Dauerfeuer läuft." : "„Dauerfeuer“ an?") + " „Ziel folgen“ hält es im Bugwinkel."));   // Runde 22: je nach Zustand; Punkt 16b: Fraktion ggf. maskiert
 				Danger("Überfall", LastCombatMessage, 8f);
 				break;
 			// Ausbau Punkt 6: Fehden, Vermittlung, Regierungskrise — mit dir als Hinweis, sonst Info; unbekannte Fraktionen maskiert (Punkt 16b)
@@ -1834,6 +1845,13 @@ public partial class Main : Node3D
 				// ein laufendes Gefechtsziel bleibt
 				if (w.Kind == EncounterKind.Raid && w.Source.Value != 0) { if (_fight.Target.Value == 0) TakeShipTarget(w.Source); _pendingTargeted = (w.Source, w.DueTick); }
 				Sting("sting_warning");
+				if (_session.U.Rules.SimpleCombat)
+				{
+					// Stufe A (simpleCombat): Funkmeldung ohne Countdown (Sekundenangaben entfernt), Ergeben/Zahlen über den Funk
+					string fm = MaskUnknownFactions(StripCountdown(w.Message));
+					_sfx.Play(SfxId.Click); Danger("Funk", fm, WarnSeconds(w.DueTick)); LastSecurityMessage = fm;
+					break;
+				}
 				_sfx.Play(SfxId.Click); Danger("Überfall droht", MaskUnknownFactions(w.Message), WarnSeconds(w.DueTick)); LastSecurityMessage = MaskUnknownFactions(w.Message);   // Punkt 16b
 				StartCountdown(w.DueTick); break;
 			case HeatLockChanged hl when hl.Ship == _session.U.PlayerShip:
@@ -3371,6 +3389,9 @@ public partial class Main : Node3D
 		d.GateAttackBlocked = _docked is null && u.Rules.GateCombat && d.HasWeapons && navGate is not null && SpaceSim.Core.Combat.GateCombat.InGrace(u, navGate)
 			? $"Notbetrieb {SpaceSim.Core.Combat.GateCombat.GraceLeft(u, navGate) / SimClock.TicksPerSecond / 60}:{SpaceSim.Core.Combat.GateCombat.GraceLeft(u, navGate) / SimClock.TicksPerSecond % 60:00}" : "";   // Runde 14b: Schonfrist
 		d.EscapeStatus = SpaceSim.Core.Combat.PlayerCombat.EscapeStatus(u);
+		// Stufe A (simpleCombat): kein eigener Kampfmodus — keine Gegnerwahl-/Ergeben-/Folgen-Tasten, keine Fluchtzeile; Ergeben nur über Funk
+		d.SimpleCombat = u.Rules.SimpleCombat;
+		if (d.SimpleCombat) { d.CanSurrender = false; d.SurrenderRelevant = false; d.EnemyNear = false; d.EscapeStatus = ""; d.AutoFireHint = false; }
 		// Ausbau Punkt 1: „Verband greift an“ — Zielschiff, sonst gewählte Station bzw. gewähltes Tor; nur mit bewaffneten eigenen Schiffen in der Nähe
 		_wingCmd = null;
 		if (_docked is null)
@@ -3381,7 +3402,7 @@ public partial class Main : Node3D
 			else if (navGate is not null && u.Rules.GateCombat) _wingCmd = new SpaceSim.Core.Model.AttackCommand(default, default, navGate.Id, navGate.Sector);
 		}
 		d.WingAttack = _wingCmd is not null ? SpaceSim.Core.Combat.FleetAttack.WingLabel(u, _wingCmd) ?? "" : "";
-		d.AimAssistVisible = _docked is null && AimTarget() is not null;
+		d.AimAssistVisible = _docked is null && AimTarget() is not null && !u.Rules.SimpleCombat;
 		d.AimAssistOn = _aimAssist;
 		if (_fight.AtStation && u.Stations.TryGetValue(_fight.StationTarget, out var ast))
 		{

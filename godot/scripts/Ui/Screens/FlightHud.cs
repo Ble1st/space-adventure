@@ -150,6 +150,8 @@ public sealed class FlightHudData
 	public string EscapeStatus = "";
 	/// <summary>Gerätetest Phase 28: Zielhilfe „Ziel folgen“ — sichtbar mit feindlichem Ziel (Schiff im Gefecht oder scharfe Station), an/aus.</summary>
 	public bool AimAssistVisible, AimAssistOn;
+	/// <summary>Stufe A (rules.simpleCombat): kein Kampfmodus im HUD (Gegnerwahl, Ergeben, Folgen, Fluchtzeile ausgeblendet).</summary>
+	public bool SimpleCombat;
 }
 
 /// <summary>
@@ -1551,7 +1553,7 @@ public partial class FlightHud : Control, IScreen
 		float pulse = _autoFireHint ? 0.85f + 0.45f * Mathf.Sin((float)Time.GetTicksMsec() / 1000f * 5f) : 1f;
 		_autoFire.Modulate = new Color(pulse, pulse, pulse, 1f);
 		_allFire.Modulate = _autoFireHint ? new Color(pulse, pulse, pulse, 1f) : Colors.White;   // auch FEUER pulsiert (Langdruck = Dauerfeuer)
-		_nextEnemy.Visible = d.HasWeapons || d.EnemyNear;
+		_nextEnemy.Visible = !d.SimpleCombat && (d.HasWeapons || d.EnemyNear);
 		_nextEnemy.State = d.EnemyNear ? KitButtonState.Normal : KitButtonState.Disabled;
 		_nextEnemy.Sub = d.EnemyNear ? "Gegner" : "keiner";
 		_stationAttack.Visible = d.CanAttackStation && !d.StationAttackArmed;
@@ -1564,7 +1566,7 @@ public partial class FlightHud : Control, IScreen
 		TestGateAttackInfo = d.GateAttackBlocked.Length > 0 ? d.GateAttackBlocked : d.GateAttackInfo;
 		_aimAssist.Visible = d.AimAssistVisible;
 		_aimAssist.On = d.AimAssistOn;
-		_surrender.Visible = d.CanSurrender || d.SurrenderRelevant;
+		_surrender.Visible = !d.SimpleCombat && (d.CanSurrender || d.SurrenderRelevant);
 		_surrender.State = d.CanSurrender ? KitButtonState.Warn : KitButtonState.Disabled;
 		_surrender.Sub = d.CanSurrender ? "Ergeben" : "Ergeben";
 		TestSurrenderReason = d.CanSurrender ? "" : d.SurrenderReason;
@@ -1594,7 +1596,7 @@ public partial class FlightHud : Control, IScreen
 		_tOdds.AddThemeColorOverride("font_color", captain ? UiKit.Orange : verdict ? (d.StationCrime || d.StationHopeless ? UiKit.Red : UiKit.Green) : d.StationHopeless || d.GateAttackBlocked.Length > 0 ? UiKit.Red : odds.StartsWith("Knapp") ? UiKit.Orange : UiKit.Green);
 		TestTargetCaptain = captain ? odds : "";
 		_escape.Text = FitEscape(d.EscapeStatus);
-		_escape.Visible = d.EscapeStatus.Length > 0;
+		_escape.Visible = !d.SimpleCombat && d.EscapeStatus.Length > 0;
 		ApplyVariant(d);
 		ApplyHidden();
 	}
