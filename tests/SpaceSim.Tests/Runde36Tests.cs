@@ -23,6 +23,7 @@ public class Runde36Tests
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         ForschungsboniTests.RevertResearchEffects(def);   // Erzmix und Forschungsboni verschieben die Werftmärkte; gemessener Fall aus der Welt davor
+        TurmTests.RevertTurretTracking(def);   // Türme richten aus (danach): andere Gefechtspfade verschieben die Werftmärkte
         HitzeTests.RevertHeat(def);   // die Kühlmodule (Hitzesystem) verschieben die Werftmärkte; der gemessene Plattenfall stammt aus der Welt davor
         var u = WorldBuilder.Build(def, 11, "trader");
         u.Rules.DockDwellTicks = 0; u.Rules.DockDwellTicksPlayer = 0;   // Liegezeit (danach) verschiebt den Weltpfad; hier geht es um den Rückkaufdeckel

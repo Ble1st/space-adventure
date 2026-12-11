@@ -111,6 +111,7 @@ public static class UniverseHash
             if (sys.Heat != 0f || sys.HeatLocked) { Mix(0x4E47u); MixF(sys.Heat); Mix(sys.HeatLocked ? 1UL : 0UL); }   // Hitze: nur wenn gesetzt
             if (sys.SectorMissing is { } secs) { Mix(0x5EC7u); foreach (var v in secs) MixF(v); }   // Richtungsschilde: nur wenn gesetzt
             if (sys.Focus != ShieldFocus.Balanced) { Mix(0xF0C5u); Mix((ulong)sys.Focus); }
+            if (sys.TurretDelta is { } td) { Mix(0x7A22u); foreach (var v in td) MixF(v); }   // Türme richten aus: nur wenn ein Turm nicht in Ruhelage steht
         }
         // Träger: eingeschleuste Bordjäger (nur wenn vorhanden)
         foreach (var (c, list) in u.Hangars.OrderBy(kv => kv.Key.Value))
@@ -226,6 +227,7 @@ public static class UniverseHash
                 if (p.RefugeId != 0) { Mix((ulong)(uint)p.RefugeId + 0x2700u); MixF(p.Refuge); MixF(p.RefugePos.X); MixF(p.RefugePos.Y); }   // Phase 27: Zuflucht
                 if (p.LastShotTick != 0) Mix((ulong)p.LastShotTick + 0x2806u);   // Runde 6: letzter Schuss des Spielers
                 if (p.CastOffUntil != 0) Mix((ulong)p.CastOffUntil + 0x3201u);   // Phase 32: Trossen kappen
+                if (p.AimTarget.Value != 0) Mix((ulong)(uint)p.AimTarget.Value + 0x7A23u);   // Türme richten aus (Linien-Gefecht)
             }
             if (e.LastHitTick != 0) { Mix(0x5A8u); Mix((ulong)e.HitsSeen); Mix((ulong)e.LastHitTick); }   // Stufe A: bis zur Entscheidung
             if (e.Spatial) Mix(0x5A7u);

@@ -18,6 +18,13 @@ public static class TestWorlds
         return WorldBuilder.Build(def, seed, startOption);
     }
 
+    /// <summary>
+    /// Türme richten aus: Messhilfe — die Umgebungsvariable <c>SPACESIM_TURRETS</c> (<c>on</c>/<c>off</c>) überschreibt den Schalter, sonst gilt <paramref name="fallback"/>.
+    /// So lassen sich die bestehenden Kampftests vorher/nachher messen, ohne sie zu ändern.
+    /// </summary>
+    internal static void ApplyTurretEnv(EconomyRules rules, bool fallback) =>
+        rules.TurretTracking = Environment.GetEnvironmentVariable("SPACESIM_TURRETS") switch { "on" => true, "off" => false, _ => fallback };
+
     /// <summary>Weltbeschreibung der Standardwelt mit den angegebenen Schaltern.</summary>
     public static WorldDef Def(bool fuel = true, bool research = true)
     {
@@ -27,6 +34,7 @@ public static class TestWorlds
         def.Rules.ResearchActive = research;
         def.RandomNames = false;   // Phase 29: Tests behalten die festen Fraktionsnamen der Weltdatei (gewürfelte Namen: Phase29NamesTests)
         def.Rules.ShipDamageFactor = 1f; def.Rules.HeavyShipDamageFactor = 1f; def.Rules.MissileSpeedFactor = 1f;   // Flug-Feuerfrei: ältere Kampftests sind auf die alten Werte kalibriert (KampfTests: neue Regeln eigens)
+        ApplyTurretEnv(def.Rules, false);   // Türme richten aus: ältere Tests sind auf Türme ohne Ausrichtzeit kalibriert (TurmTests: eigens an)
         def.Rules.PlayerIntel = false;   // Ausbau Punkt 16: ältere Tests setzen volles Wissen voraus (Erkundung: ErkundungTests mit Regel an)
         return def;
     }

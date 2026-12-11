@@ -1318,6 +1318,7 @@ public class Phase28Tests
             float d = Vec2.Distance(me.Position, hq.Position);
             if (d > standoff) me.Position += (hq.Position - me.Position).Normalized() * MathF.Min(d - standoff, me.Stats.Speed / SimClock.TicksPerSecond);
             heading = SpaceSim.Core.Flight.AimAssist.Turn(heading, SpaceSim.Core.Flight.AimAssist.Bearing(me.Position, hq.Position), SpaceSim.Core.Flight.AimAssist.PlayerTurnRate, 1f / SimClock.TicksPerSecond);
+            TurretTracking.StepPlayer(u, me, heading * 180f / MathF.PI, hq.Position, 1f / SimClock.TicksPerSecond);   // Türme richten aus: wie die Ansicht je Bild (ohne Schalter nichts)
             foreach (int slot in PlayerGunnery.WeaponSlots(u, me)) PlayerGunnery.TryFireAtStation(u, me, slot, hq.Id, heading * 180f / MathF.PI);
         }
         return (u.PlayerShip == me.Id && u.Ships.ContainsKey(me.Id), StationCombat.IsDown(u, hq), (u.Tick - start) / SimClock.TicksPerSecond, ev);

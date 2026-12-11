@@ -3570,10 +3570,10 @@ public partial class Main : Node3D
 				continue;
 			}
 			int rdy = g.Members.Count(m => _bayStates[m] == BayState.Ready);
-			BayState st = rdy > 0 ? BayState.Ready : g.Members.Any(m => _bayStates[m] == BayState.OutsideArc) ? BayState.OutsideArc
+			BayState st = rdy > 0 ? BayState.Ready : g.Members.Any(m => _bayStates[m] == BayState.Aligning) ? BayState.Aligning : g.Members.Any(m => _bayStates[m] == BayState.OutsideArc) ? BayState.OutsideArc
 				: g.Members.Any(m => _bayStates[m] == BayState.Reloading) ? BayState.Reloading : g.Members.All(m => _bayStates[m] == BayState.NoAmmo) ? BayState.NoAmmo : BayState.NoTarget;
 			float rel = g.Members.Max(m => _bayViews[m].Reload);
-			gv.Add(new GroupView { Key = g.Key, Label = g.Label, Sub = $"{rdy}/{g.Members.Count} bereit", State = st, Reload = rel, Combat = true });
+			gv.Add(new GroupView { Key = g.Key, Label = g.Label, Sub = st == BayState.Aligning ? "richtet aus" : $"{rdy}/{g.Members.Count} bereit", State = st, Reload = rel, Combat = true });
 		}
 		d.Groups = gv;
 		FillCargoAndScan(d);   // UI-Umbau: Fracht im Status, Zähler in Kopfleiste und an „☰ Sektor“, Scanliste
@@ -3612,6 +3612,7 @@ public partial class Main : Node3D
 					BayState.Ready => "FEUER",
 					BayState.OutsideArc when tpos is { } tp => TurnHintText(bay, headingDeg, pos, tp),
 					BayState.Reloading => "lädt nach",
+					BayState.Aligning => "richtet aus",   // Türme richten aus: der Turm dreht noch zum Ziel
 					BayState.NoPower => SpaceSim.Core.Combat.Heat.Locked(_session.U, PlayerData) ? "überhitzt" : "keine Leistung",
 					BayState.NoAmmo => "keine Munition",
 					_ => _fight.Target.Value == 0 && !_fight.AtStation && !_fight.AtGate ? "kein Ziel"
@@ -3781,6 +3782,7 @@ public partial class Main : Node3D
 				if (_bayAimPos is { } a) Hint(TurnHintText(bays[index], Mathf.RadToDeg(_player.Heading), new Vec2(_player.Position.X, _player.Position.Z), a));
 				break;
 			case BayState.Reloading: break;   // lädt noch – ein weiterer Schuss ist nicht möglich
+			case BayState.Aligning: Hint("Geschütz richtet aus …"); break;
 			default: Hint("Kein Ziel in Reichweite"); break;
 		}
 	}
@@ -4227,7 +4229,13 @@ public partial class Main : Node3D
 			_player.SetModel(me.ModelKey, ShipModels.AccentOf(u, me.Owner));
 			_player.Visual?.ApplyFit(me.Fit);   // Geschütze je Modul: Waffenoptik je Slot nach dem echten Fit (Umbau am Ausrüster wirkt sofort)
 			_player.Animate(SpaceSim.Core.Mining.ContactMining.Spin(me.Stats, _spectate ? (me.AnchorRock != 0 ? SpaceSim.Core.Mining.ContactState.Mining : SpaceSim.Core.Mining.ContactState.NoContact) : _chunks.LastContact), delta);   // Befehlsstand: Werkzeug dreht nach Core-Anker
-			if (_player.Visual is { Hardpoints.TurretCount: > 0 } pv && ShipWorld(_fight.Target) is { } aim) pv.Hardpoints.AimAll(aim, delta);
+			if (u.Rules.TurretTracking)
+			{
+				// Türme richten aus: der Core dreht die Türme des aktiven Schiffs je Bild zum gewählten Ziel; die Ansicht zeigt genau diesen Winkel
+				SpaceSim.Core.Combat.TurretTracking.StepPlayer(u, me, Mathf.RadToDeg(_player.Heading), PlayerAimPoint(u), delta);
+				_player.Visual?.Hardpoints.ShowAngles(me.Systems.TurretDelta);
+			}
+			else if (_player.Visual is { Hardpoints.TurretCount: > 0 } pv && ShipWorld(_fight.Target) is { } aim) pv.Hardpoints.AimAll(aim, delta);
 			else if (_player.Visual is { Hardpoints.TurretCount: > 0 } sv && _fight.AtStation && _targetStation is { } ts && u.Stations.TryGetValue(ts, out var tst))
 				sv.Hardpoints.AimAll(new Vector3(tst.Position.X, 0, tst.Position.Y), delta);
 			else if (_player.Visual is { Hardpoints.TurretCount: > 0 } gv && _fight.AtGate && u.Gates.TryGetValue(_fight.GateTarget, out var tgt))
@@ -4258,6 +4266,14 @@ public partial class Main : Node3D
 	}
 
 	/// <summary>Runde 11: Weltposition eines Schiffs im Sektor (Spieler oder NPC-Marker).</summary>
+	/// <summary>Türme richten aus: Zielpunkt der Türme des aktiven Schiffs (Station, Tor oder gewähltes Schiff im Sektor); null = kein Ziel.</summary>
+	Vec2? PlayerAimPoint(Universe u)
+	{
+		if (_fight.AtStation && u.Stations.TryGetValue(_fight.StationTarget, out var st) && st.Sector == u.PlayerSector) return st.Position;
+		if (_fight.AtGate && u.Gates.TryGetValue(_fight.GateTarget, out var g) && g.Sector == u.PlayerSector) return g.Position;
+		return _fight.Target.Value != 0 && SpaceSim.Core.Combat.PlayerCombat.PositionOf(u, _fight.Target) is { } cp && cp.Sector == u.PlayerSector ? cp.Pos : null;
+	}
+
 	Vector3? ShipWorld(ShipId id) => id.Value == 0 ? null : id == _session.U.PlayerShip ? _player.Position : _view.ShipPosition(id);
 
 	/// <summary>Runde 11: Mündung eines Slots des Spielerschiffs (ohne Modell/Stellung die Schiffsmitte).</summary>

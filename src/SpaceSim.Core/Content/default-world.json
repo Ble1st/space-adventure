@@ -214,6 +214,7 @@
   "tankerNotrufFallback": true,
   "tankerFleetAutoCall": true,
   "shipDealers": true,
+  "turretTracking": true,
   "dealerMarkup": 0.15,
   "dealerDepositShare": 0.25,
   "dealerCashReserveShare": 1,

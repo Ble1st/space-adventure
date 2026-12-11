@@ -54,6 +54,8 @@ public sealed class CombatParticipant
     /// </summary>
     public Vec2 Pos;
     public Vec2 Dir = new(0f, -1f);
+    /// <summary>Türme richten aus (nur Linien-Gefecht, Regel <see cref="EconomyRules.TurretTracking"/>): Ziel, auf das die Türme zuletzt ausgerichtet wurden; ein Zielwechsel kostet die Ausrichtzeit.</summary>
+    public ShipId AimTarget;
     /// <summary>Phase 25: Position vor dem letzten Takt (nur Darstellung: Zwischenbilder zwischen den Ticks; nicht gespeichert, nach dem Laden = <see cref="Pos"/>).</summary>
     public Vec2 PrevPos;
     /// <summary>Phase 25: Station, an der das Schiff vor dem Gefecht angedockt lag (default = keine) — nur dieser Liegeplatz wird beim Austritt wiederhergestellt.</summary>

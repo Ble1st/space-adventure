@@ -747,3 +747,49 @@ Weitere Messungen mit 0,5 (gegenüber 0): Kriegstest HQ Beta kapituliert nach **
 **Offene Punkte nach der Prüfung (2026-12-11), erledigt:** Kriegstest und Wirtschaftstest laufen mit den Standardregeln (siehe oben). Weiterhin offen:
 - Selbsttest: Die alten Kampf-HUD-Stufen laufen mit `simpleCombat` aus (`GameSession.TestForceSimpleCombat`). Das neue Verhalten prüft Stufe 208.
 - Auf dem Gerät noch nicht gesehen.
+
+## Türme richten aus
+
+Spielentscheidung: die Drehung eines Turms soll zählen. Schalter `rules.turretTracking` (Code aus = alte Regel, Welt bitgleich; Standardwelt an). Werte in
+`Model/EconomyRules.TurretTracking.cs`, Logik `Combat/TurretTracking.cs`, Rücknahme für Referenz-Hash-Tests `TurmTests.RevertTurretTracking` (erste Zeile in
+`SchutzKonvoiTests.RevertSchutz`); `TestWorlds.Def` schaltet die Regel für die älteren Kampftests aus (Umgebungsvariable `SPACESIM_TURRETS=on|off` überschreibt, zum
+Messen); Balance-Werkzeug `--turrets on|off`.
+
+**Regel.**
+- **Turmwaffe** = Waffenmodul, das keine Rakete ist (Laser, Massebeschleuniger). Der Drehwinkel je Slot ist Spielzustand (`Ship.Systems.TurretDelta`, Grad relativ
+  zur Slot-Richtung, Peilungsmaßstab: positiv = Backbord; null = Ruhelage; gespeichert und gehasht nur, wenn ein Turm nicht in Ruhelage steht). Er dreht zum Ziel mit der
+  Geschwindigkeit der Modulgröße: **S 180 °/s, M 90 °/s, L 45 °/s, XL 30 °/s** (Regel; je Modul überschreibbar über den Modulwert `turnRate`).
+- Eine Turmwaffe **feuert erst, wenn der Turm höchstens 5° neben dem Ziel zeigt** (`turretAimToleranceDegrees`). Die Waffentaste zeigt bis dahin „richtet aus“
+  (`BayState.Aligning`, orange; Gruppentaste „richtet aus“; `GunResult.Aligning`, Hinweis „Geschütz richtet aus …“). Kann der Turm das Ziel gar nicht erreichen
+  (fester Slot), bleibt es „außerhalb des Winkels“.
+- **Feste Slots** (Bogen < 360): ein Turmmodul dreht nur innerhalb des Slotbogens um die Slot-Richtung (ohne den verbotenen Bereich zu überfahren).
+- **Werfer** lenken selbst: keine Ausrichtung, wirksamer Bogen **270°** (±135°, `launcherArcDegrees`) um die Stellungsrichtung statt des Slotbogens
+  (`Gunnery.BayOf(u, …)`). **Punktabwehr** bleibt automatisch wie bisher.
+- **Räumliche Gefechte** (Spielersektor): NPC-Türme drehen im Gefechtstakt (`CombatSystem.Fire`), das aktive Spielerschiff je Bild (`TurretTracking.StepPlayer` aus
+  `Main.UpdateShipModels`; der Spieler-Turm folgt schon dem gewählten Ziel, bevor geschossen wird; ohne Ziel dreht er in die Ruhelage zurück). Gefechtsende und
+  Übergang in die Linie setzen die Türme zurück.
+- **Linien-Gefechte** (andere Sektoren) haben keine Winkel. Abstraktion: ein Zielwechsel (auch das erste Ziel) kostet jeden Turm die Zeit einer halben Wendung
+  (`turretLineAlignDegrees` 90° ÷ Drehgeschwindigkeit: S 0,5 s, M 1 s, L 2 s) als Mindest-Nachladeuhr; gemerkt wird das Ziel in `CombatParticipant.AimTarget`
+  (nur hier gespeichert/gehasht, wenn gesetzt).
+- Kein neuer Zufall. **Godot** zeigt genau den Zustandswinkel (`HardpointSet.ShowAngles`, keine eigene Glättung; Spieler und NPC). Starre Rohre (Stellungsart `gun`)
+  und Werfer drehen optisch nicht, die Regel dreht aber auch ein Turmmodul auf einer starren Stellung innerhalb ihres Bogens (Optik bleibt starr — Grenze der Darstellung).
+
+**Messung vorher (Schalter aus) / nachher (an)**, Standardwelt, Seed wie die Tests, ein Lauf:
+
+| Messung | aus | an |
+|---|---|---|
+| Duell Bollwerk räumlich (s, Treffer, Ausgang) | 290, 351, flieht | 250, 333, flieht |
+| Duell Bollwerk Linie | 290, 351 | 364, 407 |
+| Duell Leviathan räumlich | 308, 721 | 293, 689 |
+| Duell Leviathan Linie | 306, 696 | 323, 726 |
+| Kriegstest mit 4 Bollwerken (HQ Beta kapituliert nach s; Hülle Bollwerk) | 64 s; 246/600 | 74 s; 181/600 |
+| `GefechtsbahnTests` (alle 14) | Dauern 34 / 44 / 19 s | unverändert (kein Turm im Spiel) |
+| Falke gegen Leviathan (Falke zerstört nach Ticks; Schüsse/Treffer) | 11; 17/7 | 9; 13/6 |
+| Balance 20000 Ticks (Gefechte, Ø Dauer, Schüsse/Treffer, Schiffsverluste, Urteil) | 59, 106 Ticks, 1684/941 (56 %), 1, „Preise im Zielbereich“ | 58, 96 Ticks, 1702/892 (52 %), 0, „Preise im Zielbereich“ |
+
+Die Werte bewegen sich um ±10–25 % und nicht einheitlich (Linie wird länger, Raum teils kürzer — die Flucht bei ~30 % Hülle entscheidet das Ende); nichts neu
+kalibriert. Der Falke stirbt gegen den Leviathan auch ohne Regel in 2–3 s. Der Kriegstest bleibt im Fenster 60–300 s.
+
+Tests `TurmTests` (12: Drehgeschwindigkeit je Größe/Modulwert, Drehen und Halten, Schuss nur bei zeigendem Turm, Schalter aus, Werferbogen 270°, fester Slot,
+Linien-Ausrichtzeit, Hash/Speichern/Laden bitgleich, Gefechtsende, Standardwelt, Messung Falke/Leviathan). Selbsttest-Stufe **214** (`SelfTest.Turrets.cs`: „richtet aus“ auf
+der Taste, gezeigter Winkel = Spielzustand für Spieler und NPC; `LastStage` 214).

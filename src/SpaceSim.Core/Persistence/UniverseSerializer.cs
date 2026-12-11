@@ -45,6 +45,7 @@ public static class UniverseSerializer
         Heat = st.Heat, HeatLocked = st.HeatLocked,
         ShieldSectors = st.SectorMissing is null ? null : new List<float>(st.SectorMissing),
         ShieldFocus = st.Focus == ShieldFocus.Balanced ? null : st.Focus.ToString(),
+        TurretDelta = st.TurretDelta is null ? null : new List<float>(st.TurretDelta),
     };
     static ShipSystemsState FromSave(ShipSystemsSave? s) => s is null ? new ShipSystemsState() : new ShipSystemsState
     {
@@ -55,6 +56,7 @@ public static class UniverseSerializer
         Heat = s.Heat, HeatLocked = s.HeatLocked,
         SectorMissing = s.ShieldSectors is { Count: 4 } sm ? sm.ToArray() : null,
         Focus = s.ShieldFocus is { } sf && Enum.TryParse<ShieldFocus>(sf, out var fv) ? fv : ShieldFocus.Balanced,
+        TurretDelta = s.TurretDelta is { Count: > 0 } td ? td.ToArray() : null,
     };
     static ProfitMeter FromSave(ProfitMeterSave? m) => m is null ? new ProfitMeter() : new ProfitMeter { Rate = m.Rate, Worth = m.Worth, LossTicks = m.Loss, Since = m.Since };
 
@@ -283,6 +285,7 @@ public static class UniverseSerializer
                     Refuge = p.RefugeId != 0 ? new[] { p.Refuge, p.RefugeId, p.RefugePos.X, p.RefugePos.Y } : null,   // Phase 27
                     LastShotTick = p.LastShotTick != 0 ? p.LastShotTick : null,   // Runde 6
                     CastOffUntil = p.CastOffUntil != 0 ? p.CastOffUntil : null,   // Phase 32
+                    AimTarget = p.AimTarget.Value,   // Türme richten aus (Linien-Gefecht)
                 }).ToList(),
             }).ToList();
         foreach (var g in u.Goods.Values.OrderBy(g => g.Id.Value))
@@ -736,6 +739,7 @@ public static class UniverseSerializer
                         RefugePos = p.Refuge is { Length: >= 4 } rp ? new Vec2(rp[2], rp[3]) : default,
                         LastShotTick = p.LastShotTick ?? 0,
                         CastOffUntil = p.CastOffUntil ?? 0,
+                        AimTarget = new ShipId(p.AimTarget),
                     }).ToList(),
                 });
         foreach (var e in u.Fights.Encounters) Combat.CombatSpace.Derive(e);   // Phase 25: abgeleitete Raumkennung, Zwischenbild = Position

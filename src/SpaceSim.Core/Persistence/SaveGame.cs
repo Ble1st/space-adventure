@@ -506,6 +506,8 @@ public sealed class CombatParticipantSave
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? LastShotTick { get; set; }
     /// <summary>Phase 32: Trossen kappen bis zu diesem Tick (fehlt = frei).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? CastOffUntil { get; set; }
+    /// <summary>Türme richten aus (Linien-Gefecht): Ziel, auf das die Türme zuletzt ausgerichtet wurden (fehlt = keins).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int AimTarget { get; set; }
 }
 
 public sealed class PlayerWalletSave
@@ -1038,6 +1040,8 @@ public sealed class ShipSystemsSave
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool HeatLocked { get; set; }
     /// <summary>Richtungsschilde (additiv): Fehlbetrag je Sektor (vorne, rechts, hinten, links) und Ausrichtung; fehlt = Normalverteilung, ausgeglichen.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<float>? ShieldSectors { get; set; }
+    /// <summary>Türme richten aus: Drehwinkel je Slot (nur gesetzt, solange ein Turm nicht in Ruhelage steht).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<float>? TurretDelta { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ShieldFocus { get; set; }
 }
 
