@@ -175,6 +175,22 @@ Helligkeitsmittel Bastion nah 50,7 → 57,4, Werft nah 38,6 → 44,6). Spielgraf
   Vorschaubilder — im Hauptbaum neu bauen mit
   `blender --background --factory-startup --python tools/blender/build_ships.py -- --only k1,k2` (bzw. `build_stations.py`).
 - `--only` schreibt `ships.json`/`stations.json` **neu**. Danach `git diff --stat` prüfen, dass keine bestehenden Einträge verloren sind.
+- **Cockpit- und Modellprüfung (2026-12-11).** Alle Schiffe einzeln angesehen (Spielaufnahmen und Blender-Strahltest).
+  - **Cockpitfenster:** Das Material `Window` (selbstleuchtend) strahlte bei fast allen Schiffen als reinweißer Fleck. Deshalb sind alle Schiffs-Cockpits jetzt `Glass`: `visor()`-Vorgabe, Fensterbänder, und `MERGE` macht `Window → Glass` statt umgekehrt. Stationen behalten `Window`.
+  - **Träger:** Brücke und Turm 4 waren unsichtbar, die Kommandospange schwebte.
+    - Ursache: `stationkit._attach_floating` wählt als Hauptkörper die Insel mit den **meisten Ecken**. Beim Träger war das die Antennenschüssel (86 Ecken gegen 56 des Rumpfs). Alles wurde an ihr ausgerichtet, Fensterband und Turm rutschten in den Rumpf.
+    - Lösung: Zwischenquerschnitte auf denselben Linien, damit der Rumpf mehr Ecken hat (96). Dazu eine Glaskuppel vorn auf der Spange und Turm 4 auf die Spange gesetzt.
+    - Eine allgemeine Umstellung (räumlich größte Insel als Hauptkörper) wurde getestet und verworfen: Sie ändert 11 weitere Schiffe, beim Kanonenboot rutschen die Düsenscheiben aus ihren Ringen.
+    - Bei bomber, corsair, corvette, gunboat, missile_boat, mule, nomad und swift ist der Hauptkörper ebenfalls nicht der Rumpf. Sichtbar falsch ist dort nichts.
+  - **Prospektor:** Technikgraben und Turmsockel lagen auf dem Fenster. Graben jetzt hinter dem Fenster (`dress(..., y0=0.9)`), Sockel auf der Nase.
+  - **Maulwurf:**
+    - Die gelben Wangen hingen frei in der Luft: `widen()` schiebt starre Teile mit ihrem Schwerpunkt um x·(F−1) nach außen, bei F = 1,495 rund 2,8 Einheiten. Die Walze (Rotor, x = 0) bleibt dabei stehen, ihre Achse endete vor den Wangen.
+    - Jetzt werden Endlagen angegeben und durch F geteilt: Walze breiter (halbe Breite 5,2), Achse durch die Wange, Lagerkappe außen, Stahl-Tragarm Rumpf → Wange.
+  - **Offen (gering):**
+    - bastion/warden: Geschützrohre über dem Fenster.
+    - `gate.glb`: unterer Kasten der Zollstation mit ≈ 0,26 Einheiten Spalt, im Spiel vom Fachwerk verdeckt.
+    - water_plant (Schüssel) und platinum_refinery (Kuppel) überstrahlen.
+  - Prüfhilfen liegen im Scratchpad dieser Sitzung (`float.py` für schwebende Teile, Blender-Orthoansichten). Sie sind nicht eingecheckt.
 - `tools/SpaceSim.PlayerBot` und `tools/SpaceSim.Balance` zielen auf net10.0, `src/SpaceSim.Core` auf net8.0, Godot auf net9.0.
   Gebaut wird mit SDK 10.x (`~/.dotnet/dotnet` oder `/usr/share/dotnet`). Das SDK 8 unter `~/.dotnet` bricht mit `NETSDK1045` ab.
 
@@ -225,3 +241,24 @@ Bot mit `--ziel` (Stopp bei Kasse ≥ 10 Mio Cr, ≥ 5 eigenen Sektoren und eige
 | 13 | **nicht gleichzeitig erreicht** | Tick 501 200 | 6 bei ≈ 80 h (Kasse da 7,6 Mio), danach 4 | 10 Mio erst bei 96,5 h (da 4 Sektoren), Ende 13,7 Mio |
 
 Befund (Seed 12, Analyse der Ausgabedateien): kein Vertragsweg (HQ erst bei 500 k, „per Vertrag 0“), Sektoren durch Krieg erobert (14 Kriegserklärungen), Koalition Orsk/Darvos bildete sich bei 968 k → 475 Belagerungen gegen den Spieler, 54 Stationen und 240 Schiffe verloren. Danach verbrauchte der Bot die Kasse selbst: Umbuchung in Stationskassen (−13,6 Mio über den Lauf, bis −790 k/h), Flottentreibstoff (bis 358 k/h bei 129 Schiffen, 70 davon Kampf), Flottenabgabe (Welle B, 200–280 k/h); ab Stunde 100 ist die Bilanz neutral, die Kasse bleibt ≈ 30 k. Seed 13 hielt die Kasse, verlor aber Sektoren (6 → 4) an Gegenangriffe. Mögliche kleine Änderungen (nicht umgesetzt): Bot-Kassenpuffer für Stationsumbuchungen und Kaufstopp bei Treibstoff + Abgabe > ≈ 60 % der Handelseinnahmen; Kriegserklärung nur ohne drohende Koalition; Ursache prüfen, warum der Vertragsweg in Seed 12 nie griff.
+
+**Nachprüfung (2026-12-11).** Alle drei Läufe technisch sauber (Exit 0, keine Exception, keine negative Kasse). Die Ursachen für Seed 12/13 liegen überwiegend im **Bot**, nicht in den Spielregeln:
+- **Bot-Zeitschranken:** `RichGate` (Kasse ≥ 9,99 Mio *oder* Tick ≥ 500 000, `Empire.cs:27-29`) und die Kriegsschranke `U.Tick < 900_000` (`Empire.cs:516`). Deshalb kamen HQ, Bau und Krieg in Seed 12/13 erst bei 500 k bzw. 901 k. Die Ticks in der Tabelle sind Artefakte des Bots.
+- **Kriegssackgasse:** `War()` verlangt mindestens 3 L/XL-Schiffe (`Empire.cs:514`), `Military()` kauft nur bis 70 Kampfschiffe (`Bot.cs:417`). Am Ende hatten Seed 12 2 und Seed 13 0 große Schiffe. Nach ≈ 1,25 Mio bzw. 1,33 Mio Ticks gab es deshalb nie wieder einen Krieg, Seed 13 blieb so ≈ 40 h bei 4 Sektoren.
+- **Warum der Vertragsweg in Seed 12 nie griff** (Schwelle 0,45): Die Beziehung blieb ≤ 0,26.
+  - Nach Tick 139 k kamen keine Aufträge mehr, Spenden macht der Bot nur im Dominion-Modus.
+  - Fehlaufträge mit dem L-Schiff an kleine Stationen kosten je −0,03: 8 / 34 / 75 Fehlschläge in Seed 11 / 12 / 13.
+  - Der „Gerichtstest“ nach dem HQ beschießt absichtlich Schiffe aller Fraktionen (Seed 12: Fraktion 1 0,24 → −0,01).
+- **Seed 12, Tick 139 k–500 k (≈ 25 h):** kein einziges Ereignis und kein Verkauf, der Bot steht fast immer in „MineCycle:goto“. Die Ursache ist ungeklärt. Vermutung: `SellCargo`/`GoToStation` brechen still ab (`Bot.cs:150ff`, `Pilot.cs:105-118`, dort fehlt eine Logzeile).
+- **Schleifen:**
+  - „Sektor Leere hat keine Tore“ 256 × / 249 ×: Der Bot versucht immer wieder einen Sprungsektor ohne Sprungantrieb.
+  - `PlayerSurrendered` 413 × (Seed 12).
+- **Spieler-HQ ging in Seed 12 und 13 verloren** (Tick 1 237 626 bzw. 1 271 661, an Fraktion 1), danach neu gegründet. In Seed 13 bildete sich die Koalition 12 059 Ticks nach dem Vertrag, also direkt nach Ende der Schonfrist. Ob beides so gewollt ist, muss als Spielregel geprüft werden.
+- **Messlücke:** Der Kassenabgleich des Bots zeigt −2,51 Mio (Seed 11). Die Ursache: Comms-Käufe in `WelleIStep` (Vertrag, Stationskauf, Ausbaustufen) laufen ohne `P.Book`. Das ist kein Spielfehler.
+
+Vorschläge, nach Wirkung geordnet (alle Bot, nicht umgesetzt):
+1. Kriegssackgasse lösen: große Schiffe kaufen bzw. tauschen, die 70er-Grenze nur für kleine Schiffe.
+2. `RichGate` und die Kriegsschranke an den Zustand koppeln statt an Tick und 10 Mio.
+3. Vertrag aktiv anstreben: Spenden bis 0,45, Gerichtstest im `--ziel`-Lauf aus, Aufträge nur mit passendem Andockrecht.
+4. Stationsumbuchung mit Ertragsprüfung und Kassenpuffer.
+5. Logzeilen für stille Abbrüche ergänzen, Leere ohne Sprungantrieb aus der Zielliste nehmen.

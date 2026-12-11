@@ -51,7 +51,7 @@ def ship(key, size, idea, name=None, cargo=0, role=None):
 
 
 MAX_MATERIALS = 10
-MERGE = (("Hull", "HullDark"), ("Hazard", "Accent"), ("ShipArmor", "ShipPanel"), ("Glass", "Window"),
+MERGE = (("Hull", "HullDark"), ("Hazard", "Accent"), ("ShipArmor", "ShipPanel"), ("Window", "Glass"),
          ("Rust", "ShipPanel"), ("Copper", "ShipPanel"), ("Glow", "Engine"), ("Steel", "ShipPanel"),
          ("Window", "Light"))
 
@@ -425,7 +425,7 @@ def plate(b, secs, y0, y1, mat="Armor", g=1.04, shape="oct", x=0.0, c=0.35):
     b.loft([(y0, w0 * g, h0 * g, z0), (y1, w1 * g, h1 * g, z1)], M(mat), shape=shape, x=x, c=c)
 
 
-def visor(b, secs, y, width=None, length=0.9, x=0.0, c=0.35, mat="Window"):
+def visor(b, secs, y, width=None, length=0.9, x=0.0, c=0.35, mat="Glass"):
     """Eingelassenes Cockpit-Fensterband auf der Oberseite, der Rumpfneigung folgend."""
     w, h, z = interp(secs, y)
     w2, h2, z2 = interp(secs, y - 0.4)
@@ -750,7 +750,7 @@ def unit_trader_60(b):
          (y0 - n * SEG, 1.1, 1.1), (y0 - n * SEG - 0.4, 0.85, 0.85), (-4.4, 0.8, 0.8), (-5.0, 0.6, 0.6)]
     b.loft(S, M("Hull"), shape="round", n=10)
     dress(b, S, seed=2.0, shape="round")
-    b.loft([(3.9, 0.66, 0.66), (3.5, 0.78, 0.78)], M("Window"), shape="round", n=10)
+    b.loft([(3.9, 0.66, 0.66), (3.5, 0.78, 0.78)], M("Glass"), shape="round", n=10)
     cargo_bay(b, S, y0, n, c=0.0, shape="round")
     plate(b, S, -1.6, -3.6, mat="Steel", shape="round")
     fin_pair(b, [(0.2, 0), (-1.2, 0), (-1.6, 1.0), (-0.8, 1.0)], 0.1, 0.55, -3.8, 0.55, cant=35)
@@ -807,7 +807,7 @@ def pip(b):
     S = [(4.2, 0.0, 0.0), (3.6, 1.0, 0.85), (1.6, 1.6, 1.3), (-1.4, 1.55, 1.25), (-3.4, 1.0, 0.8), (-3.9, 0.7, 0.55)]
     b.loft(S, M("Hull"), shape="round", n=10)
     dress(b, S, seed=5.0, shape="round")
-    b.loft([(2.95, 1.35, 1.12), (2.45, 1.48, 1.22)], M("Window"), shape="round", n=10)
+    b.loft([(2.95, 1.35, 1.12), (2.45, 1.48, 1.22)], M("Glass"), shape="round", n=10)
     for k in range(3):
         b.sphere(0.62, M("Steel"), seg=8, rings=5, loc=(-1.35, 1.0 - k * SEG * 1.1, -0.1))
     y0 = 0.9
@@ -852,7 +852,7 @@ def prospector(b):
     S = [(5.4, 0.16, 0.16, -0.25), (3.4, 0.28, 0.28, -0.2), (2.4, 0.7, 0.45), (0.6, 1.15, 0.6), (-3.8, 1.25, 0.6),
          (-4.6, 0.95, 0.45)]
     b.loft(S, M("Hull"))
-    dress(b, S, seed=7.0)
+    dress(b, S, seed=7.0, y0=0.9)   # Technikgraben/Greebles enden hinter dem Cockpitfenster (lagen auf ihm)
     drill(b, "Rotor_CoreDrill", (0, 5.3, -0.25), 2.2, 0.38, flutes=2, turns=2.0)
     harpoons(b, (0.7, 2.1, 0.25), (0.35, 1, 0.05), s=1.0)
     band(b, S, 3.1, g=1.2, mat="Steel")
@@ -867,7 +867,7 @@ def prospector(b):
         vents(b, (s * 1.22, 0.4, 0.0), n=3, length=0.4, side=s)
     engine(b, (0, -4.9, 0.0), 0.55)
     navl(b, 3.05, -4.2, -0.1)
-    hp_turret(b, 6, (0, 2.0, 0.5), s=0.3, empty=True)
+    hp_turret(b, 6, (0, 2.75, 0.34), s=0.3, empty=True)   # vor dem Cockpitfenster auf der Nase (stand auf dem Fenster)
 
 @ship("swift", "S", "Kurier (Pfeil mit Gondeln): Rautenpfeil zwischen zwei uebergrossen, beringten Triebwerksgondeln mit Einlaessen, kleine Bauchfracht mit 2 Segmenten, Bugrohr", cargo=30)
 def swift(b):
@@ -970,7 +970,7 @@ def falcon(b):
     S = [(5.0, 0.0, 0.0), (3.8, 0.45, 0.4), (1.6, 0.75, 0.62), (-3.6, 0.8, 0.62), (-4.4, 0.6, 0.5)]
     b.loft(S, M("Hull"), shape="round", n=10)
     dress(b, S, seed=11.0, shape="round", n=6)
-    visor(b, S, 2.6, width=0.55, length=1.4, mat="Window")
+    visor(b, S, 2.6, width=0.55, length=1.4, mat="Glass")
     b.torus(2.8, 0.42, M("Steel"), seg=20, minor=4, loc=(0, -2.2, 0.0), minor_scale=(1.0, 0.35))
     b.lathe([(3.24, -0.06), (3.24, 0.06)], M("Accent"), seg=20, loc=(0, -2.2, 0.0))
     for k in range(4):
@@ -992,7 +992,7 @@ def mule(b):
     S = [(7.5, 0.0, 0.0), (6.5, 0.7, 0.7), (4.8, 1.2, 1.2), (-6.4, 1.2, 1.2), (-7.2, 1.0, 1.0)]
     b.loft(S, M("Hull"), shape="round", n=10)
     dress(b, S, seed=12.0, shape="round")
-    b.loft([(5.9, 0.95, 0.95), (5.4, 1.08, 1.08)], M("Window"), shape="round", n=10)
+    b.loft([(5.9, 0.95, 0.95), (5.4, 1.08, 1.08)], M("Glass"), shape="round", n=10)
     for k in (2.4, -2.0):
         band(b, S, k, shape="round", g=1.06)
     n = 3
@@ -1079,7 +1079,7 @@ def cistern(b):
             b.sphere(0.62, M("Steel"), seg=8, rings=5, loc=(s * 1.55, y, 0.15))
     for i in range(0, n + 1, 3):
         band(b, S, y0 - SEG * i, shape="round", g=1.32, t=0.28, mat="Armor")
-    b.loft([(6.2, 1.1, 0.85), (5.7, 1.3, 1.0)], M("Window"), shape="round", n=10)
+    b.loft([(6.2, 1.1, 0.85), (5.7, 1.3, 1.0)], M("Glass"), shape="round", n=10)
     b.strut(V(0, 4.0, 1.25), V(0, -3.0, 1.25), 0.14, M("Copper"), seg=5)
     hp_turret(b, 9, (0, 5.0, 1.2), s=0.36)
     for x in (-0.4, 0.4):
@@ -1466,7 +1466,7 @@ def bomber(b):
     S = [(5.0, 0.0, 0.0), (3.8, 0.6, 0.5), (1.6, 0.95, 0.7), (-2.0, 0.95, 0.7), (-3.0, 0.6, 0.5)]
     b.loft(S, M("Hull"), shape="hex")
     dress(b, S, seed=33.0, shape="hex", n=4, bottom=False)
-    visor(b, S, 3.0, width=0.6, length=1.1, mat="Window")
+    visor(b, S, 3.0, width=0.6, length=1.1, mat="Glass")
     b.prism([(-2.0, 0.6), (2.0, 0.6), (2.0, -1.8), (-2.0, -1.8)], 0.22, M("Armor"), loc=(0, 0.2, -0.1))
     b.box(3.6, 0.5, 0.06, M("Accent"), loc=(0, 0.5, 0.03))
     for s in (1, -1):
@@ -1488,7 +1488,7 @@ def gunboat(b):
         b.cyl(0.3, 0.6, M("HullDark"), seg=6, loc=p + V(0, 3.5, 0), rot=(-90, 0, 0))
         _hp(b, 2 if s < 0 else 3, "gun", p + V(0, 3.8, 0), (0, 1, 0), p.x)
         b.box(0.06, 3.2, 0.7, M("Accent"), loc=(s * 3.58, 3.4, -0.1))
-    visor(b, S, 3.6, width=2.0, mat="Window")
+    visor(b, S, 3.6, width=2.0, mat="Glass")
     hp_turret(b, 4, (0, 0.4, 1.3), s=0.75, length=1.8)
     for x, z in ((-1.2, 0.45), (1.2, 0.45), (-1.2, -0.45), (1.2, -0.45)):
         engine(b, (x, -5.7, z), 0.5, housing=False)
@@ -1512,7 +1512,7 @@ def destroyer(b):
     hp_turret(b, 10, (0, -3.0, -1.55), s=0.55, up=False, kind="pd")
     T = [(-4.0, 0.0, 0.0, 2.2), (-4.6, 1.0, 0.7, 2.6), (-7.4, 1.2, 0.8, 2.6), (-8.0, 0.9, 0.6, 2.4)]
     b.loft(T, M("Armor"))
-    visor(b, T, -4.8, width=1.6, mat="Window")
+    visor(b, T, -4.8, width=1.6, mat="Glass")
     b.mast((0.4, -6.4, 3.4), 1.8, light="LightRed")
     b.dish((-0.6, -6.6, 3.4), 0.6, M("ShipPanel"), rot=(-20, 0, 0))
     for s in (1, -1):
@@ -1535,7 +1535,7 @@ def battlecruiser(b):
     b.loft(T2, M("Armor"))
     T3 = [(-5.0, 0.0, 0.0, 4.8), (-6.0, 1.3, 1.0, 5.6), (-10.0, 1.4, 1.0, 5.6), (-10.8, 1.0, 0.8, 5.4)]
     b.loft(T3, M("Steel"))
-    visor(b, T3, -6.4, width=1.8, length=0.8, mat="Window")
+    visor(b, T3, -6.4, width=1.8, length=0.8, mat="Glass")
     b.mast((0.6, -8.4, 6.6), 2.6, light="LightRed")
     b.mast((-0.6, -8.8, 6.6), 1.8, light="Light")
     b.dish((0, -9.6, 6.6), 0.8, M("ShipPanel"), rot=(-30, 0, 0))
@@ -1572,14 +1572,22 @@ def battlecruiser(b):
 
 @ship("carrier", "XL", "Traeger Albatros: breiter Kastenrumpf mit gepanzerter Kommandospange im Heckdrittel, vier geschlossene Hangartore in beiden Flanken (hangarBays 4), zwei Laserturm M auf dem Ruecken, zwei Laserturm S an den Flanken, zwei Punktverteidigungskuppeln am Heck, Schuessel, Antennenmasten, Heck-Triebwerksbank mit vier Duesen")
 def carrier(b):
-    S = [(14.5, 2.6, 2.0), (12.5, 4.8, 2.4), (7.0, 5.8, 2.8), (-3.0, 6.2, 3.0), (-11.0, 5.8, 2.8),
-         (-15.0, 4.6, 2.2), (-16.5, 3.4, 1.7)]
+    # Zwischenquerschnitte liegen exakt auf den Verbindungslinien (Form unveraendert). Sie geben dem Rumpf mehr Ecken
+    # als der Antennenschuessel (86): _attach_floating nimmt die Insel mit den meisten Ecken als Hauptkoerper, vorher war
+    # das die Schuessel, die Spange schwebte und Bruecke/Turm 4 rutschten in den Rumpf.
+    S = [(14.5, 2.6, 2.0), (13.5, 3.7, 2.2), (12.5, 4.8, 2.4), (9.75, 5.3, 2.6), (7.0, 5.8, 2.8), (2.0, 6.0, 2.9),
+         (-3.0, 6.2, 3.0), (-7.0, 6.0, 2.9), (-11.0, 5.8, 2.8), (-13.0, 5.2, 2.5), (-15.0, 4.6, 2.2), (-16.5, 3.4, 1.7)]
     b.loft(S, M("Hull"), c=0.38)
     dress(b, S, seed=81.0, c=0.38, n=10)
     T = [(4.0, 0.0, 0.0, 3.1), (1.0, 2.2, 0.9, 3.5), (-6.0, 2.6, 1.0, 3.6), (-9.5, 2.0, 0.75, 3.3),
          (-11.0, 1.2, 0.5, 3.0)]
     b.loft(T, M("Steel"))
-    visor(b, T, -6.8, width=2.0, length=0.9, mat="Window")
+    # Brueckenkuppel (Glas) vorn auf der Spange, halb eingesenkt; das flache visor() rutschte beim Anheften
+    # (_attach_floating) in den Rumpf und war unsichtbar, bei -6.8 lag zudem Turm 4 darauf
+    w_, h_, z_ = interp(T, -1.2)
+    zt = z_ + h_ - 0.15
+    b.loft([(-0.1, 0.5, 0.15, zt), (-0.6, 1.1, 0.42, zt), (-1.8, 1.2, 0.45, zt), (-2.5, 0.7, 0.2, zt)], M("Glass"),
+           shape="round", n=10)
     band(b, T, -9.5, mat="HullDark", g=1.08, t=0.3)
     b.mast((0.7, -10.4, 4.6), 2.2, light="LightRed")
     b.mast((-0.7, -10.8, 4.6), 1.5, light="Light")
@@ -1592,7 +1600,7 @@ def carrier(b):
         b.box(0.1, 11.5, 0.06, M("HullDark"), loc=(s * 6.2, -0.2, 1.05))
     # sechs Geschuetzstellungen: Slots 3,4 (Laser M), 5,6 (Laser S), 9,10 (Punktverteidigung)
     hp_turret(b, 3, (0, 5.2, 3.15), s=0.85, twin=True, length=2.1)
-    hp_turret(b, 4, (0, -7.0, 2.9), s=0.85, twin=True, length=2.1)
+    hp_turret(b, 4, (0, -7.6, 4.4), s=0.85, twin=True, length=2.1)   # auf der Spange (bei z 2.9 steckte er darin)
     hp_turret(b, 5, (4.3, 0.6, 1.4), s=0.58, side=1)
     hp_turret(b, 6, (-4.3, 0.6, 1.4), s=0.58, side=-1)
     hp_turret(b, 9, (2.6, -8.4, 2.5), s=0.55, kind="pd")
@@ -1615,13 +1623,19 @@ def strip_miner(b):
     cargo_bay(b, S, y0, n, c=0.3, rib=False, frames=False)
     for k in range(0, n + 1, 5):
         band(b, S, y0 - SEG * k, mat="HullDark", g=1.08, t=0.35, c=0.3)
-    drum(b, "Rotor_Drum", (0, 12.3, -0.2), 4.2, 1.6, rows=6, axle=0.42)
+    # Walze fast ueber die ganze (verbreiterte) Rumpfbreite; sie selbst wird nicht verbreitert (Mitte x = 0)
+    drum(b, "Rotor_Drum", (0, 12.3, -0.2), 5.2, 1.6, rows=7, axle=0.42)
     harpoons(b, (2.5, 8.8, 2.05), (0.3, 1, 0.3), s=2.2)
     harpoons(b, (0, 9.0, -2.1), (0, 1, -0.3), s=2.2, pair=False, up=(0, 0, -1))
+    # Wangen, Tragarm und Lagerkappe sind starre Teile: widen() schiebt sie mit ihrem Schwerpunkt um x*(F-1) nach
+    # aussen, die Walze (Rotor, Mitte x = 0) bleibt. Deshalb Endlagen angeben und durch F teilen, sonst endet die
+    # Achse (Stange) vor der Wange und haengt frei in der Luft. Endlagen: Walzenende 5.2, Wange 5.55..6.3,
+    # Achse bis 6.6, Lagerkappe 6.15..7.05, Tragarm 4.5..5.9 (Rumpfflanke vorn ~5.4).
+    F = WIDEN["strip_miner"]
     for s in (1, -1):
-        # gelbe Seitenwangen (dicker, Abstand zur Walze), Stahlstrebe zum Rumpf; die Walzenachse (Stange) im Rotor laeuft in die Wangen
-        b.box(0.75, 2.6, 2.9, M("Hazard"), loc=(s * 5.65, 11.6, -0.2))
-        b.box(0.85, 0.55, 0.6, M("Steel"), loc=(s * 4.35, 9.3, -0.2))
+        b.box(0.75, 3.7, 2.9, M("Hazard"), loc=(s * 5.925 / F, 11.05, -0.2))      # gelbe Seitenwange (dick)
+        b.box(1.4, 1.1, 1.0, M("Steel"), loc=(s * 5.2 / F, 9.75, -0.2))           # Tragarm Rumpf -> Wange
+        b.cyl(0.62, 0.9, M("Steel"), seg=10, loc=(s * 6.6 / F, 12.3, -0.2), rot=(0, 90, 0))   # Lagerkappe auf der Wange
     T = [(y0, 0.0, 0.0, 2.0), (y0 - 0.6, 0.8, 0.6, 2.3), (-8.0, 0.8, 0.6, 2.3), (-8.6, 0.0, 0.0, 2.0)]
     b.loft(T, M("Steel"), shape="round", n=8)
     C = [(8.8, 0.0, 0.0, 2.2), (8.2, 0.8, 0.7, 2.4), (6.4, 0.9, 0.8, 2.4), (5.8, 0.6, 0.5, 2.3)]

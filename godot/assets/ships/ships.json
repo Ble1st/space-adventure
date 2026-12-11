@@ -241,8 +241,8 @@
           "kind": "turret",
           "pos": [
             -0.0018,
-            0.0914,
-            -0.1613
+            0.067,
+            -0.2756
           ],
           "dir": [
             0.0,
@@ -1492,8 +1492,8 @@
           "kind": "turret",
           "pos": [
             -0.0011,
-            0.0904,
-            0.1765
+            0.1817,
+            0.213
           ],
           "dir": [
             0.0,
@@ -1581,7 +1581,7 @@
           "spin": "quer (Steuerbord-Achse)"
         }
       ],
-      "contactRadius": 0.402,
+      "contactRadius": 0.473,
       "anchors": [
         {
           "node": "Harpoon_0",
