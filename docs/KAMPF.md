@@ -704,7 +704,19 @@ Zu lang für ein Gefecht, das man ansieht: Schilde und Regeneration fangen den G
 
 ### Panzerung nimmt höchstens einen Anteil (Regel `armorMaxShare`, Nutzerentscheidung „A für Panzer“)
 
-`Hit.Damage`: nach dem Schild gilt Abzug = min(alter fester Abzug, Rest × `armorMaxShare`). Große Treffer behalten den festen Abzug, kleine verlieren höchstens den Anteil. Schalter in `Model/EconomyRules.Kampf.cs` (`ArmorMaxShare`, Code 0 = aus, bit-identisch zur alten Regel; Standardwelt **0,5**; im `SaveGameJson`-Streifen und in `KampfTests.RevertKampf` zurückgesetzt). Gilt für Schiffe, Stationen und Tore als Ziel. **Ausnahme (begründet):** Geschütze von Stationen und Toren gegen Schiffe (`StationCombat`, `GateCombat`, Parameter `armorShare: false`) bleiben bei der alten Regel — sonst trafen die Stationsgeschütze das gepanzerte Bollwerk fast doppelt so hart und der Kriegstest (Sieg mit ≥ 30 % Hülle) kippte schon bei 0,7 (Hülle 63/600; 0,5 ohne Ausnahme: 56/600).
+`Hit.Damage`: nach dem Schild gilt Abzug = min(alter fester Abzug, Rest × `armorMaxShare`). Große Treffer behalten den festen Abzug, kleine verlieren höchstens den Anteil. Schalter in `Model/EconomyRules.Kampf.cs` (`ArmorMaxShare`, Code 0 = aus, bit-identisch zur alten Regel; Standardwelt **0,5**; im `SaveGameJson`-Streifen und in `KampfTests.RevertKampf` zurückgesetzt). Gilt für Schiffe, Stationen und Tore als Ziel. **Keine Ausnahme (Nutzerentscheidung): auch Geschütze von Stationen und Toren gegen Schiffe folgen der Regel (die zwischenzeitliche Ausnahme `armorShare: false` ist entfernt). Folge: die HQ-Geschütze treffen das gepanzerte Bollwerk härter, ein Bollwerk allein zerstört ein HQ nicht, man braucht mehrere. Der Kriegstest-Verband wurde deshalb von zwei auf **drei Begleiter** vergrößert (das HQ bleibt unverändert).
+
+Kriegstest (HQ Beta, Standardregeln, `armorMaxShare` 0,5, alle Begleiter Bollwerk, Spieler im Bollwerk):
+
+| Bollwerke im Verband | Dauer | Ausgang | Hülle des Spielerschiffs |
+|---|---|---|---|
+| 1 (allein) | 65 s | HQ steht, Spieler verloren | 0/600 |
+| 2 | 86 s | HQ steht, Spieler verloren | 0/600 |
+| 3 (altes Paket) | 91 s | HQ kapituliert | 56/600 (9 %, Test fordert ≥ 30 %) |
+| **4 (neues Paket)** | **64 s** | HQ kapituliert | **246/600 (41 %)** |
+| 5 | 46 s | HQ kapituliert | 404/600 (unter dem 60-s-Fenster) |
+
+Test `Kriegstest_WenigeBollwerke_ZerstoerenKeinHq` (1 und 2 Bollwerke: HQ fällt nicht).
 
 Messung `DuellDauerTests` (Standardwelt, Seed 3; Dauer in s räumlich / Linie, Ziel Bollwerk 2–4 min = 120–240 s, Leviathan 5–8 min = 300–480 s; „flieht“ bei etwa 30 % Hülle):
 

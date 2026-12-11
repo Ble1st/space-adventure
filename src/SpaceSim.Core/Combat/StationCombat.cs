@@ -154,7 +154,7 @@ public static class StationCombat
                 if (Missiles.IsMissile(m)) { Missiles.Launch(u, e, default, st, target.Side == 0 ? 1 : 0, m, w, target.Ship, default(SiegeRef), MathF.Max(0f, best - ReachOffset(st)), e.Spatial ? st.Position : default, g); continue; }
                 int shSec = ShieldSectors.Incoming(u, e, target, st.Position);   // Richtungsschilde: aus Richtung der Station
                 var tProfile = new TargetProfile(ShieldSectors.Facing(u, tShip, shSec), tShip.Stats.Armor, target.Speed, Gunnery.Signature(u, tShip));
-                var hit = Hit.ScaleForShip(Hit.Roll(u.Rng, w, tProfile, MathF.Max(0f, best - ReachOffset(st)), 1f, r, armorShare: false), tShip, r);   // Phase 30: ab der Außenhaut
+                var hit = Hit.ScaleForShip(Hit.Roll(u.Rng, w, tProfile, MathF.Max(0f, best - ReachOffset(st)), 1f, r), tShip, r);   // Phase 30: ab der Außenhaut
                 e.Shots++;
                 float hull = Hit.Apply(u, tShip, hit, 0f, shSec);
                 if (hull > 0f) ModuleDamage.OnHullHit(u, tShip, hull);

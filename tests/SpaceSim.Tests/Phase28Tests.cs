@@ -1338,7 +1338,7 @@ public class Phase28Tests
         var sq = Squadrons.Get(u, me);
         Assert.NotNull(sq);
         Assert.Equal(me.Id, sq!.Leader);
-        Assert.Equal(3, sq.Members.Count);
+        Assert.Equal(4, sq.Members.Count);   // Bollwerk + drei Begleiter (mit der Panzerregel armorMaxShare reichen zwei nicht mehr: Hülle 56/600)
         Assert.All(sq.Members.Where(id => id != me.Id).Select(id => u.Ships[id]), w =>
         {
             Assert.True(w.IsPlayer && w.Owner == me.Owner && w.Sector == me.Sector && w.DockedAt.Value == 0);
@@ -1392,6 +1392,27 @@ public class Phase28Tests
         var lost = ev.OfType<PlayerShipLost>().Single();
         Assert.NotNull(lastHit);
         Assert.Contains($"({lastHit})", lost.Message);
+    }
+
+    /// <summary>
+    /// Ein Bollwerk allein (oder mit nur einem Begleiter) zerstört ein Regierungs-HQ nicht (Nutzerentscheidung: man braucht mehrere): das HQ fällt nicht,
+    /// die Bollwerke gehen verloren oder der Angriff steht. Standardregeln, Sektor-HQ Beta.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void Kriegstest_WenigeBollwerke_ZerstoerenKeinHq(int wingmenKept)
+    {
+        var u = Standard(start: "war");
+        var me = u.Ships[u.PlayerShip];
+        foreach (var id in Squadrons.Get(u, me)!.Members.Where(id => id != me.Id).Skip(wingmenKept).ToList()) Departures.RemoveShip(u, u.Ships[id], DepartureReason.Sold, "test");
+        var hq = u.Stations.Values.First(x => x.Name == "Sektor-HQ Beta");
+        string? fell = null;
+        var (alive, down, seconds, _) = AttackStation(u, hq, 40f, 600, e => { if (e is StationFell sf && sf.Station == hq.Id) fell = sf.How; });
+        _out.WriteLine($"{1 + wingmenKept} Bollwerk(e): {seconds} s, HQ ausgeschaltet {down}, gefallen {fell ?? "-"}, Spieler lebt {alive}, Hülle {(alive ? me.Hull : 0):0}/{me.MaxHull:0}");
+        Assert.False(down);
+        Assert.Null(fell);
+        Assert.True(u.Stations.ContainsKey(hq.Id));
     }
 
     /// <summary>
