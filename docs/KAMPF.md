@@ -691,6 +691,17 @@ Tests: Folgeflug am bewegten Ziel (Abstand 23, nie unter Mindestabstand), Statio
 
 **Wirtschaftstest (`EconomyFixTests.Standardwelt_20000Ticks_…`)** läuft ohne Überschreibung. Der Mk1-Reaktor-Anteil am Deckel (Werft Delta) ist **seedabhängig und gefechtsunabhängig** (20 000 Ticks, Seeds 2/4/5/6/7/8 mit alter Gefechtsregel 26/66/28/74/58/43 %, mit Stufe A + bis zur Entscheidung 26/62/29/35/50/54 %; Standard-Seed alt 22 %, Stufe A 58 %, Stufe A + Entscheidung 55 %). Raids 41–52, Abfangeinsätze 6–14, vernichtete Schiffe 0–3 je Lauf in allen Konfigurationen, Neubauten 46–58 — kein systematischer Unterschied. Der Standard-Seed war mit den alten Regeln ein glücklicher Wert; die Schranke für den Mk1-Reaktor ist 0,8 (Triebwerk 0,5, gemessen höchstens 32 %). Balance-Werkzeug 20 000 Ticks: „Preise im Zielbereich“, Karte zusammenhängend, 4 Deckel-Hinweise (Werft Delta Reaktor 55 %, Antriebswerk Alpha Elektronik 53 %/Reaktor 61 %, Systemwerk Beta Bohrkopf 61 %).
 
+**Duelldauer gleicher Großkampfschiffe (Messung `DuellDauerTests`, Standardwelt, Seed 3, 2026-12-11):**
+
+| Duell | Ort | Dauer | Treffer | Ausgang | Rumpf am Ende |
+|---|---|---|---|---|---|
+| Bollwerk gegen Bollwerk | räumlich (Spielersektor) | 1246 s ≈ 21 min | 1047 | eines zerstört | Sieger 186/600 |
+| Bollwerk gegen Bollwerk | Linie (anderer Sektor) | 755 s ≈ 13 min | 782 | beide geflohen | 171 / 211 von 600 |
+| Leviathan gegen Leviathan | räumlich | 1891 s ≈ 32 min | 4512 | einer geflohen | 419 / 332 von 1380 |
+| Leviathan gegen Leviathan | Linie | 3204 s ≈ 53 min | 5613 | beide geflohen | 394 / 107 von 1380 |
+
+Zu lang für ein Gefecht, das man ansieht: Schilde und Regeneration fangen den Großteil der Treffer ab. Noch nichts geändert (Entscheidung des Nutzers offen).
+
 **Offene Punkte nach der Prüfung (2026-12-11), erledigt:** Kriegstest und Wirtschaftstest laufen mit den Standardregeln (siehe oben). Weiterhin offen:
 - Selbsttest: Die alten Kampf-HUD-Stufen laufen mit `simpleCombat` aus (`GameSession.TestForceSimpleCombat`). Das neue Verhalten prüft Stufe 208.
 - Auf dem Gerät noch nicht gesehen.
