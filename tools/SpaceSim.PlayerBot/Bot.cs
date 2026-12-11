@@ -21,7 +21,7 @@ public sealed class Bot
     readonly Pilot P; readonly Universe U; readonly Log L; readonly Metrics M;
     readonly CommsActions _comms = CommsActions.Default();
     public string Phase = "Schürfen";
-    long _nextBuy, _nextMil;
+    long _nextBuy, _nextMil, _nextSwap; public int BigSwaps;
     ShipId _flagship;
     readonly HashSet<ShipId> _commanded = new();
     readonly Dictionary<SectorId, long> _seatFail = new();
@@ -115,7 +115,7 @@ public sealed class Bot
         }
         if (best is null || bestSec is null) { L.Event("Schürfen: kein lohnender Fels"); P.Run(200); return false; }
         P.Where = "MineCycle:goto";
-        if (!P.GoToSector(bestSec.Id, out var why)) { if (P.Danger()) return true; L.Event($"Schürfen: Weg zu {bestSec.Name} verwehrt ({why})"); P.Run(100); return false; }
+        if (!P.GoToSector(bestSec.Id, out var why)) { if (P.Danger()) return true; P.Why("Schürfen:Weg", $"Weg zu {bestSec.Name} verwehrt ({why})"); P.Run(100); return false; }
         me = P.Me;
         // Anflugseite ohne Nachbarfels vor dem Bug
         var dir = new Vec2(1f, 0f);
@@ -126,7 +126,7 @@ public sealed class Bot
             if (bestSec.Asteroids.Where(o => o != best).All(o => Vec2.Distance(o.Position, p0) - o.Radius > Vec2.Distance(best.Position, p0) - best.Radius + 2f)) { dir = d; break; }
         }
         var pos = best.Position - dir * (best.Radius + ContactMining.BowOffset + 1f);
-        if (!P.FlyTo(pos)) return true;
+        if (!P.FlyTo(pos)) { P.Why("Schürfen:Anflug", $"Anflug an Fels in {bestSec.Name} durch Gefahr unterbrochen"); return true; }
         me = P.Me; me.Position = pos;
         P.Where = "MineCycle:mine";
         long t0 = U.Tick; int idle = 0;
@@ -153,7 +153,7 @@ public sealed class Bot
         {
             var b = TradeActions.BestBuyer(U, me, me.Sector, me.Position);
             if (b is null) break;
-            if (!P.GoToStation(b, out _)) return;
+            if (!P.GoToStation(b, out var swhy)) { if (!P.Danger()) P.Why("Verkauf:Anflug", $"{b.Name} unerreichbar ({swhy}), Fracht {me.UsedVolume(U):0}"); return; }
             float got = P.SellAllHere();
             M.EarnedSales += got;
             P.Refuel(); P.RepairHere();
@@ -277,7 +277,7 @@ public sealed class Bot
         _nextBuy = U.Tick + 400;
     }
 
-    public static bool CapFleet; public int SoldIdle; long _nextSell;
+    public static bool CapFleet, NoReachFilter; public int SoldIdle; long _nextSell;
     List<Ship> IdleShips() => PlayerFleet.Owned(U).Where(s => s.Id != U.PlayerShip && s.Id != _flagship && s.Command is null && s.Squadron.Value == 0 && !s.IsRental() && s.ModelKey != "foreman" && s.CarrierHome.Value == 0 && s.Transit is null && !IsMilitary(s) && (s.Has(Capability.Cargo) || s.Has(Capability.Mining))).ToList();
     /// <summary>Test 10 (--capfleet): unbefehlte Schiffe, die mit dem Flaggschiff am selben Liegeplatz stehen, über den Hangar verkaufen (Spielerweg: Dienst hangar sell:id).</summary>
     void SellIdle()
@@ -383,7 +383,7 @@ public sealed class Bot
         // Kandidaten: herrenlos, ohne Versteck, noch keine eigene Behörde, nicht kürzlich gescheitert
         var cands = U.Sectors.Values.Where(s => !U.IsNpcFaction(s.Owner) && PlayerSeats.OwnSectors(U).All(o => o.Id != s.Id)
             && !s.Stations.Any(id => U.Stations.TryGetValue(id, out var st) && StationProtection.IsHideout(U, st))
-            && (!_seatFail.TryGetValue(s.Id, out var ft) || U.Tick - ft > 20000)).OrderBy(s => U.Hops(me.Sector, s.Id) < 0 ? 99 : U.Hops(me.Sector, s.Id)).ToList();
+            && P.CanReach(s.Id) && (!_seatFail.TryGetValue(s.Id, out var ft) || U.Tick - ft > 20000)).OrderBy(s => U.Hops(me.Sector, s.Id) < 0 ? 99 : U.Hops(me.Sector, s.Id)).ToList();
         if (cands.Count == 0) return false;
         var tgt = cands[0];
         L.Event($"Behörde: Flug nach {tgt.Name} (Kasse {P.Wallet:0}, Kosten {cost:0})");
@@ -413,8 +413,21 @@ public sealed class Bot
         var policeNow = PlayerFleet.Owned(U).Count(s => s.Id != U.PlayerShip && s.Has(Capability.Combat) && s.Command is PatrolCommand or GuardCommand);
         var mil = MilitaryShips();
         int big = mil.Count(s => U.ShipClasses.TryGetValue(s.ClassKeyOf(U), out var c) && c.Size >= SlotSize.L);
-        bool needPolice = own.Count > 0 && policeNow < 6 + 2 && mil.Count < 70 && Empire.RoomForCombat(U);   // Welle H (f): nur mit freiem Einzelbefehl oder Platz im Streifenverband
-        bool needMil = (Empire.S4 ? (big < 12 && mil.Count < 130) : (mil.Count < 40 || big < 10) && mil.Count < 70) && Empire.RoomForCombat(U);   // Welle H (f)
+        // Bot 11 (Punkt 1, Kriegssackgasse): die 70er-/130er-Grenze zählt nur kleine Schiffe; große (L/XL) haben eine eigene Zielzahl und werden auch bei voller
+        // Befehlskapazität gekauft, solange der Krieg sie braucht (Tausch: ein kleines Streifenschiff gibt seinen Befehl ab). Vorher blieb der Bot bei 70 kleinen ohne großes stehen.
+        int small = Empire.OldBot11 ? mil.Count : mil.Count - big;
+        int needBigWar = Empire.S4 ? Empire.NeedBig : 3;
+        bool bigStarved = !Empire.OldBot11 && big < needBigWar && small >= 40 && Emp.Rich && PlayerHq.Current(U) is not null;
+        bool room = Empire.RoomForCombat(U) || bigStarved;
+        bool needPolice = own.Count > 0 && policeNow < 6 + 2 && small < 70 && room;   // Welle H (f): nur mit freiem Einzelbefehl oder Platz im Streifenverband
+        bool needMil = (Empire.S4 ? (big < 12 && small < 130) : (small < 40 || big < 10) && small < 70 || bigStarved) && room;   // Welle H (f)
+        if (bigStarved && needMil && !Empire.RoomForCombat(U) && U.Tick >= _nextSwap)
+        {
+            _nextSwap = U.Tick + 3000;
+            var weak = PlayerFleet.Owned(U).Where(s => s.Id != U.PlayerShip && IsMilitary(s) && s.Command is PatrolCommand or GuardCommand && s.Squadron.Value == 0
+                && !(U.ShipClasses.TryGetValue(s.ClassKeyOf(U), out var wc) && wc.Size >= SlotSize.L)).OrderBy(s => s.Stats.WeaponPower).FirstOrDefault();
+            if (weak is not null) { Commands.Cancel(U, weak, "Platz für ein großes Kampfschiff"); L.Event($"Tausch: Streife #{weak.Id.Value} {weak.ModelKey} gibt den Befehl ab (großes Kampfschiff fehlt: {big}/{needBigWar})"); BigSwaps++; }
+        }
         if (!needPolice && !needMil) return false;
         if (P.Wallet < 150000f) return false;
         _nextMil = U.Tick + 600;
@@ -431,8 +444,9 @@ public sealed class Bot
             if (!q.Stats.Capabilities.HasFlag(Capability.Combat) || q.Stats.WeaponPower <= 0f) continue;
             if (q.Price > P.Wallet - 8000f) continue;
             bool large = q.Class.Size >= SlotSize.L;
+            if (bigStarved && !large) continue;   // Bot 11: in der Sackgasse nur große Schiffe
             double val;
-            if (needMil && big < 10 && large) val = q.Stats.WeaponPower / q.Price * 3.0;    // erst die großen
+            if (needMil && big < (bigStarved ? needBigWar : 10) && large) val = q.Stats.WeaponPower / q.Price * 3.0;    // erst die großen
             else if (needPolice) val = q.Stats.WeaponPower / q.Price * (large ? 0.5 : 1.0);
             else val = q.Stats.WeaponPower / q.Price * (large ? 2.0 : 1.0);
             if (val > pickVal) { pickVal = val; pick = q; }

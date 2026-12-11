@@ -344,7 +344,7 @@ public sealed partial class Empire
         float cost = PlayerSeats.Cost(U, type);
         var seats = PlayerSeats.Seats(U);
         var cand = U.Sectors.Values.Where(sec => sec.Owner == me && seats.All(x => x.Sector != sec.Id) && !sec.Stations.Any(id => U.Stations.TryGetValue(id, out var st) && StationProtection.IsHideout(U, st))
-            && (!_seatFail2.TryGetValue(sec.Id, out var ft) || U.Tick - ft > 20000)).OrderBy(sec => U.Hops(P.Me.Sector, sec.Id) is var h && h < 0 ? 99 : h).ToList();
+            && P.CanReach(sec.Id) && (!_seatFail2.TryGetValue(sec.Id, out var ft) || U.Tick - ft > 20000)).OrderBy(sec => U.Hops(P.Me.Sector, sec.Id) is var h && h < 0 ? 99 : h).ToList();
         if (cand.Count == 0 || Wallet < cost + 200000f) return false;
         var tgt = cand[0];
         if (!P.GoToSector(tgt.Id, out var why)) { if (!P.Danger()) { _seatFail2[tgt.Id] = U.Tick; DNote($"Behörde {tgt.Name}: Weg verwehrt {why}"); } return true; }

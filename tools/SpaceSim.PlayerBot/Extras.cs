@@ -12,7 +12,7 @@ namespace SpaceSim.PlayerBot;
 public sealed class Extras
 {
     readonly Pilot P; readonly Universe U; readonly Log L;
-    public int MissionsDone, MissionsAccepted; public double MinRate = 6.0; public int MissionsFailedFlight;
+    public int MissionsNoDock, MissionsDone, MissionsAccepted; public double MinRate = 6.0; public int MissionsFailedFlight;
     readonly HashSet<string> _sampled = new();
     public Extras(Pilot p, Log l) { P = p; U = p.U; L = l; }
 
@@ -25,6 +25,7 @@ public sealed class Extras
         foreach (var o in U.MissionOffers.Where(o => o.At == st.Id && o.Type == TransportMission.KeyId))
         {
             if (!U.Stations.TryGetValue(TransportMission.TargetOf(o), out var tgt)) continue;
+            if (!Empire.OldBot11 && Docking.Issue(U, tgt, me) is not null) { MissionsNoDock++; continue; }   // Bot 11: nur Aufträge, bei denen das Schiff am Ziel andocken darf (Fehlauftrag kostet -0,03 Beziehung)
             float vol = TransportMission.VolumeOf(o);
             if (me.CargoCapacity - me.UsedVolume(U) < vol) continue;
             float sec = PlayerTrip.Seconds(U, me.Sector, me.Position, tgt.Sector, tgt.DockPoint(me.Id), me);

@@ -26,6 +26,12 @@ for (int i = 0; i < args.Length; i++)
         case "--save-at": saveAt = long.Parse(args[++i]); saveFile = args[++i]; break;
         case "--save-every": saveEvery = long.Parse(args[++i]); savePrefix = args[++i]; break;
         case "--richgate": Empire.RichGate = double.Parse(args[++i]); break;
+        case "--nocourt": Empire.NoCourt = true; break;
+        case "--novertrag": Empire.NoTreaty = true; break;
+        case "--fundbuffer": Empire.FundBuffer = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
+        case "--richtick": Empire.RichTick = long.Parse(args[++i]); break;   // Bot 11: alte Zeitschranke (Tick ≥ N gilt als reich), Vorgabe aus
+        case "--buildstall": Empire.BuildStall = long.Parse(args[++i]); break;   // Bot 11: Kriegsschranke „erst die Kette bauen“ endet nach N Ticks ohne Bauzug
+        case "--oldbot11": Empire.RichGate = 9_999_999; Empire.RichTick = 500_000; Empire.OldBot11 = true; Bot.NoReachFilter = true; Empire.NoCourt = false; break;   // Vergleichslauf: Bot vor den fünf Verbesserungen
         case "--only": Empire.Only = args[++i]; break;
         case "--persector": Empire.PerSector = int.Parse(args[++i]); break;   // Welle K: Bot-Grenze eigener Stationen je Sektor (Vorgabe 4)
         case "--dominion": Empire.Dom = true; break;
@@ -58,7 +64,7 @@ for (int i = 0; i < args.Length; i++)
         case "--defense": Empire.Defense = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
         case "--diverse": Empire.Diverse = true; break;
         case "--nostop": Empire.NoStop = true; break;
-        case "--ziel": Empire.GoalStop = true; break;   // Stopp, sobald Kasse >= 10 Mio, >= 5 eigene Sektoren und eigenes HQ
+        case "--ziel": Empire.GoalStop = true; Empire.NoCourt = true; break;   // Stopp, sobald Kasse >= 10 Mio, >= 5 eigene Sektoren und eigenes HQ
         case "--nowellej": Empire.WelleJBot = false; break;   // Welle J: alter Bot (kein Rumpf-Feldzug, Banditen nur per Krieg, --noflood ohne Bauschiffe)
         case "--sinks": Empire.Sinks = true; break;
         case "--sinkreserve": Empire.SinkReserve = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
@@ -73,7 +79,7 @@ for (int i = 0; i < args.Length; i++)
     }
 // Welle J: unbekannte Schalter abweisen (Test 5 lief mit „--dom“ unbemerkt in einen Krieg)
 {
-    var known = new HashSet<string>(genNames) { "--world", "--start", "--seed", "--ticks", "--out", "--every", "--load", "--save-at", "--save-every", "--richgate", "--only",
+    var known = new HashSet<string>(genNames) { "--world", "--start", "--seed", "--ticks", "--out", "--every", "--load", "--save-at", "--save-every", "--richgate", "--richtick", "--buildstall", "--oldbot11", "--nocourt", "--novertrag", "--fundbuffer", "--only",
         "--dominion", "--domwar", "--banditonly", "--austerity", "--ausinfl", "--nodonate", "--banditfirst", "--domshare", "--domforemen", "--mixed", "--s4",
         "--supply", "--needbig", "--noflood", "--refinery", "--haulerfb", "--flagswaps", "--stripcap", "--cleanup", "--cleanupauto", "--hqpolicy", "--cleanupat",
         "--warcap", "--seccap", "--persector", "--peaceextras", "--diverse", "--nofund", "--focus", "--defense", "--nostop", "--ziel", "--nowellei", "--nomuster", "--capfleet", "--hunter", "--mix", "--wellec", "--welled", "--wellef", "--welleg",
@@ -477,6 +483,7 @@ while (u.Tick < ticks && (Empire.NoStop || !(Empire.GoalStop ? metrics.GoalMet :
 metrics.Final(sw.Elapsed.TotalMilliseconds);
 var summary = metrics.Summary(sw.Elapsed.TotalMilliseconds)
     + $"\nTest14: Cleanup ab Tick {bot.Emp.CleanupStarted}, HQ-Politik {Empire.HqPolicy}, HQ geschlossen {bot.Emp.HqClosed}, geruht {bot.Emp.HqRested}; Stationsfaelle {cm.Falls}, Notsitze {cm.Reseats} (gezahlt {cm.SeatPaid:0}, erlassen {cm.SeatWaived:0}), je Fraktion {string.Join(" ", cm.SeatsPerFaction.Select(k => k.Key + ":" + k.Value))}, ganz ohne Stationen: {string.Join(" ", cm.FirstGone.Select(k => k.Key + "@" + k.Value))}"
+    + $"\nBot 11: Tausch großer Kampfschiffe {bot.BigSwaps}, Vertragsweg: Spenden {bot.Emp.TreatyDonations} ({bot.Emp.TreatyDonated:0} Cr), Beziehungsarbeit {bot.Emp.TreatyJobs}; Aufträge ohne Andockrecht übersprungen {bot.X.MissionsNoDock}; Stationsumbuchungen {bot.Emp.FundBooked} ({bot.Emp.FundSum:0} Cr), verweigert {bot.Emp.FundDenied}; stille Abbrüche {string.Join(", ", pilot.WhyCount.Select(k => k.Key + " " + k.Value))}"
     + $"\nWelle I: HQ umgewidmet {bot.Emp.HqConverted}, eingegliedert {bot.Emp.Annexed} ({bot.Emp.AnnexSpent:0} Cr), per Vertrag {bot.Emp.Treaties} ({bot.Emp.TreatySpent:0} Cr), Stationen gekauft {bot.Emp.StationsBought} ({bot.Emp.BuySpent:0} Cr), {bot.Emp.WelleIText}"
     + $"\nÜberzählige verkauft (capfleet): {bot.SoldIdle}" + $"\nWelle P: Belagerungsrückzüge wegen trockener Waffen {bot.Emp.DryRetreats}, Leihschiff nicht als Flaggschiff {bot.RentalAvoided}×" + $"\nSammeln vor Belagerung (Welle G): {bot.Emp.MusterOrders} Befehle, {bot.Emp.MusterShips} Schiffe, gewartet {bot.Emp.MusterWait} Ticks";
 summary += "\n" + audit.Summary();
@@ -504,7 +511,7 @@ if (pilot.Led is { } led2)
 }
 File.WriteAllText(Path.Combine(outDir, "stationen.csv"), bot.Emp.Book.Report());
 File.WriteAllText(Path.Combine(outDir, "senken.txt"), $"Prestige {bot.Emp.PrestigeN}x {bot.Emp.PrestigeSpent:0} Cr, Forschung {bot.Emp.ResearchN}x {bot.Emp.ResearchSpent:0} Cr, Ausbau {bot.Emp.UpgradeN}x {bot.Emp.UpgradeSpent:0} Cr\n" + string.Join("\n", bot.Emp.SinkLog) + "\n");
-File.WriteAllText(Path.Combine(outDir, "empire.txt"), string.Join("\n", bot.Emp.Notes) + "\n--- Gericht ---\n" + string.Join("\n", bot.Emp.CourtLog) + "\n--- Krieg ---\n" + string.Join("\n", bot.Emp.WarLog) + "\n--- Nachschub (S5) ---\n" + string.Join("\n", bot.Emp.SupNotes) + "\n--- Bau ---\n" + string.Join("\n", bot.Emp.BuildLog) + $"\nKopfgeld abgeholt {bot.Emp.BountyClaimed:0} in {bot.Emp.BountyClaims} Abholungen\n");
+File.WriteAllText(Path.Combine(outDir, "empire.txt"), string.Join("\n", bot.Emp.Notes) + "\n--- Gericht ---\n" + string.Join("\n", bot.Emp.CourtLog) + "\n--- Vertragsweg ---\n" + string.Join("\n", bot.Emp.TreatyLog) + "\n--- Krieg ---\n" + string.Join("\n", bot.Emp.WarLog) + "\n--- Nachschub (S5) ---\n" + string.Join("\n", bot.Emp.SupNotes) + "\n--- Bau ---\n" + string.Join("\n", bot.Emp.BuildLog) + $"\nKopfgeld abgeholt {bot.Emp.BountyClaimed:0} in {bot.Emp.BountyClaims} Abholungen\n");
 File.WriteAllText(Path.Combine(outDir, "zusammenfassung.txt"), summary);
 File.WriteAllText(Path.Combine(outDir, "treibstoff.txt"), string.Join("\n", fuelBuys.OrderByDescending(k => k.Value.cost).Select(k => $"{k.Key}: {k.Value.n}x {k.Value.units:0} E {k.Value.cost:0} Cr (Ø {k.Value.cost / Math.Max(1, k.Value.units):0.0} Cr/E)")) + "\n--- je Stunde ---\n" + string.Join("\n", fuelHour.OrderBy(k => k.Key).Select(k => $"Stunde {k.Key}: Treibstoff {k.Value.cost:0} Cr ({k.Value.units:0} E, Ø {k.Value.cost / Math.Max(1, k.Value.units):0.0}) Notbetankung {k.Value.emerg:0} Cr")));
 File.WriteAllText(Path.Combine(outDir, "notbetankung.txt"), string.Join("\n", emerg.OrderByDescending(k => k.Value.cost).Select(k => $"{k.Key}: {k.Value.n}x {k.Value.units:0} E {k.Value.cost:0} Cr")));
