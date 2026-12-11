@@ -674,12 +674,44 @@ class Builder:
             if best is None:
                 break
             d, isl, vec = best
+            partner = self._mirror_partner(isl, rest)
             if vec is not None and overlap * ext < d <= max_gap * ext:
                 move = vec.normalized() * (d + 5.0 * overlap * ext)   # etwas einsinken, damit es sichtbar fest sitzt
                 for v in isl:
                     v.co += move
+                if partner is not None:
+                    # Spiegelinsel (x -> -x) bekommt die gespiegelte Verschiebung: Paare bleiben spiegelgleich
+                    for v in partner:
+                        v.co += Vector((-move.x, move.y, move.z))
             rest.remove(isl)
             attached.append(isl)
+            if partner is not None:
+                rest.remove(partner)
+                attached.append(partner)
+
+    @staticmethod
+    def _mirror_partner(isl, rest, tol=0.01):
+        """Insel in rest, die das Spiegelbild (x -> -x) von isl ist (gleiche Eckenzahl, Schwerpunkt und Ausdehnung
+        innerhalb tol; die Normierung verschiebt die Mitte um wenige Tausendstel), sonst None."""
+        def sig(vs):
+            n = len(vs)
+            cs = [sum(v.co[i] for v in vs) / n for i in range(3)]
+            lo = [min(v.co[i] for v in vs) for i in range(3)]
+            hi = [max(v.co[i] for v in vs) for i in range(3)]
+            return cs, lo, hi
+        c, lo, hi = sig(isl)
+        if abs(c[0]) < tol:
+            return None
+        for o in rest:
+            if o is isl or len(o) != len(isl):
+                continue
+            c2, lo2, hi2 = sig(o)
+            if (abs(c2[0] + c[0]) < tol and abs(c2[1] - c[1]) < tol and abs(c2[2] - c[2]) < tol
+                    and abs(lo2[0] + hi[0]) < tol and abs(hi2[0] + lo[0]) < tol
+                    and abs(lo2[1] - lo[1]) < tol and abs(hi2[1] - hi[1]) < tol
+                    and abs(lo2[2] - lo[2]) < tol and abs(hi2[2] - hi[2]) < tol):
+                return o
+        return None
 
     def _to_object(self, sharp_angle):
         bm = self.bm

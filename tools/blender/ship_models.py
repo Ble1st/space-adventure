@@ -1131,7 +1131,7 @@ def behemoth(b):
 
 
 # =============================================================== M: Schuerfer, Bau, Brecher
-@ship("rockbreaker", "M", "Schwerer Schuerfer (Stufenkeil): zweistufiger Panzerkeil, aus dessen Bugkragen ein gerippter Bohrkegel waechst, zwei Bauch-Erzraeume (5 + 3 Segmente = 160), beringtes Grosstriebwerk, Kuehlrippen", cargo=160)
+@ship("rockbreaker", "M", "Schwerer Schuerfer (Stufenkeil): zweistufiger Panzerkeil, aus dessen Bugkragen ein gerippter Bohrkegel waechst, zwei gleiche Bauch-Erzraeume (je 4 Segmente = 160), beringtes Grosstriebwerk, Kuehlrippen", cargo=160)
 def rockbreaker(b):
     S = [(4.4, 1.5, 1.0), (3.4, 2.3, 1.3), (-5.6, 2.3, 1.3), (-6.8, 1.6, 1.0)]
     b.loft(S, M("Armor"), shape="wedge")
@@ -1142,7 +1142,7 @@ def rockbreaker(b):
     drill(b, "Rotor_Drill", (0, 4.7, 0.0), 3.6, 1.6, flutes=3, seg=10, turns=1.2)
     harpoons(b, (2.2, 3.2, -0.15), (0.4, 1, -0.05), s=1.5)
     harpoons(b, (0, 3.0, 1.35), (0, 1, 0.4), s=1.5, pair=False)
-    for s, n in ((1, 5), (-1, 3)):
+    for s, n in ((1, 4), (-1, 4)):   # gleich lang: Erzraeume und Heck spiegelgleich
         y0 = 2.2
         K = [(y0 + 0.6, 0.4, 0.5, -0.1), (y0, 0.85, 0.95, -0.1), (y0 - n * SEG, 0.85, 0.95, -0.1),
              (y0 - n * SEG - 0.6, 0.5, 0.6, -0.1)]
