@@ -61,6 +61,14 @@ public sealed class ShipSystemsState
     /// <summary>Richtungsschilde: Ausrichtung des Schilds (Standard: ausgeglichen).</summary>
     public ShieldFocus Focus;
 
+    /// <summary>
+    /// Türme richten aus (<see cref="EconomyRules.TurretTracking"/>): Drehwinkel je Slot in Grad relativ zur Slot-Richtung (Peilungsmaßstab wie
+    /// <see cref="Weapons.FiringArc.Bearing"/>: positiv = nach Backbord/links; 0 = Ruhelage entlang der Stellungsrichtung). null = alle Türme in Ruhelage
+    /// (der Normalfall; nichts gespeichert). Wird nur für Schiffe in einem räumlichen Gefecht (Spielersektor) und für das aktive Spielerschiff mit Ziel
+    /// geführt; die Ansicht zeigt genau diesen Winkel.
+    /// </summary>
+    public float[]? TurretDelta;
+
     /// <summary>Brennt das Modul in diesem Slot?</summary>
     public bool IsBurning(int slot) => Burning.Contains(slot);
 
@@ -70,7 +78,7 @@ public sealed class ShipSystemsState
     /// <summary>Alles auf Standard (voll, ausgeglichen, unbeschädigt)? Dann wird nichts gespeichert.</summary>
     public bool IsDefault =>
         ShieldMissing == 0f && ChargeMissing == 0f && AmmoMissing == 0f && MissilesMissing == 0f && Mode == PowerMode.Balanced && ShieldPauseUntil == 0 && AllIntact && Burning.Count == 0 && Heat == 0f && !HeatLocked
-        && SectorMissing is null && Focus == ShieldFocus.Balanced;
+        && SectorMissing is null && Focus == ShieldFocus.Balanced && TurretDelta is null;
 
     /// <summary>Alle Slots im Zustand 1?</summary>
     public bool AllIntact

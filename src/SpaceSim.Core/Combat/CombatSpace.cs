@@ -53,6 +53,7 @@ public static class CombatSpace
     {
         var anchor = Anchor(e);
         e.Spatial = true;
+        foreach (var q in e.Participants) q.AimTarget = default;   // Türme richten aus: Linien-Ziel ist im Raum ohne Bedeutung
         if (anchor is null || !u.Ships.TryGetValue(anchor.Ship, out var aShip)) { Derive(e); return; }
         var origin = aShip.Position;
         var enemy = NearestOnLine(e, anchor);
@@ -79,7 +80,7 @@ public static class CombatSpace
     {
         var anchor = Anchor(e);
         e.Spatial = false;
-        foreach (var p in e.Participants) p.InSpace = false;
+        foreach (var p in e.Participants) { p.InSpace = false; if (u.Rules.TurretTracking) TurretTracking.ResetParticipant(u, p); }   // Türme richten aus: Winkel gibt es nur im Raum
         if (anchor is null) return;
         var enemy = CombatSense.NearestInSpace(e, anchor);
         var axis = enemy is not null && Vec2.Distance(enemy.Pos, anchor.Pos) > 1e-3f ? (enemy.Pos - anchor.Pos).Normalized() : new Vec2(1f, 0f);

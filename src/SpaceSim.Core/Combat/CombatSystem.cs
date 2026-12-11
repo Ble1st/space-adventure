@@ -248,6 +248,12 @@ public sealed class CombatSystem : ISimSystem
     static void Fire(Universe u, Encounter e, CombatParticipant p, Ship ship, bool fire, float seconds)
     {
         var r = u.Rules;
+        if (r.TurretTracking && ship.Id != u.PlayerShip)
+        {
+            // Türme richten aus: im Raum drehen die Türme zum Ziel (Spieler: je Bild durch die Ansicht), auf der Linie kostet ein Zielwechsel Ausrichtzeit
+            if (e.Spatial) TurretTracking.Advance(u, ship, FiringArc.Bearing(p.Dir), p.Pos, AimPoint(u, e, p), seconds);
+            else TurretLineRetarget(u, p, ship);
+        }
         for (int slot = 0; slot < ship.Fit.Count; slot++)
         {
             if (ship.Fit[slot] is not { } key || !u.Modules.TryGetValue(key, out var m) || !m.IsWeapon) continue;
@@ -270,7 +276,7 @@ public sealed class CombatSystem : ISimSystem
             if (e.Spatial)
             {
                 // Phase 25: echter Feuerwinkel aus Blickrichtung und Position
-                if (!FiringArc.Contains(Gunnery.BayOf(ship, slot, m), FiringArc.Bearing(p.Dir), p.Pos, tp.Pos)) continue;
+                if (!Gunnery.InArc(u, ship, slot, m, FiringArc.Bearing(p.Dir), p.Pos, tp.Pos)) continue;
                 factor = 1f;
             }
             else
@@ -296,6 +302,16 @@ public sealed class CombatSystem : ISimSystem
             if (!p.Active || !u.Ships.ContainsKey(ship.Id)) return;
         }
     }
+
+    /// <summary>Türme richten aus: Zielpunkt der Türme eines Teilnehmers (Schiffsziel, sonst Belagerungsziel; null = keins → Ruhelage).</summary>
+    static Vec2? AimPoint(Universe u, Encounter e, CombatParticipant p)
+    {
+        if (p.Target.Value != 0 && e.Of(p.Target) is { Active: true } tp) return tp.Pos;
+        if (p.Target.Value == 0 && !p.TargetSiege.IsNone && u.Rules.Warfare && SiegeTargets.Resolve(u, p.TargetSiege) is { } st) return st.Position;
+        return null;
+    }
+
+    static void TurretLineRetarget(Universe u, CombatParticipant p, Ship ship) => TurretTracking.LineRetarget(u, p, ship);
 
     /// <summary>Phase 28: eine Waffe auf die Zielstation (Belagerung): Reichweite, Feuerwinkel (im Raum), Munition/Rakete, Leistung, dann Schuss oder Rakete.</summary>
     /// <summary>
@@ -327,7 +343,7 @@ public sealed class CombatSystem : ISimSystem
         float factor = 1f;
         if (e.Spatial)
         {
-            if (!FiringArc.Contains(Gunnery.BayOf(ship, slot, m), FiringArc.Bearing(p.Dir), p.Pos, st.Position)) return;
+            if (!Gunnery.InArc(u, ship, slot, m, FiringArc.Bearing(p.Dir), p.Pos, st.Position)) return;
         }
         else factor = Hit.ArcFactor(r, slot < ship.Slots.Count ? ship.Slots[slot] : new ClassSlot());
         if (missile && Guidance.LaunchIssue(u, e, p, m, null, st.Position) is not null) return;   // Raketenlenkung

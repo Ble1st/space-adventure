@@ -240,6 +240,33 @@ public sealed class HardpointSet
 		b.Anchor.Basis = new Basis(axis, b.Angle) * b.Rest;
 	}
 
+	/// <summary>
+	/// „Türme richten aus“: zeigt genau den Spielzustand — Winkel je Slot in Grad relativ zur Ruhelage (Core <c>ShipSystemsState.TurretDelta</c>, positiv = nach
+	/// Backbord/links); null/fehlend = Ruhelage. Keine Glättung: Bild = Zustand. Starre Rohre, Schächte und Werfer drehen nicht.
+	/// </summary>
+	public void ShowAngles(IReadOnlyList<float>? deltaDeg)
+	{
+		foreach (var (i, b) in _byIndex)
+		{
+			if (!b.Turret || !b.Aims || !b.Anchor.IsInsideTree()) continue;
+			float deg = deltaDeg is not null && i < deltaDeg.Count ? deltaDeg[i] : 0f;
+			var axis = b.Rest.Y.Normalized();
+			float sign = axis.Dot(Vector3.Up) >= 0f ? 1f : -1f;   // Bauchtürme drehen um die nach unten zeigende Achse
+			b.Angle = Mathf.DegToRad(deg) * sign;
+			b.Anchor.Basis = new Basis(axis, b.Angle) * b.Rest;
+		}
+	}
+
+	/// <summary>Selbsttest: tatsächlich gezeigter Winkel (Grad, Vorzeichen wie <see cref="ShowAngles"/>) des Turms <paramref name="index"/>, gemessen am Knoten; null ohne drehenden Turm.</summary>
+	public float? ShownDeltaDeg(int index)
+	{
+		if (!_byIndex.TryGetValue(index, out var b) || !b.Turret || !b.Aims) return null;
+		var axis = b.Rest.Y.Normalized();
+		var f0 = -b.Rest.Z.Normalized(); var f1 = -b.Anchor.Basis.Z.Normalized();
+		float sign = axis.Dot(Vector3.Up) >= 0f ? 1f : -1f;
+		return Mathf.RadToDeg(Mathf.Atan2(axis.Dot(f0.Cross(f1)), f0.Dot(f1))) * sign;
+	}
+
 	/// <summary>Alle Türme zum Ziel drehen.</summary>
 	public void AimAll(Vector3 worldTarget, float delta, float rate = 6f)
 	{

@@ -58,6 +58,8 @@ if (opts.TryGetValue("welleb", out var welleBOpt) && welleBOpt == "off")
 if (opts.TryGetValue("shieldsectors", out var shSecOpt)) worldDef.Rules.ShieldSectors = shSecOpt == "on";
 // Sonnen: --suns on|off (aus = WorldBuilder lässt die Sonnen weg, Welt bitgleich)
 if (opts.TryGetValue("suns", out var sunOpt)) worldDef.Rules.Suns = sunOpt == "on";
+// Türme richten aus: --turrets on|off (aus = Türme feuern ohne Ausrichtzeit, Welt bitgleich)
+if (opts.TryGetValue("turrets", out var turretOpt)) worldDef.Rules.TurretTracking = turretOpt == "on";
 // Schiffshändler: --shipdealers on|off (aus = kein Vorrat, keine Nachbestellung); --dealerbuys N = Testkauf eines Vorratsschiffs alle N Ticks
 if (opts.TryGetValue("shipdealers", out var sdOpt)) worldDef.Rules.ShipDealers = sdOpt == "on";
 // Wurmlöcher: --wormholes on|off (aus = keine stabilen Paare, keine instabilen; Welt bitgleich)

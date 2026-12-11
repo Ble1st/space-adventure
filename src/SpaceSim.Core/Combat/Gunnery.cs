@@ -29,6 +29,27 @@ public static class Gunnery
         };
     }
 
+    /// <summary>
+    /// Wie <see cref="BayOf(Ship, int, Module)"/>, aber mit den Regeln „Türme richten aus“: ein selbstlenkender Werfer hat den Bogen
+    /// <see cref="EconomyRules.LauncherArcDegrees"/> (halber Winkel) um die Stellungsrichtung statt des Slotbogens.
+    /// </summary>
+    public static WeaponBay BayOf(Universe u, Ship ship, int slot, Module m)
+    {
+        var bay = BayOf(ship, slot, m);
+        if (TurretTracking.IsLauncher(u, m)) bay.ArcDegrees = MathF.Min(360f, u.Rules.LauncherArcDegrees * 0.5f);
+        return bay;
+    }
+
+    /// <summary>
+    /// Liegt das Ziel im Feuerbereich des Slots? Ohne Schalter der Slotbogen (<see cref="FiringArc.Contains"/>); mit Schalter bei einer Turmwaffe: der Turm
+    /// zeigt höchstens die Toleranz neben das Ziel (Winkel aus <see cref="TurretTracking"/>), beim Werfer der Werferbogen.
+    /// </summary>
+    public static bool InArc(Universe u, Ship ship, int slot, Module m, float headingDeg, Vec2 from, Vec2 to)
+    {
+        if (TurretTracking.IsTurretModule(u, m)) return TurretTracking.Aligned(u, ship, slot, headingDeg, from, to);
+        return FiringArc.Contains(BayOf(u, ship, slot, m), headingDeg, from, to);
+    }
+
     public static Facing FacingOf(string? f) => f switch
     {
         "port" => Facing.Port, "starboard" => Facing.Starboard, "stern" => Facing.Stern, _ => Facing.Bow,

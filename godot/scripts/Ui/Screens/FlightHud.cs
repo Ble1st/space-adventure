@@ -1329,7 +1329,7 @@ public partial class FlightHud : Control, IScreen
 		Color edge = bay.State switch
 		{
 			BayState.Ready => UiKit.Green,
-			BayState.OutsideArc => UiKit.Orange,
+			BayState.OutsideArc or BayState.Aligning => UiKit.Orange,
 			BayState.Reloading => UiKit.Dim,
 			BayState.NoPower or BayState.NoAmmo => UiKit.Red,
 			_ => new Color(UiKit.Dim, 0.6f),
@@ -1512,7 +1512,7 @@ public partial class FlightHud : Control, IScreen
 			b.State = g.State switch
 			{
 				BayState.Ready => KitButtonState.Ready,
-				BayState.OutsideArc => KitButtonState.Warn,
+				BayState.OutsideArc or BayState.Aligning => KitButtonState.Warn,
 				BayState.Reloading => KitButtonState.Busy,
 				_ => g.On ? KitButtonState.On : KitButtonState.Disabled,
 			};
@@ -1531,7 +1531,7 @@ public partial class FlightHud : Control, IScreen
 			(b.State, b.Detail, b.DetailColor) = bay.State switch
 			{
 				BayState.Ready => (KitButtonState.Ready, bay.Detail, UiKit.Green),
-				BayState.OutsideArc => (KitButtonState.Warn, bay.Detail, UiKit.Orange),
+				BayState.OutsideArc or BayState.Aligning => (KitButtonState.Warn, bay.Detail, UiKit.Orange),
 				BayState.Reloading => (KitButtonState.Busy, bay.Detail, UiKit.Dim),
 				BayState.NoPower or BayState.NoAmmo => (KitButtonState.Disabled, bay.Detail, UiKit.Red),
 				_ => (KitButtonState.Disabled, bay.Detail, new Color(UiKit.Dim, 0.7f)),

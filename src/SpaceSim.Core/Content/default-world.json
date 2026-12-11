@@ -198,6 +198,7 @@
   "playerOrderMaxXl": 1,
   "playerOrderReminderTicks": 57600,
   "shipDealers": true,
+  "turretTracking": true,
   "dealerMarkup": 0.15,
   "dealerDepositShare": 0.25,
   "dealerCashReserveShare": 1,

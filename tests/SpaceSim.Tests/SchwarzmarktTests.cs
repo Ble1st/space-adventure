@@ -276,6 +276,7 @@ public class SchwarzmarktTests
         var defOn = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         RaketenlenkungTests.RevertGuidance(defOn);
         ForschungsboniTests.RevertResearchEffects(defOn);   // Forschungsboni/Erzmix (danach): gleicher Grund — anderer Zufallspfad zum Versteck
+        TurmTests.RevertTurretTracking(defOn);   // Türme richten aus (danach): gleicher Grund — andere Gefechtspfade
         KampfTests.RevertKampf(defOn);   // Lebhafte Manöver (danach): gleicher Grund — räumliche Gefechte im Spielersektor führen Kaperer anders
         HeavyModuleTests.RevertHeavy(defOn);   // L-Module (danach): gleicher Grund — andere Zufallspfade
         var on = WorldBuilder.Build(defOn);
@@ -284,6 +285,7 @@ public class SchwarzmarktTests
         RevertSchwarzmarkt(defOff);
         RaketenlenkungTests.RevertGuidance(defOff);
         ForschungsboniTests.RevertResearchEffects(defOff);
+        TurmTests.RevertTurretTracking(defOff);
         KampfTests.RevertKampf(defOff);
         HeavyModuleTests.RevertHeavy(defOff);
         var off = WorldBuilder.Build(defOff);

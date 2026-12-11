@@ -6,7 +6,7 @@ using SpaceSim.Core.Weapons;
 namespace SpaceSim.Core.Combat;
 
 /// <summary>Phase 25: Ergebnis eines Spielerschusses (<see cref="PlayerGunnery.TryFire"/>).</summary>
-public enum GunResult { Fired, NoWeapon, NoTarget, OutOfRange, Reloading, OutsideArc, NoPower, NoAmmo, NotAllowed }
+public enum GunResult { Fired, NoWeapon, NoTarget, OutOfRange, Reloading, OutsideArc, NoPower, NoAmmo, NotAllowed, Aligning }
 
 /// <summary>Phase 25: ein Spielerschuss: Ergebnis, Treffer (nur bei <see cref="GunResult.Fired"/>), Gefecht und Text für die Anzeige.</summary>
 public readonly record struct GunShot(GunResult Result, HitResult Hit, int Encounter, string Message);
@@ -60,7 +60,7 @@ public static class PlayerGunnery
     public static List<WeaponBay> Bays(Universe u, Ship ship)
     {
         var list = new List<WeaponBay>();
-        foreach (int slot in WeaponSlots(u, ship)) list.Add(Gunnery.BayOf(ship, slot, Gunnery.WeaponAt(u, ship, slot)!));
+        foreach (int slot in WeaponSlots(u, ship)) list.Add(Gunnery.BayOf(u, ship, slot, Gunnery.WeaponAt(u, ship, slot)!));
         return list;
     }
 
@@ -94,8 +94,21 @@ public static class PlayerGunnery
         if (!HasRound(u, ship, m, w)) return BayState.NoAmmo;
         if (ReloadLeft(u, ship, slot) > 0f) return BayState.Reloading;
         if (!Gunnery.HasPower(u, ship, w)) return BayState.NoPower;
-        if (!FiringArc.Contains(Gunnery.BayOf(ship, slot, m), headingDeg, ship.Position, tp.Pos)) return BayState.OutsideArc;
-        return BayState.Ready;
+        return ArcState(u, ship, slot, m, headingDeg, ship.Position, tp.Pos);
+    }
+
+    /// <summary>Türme richten aus: Zustand des Feuerwinkels — bereit, „richtet aus“ (Turm dreht noch, Ziel erreichbar) oder außerhalb des Winkels.</summary>
+    static BayState ArcState(Universe u, Ship ship, int slot, Module m, float headingDeg, Vec2 from, Vec2 to)
+    {
+        if (Gunnery.InArc(u, ship, slot, m, headingDeg, from, to)) return BayState.Ready;
+        return TurretTracking.IsTurretModule(u, m) && TurretTracking.CanReach(u, ship, slot, headingDeg, from, to) ? BayState.Aligning : BayState.OutsideArc;
+    }
+
+    /// <summary>Türme richten aus: Fehlschlag-Ergebnis für einen Schuss außerhalb des Winkels bzw. bei noch drehendem Turm.</summary>
+    static GunShot ArcFail(Universe u, Ship ship, int slot, Module m, float headingDeg, Vec2 from, Vec2 to, string what)
+    {
+        if (ArcState(u, ship, slot, m, headingDeg, from, to) == BayState.Aligning) return Fail(GunResult.Aligning, "Geschütz richtet aus …");
+        return Fail(GunResult.OutsideArc, $"{what} außerhalb des Feuerwinkels — drehen.");
     }
 
     /// <summary>
@@ -113,7 +126,7 @@ public static class PlayerGunnery
         float dist = Vec2.Distance(ship.Position, tp.Pos);
         if (dist > w.Range) return Fail(GunResult.OutOfRange, $"Ziel außer Reichweite ({dist:0} > {w.Range:0} m).");
         if (ReloadLeft(u, ship, slot) > 0f) return Fail(GunResult.Reloading, "lädt nach");
-        if (!FiringArc.Contains(Gunnery.BayOf(ship, slot, m), headingDeg, ship.Position, tp.Pos)) return Fail(GunResult.OutsideArc, "Ziel außerhalb des Feuerwinkels — drehen.");
+        if (!Gunnery.InArc(u, ship, slot, m, headingDeg, ship.Position, tp.Pos)) return ArcFail(u, ship, slot, m, headingDeg, ship.Position, tp.Pos, "Ziel");
         if (!HasRound(u, ship, m, w)) return Fail(GunResult.NoAmmo, NoRoundText(u, m));
         if (Heat.Locked(u, ship)) return Fail(GunResult.NoPower, $"Überhitzt — Waffen gesperrt, bis die Hitze unter {u.Rules.HeatResumeShare * 100f:0} % fällt.");
         if (!Gunnery.HasPower(u, ship, w)) return Fail(GunResult.NoPower, "Keine Leistung für die Waffe.");
@@ -159,8 +172,7 @@ public static class PlayerGunnery
         if (!HasRound(u, ship, m, w)) return BayState.NoAmmo;
         if (ReloadLeft(u, ship, slot) > 0f) return BayState.Reloading;
         if (!Gunnery.HasPower(u, ship, w)) return BayState.NoPower;
-        if (!FiringArc.Contains(Gunnery.BayOf(ship, slot, m), headingDeg, ship.Position, st.Position)) return BayState.OutsideArc;
-        return BayState.Ready;
+        return ArcState(u, ship, slot, m, headingDeg, ship.Position, st.Position);
     }
 
     /// <summary>Phase 28: Warum der Spieler diese Station nicht angreifen kann (null = er kann).</summary>
@@ -220,7 +232,7 @@ public static class PlayerGunnery
         float dist = MathF.Max(0f, Vec2.Distance(ship.Position, st.Position) - st.Radius);
         if (dist > w.Range) return Fail(GunResult.OutOfRange, $"{what} außer Reichweite ({dist:0} > {w.Range:0} m).");
         if (ReloadLeft(u, ship, slot) > 0f) return Fail(GunResult.Reloading, "lädt nach");
-        if (!FiringArc.Contains(Gunnery.BayOf(ship, slot, m), headingDeg, ship.Position, st.Position)) return Fail(GunResult.OutsideArc, $"{what} außerhalb des Feuerwinkels — drehen.");
+        if (!Gunnery.InArc(u, ship, slot, m, headingDeg, ship.Position, st.Position)) return ArcFail(u, ship, slot, m, headingDeg, ship.Position, st.Position, what);
         if (!HasRound(u, ship, m, w)) return Fail(GunResult.NoAmmo, NoRoundText(u, m));
         if (Heat.Locked(u, ship)) return Fail(GunResult.NoPower, $"Überhitzt — Waffen gesperrt, bis die Hitze unter {u.Rules.HeatResumeShare * 100f:0} % fällt.");
         if (!Gunnery.HasPower(u, ship, w)) return Fail(GunResult.NoPower, "Keine Leistung für die Waffe.");

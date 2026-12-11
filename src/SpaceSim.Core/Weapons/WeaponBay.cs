@@ -35,6 +35,8 @@ public enum BayState
     NoTarget,
     /// <summary>Phase 25: Waffe ohne Leistung (Bank leer und kein Überschuss für die Waffen) — gesperrt.</summary>
     NoPower,
+    /// <summary>Türme richten aus: das Ziel ist erreichbar, aber der Turm dreht noch — „richtet aus“ (gesperrt, bis er zeigt).</summary>
+    Aligning,
     /// <summary>Phase 25: Magazin leer — gesperrt (nachladen über den Dienst „rearm“ oder aus der Fracht).</summary>
     NoAmmo,
 }

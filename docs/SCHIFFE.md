@@ -444,6 +444,8 @@ Bisher war die Optik einer Stellung in den Rumpf eingebrannt (fester Turm bzw. S
 
 ### Mehrzweck-Sockel (Nachtrag zu „Geschütze je Modul“)
 
+Nachtrag „Türme richten aus“ (docs/KAMPF.md): mit `turretTracking` zeigt die Optik den Zustandswinkel des Turms (`HardpointSet.ShowAngles`), nicht mehr ein eigenes Zielen.
+
 Die Stellungsart im Rumpf (`turret`/`pd`/`gun`/`missile` in `ships.json`) legt nur noch den **Sockel** und die Standard-Schussrichtung (`dir`) fest; die gezeigte Optik folgt der Art des **eingebauten Moduls** (`WeaponModels.Resolve`, `HardpointSet.Place`). Rumpfgeometrie unverändert: Turmsockel (Ring), Grundplatte des Schachtfelds, kurzer Stumpf der starren Waffe — jede trägt jede Optik. Keine neuen Daten in `ships.json` (pos/dir/size reichen; `size` bei Schachtplatten = [Breite, Tiefe]).
 
 | Modul-Art ↓ / Stellung → | Turm / PD (Node `Turret_n` im Rumpf) | Schacht (Platte, Austritt `dir`) | starr (`gun`) |

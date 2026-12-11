@@ -27,7 +27,9 @@ public class DuellDauerTests
     [InlineData("battlecruiser", false)]
     public void Duell_GleicherGrosskampfschiffe_WirdEntschieden(string model, bool playerHere)
     {
-        var u = WorldBuilder.Build(WorldBuilder.Parse(WorldBuilder.DefaultWorldJson()), 3);
+        var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
+        TestWorlds.ApplyTurretEnv(def.Rules!, def.Rules!.TurretTracking);   // Messung vorher/nachher (SPACESIM_TURRETS)
+        var u = WorldBuilder.Build(def, 3);
         u.Rules.PlayerRaids = false;
         Assert.True(u.Rules.SimpleCombat && u.Rules.CombatUntilDecided);
         var me = u.Ships[u.PlayerShip];
