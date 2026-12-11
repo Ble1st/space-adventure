@@ -37,6 +37,20 @@ public sealed class Pilot
     public float Wallet => U.PlayerWallet.Credits;
     public Station? Here => Me.DockedAt.Value != 0 && U.Stations.TryGetValue(Me.DockedAt, out var s) ? s : null;
 
+    // ───────── Bot 11 (Punkt 5): Erreichbarkeit und Logzeilen für stille Abbrüche ─────────
+
+    /// <summary>Gibt es für das aktive Schiff einen Torweg in den Sektor (ein Sprungsektor ohne Tore ist es ohne Sprungantrieb nicht)?</summary>
+    public bool CanReach(SectorId sector) => Bot.NoReachFilter || sector == Me.Sector || U.FindRoute(Me.Sector, sector, GateAccess.ProfileOf(U, Me)) is not null;
+
+    readonly Dictionary<string, long> _whyLast = new(); public readonly Dictionary<string, int> WhyCount = new();
+    /// <summary>Logzeile für einen Abbruch, höchstens alle 4000 Ticks je Schlüssel (Zähler bleibt vollständig; erscheint in der Zusammenfassung).</summary>
+    public void Why(string key, string msg)
+    {
+        WhyCount[key] = WhyCount.GetValueOrDefault(key) + 1;
+        if (_whyLast.TryGetValue(key, out var t) && U.Tick - t < 4000) return;
+        _whyLast[key] = U.Tick; Log.Event($"ABBRUCH {key} (bisher {WhyCount[key]}×): {msg}");
+    }
+
     // ───────── Zeit ─────────
 
     /// <summary>Ein Tick der Welt; Ereignisse/Metrik über <see cref="OnTick"/>. Gibt false zurück, wenn der Lauf zu Ende ist.</summary>

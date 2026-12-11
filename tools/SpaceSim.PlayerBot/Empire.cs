@@ -24,9 +24,20 @@ public sealed partial class Empire
     public int BuiltCount => MySites.Count(id => U.Stations.TryGetValue(id, out var st) && !st.IsBuildSite && st.Owner == U.PlayerActor);
 
     public static string Only = "";
-    public static double RichGate = 9_999_999;
-    bool _rich;
-    public bool Rich { get { if (!_rich && (Wallet >= RichGate || U.Tick >= 500_000)) { _rich = true; Note($"Rücklage erreicht (Kasse {Wallet:0}, Tick {U.Tick}): Strukturziele beginnen"); } return _rich; } }
+    /// <summary>Bot 11 (Punkt 2): Rücklage nach Zustand statt nach Tick. Vorgabe (-1) = Kasse >= max(Hauptquartier-Bedarf, <see cref="RichBase"/> 1,5 Mio): Messung Seed 12 - mit der
+    /// HQ-Schwelle allein (ca. 300 000 Cr bei Tick 183 000) fressen Bauplan und Stationsbetrieb die Kasse (30 000-70 000 Cr bis Tick 475 000, die Verdienstzeit des Flaggschiffs fehlt);
+    /// <c>--richgate X</c> setzt einen festen Betrag, <c>--richtick N</c> bringt die alte Zeitschranke zurück (0 = aus).</summary>
+    public static double RichGate = -1; public static double RichBase = 1_500_000; public static long RichTick;
+    bool _rich; long _richAt;
+    double RichNeed()
+    {
+        if (RichGate >= 0) return RichGate;
+        var t = PlayerHq.HqType(U);
+        return Math.Max(RichBase, (t is null ? 150_000 : PlayerHq.Cost(U, t)) + 150_000 + 100_000);   // Hq() verlangt Kosten + 150 000
+    }
+    public bool Rich { get { if (!_rich && (Wallet >= RichNeed() || (RichTick > 0 && U.Tick >= RichTick))) { _rich = true; _richAt = U.Tick; _lastBuildAct = U.Tick; Note($"Rücklage erreicht (Kasse {Wallet:0}, Bedarf {RichNeed():0}, Tick {U.Tick}): Strukturziele beginnen"); } return _rich; } }
+    /// <summary>Bot 11 (Punkt 2): letzter Bauzug des Plans; die Kriegsschranke „erst die Kette bauen“ gilt nur, solange der Bau vorankommt.</summary>
+    long _lastBuildAct; public static long BuildStall = 40_000; public static bool OldBot11;   // --oldbot11: Verhalten vor den fünf Verbesserungen (Vergleichslauf)
     float AvgRel() => U.NpcFactionIds().Select(f => Relations.Effective(U, U.PlayerActor, new ActorId(f.Value))).DefaultIfEmpty(0f).Average();
     long _lockT = -1; float _lockRel0; double _lockTrade0;
 
@@ -55,6 +66,7 @@ public sealed partial class Empire
         if (Dom) { P.Where = "Empire:diplo"; if (Diplo()) return true; P.Where = "Empire:dominion"; if (Dominion()) return true; if (NoFlood && WelleJBot) { P.Where = "Empire:build"; if (Build()) return true; } if (DomWar && !(BanditOnly && !_banditDone) && (P.Where = "Empire:war") != null && War()) return true; return false; }
         if (Only == "war") { P.Where = "Empire:war"; if (War()) return true; P.Where = "Empire:court"; return Court() || Bounty(); }
         P.Where = "Empire:build"; if (Build()) return true;
+        P.Where = "Empire:treaty"; if (TreatyWork()) return true;
         P.Where = "Empire:court"; if (Court()) return true;
         P.Where = "Empire:war"; if (War()) return true;
         P.Where = "Empire:bounty"; if (HuntRaider() || Bounty()) return true;
@@ -80,7 +92,7 @@ public sealed partial class Empire
         float cost = PlayerHq.Cost(U, t);
         if (Wallet < cost + 150000f) return false;
         var me = P.Me;
-        var tgt = own.Where(s => !_hqFail.TryGetValue(s.Id, out var ft) || U.Tick - ft > 20000)
+        var tgt = own.Where(s => P.CanReach(s.Id) && (!_hqFail.TryGetValue(s.Id, out var ft) || U.Tick - ft > 20000))
             .OrderBy(s => U.Hops(me.Sector, s.Id) is var h && h < 0 ? 99 : h).FirstOrDefault();
         if (tgt is null) return false;
         if (!P.GoToSector(tgt.Id, out var why)) { if (!P.Danger()) { Note($"HQ: Weg nach {tgt.Name} verwehrt: {why}"); _hqFail[tgt.Id] = U.Tick; } return false; }
@@ -169,13 +181,13 @@ public sealed partial class Empire
             Book.Register(st);
             // Welle K: gezielt statt blind (<1500 → 8000) — nur so viel, wie die Station für ihre fehlenden Zutaten/Regalwaren gerade braucht
             float needCash = StationNeed(st);
-            if (!NoFund && st.Credits < 0.5f * needCash && Wallet > 60000f)
+            if (!NoFund && st.Credits < 0.5f * needCash && Wallet > 60000f && FundAllowed(st))
             {
                 float amt = MathF.Min(MathF.Min(8000f, Wallet * 0.05f), needCash - st.Credits);
                 if (amt < 200f) continue;
                 if (PlayerBuilding.TransferIssue(U, st.Id, amt) is null)
                 {
-                    P.Book("Umbuchung Station", () => { PlayerBuilding.Transfer(U, st.Id, amt); return 0; });
+                    P.Book("Umbuchung Station", () => { PlayerBuilding.Transfer(U, st.Id, amt); return 0; }); FundNote(st.Id, amt);
                     Book.Transfer(st.Id, amt);
                     if (_funded.Add(st.Id)) Note($"Station {st.TypeKey} {st.Name} fertig, Betriebskapital {amt:0} Cr");
                 }
@@ -206,7 +218,7 @@ public sealed partial class Empire
         // Kandidaten: alle Sektoren, in denen der Bau erlaubt ist (eigene, herrenlose, fremde, Piratensektor); jeder fünfte Bau bevorzugt Fremd-/Piratensektoren
         bool foreignTurn = _planIdx % 5 == 4;
         bool Foreign(Sector s) => U.IsNpcFaction(s.Owner) || s.Stations.Any(id => U.Stations.TryGetValue(id, out var hs) && StationProtection.IsHideout(U, hs));
-        var cands = U.Sectors.Values.Where(s => PlayerBuilding.SectorIssue(U, s.Id) is null && perSec.GetValueOrDefault(s.Id) < Math.Min(PerSector, Cap(U.Rules.PlayerMaxStationsPerSector)) && (type.Export is null || s.Planet is not null))
+        var cands = U.Sectors.Values.Where(s => PlayerBuilding.SectorIssue(U, s.Id) is null && P.CanReach(s.Id) && perSec.GetValueOrDefault(s.Id) < Math.Min(PerSector, Cap(U.Rules.PlayerMaxStationsPerSector)) && (type.Export is null || s.Planet is not null))
             .OrderBy(s => foreignTurn ? (Foreign(s) ? 0 : 1) : (own.Any(o => o.Id == s.Id) ? 0 : 1)).ThenBy(s => perSec.GetValueOrDefault(s.Id)).ThenBy(s => U.Hops(P.Me.Sector, s.Id)).ToList();
         if (cands.Count == 0) { Note($"Bau {type.Key}: kein eigener Sektor mit Platz (eigene Stationen {PlayerBuilding.OwnEconomic(U).Count})"); _nextBuild = U.Tick + 20000; return false; }
         var sec = cands.FirstOrDefault(c => !_noSpot.Contains((c.Id, type.Key)));
@@ -226,6 +238,7 @@ public sealed partial class Empire
         var site = P.Book("Baustelle", () => PlayerBuilding.Start(U, type, spot.Value, 0f));
         Note($"Baustelle {type.Key} in {sec.Name} bei ({spot.Value.X:0},{spot.Value.Y:0}) Treuhand {cost:0}");
         BuildLog.Add($"{type.Key};{sec.Name};{spot.Value.X:0};{spot.Value.Y:0};{U.Tick}");
+        _lastBuildAct = U.Tick;
         _planIdx++; _nextBuild = U.Tick + 300;
         return true;
     }
@@ -300,7 +313,7 @@ public sealed partial class Empire
 
     bool Court()
     {
-        if (_courtStage >= 4 || U.Tick < _nextCourt || CampaignActive || PlayerHq.Current(U) is not { } hq) return false;
+        if (NoCourt || _courtStage >= 4 || U.Tick < _nextCourt || CampaignActive || PlayerHq.Current(U) is not { } hq) return false;
         if (Wallet < 120000f) return false;
         // Opfer-Fraktion je Stufe: 0 fremdes Gericht, 1 eigenes Hauptquartier-Gericht, 2 Fern-Zahlung per Comms
         var facs = U.NpcFactionIds().Where(f => !Wars.AtWar(U, U.PlayerFaction!.Value, f)).ToList();
@@ -513,7 +526,7 @@ public sealed partial class Empire
         int big = mil.Count(s => U.ShipClasses.TryGetValue(s.ClassKeyOf(U), out var c) && c.Size >= SlotSize.L);
         if (CampaignActive && (mil.Count < 2 || Wallet < 0f)) { Note($"Feldzug beendet: {mil.Count} Kampfschiffe, Kasse {Wallet:0}"); EndWar(); return true; }
         if (!CampaignActive && (Hunter.On ? (mil.Count < 5 || big < 1 || Wallet < 20000f) : (mil.Count < 10 || big < (S4 ? NeedBig : 3) || Wallet < 150000f))) return false;
-        if (!Hunter.On && !Mixed && _planIdx < Plan.Length && BuiltCount < 25 && U.Tick < 900_000) return false;   // erst die eigene Kette bauen (erobert Stationen zählen gegen die Obergrenze von 10)
+        if (!Hunter.On && !Mixed && _planIdx < Plan.Length && BuiltCount < 25 && (OldBot11 ? U.Tick < 900_000 : U.Tick - _lastBuildAct < BuildStall)) return false;   // erst die eigene Kette bauen (erobert Stationen zählen gegen die Obergrenze von 10)
         switch (_ws)
         {
             case WarState.Idle:
