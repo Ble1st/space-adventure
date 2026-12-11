@@ -527,6 +527,7 @@
             -1.0
           ],
           "node": "Turret_6",
+          "size": 0.0618,
           "module": "weapon_laser_s"
         }
       ]
