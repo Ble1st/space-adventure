@@ -323,7 +323,7 @@ def _hp(b, slot, kind, pos, d, ax, node=None, empty=False):
 
 
 def hp_turret(b, slot, base, s=0.5, twin=False, up=True, side=0, length=1.6, kind="turret", empty=False,
-              node=None):
+              node=None, heavy=False):
     """Drehturm als eigener Node Turret_<slot>: Ursprung auf der Drehachse (Sockelmitte), Drehachse nach
     Export = lokales +Y, Rohr in Ruhe nach lokal -Z (Bugrichtung). up=False: Bauchturm, side=+-1: Flanke."""
     if side:
@@ -348,7 +348,20 @@ def hp_turret(b, slot, base, s=0.5, twin=False, up=True, side=0, length=1.6, kin
         rb.prism([(x * s, y * s) for x, y in hx], 0.5 * s, M("Steel"), loc=(0, 0, 0.55 * s), top_scale=0.82)
         rb.box(0.9 * s, 0.14 * s, 0.05 * s, M("Accent"), loc=(0, -0.38 * s, 0.81 * s))
         zb = 0.55 * s
-        if empty:
+        if heavy:
+            # Schwere Laserkanone (L): breiterer Sockel mit Schutzring, zwei dicke Rohre mit Kuehlmantel und
+            # Muendungsbremse, am Rohrende eine leuchtende Linse (Emitter), mittig ein Gehaeuseaufsatz
+            rb.cyl(1.0 * s, 0.14 * s, M("HullDark"), seg=10, loc=(0, 0, 0.07 * s))
+            rb.box(0.5 * s, 0.9 * s, 0.22 * s, M("Armor"), loc=(0, 0.1 * s, 1.0 * s))
+            for o in (-0.3, 0.3):
+                a = V(o * s, 0.35 * s, zb + 0.08 * s)
+                bb = a + V(0, length * s, 0)
+                rb.strut(a, bb, 0.15 * s, M("HullDark"), seg=6)
+                rb.strut(a, a + V(0, 0.55 * length * s, 0), 0.2 * s, M("Steel"), seg=6)
+                rb.cyl(0.19 * s, 0.28 * s, M("Steel"), seg=6, loc=bb - V(0, 0.14 * s, 0), rot=(-90, 0, 0))
+                rb.sphere(0.12 * s, M("Light"), seg=6, rings=4, loc=bb + V(0, 0.02 * s, 0))
+            tip = V(0, 0.35 * s + length * s, zb + 0.08 * s)
+        elif empty:
             tip = V(0, 0.0, 0.81 * s)
             rb.box(0.5 * s, 0.5 * s, 0.06 * s, M("HullDark"), loc=(0, 0, 0.8 * s))
         else:
@@ -1523,7 +1536,7 @@ def destroyer(b):
     navl(b, 3.45, -9.0, 0.0, s=0.2)
 
 
-@ship("battlecruiser", "XL", "Schlachtkreuzer/Flaggschiff: Hammer-Bug (breiter Querbalken), langer Rumpf mit drei gestaffelten Terrassen, Kommandoturm mit Brueckenband achtern, Hangarbuchten in beiden Flanken, zwoelf Geschuetztuerme in Reihen, Punktverteidigung, Heck-Triebwerksbank mit sechs Duesen", name="Schlachtkreuzer", cargo=0)
+@ship("battlecruiser", "XL", "Schlachtkreuzer/Flaggschiff: Hammer-Bug (breiter Querbalken), langer Rumpf mit drei gestaffelten Terrassen, Kommandoturm mit Brueckenband achtern, Hangarbuchten in beiden Flanken, zwei schwere Laserkanonen L am Bug, Raketenschaechte auf der vorderen Terrasse, acht weitere Geschuetztuerme, Punktverteidigung, Heck-Triebwerksbank mit sechs Duesen", name="Schlachtkreuzer", cargo=0)
 def battlecruiser(b):
     S = [(18.0, 3.0, 1.6), (16.5, 6.2, 2.0), (14.6, 4.6, 2.0), (12.6, 2.8, 1.9), (6.0, 3.8, 2.4), (-8.0, 5.4, 2.8),
          (-15.0, 5.6, 2.8), (-18.0, 5.0, 2.4)]
@@ -1550,9 +1563,10 @@ def battlecruiser(b):
         engine(b, (s * 6.6, -18.6, 0.0), 1.0, housing=False)
         for y in (-2.0, -9.0):
             b.hangar_slit(V(s * 5.5, y, -0.6), (s, 0, 0), w=3.6, h=1.1)
-        for slot, y in (((6, 7.0), (8, -6.0)) if s < 0 else ((7, 7.0), (9, -6.0))):
-            hp_turret(b, slot, (s * 2.4, y, 3.7), s=0.85, twin=True, length=2.0)
-        hp_shafts(b, 4 if s < 0 else 5, (s * 3.4, 15.4, 2.05), rows=2, cols=3, cell=0.4)
+        hp_turret(b, 8 if s < 0 else 9, (s * 2.4, -6.0, 3.7), s=0.85, twin=True, length=2.0)
+        # Slots 4/5: schwere Laserkanonen L am Bug (Hammer-Querbalken), Slots 6/7: Raketenschaechte auf der Terrasse
+        hp_turret(b, 4 if s < 0 else 5, (s * 2.3, 13.2, 1.9), s=1.4, twin=True, length=2.2, heavy=True)
+        hp_shafts(b, 6 if s < 0 else 7, (s * 1.4, 7.6, 3.6), rows=3, cols=2, cell=0.4)
     hp_turret(b, 14, (0, 1.0, 4.4), s=0.7, kind="pd")
     for slot, sx in ((18, -1), (19, 1)):          # Flankentuerme auf den Triebwerksgondeln
         b.box(0.08, 2.4, 0.3, M("Accent"), loc=(sx * 7.75, -11.5, 1.0))

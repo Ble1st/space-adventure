@@ -1292,64 +1292,64 @@
       "hardpoints": [
         {
           "slot": 4,
-          "kind": "missile",
+          "kind": "turret",
           "pos": [
-            -0.225,
-            -0.052,
-            -0.864
+            -0.1522,
+            -0.0182,
+            -0.9357
           ],
           "dir": [
             0.0,
-            1.0,
-            -0.0
+            0.0,
+            -1.0
           ],
+          "node": "Turret_4",
           "module": "weapon_laser_l"
         },
         {
           "slot": 5,
+          "kind": "turret",
+          "pos": [
+            0.1522,
+            -0.0182,
+            -0.9357
+          ],
+          "dir": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "node": "Turret_5",
+          "module": "weapon_laser_l"
+        },
+        {
+          "slot": 6,
           "kind": "missile",
           "pos": [
-            0.225,
-            -0.052,
-            -0.864
+            -0.0926,
+            0.0291,
+            -0.456
           ],
           "dir": [
             0.0,
             1.0,
             -0.0
           ],
-          "module": "weapon_laser_l"
-        },
-        {
-          "slot": 6,
-          "kind": "turret",
-          "pos": [
-            -0.1588,
-            0.0543,
-            -0.5335
-          ],
-          "dir": [
-            0.0,
-            0.0,
-            -1.0
-          ],
-          "node": "Turret_6",
           "module": "missile_launcher_s_mk2"
         },
         {
           "slot": 7,
-          "kind": "turret",
+          "kind": "missile",
           "pos": [
-            0.1588,
-            0.0543,
-            -0.5335
+            0.0926,
+            0.0291,
+            -0.456
           ],
           "dir": [
             0.0,
-            0.0,
-            -1.0
+            1.0,
+            -0.0
           ],
-          "node": "Turret_7",
           "module": "missile_launcher_s_mk2"
         },
         {
