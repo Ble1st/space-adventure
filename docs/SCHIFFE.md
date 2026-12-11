@@ -530,3 +530,31 @@ Intervall 10; Nachbestellungen werden alle 100 Ticks geprüft), Dienst `Services
 
 Tests `SchiffshaendlerTests` (16), Selbsttest-Stufe 212 (`SelfTest.Schiffshaendler.cs`: Handelsstation, „Sofort lieferbar“, echter Tipp auf „Kaufen“,
 Karte wechselt auf „Ausverkauft – …“).
+
+## Wenden und Steuerdüsen
+
+Designer-Rückmeldung: „Schiffe drehen zu schnell“, dazu „Schub an die Triebwerke anpassen“ und „Schub aus jedem Triebwerk, nicht nur mittig“.
+
+- **Vorher (gemessen):** Spieler 3,2 rad/s = 183 °/s mit den Wendetasten (`AimAssist.PlayerTurnRate`), Autopilot bis 7/s Glättung; NPC im Gefecht 120 °/s
+  (`CombatTurnRate`) für alle Klassen; Beschleunigen 40 / Bremsen 60 E/s² für jedes Schiff; Triebwerksleuchten nur nach Tempo; EIN mittiger
+  Antriebsschweif (`CpuParticles3D`) für das Spielerschiff.
+- **Regel `sizeTurnRates`** (Code aus = alt, Standardwelt an; `Model/EconomyRules.Handling.cs`, Reine Regel `Flight/ShipHandling.cs`): Drehrate nach
+  Größenklasse (`sizeTurnDeg`) **S 120 · M 75 · L 40 · XL 25 °/s**. Gilt für die Wendetasten und den Autopiloten des Spielers, die Zielhilfe,
+  die Gefechts-KI der NPC (`CombatPilotInput.TurnDeg`, von `CombatSystem` aus `Docking.SizeOf` gesetzt) und die Blickrichtung der NPC-Marker in der Ansicht.
+  Das S-Schiff dreht damit auch 35 % langsamer als vorher der Spieler (183 °/s); ein Träger (XL) braucht 7,2 s für eine Wende (vorher 1 s).
+- **Regel `thrustByMass`:** Beschleunigung = `accelPerThrustRatio` (5) × Schub/Masse, begrenzt auf 8…70 E/s²; Bremsen = 1,5 × Beschleunigung.
+  Einheitsschiff (Schub/Masse 8) = 40/60 wie vorher; Falke (10) 50; Schwalbe (11,4) 57; Behemoth (4,4) 22; Zerstörer (3,2) 16; Träger (2,3) 11,5.
+  Höchsttempo bleibt (`Collision.PlayerMaxSpeed` 45): Einheitsschiff 1,1 s bis Vollgas, Träger 3,9 s. Die NPC-Marker folgen den Legs der Simulation
+  (konstantes Tempo) — dort zeigen Triebwerksleuchten und Düsen das aus dem sichtbaren Tempoverlauf (Anfahren/Abbremsen an den Wegenden).
+- **Triebwerksleuchten nach Schub:** hell beim Beschleunigen (Schubanteil = Beschleunigung ÷ Höchstbeschleunigung), gedimmt (0,3) bei gehaltenem Tempo, **aus**
+  beim Bremsen (Rückwärtsschub). Der Antriebsschweif des Spielers kommt aus **jeder** Düse des Modells (`engines` in ships.json: Mittelpunkt und Radius
+  jeder nach hinten zeigenden Schubfläche, von `ship_models.engine_nozzles` aus dem Material „Engine“ des fertigen Rumpfs abgeleitet; Nomade 2, Bollwerk 3,
+  Zerstörer 4, Leviathan 8), die Leuchtflächen am Modell sitzen ohnehin an jeder Düse.
+- **Steuerdüsen (RCS), nur Anzeige** (`World/RcsThrusters.cs`): beim Drehen Wölkchen aus den Seitendüsen — Rechtskurve: Bug links + Heck rechts, Linkskurve
+  gespiegelt; beim Bremsen aus den nach vorn gerichteten Düsen am Bug. Alle Wölkchen der Szene leben in einem MultiMesh (384 Plätze, ein Zeichenaufruf, ein
+  geteiltes Material, kein Material je Schiff); nur Schiffe mit sichtbarem Modell (nicht Fern-LOD) feuern.
+- **Modelle:** `ship_models.auto_rcs` setzt an Bug (80 % der Länge) und Heck (12 %) je Seite einen kleinen Düsenblock (Größe 2,4 % der Länge, halb im Rumpf) und
+  am Bug je eine Frontdüse; vorhandene Blöcke (`thrusters(...)`) werden mitbenutzt statt verdoppelt. `build_ships.py` schreibt `rcs` (pos, dir, kind bow|stern|front)
+  und `engines` in ships.json. Silhouetten, Größen, Materialanzahl unverändert; `verify_engine_symmetry.py`: 0 auffällig. Alle Schiffe neu gebaut.
+- **Autopilot:** ein träges Schiff baut vor engen Kurven Tempo ab (Wendekreis v/ω gegen Wegpunktabstand), sonst kreiste es um den Wegpunkt.
+- Tests `WendenTests` (Drehrate je Größe, Schalter aus = alte Zahlen, Schub nach Schub/Masse, Gefechtseingabe), Selbsttest-Stufe 216 (`SelfTest.Wenden.cs`).

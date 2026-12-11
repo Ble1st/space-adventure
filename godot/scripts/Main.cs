@@ -1476,7 +1476,7 @@ public partial class Main : Node3D
 			if (wantHeading is null && step > 0.02f && gap.Length > 0.5f) wantHeading = MathF.Atan2(-gap.X, -gap.Y);
 		}
 		float h = _player.Heading;
-		if (wantHeading is { } wh) h = AimAssist.Turn(h, wh, AimAssist.PlayerTurnRate * warp, delta);
+		if (wantHeading is { } wh) h = AimAssist.Turn(h, wh, _player.TurnRateNow * warp, delta);
 		_spectateAtTarget = (target - cur).Length < 1f;
 		_player.ShowThrust(!dockedNow && (moving || gap.Length > 1f));   // Runde 46h: Antriebsschweif auch im Befehlsstand
 		_player.Position = new Vector3(cur.X, 0, cur.Y);
@@ -2018,7 +2018,7 @@ public partial class Main : Node3D
 		// (Core-Regel AimAssist.Turn); Schub bleibt beim Regler und zeigt dann in die neue Blickrichtung
 		if (!frozen && turn == 0f && _aimAssist && !_autopilot && !_miner.Enabled && AimTarget() is { } aimAt)
 		{
-			float h = AimAssist.Turn(_player.Heading, AimAssist.Bearing(new Vec2(_player.Position.X, _player.Position.Z), aimAt), AimAssist.PlayerTurnRate, dt);
+			float h = AimAssist.Turn(_player.Heading, AimAssist.Bearing(new Vec2(_player.Position.X, _player.Position.Z), aimAt), _player.TurnRateNow, dt);
 			_player.Heading = h;
 			if (throttle != 0f) dir = new Vector2(-Mathf.Sin(h), -Mathf.Cos(h));
 		}
@@ -2295,6 +2295,7 @@ public partial class Main : Node3D
 		var u = _session.U;
 		// Phase 10: Route nach dem Mobilitätsprofil des Spielerschiffs (gesperrte Gates werden umflogen, sonst Meldung mit Grund)
 		// Gerätetest Phase 28: Autopilot mit Gedächtnis (plant einmal, fliegt die Punkte ab, löst sich aus Sackgassen) — vorher kreiste er vor dem HQ Alpha
+		_follower.StallScale = _player.Handling.Sized ? 1f + 2f * Mathf.Pi / Mathf.Max(0.05f, _player.TurnRateNow) : 1f;   // träges Schiff: längere Frist, bevor der Folger „festgefahren“ meldet
 		var step = _follower.Next(u, u.PlayerSector, new Vec2(_player.Position.X, _player.Position.Z), target, PlayerData);
 		switch (step.Status)
 		{
@@ -2313,6 +2314,12 @@ public partial class Main : Node3D
 		// Im Zielsektor sanft abbremsen, damit das Schiff nicht über den Parkpunkt hinausschießt
 		float final = u.PlayerSector == target.Sector ? Vec2.Distance(new Vec2(_player.Position.X, _player.Position.Z), target.Position) : 999f;
 		float scale = Mathf.Min(Mathf.Clamp(final / 40f, 0.25f, 1f), ClearanceScale());
+		// Wenden und Steuerdüsen: ein träges Schiff muss vor einer Kurve Tempo abbauen, sonst kreist es um den Wegpunkt (Wendekreis v/ω größer als der Abstand)
+		if (_player.Handling.Sized && to.LengthSquared() > 1e-4f)
+		{
+			float err = Mathf.Abs(Mathf.AngleDifference(_player.Heading, Mathf.Atan2(-to.X, -to.Y)));
+			if (err > 0.35f) scale = Mathf.Min(scale, Mathf.Clamp(_player.TurnRateNow * to.Length() * 0.5f / PlayerShip.MaxSpeed, 0.15f, 1f));
+		}
 		return (to, 1f, scale);
 	}
 
@@ -4227,6 +4234,7 @@ public partial class Main : Node3D
 		if (u.Ships.TryGetValue(u.PlayerShip, out var me))
 		{
 			_player.SetModel(me.ModelKey, ShipModels.AccentOf(u, me.Owner));
+			_player.Handling = SpaceSim.Core.Flight.ShipHandling.Of(u.Rules, SpaceSim.Core.Simulation.Docking.SizeOf(u, me), me.Stats);   // Wenden und Steuerdüsen: Drehrate/Schub nach Größenklasse und Schub/Masse
 			_player.Visual?.ApplyFit(me.Fit);   // Geschütze je Modul: Waffenoptik je Slot nach dem echten Fit (Umbau am Ausrüster wirkt sofort)
 			_player.Animate(SpaceSim.Core.Mining.ContactMining.Spin(me.Stats, _spectate ? (me.AnchorRock != 0 ? SpaceSim.Core.Mining.ContactState.Mining : SpaceSim.Core.Mining.ContactState.NoContact) : _chunks.LastContact), delta);   // Befehlsstand: Werkzeug dreht nach Core-Anker
 			if (u.Rules.TurretTracking)

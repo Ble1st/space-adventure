@@ -2533,9 +2533,10 @@ public partial class SelfTest : Node
 					_p28Station = hq.Id;
 					_m.TestSetStationTarget(hq.Id);
 					_m.TestStopAutomation();
-					// Nase weg von der Station (wie nach dem Abdocken)
+					// Nase schräg von der Station weg (wie nach dem Abdocken; Wenden nach Größe: das Bollwerk (L, 40°/s) schafft in 1,5 s nur 60°, deshalb 40° statt 180°)
 					var pl = uni.Ships[uni.PlayerShip];
-					_m.TestFace(pl.Position + (pl.Position - hq.Position));
+					float awayAngle = uni.Rules.SizeTurnRates ? System.MathF.Atan2(hq.Position.Y - pl.Position.Y, hq.Position.X - pl.Position.X) + 0.7f : 0f;
+					_m.TestFace(uni.Rules.SizeTurnRates ? pl.Position + Vec2.FromAngle(awayAngle) * 100f : pl.Position + (pl.Position - hq.Position));
 					_m.SyncHudForTest();
 					Check(_m.HudRef.Flight.TestStationAttackInfo.Contains("Geschütze"), $"„Station angreifen“ nennt die Gegenwehr ({_m.HudRef.Flight.TestStationAttackInfo})");
 					Check(_m.HudRef.Flight.TestTargetArc.Contains("draußen · Rak. ✓"), $"Zielkarte: außerhalb der Geschütze, Raketen reichen ({_m.HudRef.Flight.TestTargetArc})");
@@ -2891,6 +2892,7 @@ public partial class SelfTest : Node
 			case 162: if (BlueprintMercStage(_frame - _stageStart)) Next(); break;   // Lücken IP2: Bauplan speichern/kaufen, Söldner anheuern (SelfTest.BlueprintMerc.cs)
 			case 160: if (UniverseEventStage(_frame - _stageStart)) Next(); break;   // Universumsereignisse: Frachtfund erzwungen, Toast/Marker, Behälter per Traktor-Tipp (SelfTest.UniverseEvents.cs)
 			case 156: if (HailStage(_frame - _stageStart)) Next(); break;   // Funk Stufe 1: Scanliste → 📡 Funk → Gespräch mit Kaperer und Station (SelfTest.Hail.cs)   // Nutzerwünsche: Aussteigen mit einem Tipp, Befehl angedockt, Debug-Spawn, Schiffsmenü (SelfTest.DockFlow.cs)
+			case 216: if (WendenStage(_frame - _stageStart)) Next(); break;   // Wenden und Steuerdüsen (SelfTest.Wenden.cs)
 			case 215: if (TurretStage(_frame - _stageStart)) Next(); break;   // Türme richten aus: „richtet aus“ auf der Waffentaste, gezeigter Winkel = Spielzustand (SelfTest.Turrets.cs)
 			case 214: if (RescueStage(_frame - _stageStart)) Next(); break;   // Tankerrettung: Notruf ruft die Minizisterne, Tanken nur im Stillstand, Routenzeile (SelfTest.Rescue.cs)
 			case 213: if (MehrfachwahlStage(_frame - _stageStart)) Next(); break;   // Besitz-Mehrfachwahl: Schalter, drei Schiffe, Halten an alle, Verband bilden, aus (SelfTest.Mehrfachwahl.cs)
@@ -2929,7 +2931,7 @@ public partial class SelfTest : Node
 
 	void Next() { _stage++; _stageStart = _frame; Ui.Screens.CommandScreen.TestHoldRebuild = false; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
-	const int LastStage = 215;
+	const int LastStage = 216;
 	string _p25RaiderEnd = "";
 	int _p25RaiderFight;
 	List<SectorId> _p8Sectors = new(); readonly HashSet<string> _p8Types = new(); int _p8Over;

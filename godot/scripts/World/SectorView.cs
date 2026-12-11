@@ -16,7 +16,7 @@ public readonly record struct PickTarget(string Kind, int Id, Vector3 Position, 
 public partial class SectorView : Node3D
 {
 	/// <summary>NPC-Schiff in der Szene. Runde 11: <see cref="Visual"/> = Schiffsmodell (ShipModels), <see cref="Simple"/> = Grundkörper (ohne Modell oder weit weg).</summary>
-	sealed class Marker { public Node3D Pivot = null!; public float Yaw; public Vector3 Offset; public Vector3 Recoil; public ShipVisual? Visual; public Node3D? Simple; public string ModelKey = ""; public Color Color; public bool Far; public Vector3? Base; public bool Cloaked; public Color LodAccent; public bool Derelict; }
+	sealed class Marker { public Node3D Pivot = null!; public float Yaw; public Vector3 Offset; public Vector3 Recoil; public ShipVisual? Visual; public Node3D? Simple; public string ModelKey = ""; public Color Color; public bool Far; public Vector3? Base; public bool Cloaked; public Color LodAccent; public bool Derelict; public SpaceSim.Core.Flight.Handling Hand; public string HandKey = "\u0000"; public Vector3 LastShown; public bool HaveLast; public float V; }
 
 	Universe? _u;
 	SectorId _sector;
@@ -385,6 +385,9 @@ public partial class SectorView : Node3D
 			Collision.Resolve(ref shown2, collideR, Obstacles, out _);   // Ausweichen führt nie in Hindernisse
 			m.Pivot.Position = new Vector3(shown2.X, 0, shown2.Y);
 			if (s.Mining) MiningShips.Add((s.Id, m.Pivot.Position));
+			// Wenden und Steuerdüsen: Fahreigenschaften nach Größenklasse und Schub/Masse (nur bei Modellwechsel neu bestimmt)
+			if (ship is not null && m.HandKey != ship.ModelKey) { m.HandKey = ship.ModelKey; m.Hand = SpaceSim.Core.Flight.ShipHandling.Of(u.Rules, SpaceSim.Core.Simulation.Docking.SizeOf(u, ship), ship.Stats); }
+			float yawBefore = m.Yaw;
 			if (follower)
 			{
 				m.Yaw = Mathf.Atan2(-followDir.X, -followDir.Y);   // Wendigkeit begrenzt schon FormationFollow
@@ -392,7 +395,14 @@ public partial class SectorView : Node3D
 			}
 			else if (s.Moving)
 			{
-				m.Yaw = Mathf.LerpAngle(m.Yaw, Mathf.Atan2(-s.Direction.X, -s.Direction.Y), 1f - Mathf.Exp(-10f * delta));
+				float wantYaw = Mathf.Atan2(-s.Direction.X, -s.Direction.Y);
+				float lerped = Mathf.LerpAngle(m.Yaw, wantYaw, 1f - Mathf.Exp(-10f * delta));
+				if (m.Hand.Sized && u.Rules.SizeTurnRates)   // Größenklasse: nie schneller drehen als die Drehrate (kleine flink, große träge)
+				{
+					float maxStep = m.Hand.TurnRad * delta, d = Mathf.AngleDifference(m.Yaw, lerped);
+					if (Mathf.Abs(d) > maxStep) lerped = m.Yaw + Mathf.Sign(d) * maxStep;
+				}
+				m.Yaw = lerped;
 				m.Pivot.Rotation = new Vector3(0, m.Yaw, 0);
 			}
 			else if (faceRock is { } fr)   // Runde 43: abbauender NPC blickt zum Fels
@@ -404,7 +414,18 @@ public partial class SectorView : Node3D
 			if (m.Visual is { } vis && !m.Far)
 			{
 				// Runde 11: Schub nach Bewegung, Werkzeuge drehen bei Kontaktabbau (ContactMining.Spin), Türme zum Gefechtsziel
-				vis.SetEngine(m.Derelict || towedNow ? 0f : s.Moving || followMoving ? 1f : 0.15f);
+				if (m.Hand.Sized && !m.Derelict && !towedNow)
+				{
+					// Schub nach tatsächlichem Tempo: hell beim Anfahren, gedimmt bei gleichem Tempo, aus beim Bremsen (dann feuern die Frontdüsen)
+					float vNow = m.HaveLast && delta > 1e-4f ? (m.Pivot.Position - m.LastShown).Length() / delta : 0f;
+					float vNew = Mathf.Lerp(m.V, vNow, 1f - Mathf.Exp(-3f * delta));
+					float acc = delta > 1e-4f ? (vNew - m.V) / delta : 0f;
+					m.V = vNew;
+					float brake = Mathf.Clamp(-acc / 12f, 0f, 1f), thrustShare = Mathf.Clamp(acc / 12f, 0f, 1f);
+					vis.SetEngine(brake > 0.1f ? 0f : Mathf.Max(thrustShare, s.Moving || followMoving ? 0.35f : 0.1f));
+					vis.UpdateRcs(Mathf.AngleDifference(yawBefore, m.Yaw) / Mathf.Max(delta, 1e-3f), brake, delta);
+				}
+				else vis.SetEngine(m.Derelict || towedNow ? 0f : s.Moving || followMoving ? 1f : 0.15f);
 				if (ship is not null)
 				{
 					vis.ApplyFit(ship.Fit);   // Geschütze je Modul: Waffenoptik je Slot nach dem Fit (nur ein Stringvergleich je Stellung, solange sich nichts ändert)

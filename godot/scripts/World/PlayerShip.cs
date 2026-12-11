@@ -13,12 +13,17 @@ namespace SpaceAdventure.World;
 /// </summary>
 public partial class PlayerShip : Node3D
 {
-	const float Thrust = 40f, BrakeAccel = 60f;
+	/// <summary>Wenden und Steuerdüsen: Fahreigenschaften des aktiven Schiffs (Main setzt sie aus Größenklasse und Schub/Masse; Vorgabe = alte Zahlen).</summary>
+	public SpaceSim.Core.Flight.Handling Handling { get; set; } = new(SpaceSim.Core.Flight.AimAssist.PlayerTurnRate, SpaceSim.Core.Flight.ShipHandling.OldAccel, SpaceSim.Core.Flight.ShipHandling.OldBrake, false);
+	float Thrust => Handling.Accel;
+	float BrakeAccel => Handling.Brake;
+	/// <summary>Drehrate der Wendetasten in rad/s (Größenklasse, wenn die Regel an ist).</summary>
+	public float TurnRateNow => Handling.TurnRad;
 	/// <summary>Höchstgeschwindigkeit in Einheiten/s (Volle Pulle am Tempo-Slider).</summary>
 	public const float MaxSpeed = Collision.PlayerMaxSpeed;
 	const float TurnRate = 7f;
 	/// <summary>Drehgeschwindigkeit der Wendetasten (Halten) in rad/s.</summary>
-	const float TurnSpeed = SpaceSim.Core.Flight.AimAssist.PlayerTurnRate;   // Gerätetest Phase 28: dieselbe Drehrate wie die Zielhilfe
+	const float TurnSpeed = SpaceSim.Core.Flight.AimAssist.PlayerTurnRate;   // Gerätetest Phase 28: dieselbe Drehrate wie die Zielhilfe (Regel aus; sonst Handling.TurnRad)
 	/// <summary>Erst ab dieser Aufprallgeschwindigkeit an Asteroiden/Stationen gibt es Schaden; darunter nur Abprallen.</summary>
 	public const float HardImpact = Collision.HardImpact;
 	/// <summary>Seitliche Restgeschwindigkeit wird abgebaut (Flugassistent): das Schiff folgt seiner Nase und driftet nicht in Hindernisse.</summary>
@@ -67,6 +72,16 @@ public partial class PlayerShip : Node3D
 	public void Animate(float spin, float delta)
 	{
 		if (Visual is null) return;
+		if (Handling.Sized)
+		{
+			// Schub nach tatsächlichem Beschleunigen: hell beim Beschleunigen, gedimmt bei gehaltenem Tempo, aus beim Bremsen
+			float want = BrakeShare > 0.1f ? 0f : Mathf.Max(ThrustShare, Thrusting ? 0.3f : Mathf.Clamp(Velocity.Length() / MaxSpeed, 0.05f, 0.2f));
+			_engineShown = Mathf.Lerp(_engineShown, want, 1f - Mathf.Exp(-12f * delta));
+			Visual.SetEngine(_engineShown);
+			if (!Locked) Visual.UpdateRcs(YawRate, BrakeShare, delta);
+			_plumeNozzles = Locked ? 0 : EnginePlumes.Emit(Visual, BrakeShare > 0.1f ? 0f : _engineShown, delta);
+		}
+		else
 		Visual.SetEngine(Thrusting ? 1f : Mathf.Clamp(Velocity.Length() / MaxSpeed, 0.1f, 0.6f));
 		Visual.Spin(spin, delta);
 		Visual.AnimateJaws(delta);
@@ -91,6 +106,12 @@ public partial class PlayerShip : Node3D
 		AddChild(_trail);
 	}
 
+	static float Before(float from, float to, float max)
+	{
+		float d = Mathf.AngleDifference(from, to);
+		return Mathf.Abs(d) <= max ? to : from + Mathf.Sign(d) * max;
+	}
+
 	/// <param name="turn">Dreheingang -1..1 (Wendetasten/Tasten); das Schiff dreht nur, solange gehalten wird.</param>
 	/// <param name="dir">Gewünschte Flugrichtung in der Spielebene (x → Welt-X, y → Welt-Z); bei manuellem Sliderflug die Schiffsnase.</param>
 	/// <param name="throttle">Solltempo als Anteil der <see cref="MaxSpeed"/> (-1..1, negativ = rückwärts, über SpaceSim.Core.Flight.Throttle begrenzt).</param>
@@ -101,6 +122,18 @@ public partial class PlayerShip : Node3D
 	/// (von oben gesehen, Nase = -Z), also nach LINKS – „rechts“ muss deshalb den Kurs verkleinern.
 	/// </summary>
 	public static float HeadingChange(float turn, float delta) => -turn * TurnSpeed * delta;
+	float HeadingChangeNow(float turn, float delta) => -turn * Handling.TurnRad * delta;
+
+	/// <summary>Drehgeschwindigkeit des letzten Schritts in rad/s (+ = Linkskurve, Heading wächst) für die Steuerdüsen.</summary>
+	public float YawRate { get; private set; }
+	/// <summary>Stärke des Bremsens 0..1 (Rückwärtsschub gegen die Fahrt) im letzten Schritt.</summary>
+	public float BrakeShare { get; private set; }
+	/// <summary>Schubanteil 0..1 des Hauptantriebs im letzten Schritt (Beschleunigung ÷ Höchstschub).</summary>
+	public float ThrustShare { get; private set; }
+	float _engineShown;
+	/// <summary>Selbsttest: Düsen, aus denen im letzten Bild ein Schweif kam.</summary>
+	int _plumeNozzles;
+	public int PlumeNozzles => _plumeNozzles;
 
 	public void Step(float delta, float turn, Vector2 dir, float throttle, float speedScale, SectorView view, bool brake = false)
 	{
@@ -122,7 +155,7 @@ public partial class PlayerShip : Node3D
 		float turnVis = 0f;
 		if (turn != 0f)
 		{
-			float dh = HeadingChange(turn, delta);
+			float dh = Handling.Sized ? HeadingChangeNow(turn, delta) : HeadingChange(turn, delta);
 			Heading += dh;
 			turnVis = dh / Mathf.Max(delta, 0.001f);
 		}
@@ -130,10 +163,14 @@ public partial class PlayerShip : Node3D
 		{
 			float want = Mathf.Atan2(-dir.X, -dir.Y);
 			float before = Heading;
-			Heading = Mathf.LerpAngle(Heading, want, 1f - Mathf.Exp(-TurnRate * delta));
+			float lerped = Mathf.LerpAngle(Heading, want, 1f - Mathf.Exp(-TurnRate * delta));
+			if (Handling.Sized) lerped = Before(Heading, lerped, Handling.TurnRad * delta);   // Größenklasse: nie schneller als die Drehrate des Schiffs
+			Heading = lerped;
 			turnVis = Mathf.AngleDifference(before, Heading) / Mathf.Max(delta, 0.001f);
 		}
+		YawRate = turnVis;
 		var forward = Vector3.Forward.Rotated(Vector3.Up, Heading);
+		float ctrlAcc = 0f;
 		if (thrust)
 		{
 			float align = Mathf.Max(0f, Mathf.Cos(Mathf.AngleDifference(Heading, Mathf.Atan2(-dir.X, -dir.Y))));   // nicht quer zur Flugrichtung beschleunigen
@@ -144,9 +181,13 @@ public partial class PlayerShip : Node3D
 				float f = Velocity.Dot(forward);
 				float accel = Mathf.Clamp((target - f) * 5f, -BrakeAccel, Thrust);
 				Velocity += forward * accel * align * delta;
+				ctrlAcc = accel * align;
 			}
 		}
 		Thrusting = thrust;
+		// Triebwerksleuchten und Steuerdüsen: Beschleunigen = hell, Reisen = gedimmt, Bremsen (Rückwärtsschub) = Hauptantrieb aus, Frontdüsen feuern
+		BrakeShare = ctrlAcc < 0f ? Mathf.Clamp(-ctrlAcc / Mathf.Max(BrakeAccel, 1f) * 2f, 0f, 1f) : 0f;
+		ThrustShare = ctrlAcc > 0f ? Mathf.Clamp(ctrlAcc / Mathf.Max(Thrust, 1f), 0f, 1f) : 0f;
 		// Flugassistent: Geschwindigkeit quer zur Blickrichtung abbauen
 		var lateral = Velocity - forward * Velocity.Dot(forward);
 		Velocity -= lateral * (1f - Mathf.Exp(-LateralDamping * delta));
@@ -166,7 +207,7 @@ public partial class PlayerShip : Node3D
 		_flame.Scale = new Vector3(1, 1, 0.8f + GD.Randf() * 0.5f);
 	}
 
-	void Show(bool thrust) { _flame.Visible = thrust && Visual is null; _trail.Emitting = thrust; }
+	void Show(bool thrust) { _flame.Visible = thrust && Visual is null; _trail.Emitting = thrust && !(Handling.Sized && Visual is not null && EnginePlumes.Nozzles(Visual.Info.Key).Count > 0); }
 	/// <summary>Runde 46h (Befehlsstand): Schub von außen anzeigen (Schweif, Triebwerksglühen), wenn das Schiff gesperrt einer Core-Reise folgt.</summary>
 	public void ShowThrust(bool thrust) { Thrusting = thrust; Show(thrust); }
 

@@ -399,6 +399,9 @@ class Builder:
     def rcs(self, p, s=1.0):
         """Kleiner Manoevrierduesenblock."""
         p = Vector(p)
+        if not hasattr(self, "rcs_pts"):
+            self.rcs_pts = []
+        self.rcs_pts.append((p.copy(), s))
         self.box(0.6 * s, 0.6 * s, 0.6 * s, material("HullDark"), loc=p)
         for d in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)):
             dv = Vector(d)

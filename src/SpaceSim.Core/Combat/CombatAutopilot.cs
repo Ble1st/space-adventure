@@ -16,9 +16,16 @@ namespace SpaceSim.Core.Combat;
 /// <param name="TargetDir">Stufe A (SimpleCombat): Blickrichtung des Ziels (normiert; default = unbekannt).</param>
 /// <param name="TargetSpeed">Stufe A: Tempo des Ziels (Einheiten je Sekunde).</param>
 /// <param name="MinGap">Stufe A: Mindestabstand der Mittelpunkte (halbe Länge beider Schiffe bzw. Körperradius + halbe eigene Länge).</param>
+/// <param name="TurnDeg">Wenden und Steuerdüsen: Drehrate dieses Schiffs in Grad/s nach Größenklasse (0 = Regel <see cref="EconomyRules.CombatTurnRate"/>).</param>
 /// <param name="Arena">Radius der Gefechtsfläche um den Ursprung (0 = unbegrenzt): die Bewegung bleibt darin.</param>
 public readonly record struct CombatPilotInput(Vec2 Pos, Vec2 Dir, float MaxSpeed, Vec2 Target, CombatMove Move, float Wanted, float Reach, float OrbitSign, float TargetRadius = 0f, float Arena = 0f,
-    Vec2 TargetDir = default, float TargetSpeed = 0f, float MinGap = 0f);
+    Vec2 TargetDir = default, float TargetSpeed = 0f, float MinGap = 0f, float TurnDeg = 0f);
+
+public static class CombatPilotInputExt
+{
+    /// <summary>Drehrate in Grad/s: die des Schiffs (Größenklasse) oder die Regel <see cref="EconomyRules.CombatTurnRate"/>.</summary>
+    public static float RateDeg(this in CombatPilotInput i, EconomyRules r) => i.TurnDeg > 0f ? i.TurnDeg : r.CombatTurnRate;
+}
 
 /// <summary>Phase 25: Ergebnis eines Schritts: neue Position, neue Blickrichtung, gefahrenes Tempo (Einheiten je Sekunde).</summary>
 public readonly record struct CombatPilotStep(Vec2 Pos, Vec2 Dir, float Speed);
@@ -78,7 +85,7 @@ public static class CombatAutopilot
                 break;
             }
         }
-        var dir = Turn(i.Dir, face, r.CombatTurnRate * seconds);
+        var dir = Turn(i.Dir, face, i.RateDeg(r) * seconds);
         var pos = i.Pos + moveDir * travel;
         return new CombatPilotStep(pos, dir, travel / seconds);
     }

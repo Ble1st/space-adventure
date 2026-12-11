@@ -21,6 +21,7 @@ public class SchutzKonvoiTests
     /// <summary>Punkt 3 zurücknehmen (Referenz-Hash-Tests; erste Zeile in <see cref="BalanceFixTests.RevertBalanceFix"/> und <see cref="GasNebulaTests.RevertGas"/>).</summary>
     internal static void RevertSchutz(WorldDef def)
     {
+        WendenTests.RevertWenden(def);   // Wenden und Steuerdüsen (zuerst): alte Drehraten und Festschub
         HeavyModuleTests.RevertHeavy(def);   // L-Module (zuerst): Laser/Reaktor/Schild/Panzerung L fehlen, alte Fits von Leviathan und Albatros
         AbschleppenTests.RevertTowing(def);   // Abschleppen: Schalter aus
         var r = def.Rules ??= new EconomyRules();
