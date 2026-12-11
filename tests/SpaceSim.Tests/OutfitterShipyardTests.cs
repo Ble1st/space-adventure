@@ -75,7 +75,7 @@ public class OutfitterShipyardTests
         Assert.Equal(new[] { "trade", "outfitter", "shipdealer", "hangar", "taxi", "rental", "rearm", "missions", "bar" }, services.ForStation(u, trade).Select(s => s.Key));   // Runde 41: +missions; Bars: +bar
         // Handelsstation montiert nur Skiffs, die Werft alle Klassen außer den nicht frei gehandelten (Phase 11: Kaperschiff)
         Assert.All(ShipDealerService.Models(u, trade), m => Assert.Equal("skiff", m.ClassKey));
-        Assert.Equal(4, ShipDealerService.Models(u, trade).Count);   // Tankerrettung: + Minizisterne (der Spieler kann sie als eigenen Tanker kaufen)
+        Assert.Equal(4, ShipDealerService.Models(u, trade).Count);   // Tankerrettung: + Minizisterne (wie jedes Modell kaufbar, Phase 29)
         var yard = u.Stations.Values.First(s => s.TypeKey == "shipyard");
         Assert.Equal(u.ShipModels.Values.Count(m => !u.ShipClasses[m.ClassKey].Restricted), ShipDealerService.Models(u, yard).Count);
         Assert.Contains(ShipDealerService.Models(u, yard), m => m.Key == "corsair");   // Phase 29: der Korsar ist frei käuflich

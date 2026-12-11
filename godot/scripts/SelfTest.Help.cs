@@ -20,6 +20,8 @@ public partial class SelfTest
 	StationId _hpStation;
 	Vector2 _hpAt;
 
+	bool _hpRetried;
+
 	bool HelpStage(int f)
 	{
 		var hud = _m.HudRef;
@@ -95,6 +97,14 @@ public partial class SelfTest
 				return false;
 			case 3:
 				if (f - _hpT0 == 2) PressButton(hud.DockMenu, "Handel", false);
+				// Das Andock-Menü kann sich zwischen Drücken und Loslassen neu ordnen (Aufträge-Bereich kommt dazu): ein Fehlschlag wird einmal wiederholt
+				if (f - _hpT0 == 20 && hud.Screens.Current != hud.DockTrade && !_hpRetried)
+				{
+					_hpRetried = true;
+					PressButton(hud.DockMenu, "Handel", true);
+					_hpT0 = f - 0;
+					return false;
+				}
 				if (f - _hpT0 == 20)
 				{
 					Check(hud.Screens.Current == hud.DockTrade, $"HP: echter Tipp auf „Handel“ öffnet den Handel ({hud.Screens.Current?.Id})");

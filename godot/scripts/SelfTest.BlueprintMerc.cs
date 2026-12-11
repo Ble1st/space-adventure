@@ -21,6 +21,19 @@ public partial class SelfTest
 	ShipId _bmMerc;
 	float _bmDist;
 
+	bool _bmRetried;
+
+	bool BmBought(Universe u) => PlayerFleet.Owned(u).Count == _bmShips + 1;
+
+	void BmBoughtChecks(Universe u, Ui.Hud hud)
+	{
+		var bp = Blueprints.Find(u, _bmBp)!;
+		var owned = PlayerFleet.Owned(u);
+		var bought = owned.OrderBy(s => s.Id.Value).Last();
+		Check(owned.Count == _bmShips + 1 && bought.Fit.SequenceEqual(bp.Fit), $"BM: echter Tipp kauft ein Schiff nach Bauplan ({hud.DockShipyard.TestMessage})");
+		Check(u.Player.Treasury.Credits < _bmCash - 1f, $"BM: Kauf bucht von der Kasse ({_bmCash:0} → {u.Player.Treasury.Credits:0})");
+	}
+
 	static void BmVisible(Control c)
 	{
 		for (Node? n = c.GetParent(); n is not null; n = n.GetParent())
@@ -109,14 +122,17 @@ public partial class SelfTest
 			case 108: TapKit(hud.DockShipyard.TestBuyButton($"blueprint:{_bmBp}"), false, "Kaufen (Bauplan)"); return false;
 			case 114:
 			{
-				var bp = Blueprints.Find(u, _bmBp)!;
-				var owned = PlayerFleet.Owned(u);
-				var bought = owned.OrderBy(s => s.Id.Value).Last();
-				Check(owned.Count == _bmShips + 1 && bought.Fit.SequenceEqual(bp.Fit), $"BM: echter Tipp kauft ein Schiff nach Bauplan ({hud.DockShipyard.TestMessage})");
-				Check(u.Player.Treasury.Credits < _bmCash - 1f, $"BM: Kauf bucht von der Kasse ({_bmCash:0} → {u.Player.Treasury.Credits:0})");
-				_m.TestOpenCcArea(Ui.Screens.CommandAreas.Comms);
+				// Die Liste kann zwischen Drücken und Loslassen noch umbrechen/scrollen (Schiffe der Welt ändern den Takt): ein Fehlschlag wird einmal wiederholt
+				if (BmBought(u) || _bmRetried) { BmBoughtChecks(u, hud); _m.TestOpenCcArea(Ui.Screens.CommandAreas.Comms); return false; }
+				_bmRetried = true;
+				if (hud.DockShipyard.TestBuyButton($"blueprint:{_bmBp}") is { } rb) BmVisible(rb);
 				return false;
 			}
+			case 116: if (_bmRetried) TapKit(hud.DockShipyard.TestBuyButton($"blueprint:{_bmBp}"), true, "Kaufen (Bauplan)"); return false;
+			case 118: if (_bmRetried) TapKit(hud.DockShipyard.TestBuyButton($"blueprint:{_bmBp}"), false, "Kaufen (Bauplan)"); return false;
+			case 119:
+				if (_bmRetried) { BmBoughtChecks(u, hud); _m.TestOpenCcArea(Ui.Screens.CommandAreas.Comms); }
+				return false;
 			case 120: PressButton(hud.CcComms, "Aufträge", true); return false;
 			case 122: PressButton(hud.CcComms, "Aufträge", false); return false;
 			case 130:

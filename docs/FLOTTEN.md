@@ -557,7 +557,7 @@ Aufträge-Modul, Intervall 20), Comms `Comms/TankerRescueAction.cs`, Ansicht `go
    reicht. Es fliegt hin (Meldung „Zisterne unterwegs · 3 Sprünge · ~4 min“), tankt aus seiner Fracht (keine Extrakosten, die Fracht war schon gekauft) und
    **nimmt danach seinen früheren Befehl wieder auf** (`RescueCommand.Previous`, gespeichert).
 2. *Minizisterne:* jede fertige **Treibstoffraffinerie** und **Gasraffinerie** (`rules.tankerStationTypes`; Anreicherungsanlage nicht) besitzt eine
-   Minizisterne (Modell `mini_cistern`, Klasse Skiff S, zwei Kanisterräume = 120 Einheiten, kleiner Laserturm, Rolle `Tanker`). Sie entsteht, sobald die
+   Minizisterne (Modell `mini_cistern`, Klasse Skiff S — wie jedes Modell auch an Werft und Handelsstation kaufbar (Phase 29) —, zwei Kanisterräume = 120 Einheiten, kleiner Laserturm, Rolle `Tanker`). Sie entsteht, sobald die
    Raffinerie fertig ist (auch bei neu gebauten), gehört dem Besitzer der Station, handelt nicht und schürft nicht (`Ship.IsEconomyAi` schließt die Rolle
    aus: kein Handel, keine Flottengrenze, keine Messung, kein Unterhalt). Geht sie verloren, wird sie nach `tankerRespawnTicks` (6000 = 25 min) ersetzt
    (`Station.TankerRespawnAt`: 0 noch nie, −1 vorhanden, sonst Tick). Beim Ruf lädt sie bis zu 120 Einheiten aus dem Lager der Raffinerie, fliegt zum Schiff,
