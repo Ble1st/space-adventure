@@ -2975,8 +2975,32 @@ public partial class SelfTest : Node
 	void Tap(Vector2 at, bool down)
 	{
 		if (!down) Ui.Screens.CommandScreen.TestHoldRebuild = false;   // Welle K: nach dem Loslassen darf der Bereich wieder neu aufbauen
+		PushTap(at, down);
+		if (down) VerifyPress(at);
+	}
+	void PushTap(Vector2 at, bool down)
+	{
 		if (Ui.Pointer.TouchMode) Push(new InputEventScreenTouch { Index = 0, Position = at, Pressed = down });
 		else Push(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = at, GlobalPosition = at, Pressed = down, ButtonMask = down ? MouseButtonMask.Left : 0 });
+	}
+	/// <summary>Zahl der Tipps, die erst im zweiten Anlauf ankamen (Diagnose, steht im Selbsttest-Protokoll).</summary>
+	int _tapRetries;
+	/// <summary>
+	/// Zentrale Absicherung gegen verlorene Tipps unter Last (Verband, Bauauftrag, Bauplan-Kauf …): <c>PushInput</c> liefert synchron, also hält die Taste unter dem
+	/// Finger sofort nach dem Drücken (<see cref="Ui.Kit.KitButton.IsHeld"/>). Tut sie das nicht, obwohl eine sichtbare, aktive Taste dort liegt (z. B. war ein
+	/// Mausfokus aus einem verlorenen Loslassen hängen geblieben, oder der Knoten wurde zwischen Auswahl und Drücken ersetzt), wird einmal sauber losgelassen und
+	/// neu gedrückt — mit der Taste, die jetzt dort liegt. Taste durch das Drücken entfernt (Down baut neu auf) → kein zweiter Anlauf, sonst doppelte Wirkung.
+	/// </summary>
+	void VerifyPress(Vector2 at)
+	{
+		var hit = Buttons(GetTree().Root).FirstOrDefault(b => b.IsVisibleInTree() && b.State != Ui.Kit.KitButtonState.Disabled && b.GetGlobalRect().HasPoint(at));
+		if (hit is null || hit.IsHeld) return;
+		// Eine andere Oberfläche (Fenster, Abdeckung) nahm das Drücken an: die Taste liegt nur geometrisch dort, nicht obenauf — kein Verlust
+		if (GetViewport().IsInputHandled()) return;
+		_tapRetries++;
+		Log($"Tipp verloren bei {at} auf „{hit.Text}“ — von niemandem angenommen, zweiter Anlauf (Nr. {_tapRetries})");
+		PushTap(at, false);
+		PushTap(at, true);
 	}
 	/// <summary>Drückt bzw. lässt die erste sichtbare Kit-Taste mit dieser Beschriftung unter <paramref name="root"/> los (über einen simulierten Tipp).</summary>
 	void PressButton(Node root, string label, bool down)

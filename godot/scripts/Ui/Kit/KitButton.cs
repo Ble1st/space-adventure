@@ -66,6 +66,9 @@ public partial class KitButton : Control
 	/// <summary>Selbsttest (Runde 12): Tipp auslösen wie ein echter Tipp (Umschalter schalten um).</summary>
 	public void TestPress() { if (State == KitButtonState.Disabled) return; if (Toggle) _on = !_on; Pressed?.Invoke(); }
 
+	/// <summary>Selbsttest: hält gerade ein Finger diese Taste (Drücken wurde angenommen)?</summary>
+	public bool IsHeld => _finger >= 0;
+
 	KitButtonState _state;
 	bool _on, _down;
 	int _finger = -1;
