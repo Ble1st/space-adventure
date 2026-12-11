@@ -214,6 +214,8 @@ public partial class UiCheck : Node
 				Add("kz-" + id, () => { _m.TestOpenCcArea(id); }, 12);
 			// Runde 40: Comms mit Diplomatie-Reiter und ausgewählter Fraktion (Knöpfe mit Vorschau)
 			Add("kz-hilfe-artikel", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Help); _m.HudRef.CcHelp.ShowTopic("raketen"); }, 12);   // Hilfe und Tutorial: Kodex-Artikel
+			Add("kz-hilfe-kampf", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Help); _m.HudRef.CcHelp.ShowTopic("kampf"); }, 12);   // Hilfe: längstes Kampfthema
+			Add("kz-hilfe-stationen", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Help); _m.HudRef.CcHelp.ShowTopic("eigene-stationen"); }, 12);
 			Add("kz-hilfe-suche", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Help); _m.HudRef.CcHelp.ShowTopic("-"); _m.HudRef.CcHelp.TestSetQuery("hitze"); }, 12);
 			Add("kz-comms-diplomatie", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Comms); _m.HudRef.CcComms.TestSetTab("diplomacy"); _m.HudRef.CcComms.TestSelectFaction(0); }, 12);
 			// Welle O: Diplomatie-Detail einer vertragsfähigen Fraktion („Anschluss per Vertrag“ mit Vorschau bzw. Grund) und Besitz → Stationen mit „Ausbau“
@@ -443,7 +445,7 @@ public partial class UiCheck : Node
 		}, 20);
 		Add("schiffsmenue-traeger", () =>
 		{
-			_m.HudRef.Toast("", 0.01f);   // die Startmeldung der Flugtaste gehört nicht zum Schiffsmenü
+			_m.HudRef.Toast("", 0.01f); _m.HudRef.HideAlert();   // die Startmeldung der Flugtaste und die Träger-Meldung gehören nicht zum Schiffsmenü
 			_m.TestOpenShipMenu(u().PlayerShip, SpaceAdventure.Ui.Screens.ShipMenuScreen.Tab.Fleet);
 		}, 12);
 		Add("schiffsmenue-traeger2", () => _m.TestCloseShipMenu(), 6);

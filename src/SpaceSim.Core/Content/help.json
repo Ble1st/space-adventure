@@ -3,8 +3,8 @@
     { "key": "first_dock", "trigger": "dock", "text": "Angedockt. Wähle einen Bereich wie „Handel“ oder „Reparatur“ — „Abdocken“ bringt dich zurück in den Flug." },
     { "key": "first_trade", "trigger": "trade", "text": "Handel: Ware antippen, Menge wählen, dann Kaufen oder Verkaufen. Die Zeile „Abnehmer“ nennt, wer die Ware anderswo nimmt." },
     { "key": "first_mining", "trigger": "mining", "text": "Bohrkopf am Fels: Die Harpunen verankern das Schiff, dann fließt Erz in den Laderaum. Schub oder Wenden reißt die Anker." },
-    { "key": "first_raid", "trigger": "raid_warning", "text": "Überfall angekündigt! Andocken oder den Sektor verlassen rettet dich — oder funke den Kaperer an, oder kämpfe mit „Dauerfeuer“." },
-    { "key": "first_fuel_low", "trigger": "fuel_low", "text": "Tank fast leer: Tanken kannst du an Raffinerien („Reparatur & Tanken“). Mit leerem Tank fliegt das Schiff nur im Notantrieb." },
+    { "key": "first_raid", "trigger": "raid_warning", "text": "Funkspruch: ein Überfall droht! Du hast etwa 5 Sekunden. Über den Funk (Scan-Liste → „Funk“) kannst du zahlen, hinhalten, Fracht abwerfen oder dich ergeben — oder du kämpfst: „FEUER“ auf das Ziel, Halten schaltet „Dauerfeuer“. Andocken oder ein Sprung retten ebenfalls." },
+    { "key": "first_fuel_low", "trigger": "fuel_low", "text": "Tank fast leer: Tanken kannst du an Raffinerien („Reparatur & Tanken“). Ist er leer, ruft das Menü „Notruf“ einen Tanker, der zu dir fliegt — dann Schub auf 0 halten, damit er tanken kann." },
     { "key": "first_heat", "trigger": "heat", "text": "Das Schiff ist heiß: ab 70 % laden die Waffen langsamer, ab 90 % sperren sie. Feuerpause einlegen oder Kühler einbauen." },
     { "key": "first_missile", "trigger": "missile", "text": "Rakete im Anflug! Täuschkörper wirken gegen Infrarot, Störsender gegen aktives Radar — oder ausweichen und Abstand gewinnen." },
     { "key": "first_wormhole", "trigger": "wormhole", "text": "Ein Wurmloch in der Nähe: Hineinfliegen bringt dich ohne Tor in einen fernen Sektor. Instabile verschwinden nach einer Weile." },
@@ -30,8 +30,8 @@
       "text": "Mit einem Bohrkopf fliegst du mit dem Bug an einen Asteroiden. Die Harpunen verankern das Schiff, dann fließt das Erz direkt in den Laderaum. Schub über 30 % oder Wenden reißt die Anker, „Lösen“ gibt den Fels frei.\n\nMit einem Bergbaulaser schießt du Brocken ab und holst sie mit dem Traktorstrahl ein. „Auto-Mining“ erledigt Suchen, Abbauen und Verkaufen von selbst.\n\nErz verkaufst du an Hütten und Werke, die es verarbeiten."
     },
     {
-      "key": "kampf", "title": "Kampf", "keywords": "waffen feuer dauerfeuer schild überfall kaperer polizei",
-      "text": "„FEUER“ schießt alle bereiten Waffen auf das Ziel; Halten schaltet „Dauerfeuer“. „Ziel folgen“ dreht die Nase zum Gegner, „Nächster Gegner“ wechselt das Ziel.\n\nDer Schild fängt Treffer zuerst ab und lädt sich wieder auf; danach trifft es die Hülle und die Module. Brände und Schäden repariert eine Station mit Reparaturdienst.\n\nKaperer kündigen einen Überfall an: Andocken oder ein Sprung retten dich, Funk erlaubt Bestechen oder Hinhalten. Wer Unbeteiligte angreift, wird gesucht."
+      "key": "kampf", "title": "Kampf", "keywords": "waffen feuer dauerfeuer schild panzer panzerung überfall kaperer polizei krieg funk ergeben bestechen hinhalten turm richtet aus rakete werfer",
+      "text": "„FEUER“ schießt alle bereiten Waffen auf das Ziel; Halten schaltet „Dauerfeuer“. Knöpfe „Ziel folgen“, „Nächster Gegner“ oder „Ergeben“ gibt es nicht mehr: Gegner verfolgen ihr Ziel selbst und schießen, sobald es im Schusswinkel und in Reichweite liegt — du richtest dein Schiff selbst aus.\n\nTürme (Laser, Massebeschleuniger) drehen sich mit einer Rate nach ihrer Größe zum Ziel (S schnell, L und XL langsam) und feuern erst, wenn sie bis auf wenige Grad zeigen; bis dahin steht auf der Waffentaste „richtet aus“. Raketenwerfer lenken selbst und decken etwa 270° ab.\n\nDer Schild fängt Treffer zuerst ab und lädt sich wieder auf; danach trifft es die Hülle und die Module. Die Panzerung nimmt von einem Treffer höchstens die Hälfte ab — kleine Waffen prallen also nicht mehr wirkungslos ab. Brände und Schäden repariert eine Station mit Reparaturdienst.\n\nÜberfall, Festnahme durch die Polizei und Kriegswarnung kommen als Funkspruch mit nur etwa 5 Sekunden Frist. Zahlen („Bestechen“), „Hinhalten“, Fracht abwerfen und Ergeben laufen über das Funkfenster (Scan-Liste → „Funk“); Andocken oder ein Sprung retten ebenfalls. Gefechte laufen, bis sie entschieden sind: durch Aufgabe, Flucht oder Vernichtung — nur wenn zwei Minuten lang niemand trifft, endet es als Patt. Wer Unbeteiligte angreift, wird gesucht."
     },
     {
       "key": "hitze", "title": "Hitze", "keywords": "überhitzt kühler wärme sperre",
@@ -42,8 +42,8 @@
       "text": "Raketen fliegen einige Sekunden bis ins Ziel. Ihre Lenkung entscheidet, was hilft: Infrarot lässt sich mit Täuschkörpern ablenken, aktives Radar mit einem Störsender, halbaktives Radar verliert das Ziel, wenn der Schütze es aus der Reichweite verliert, optische Lenkung braucht freie Sicht.\n\nWährend eine Rakete auf dich zufliegt, nennt die Warnung Lenkung, Restzeit und Richtung. Punktverteidigung fängt manche Raketen von selbst ab."
     },
     {
-      "key": "flotte", "title": "Flotte", "keywords": "schiffe befehle verband handel automatik eskorte",
-      "text": "Weitere Schiffe kaufst du an Werften. In der Kommandozentrale unter „Besitz → Schiffe & Befehle“ gibst du ihnen Befehle: Handeln, Schürfen, Begleiten, Angreifen, Liefern, Erkunden und mehr.\n\nAutomatische Händler und Schürfer arbeiten innerhalb der Grenzen, die du setzt (Umkreis, Höchstpreis, Rücklage). Mehrere Schiffe bündelst du als Verband; die Zahl der Einzelbefehle und Verbände wächst mit deiner Befehlsstufe."
+      "key": "flotte", "title": "Flotte", "keywords": "schiffe befehle verband handel automatik eskorte werft bauauftrag händler mehrfachwahl auswahl kaufen",
+      "text": "Weitere Schiffe kaufst du an Werften und bei Schiffshändlern (siehe „Werft und Schiffshändler“). In der Kommandozentrale unter „Besitz → Schiffe & Befehle“ gibst du ihnen Befehle: Handeln, Schürfen, Begleiten, Angreifen, Liefern, Erkunden, Retten und mehr.\n\nMit „Mehrfachwahl“ (Schalter neben den Reitern) setzt du Haken an mehrere Schiffe: Ziele wählst du einmal, der Befehl gilt für alle; „Alle“/„Keine“ und eine Zusammenfassung zeigen, wie viele ihn übernommen haben. „Verband bilden“ bündelt die Gewählten mit einem Anführer.\n\nAutomatische Händler und Schürfer arbeiten innerhalb der Grenzen, die du setzt (Umkreis, Höchstpreis, Rücklage). Die Zahl der Einzelbefehle und Verbände wächst mit deiner Befehlsstufe."
     },
     {
       "key": "politik", "title": "Politik und Fraktionen", "keywords": "beziehung krieg frieden sperre zoll bündnis",
@@ -54,8 +54,8 @@
       "text": "Stationen bieten Aufträge an: Lieferungen, Transporte mit versiegelter Fracht, Kopfgeld auf Piraten, Begleitschutz und Patrouillen. Sie stehen im Dockbereich „Aufträge“ und teilweise unter „Nachrichten“.\n\nDie Belohnung ist beim Annehmen reserviert; jeder Auftrag hat eine Frist. Ein goldener Pfeil und eine Zeile im Flug zeigen das Ziel."
     },
     {
-      "key": "treibstoff", "title": "Treibstoff", "keywords": "tank tanken raffinerie reichweite notruf",
-      "text": "Jeder Flug innerhalb eines Sektors verbraucht Treibstoff; Torsprünge sind frei. Die Anzeige nennt Vorrat und Reichweite.\n\nTanken kannst du an Raffinerien und Anreicherungsanlagen. Ist der Tank leer, fliegt das Schiff nur noch im Notantrieb — der „Notruf“ im Menü liefert teuren Treibstoff."
+      "key": "treibstoff", "title": "Treibstoff", "keywords": "tank tanken raffinerie reichweite notruf tanker minizisterne zisterne ionengas fusion",
+      "text": "Jeder Flug innerhalb eines Sektors verbraucht Treibstoff; Torsprünge sind frei. Die Anzeige nennt Vorrat und Reichweite je Treibstoffart (Treibstoff, Ionengas, Fusionsbrennstoff — je nach Antrieb).\n\nTanken kannst du an Raffinerien und Anreicherungsanlagen. Ist der Tank leer, fliegt das Schiff nur noch im Notantrieb — der „Notruf“ im Menü ruft einen Tanker: zuerst ein eigenes Schiff mit Treibstoff im Laderaum, sonst die Minizisterne einer Raffinerie. Er kommt hin und tankt gegen Bezahlung; dazu musst du stillstehen (Schub 0), sonst wartet er und gibt nach einigen Minuten auf. Nur wenn niemand erreichbar ist, kauft der alte Notruf teuren Treibstoff als letzte Rettung. Eigene Flottenschiffe ohne Treibstoff melden sich per Funk („Tanker schicken“)."
     },
     {
       "key": "wurmloecher", "title": "Wurmlöcher", "keywords": "wurmloch sprung instabil portal",
@@ -68,6 +68,78 @@
     {
       "key": "kommando", "title": "Kommandozentrale", "keywords": "zentrale besitz politik nachrichten karte menü",
       "text": "Die Kommandozentrale öffnest du über das Menü ☰ → „Kommando“. Die Reiter: Besitz (Schiffe, Übersicht, Bauen), Politik (Fraktionen, Statistik, Rangliste), Nachrichten (Posteingang, Diplomatie, Hilfe).\n\nDie Karte mit Universum und Sektor öffnest du über ☰ → „Karte“. „← Flug“ bringt dich zurück ins Cockpit."
+    },
+    {
+      "key": "gas",
+      "title": "Gas und Nebel",
+      "keywords": "gas nebel gasfeld gassammler ionengas ionentriebwerk gasraffinerie sensoren tarnung",
+      "text": "In Nebelsektoren (violetter Dunst) liegen Gasfelder. Ein Schiff mit Gassammler-Modul schöpft dort Gas in freien Flüssigraum (Kanister oder Universalraum), solange es im Feld steht; der Schalter „Gas“ im Daumenbogen startet und stoppt das Schöpfen.\n\nGas wird in der Gasraffinerie zu Ionengas, dem Treibstoff der Ionentriebwerke S und M (sparsam, aber etwas weniger Schub). Gas steckt auch in den Schilden.\n\nDer Nebel deckt den ganzen Sektor: Sensoren sehen schlechter (Tarnung wirkt besser, Überfälle sind seltener) und Schilde laden langsamer. Das Tempo bleibt unverändert."
+    },
+    {
+      "key": "module",
+      "title": "Module und Größen",
+      "keywords": "module slots sockel größe s m l xl leistung energie reaktor stufe tausch",
+      "text": "Ein Schiff hat Slots für Module: Antrieb, Reaktor, Waffen, Werkzeuge, Panzerung, Schild, Laderaum und mehr. Jeder Slot hat eine Größe von S bis L (bei großen Schiffen XL); ein Modul passt in einen Slot seiner Art mit gleicher oder größerer Größe.\n\nDie Reaktoren müssen die Leistung aller Module tragen, Spitzenlasten deckt die Batterie. Die Ausrüstervorschau zeigt vorher, ob das Schiff noch stimmt. Module gibt es in Stufen (Mk1, Mk2, …) und lassen sich aufwerten."
+    },
+    {
+      "key": "ausruester",
+      "title": "Ausrüster",
+      "keywords": "ausrüster umbau modul einbauen tauschen vorschau reichweite fit",
+      "text": "Am Ausrüster (Dock-Bereich „Ausrüster“) baust du Module ein und aus. Das Modul muss auf der Station im Regal liegen. Eine Vorschau vergleicht Leistung, Fracht, Tempo, Reichweite und Treibstoffart vor und nach dem Umbau und nennt, warum ein Umbau nicht geht (Größe, Slotart, Energie, leerer Pflichtslot). Wechselst du die Treibstoffart, wird der alte Tank geleert."
+    },
+    {
+      "key": "sockel",
+      "title": "Mehrzweck-Sockel",
+      "keywords": "sockel mehrzweck turm schacht geschütz waffe rakete werfer punktabwehr",
+      "text": "Die Sockel am Rumpf legen nur Platz und Grundrichtung fest. Was darauf sitzt, bestimmt das eingebaute Modul: Laser und Massebeschleuniger werden zu Türmen, die sich ausrichten, Punktabwehr zur Kuppel, Raketenwerfer zum Schachtfeld. Ein leerer Sockel trägt eine Abdeckung. So kannst du denselben Rumpf mit Lasern oder mit Raketen bestücken. Starre Slots drehen sich nur innerhalb ihres Bogens."
+    },
+    {
+      "key": "werft",
+      "title": "Werft und Schiffshändler",
+      "keywords": "werft schiff kaufen bauauftrag in auftrag geben bausatz händler sofort lieferbar bauplan anzahlung helling",
+      "text": "Die Werft verkauft Schiffe sofort, wenn Bausatz und Module im Lager liegen. Fehlt etwas, kannst du das Schiff „in Auftrag geben“: Du zahlst 25 % an, die Werft reserviert vorhandene Teile und bestellt fehlende nach. Der Preis bleibt fest. Sind alle Teile da und eine Helling frei, wird montiert (kleine Schiffe etwa eine Minute); zur Abholung zahlst du den Rest. Fehlen Teile sehr lange, meldet sich die Werft per Nachricht.\n\nSchiffshändler (Handelsstationen und einige Hütten, Bereich „Sofort lieferbar“) haben kleine Schiffe fertig auf Lager — mit Aufschlag auf den Werftpreis, dafür ohne Wartezeit. Verkaufte Schiffe bestellt der Händler selbst an einer Werft nach."
+    },
+    {
+      "key": "panzer",
+      "title": "Panzer und Schild",
+      "keywords": "panzer panzerung schild regeneration hülle richtungsschild treffer",
+      "text": "Ein Treffer trifft zuerst den Schild. Er lädt sich nach einer Pause wieder auf — im Nebel langsamer. Was durchkommt, trifft die Hülle; die Panzerung zieht davon einen festen Betrag ab, aber höchstens die Hälfte des Treffers. Starke Panzerung hilft also gegen schwere Waffen am meisten, kleine Waffen kommen aber immer zum Teil durch.\n\nBei Richtungsschilden hat jede Seite (vorn, rechts, hinten, links) ihren eigenen Anteil. Die Leistungsverteilung Waffen/Schild/Antrieb oben im HUD verlagert Energie zwischen den Systemen."
+    },
+    {
+      "key": "erkundung",
+      "title": "Erkundung und Wissen",
+      "keywords": "erkundung wissen karte unbekannt sektor intel karte kaufen sensor entdecken besucht",
+      "text": "Am Anfang kennst du nur deinen Startsektor und die Namen der Nachbarn hinter den Toren. Alles andere erscheint als graues „?“ und kann nicht angeflogen werden.\n\nWissen wächst durch: einen Sektor betreten (alle Tore), Sensoren (Stationen, Tore und Felder im Umkreis von etwa 450 m um ein eigenes Schiff), Andocken, Taxifahrten, Begegnungen, angenommene Aufträge und gekaufte Intel. Intel gibt es bei bekannten, nicht feindlichen Fraktionen (Comms → Diplomatie oder Behörde): Sektorkarte, Gebietskarte, Stationsliste. Autopiloten und automatische Verkäufe fliegen nur bekannte Ziele an. Der Befehl „Erkunden“ schickt Flottenschiffe los."
+    },
+    {
+      "key": "forschung",
+      "title": "Forschung",
+      "keywords": "forschung projekt forschungsstation freischalten fortschritt lieferung",
+      "text": "Forschungsstationen verbrauchen Elektronik, Platin und Energie und schalten damit über die Zeit Neues frei: Module, Schiffsmodelle, Stationstypen und Verbesserungen. Der Stand gehört der Fraktion und gilt für alle ihre Stationen und Schiffe. Was noch gesperrt ist, kannst du nicht kaufen oder bauen.\n\nDu kannst Projekte beschleunigen, indem du der Station Waren lieferst, und für Geld forschen lassen. Fehlen Güter oder Geld, stockt die Forschung wie jede Produktion."
+    },
+    {
+      "key": "eigene-stationen",
+      "title": "Eigene Stationen und Hauptquartier",
+      "keywords": "bauen station bauplatz baustelle polier bauschiff hauptquartier behörde sektor eigene kasse unterhalt",
+      "text": "Im Bereich „Bauen“ der Kommandozentrale baust du eigene Wirtschaftsstationen — in eigenen oder herrenlosen Sektoren, nicht in fremden und nicht in Piratensektoren. „Bauplatz wählen“ zeigt einen Geist der Station; Pfeile verschieben, Drehtasten drehen, „Platzieren“ setzt. Die Bausumme liegt als Treuhandgeld auf der Baustelle. Material bringen Händler oder eigene Bauschiffe (Polier, Befehl „Bauen“); ohne eigenes Bauschiff wird nicht montiert. Eine fertige Station beginnt ohne Geld und verdient nur durch verkaufte Waren. Unter „Besitz → Stationen“ buchst du Geld ein und aus.\n\nBaustellen und Stationen sind begrenzt. Ab Größenklasse Konzern darfst du in einem Sektor deiner Fraktion ein Hauptquartier gründen (hoher Preis und Unterhalt): Es stärkt Einfluss und Kontrolle, erlaubt Sperrstufen bis 5 und dient bewaffneten Schiffen als Heimat. „Hauptquartier aufgeben“ beendet es."
+    },
+    {
+      "key": "abschleppen",
+      "title": "Abschleppen",
+      "keywords": "abschleppen traktorstrahl schlepp seil herrenlos wrack tauziehen diebstahl",
+      "text": "Mit einem Traktorstrahl-Modul kannst du ein geparktes Schiff in der Nähe (bis etwa 30 m) abschleppen: Schiff als Ziel wählen, dann die Taste „Traktor“. Ist ein Schiff gewählt, gilt die Taste dem Schlepp, sonst dem Erzstrahl. Das Ziel muss stillstehen.\n\nHerrenlose und eigene Schiffe (ohne Fahrbefehl) darfst du immer ziehen; ein fremdes Schiff nur, wenn sein Antrieb nicht aktiv ist — es zu nehmen gilt als Diebstahl und macht dich gesucht. Je schwerer das Ziel, desto langsamer wirst du. Hat auch das Ziel einen laufenden Antrieb, gewinnt der stärkere Schub (Tauziehen). Reißt das Seil (über etwa 45 m) oder dockst du an, löst sich der Strahl; die Taste zeigt Spannung und Patt."
+    },
+    {
+      "key": "tanker",
+      "title": "Tankerrettung",
+      "keywords": "tanker rettung minizisterne zisterne notruf stranden treibstoff leer",
+      "text": "Ohne Treibstoff bist du nicht verloren: Der „Notruf“ im Menü schickt einen Tanker. Zuerst kommt dein nächstes eigenes Schiff mit Treibstoff im Laderaum (es nimmt danach seinen alten Befehl wieder auf), sonst die Minizisterne einer Treibstoff- oder Gasraffinerie. Sie kostet eine kleine Einsatzpauschale plus Treibstoff zum Marktpreis. Während des Tankens musst du stillstehen (Schub 0) und in der Nähe bleiben. Eigene Flottenschiffe ohne Treibstoff rufen einen eigenen Tanker selbst oder melden sich per Funk mit der Antwort „Tanker schicken“."
+    },
+    {
+      "key": "wenden",
+      "title": "Wenden, Schub und Steuerdüsen",
+      "keywords": "wenden drehen drehrate schub masse beschleunigung bremsen steuerdüsen rcs träge groß klein",
+      "text": "Wie schnell ein Schiff dreht, hängt von seiner Größe ab: S etwa 120 °/s, M 75, L 40 und XL 25 °/s — ein Träger braucht für eine Wende mehrere Sekunden. Das gilt für dich und für die Gegner.\n\nDie Beschleunigung folgt dem Verhältnis von Schub zu Masse: Leichte, stark motorisierte Schiffe ziehen schnell an und bremsen früh, schwere brauchen Anlauf. Triebwerke leuchten beim Beschleunigen hell, beim Gleiten gedimmt, beim Bremsen gar nicht; der Schweif kommt aus jeder Düse. Kleine Steuerdüsen am Bug und Heck zeigen beim Drehen und Bremsen den Schub. Der Autopilot bremst vor engen Kurven, damit ein träges Schiff nicht um den Wegpunkt kreist."
     }
   ],
   "tutorial": [
