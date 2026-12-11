@@ -115,6 +115,33 @@ public partial class Main
 		return true;
 	}
 
+	/// <summary>Abschleppen (15b): bleibt der Strahl beim Torsprung bestehen (towCarry, manueller Schlepp, Schleppgut parkt frei)?</summary>
+	bool TowCarries => _session.U.Rules.TowCarry && CurrentTow is { Fleet: false } t && _session.U.Ships.TryGetValue(t.Towed, out var w) && w.Transit is null && w.DockedAt.Value == 0;
+
+	/// <summary>Nach dem Torsprung: das Schleppgut parkt hinter dem Schlepper am Austritt (Ruhelänge des Seils).</summary>
+	void TowJumpWith(Vec2 gate, Vec2 dir)
+	{
+		var u = _session.U;
+		if (u.Tows.Count == 0 || CurrentTow is not { Fleet: false }) return;
+		SyncPlayerData();
+		var behind = new Vec2(_player.Position.X, _player.Position.Z) - dir * u.Rules.TowRopeRest;
+		if (Towing.JumpWith(u, PlayerData, behind)) _hud.Toast("Das Schleppgut springt mit durchs Tor.", 3f);
+		else TowReleaseFor("jumped", "Sprung durchs Tor — der Strahl löst sich.");
+	}
+
+	/// <summary>Andocken mit Schleppgut (15b): liefert es an der Station ab (Hangar bzw. Werft kauft das Wrack). false = der Strahl wird wie bisher gelöst.</summary>
+	bool TowDockDeliver(Station st)
+	{
+		var u = _session.U;
+		if (u.Tows.Count == 0 || CurrentTow is not { Fleet: false }) return false;
+		SyncPlayerData();
+		string? msg = Towing.OnTowerDocked(u, PlayerData, st);
+		if (msg is null) return false;
+		LastTowMessage = msg;
+		_hud.Toast(msg, 5f);
+		return true;
+	}
+
 	/// <summary>Löst den Strahl vor Andocken/Sprung/Schiffswechsel (der Kern löst sonst im nächsten Tick).</summary>
 	void TowReleaseFor(string reason, string message)
 	{

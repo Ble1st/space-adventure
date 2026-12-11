@@ -592,3 +592,12 @@ mit Anführer, Formation, „Verband bilden“ und dem Befehlsraster (Ziele einm
 (Zielliste je Befehl; der Verbandsbildschirm nutzt dieselben), `Summary` („4 von 5 übernommen – Name: Grund“; `SelectionResult.AcceptedShips` zählt Schiffe,
 auch die eines Verbands). Ausführung wie im Verbandsbildschirm über `FleetSelection.Give`/`Form` (Befehlskapazität, ehrliche Kapazität unverändert).
 Tests: `MehrfachwahlTests`; Selbsttest-Stufe 213 (`SelfTest.Mehrfachwahl.cs`); ui-check-Zustände `kz-besitz-mehrfach`, `kz-besitz-mehrfach-ergebnis`.
+
+## 22. Befehl „Abschleppen“ (Ausbau 15b)
+
+Neuer Flottenbefehl `CommandKinds.Tow` („Schleppen“ im Raster, „Abschleppen“ in Meldungen), Ausführer `TowExecutor` (Registry, `ForPlayer`), Schalter `rules.towFleet`. Regeln, Zielwahl, Ablieferung und Zahlen: **docs/SCHIFFSSLOTS.md Abschnitt 15b**.
+- **Befehl:** `TowCommand(Target, Station, Sector, Point)` — Schleppgut (herrenloses Schiff oder eigenes geparktes Schiff ohne Befehl/mit „Halt“) und Ziel (Station: Hangar bzw. Werft kauft Wracks ab; oder Punkt). Das Schiff braucht ein Traktorstrahl-Modul (Prüfung im Ausführer, `Capability` bleibt leer).
+- **Raster:** Flottenbildschirm (Taste „Schleppen“, Ziele = Schleppgut + nächstes annehmendes Ziel), Mehrfachauswahl im Besitz und Verbandsbildschirm (`FleetSelection.Kinds`; Schiffe ohne Modul verweigern einzeln: „Kein Traktorstrahl-Modul eingebaut“). Das aktive Schiff steuert der Spieler selbst (Taste „Traktor“).
+- **Ablauf:** Anflug (auch durch Tore) → Strahl → Schlepp mit gespiegelter Reise des Schleppguts (langsamer nach Masse und Fracht) → Ablieferung/Ablegen; „Gefecht“, Notfall (Tank, Hülle), neuer Befehl lösen den Strahl, das Schleppgut bleibt dort liegen; danach beginnt der Befehl von vorn. Verband: der Anführer schleppt, Begleiter folgen ihm wie bei jedem Befehl.
+- **Speichern:** `OrderSave` (Ziel, Station, Sektor, Punkt) + `Universe.Tows` (Flottenschlepp-Kennzeichen als vierter Wert), Save bleibt v17.
+

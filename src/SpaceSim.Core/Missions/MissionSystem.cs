@@ -273,6 +273,7 @@ public static class MissionRules
             && u.Ships.TryGetValue(new ShipId(shipId), out var sh))
             sh.MissionCargo = MathF.Max(0f, sh.MissionCargo - m.CargoVolume);
         if (m.Type == BreakdownMission.KeyId) BreakdownMission.Recall(u, m);   // Panne: die Fraktion holt ihr Schiff zurück
+        if (m.Type == TowMission.KeyId) TowMission.Recall(u, m);   // Abschleppauftrag: ebenso
         if (penalty && u.FactionOf(m.Client) is { } f && u.IsNpcFaction(f))
         {
             PlayerStanding.Change(u, f, -u.Rules.MissionRelationLoss, "mission_fail");

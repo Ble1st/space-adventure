@@ -262,7 +262,7 @@ public static class UniverseHash
         Simulation.WelleOCodec.Mix(u, Mix);   // Welle O
         Simulation.WelleQCodec.Mix(u, includePlayerPolitics, Mix);   // Welle Q: Schonfrist nach Vertrag (nur Spielerpolitik, nur wenn gesetzt)
         Simulation.WellePCodec.Mix(u, includePlayerPolitics, Mix);   // Welle P: Koalitions-Haltezeit (nur Spielerpolitik, nur wenn gesetzt)
-        if (includePlayerPolitics) foreach (var tw in u.Tows) { Mix(0x7401u); Mix((ulong)tw.Tower.Value); Mix((ulong)tw.Towed.Value); Mix((ulong)tw.Since); }   // Abschleppen (nur wenn welche bestehen)
+        if (includePlayerPolitics) foreach (var tw in u.Tows) { Mix(0x7401u); Mix((ulong)tw.Tower.Value); Mix((ulong)tw.Towed.Value); Mix((ulong)tw.Since); if (tw.Fleet) Mix(0x7402u); }   // Abschleppen (nur wenn welche bestehen)
         Simulation.WelleMCodec.Mix(u, includePlayerPolitics, Mix);   // Welle M: Besiegte/Eingliederungen immer, Koalition nur Spielerpolitik (nur wenn vorhanden)
         Simulation.WelleLCodec.Mix(u, Mix);   // Welle L: Händlerfonds, Büro-Sperren (nur wenn gesetzt)
         Simulation.WelleJCodec.Mix(u, includePlayerPolitics, Mix);   // Welle J: Groll, Revanche, Sektorwechsel (nur Spielerpolitik)

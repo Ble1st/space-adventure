@@ -2363,7 +2363,7 @@ public partial class Main : Node3D
 		LastJumpMessage = check.Message;
 		if (check.Message.Length > 0) _hud.Toast(check.Message);
 		var far = u.Gates[u.Gates[gateId].Target];
-		TowReleaseFor("jumped", "Sprung durchs Tor — der Strahl löst sich.");
+		if (!TowCarries) TowReleaseFor("jumped", "Sprung durchs Tor — der Strahl löst sich.");   // 15b: mit towCarry springt das Schleppgut mit (TowJumpWith unten)
 		JumpDrive.Abort(u, PlayerData, "moved", "Torsprung");   // Sprungantrieb: ein Torsprung beendet das Laden
 		u.MoveShip(PlayerData, far.Sector);
 		u.PlayerSector = far.Sector;
@@ -2380,6 +2380,7 @@ public partial class Main : Node3D
 		_player.Position = new Vector3(far.Position.X, 0, far.Position.Y) + dir * 22f;
 		_player.Heading = Mathf.Atan2(-dir.X, -dir.Z);
 		_player.Velocity = dir * 12f;
+		TowJumpWith(new Vec2(far.Position.X, far.Position.Y), new Vec2(dir.X, dir.Z));   // Abschleppen (15b): das Schleppgut springt mit
 		_jumpCooldown = 2f;
 		_camOffset = _orbit.Offset();   // gewählte Ansicht bleibt nach dem Sprung erhalten
 		SnapCam();
@@ -2640,7 +2641,7 @@ public partial class Main : Node3D
 		if (SpaceSim.Core.Simulation.Docking.Issue(u, st, PlayerData) is { } why) { _hud.Toast(why, 3f); CancelAutopilot(); return; }
 		// Gerätetest Phase 28: Handels-Editor und alte Meldung („Kauf erfolgreich“) gehören zur vorigen Station
 		if (_hud.DockCtx.Station?.Id != id) _hud.DockTrade.ResetSession();
-		TowReleaseFor("docked", "Angedockt — der Strahl löst sich.");   // Abschleppen: ohne Hangar-Mitnahme
+		if (!TowDockDeliver(st)) TowReleaseFor("docked", "Angedockt — der Strahl löst sich.");   // Abschleppen: mit towCarry kommt das Schleppgut in den Hangar (Main.Towing.cs)
 		_docked = id;
 		_spectateHoldCmd = PlayerData.Command;   // Selbst angedockt (auch mit laufendem Befehl, z. B. Bauschiff): altes Verhalten = Dock-Menü; Befehlsstand erst bei neuem Befehl/Ablegen
 		PlayerData.DockedAt = id;   // Phase 12: Liegeplatz des aktiven Schiffs (Hangar, Taxi, Liegegebühr)

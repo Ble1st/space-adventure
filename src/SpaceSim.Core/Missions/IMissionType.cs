@@ -108,6 +108,7 @@ public sealed class MissionTypes
         // Herrenlose Schiffe: Panne und Schiff liefern (angehängt — die Würfe der älteren Arten bleiben gleich)
         r.Register(new BreakdownMission());
         r.Register(new ShipDeliveryMission());
+        r.Register(new TowMission());   // Abschleppen (15b): angehängt — die Würfe der älteren Arten im Missions-RNG bleiben gleich
         return r;
     }
 }

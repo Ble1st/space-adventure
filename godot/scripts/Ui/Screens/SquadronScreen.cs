@@ -168,7 +168,7 @@ public sealed partial class SquadronScreen : CommandScreen, ISessionScreen
 		foreach (var kind in Kinds)
 		{
 			if (!SpaceSim.Core.Simulation.OrderExecutors.Default.TryGet(kind, out var ex)) continue;
-			bool capable = sel.Any(s => ex.Needs == Capability.None || s.Has(ex.Needs));
+			bool capable = sel.Any(s => ex.Needs == Capability.None || s.Has(ex.Needs)) && (kind != CommandKinds.Tow || u.Rules.TowFleet && sel.Any(s => s.Stats.TractorRange > 0f));
 			var b = Btn(det, "cmd:" + kind, ButtonLabel(kind), "", 14 + (i % 6) * 98, 206 + (i / 6) * 68, 94, () => Choose(u, kind));
 			b.FontSize = 14;
 			b.State = !capable ? KitButtonState.Disabled : _pending == kind ? KitButtonState.On : KitButtonState.Normal;

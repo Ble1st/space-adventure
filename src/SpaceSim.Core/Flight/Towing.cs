@@ -25,6 +25,8 @@ public sealed class Tow
 {
     public ShipId Tower, Towed;
     public long Since;
+    /// <summary>Flottenbefehl „Abschleppen“ (<see cref="Simulation.TowExecutor"/>): der Schlepper ist ein Flottenschiff, das Schleppgut fährt per gespiegelter Reise mit (Tore inklusive). Gespeichert (vierter Wert), gehasht nur wenn gesetzt.</summary>
+    public bool Fleet;
     /// <summary>Blickrichtung des gezogenen Schiffs (nur Darstellung, nicht gespeichert).</summary>
     public Vec2 Dir = new(0, -1);
     /// <summary>Zuletzt gemessene Seillänge und Ausgang (nur Anzeige, nicht gespeichert).</summary>
@@ -37,6 +39,12 @@ public readonly record struct TowStep(bool Released, Vec2 TowerShift, TowOutcome
 
 /// <summary>Ein Schiff hängt am Traktorstrahl des Spielers (<c>Theft</c>: fremdes, nicht herrenloses Schiff — Verbrechen „theft“).</summary>
 public sealed record TowStarted(ShipId Tower, ShipId Towed, bool Theft, string Message) : SimEvent;
+
+/// <summary>
+/// Schleppgut abgeliefert (Ausbau 15b). <c>Kind</c>: „parked“ (eigenes Schiff liegt im Hangar der Station), „sold“ (Werft hat das herrenlose Schiff abgekauft, <c>Payout</c> Cr),
+/// „mission“ (herrenloses Auftragsschiff liegt an der Auftragsstation — der Auftrag prüft es), „refused“ (die Station nimmt es nicht: der Schlepp ist nur gelöst).
+/// </summary>
+public sealed record TowDelivered(ShipId Tower, ShipId Towed, StationId Station, string Kind, float Payout, string Message) : SimEvent;
 
 /// <summary>Der Schlepp ist gelöst. <c>Reason</c>: manual, snapped (gerissen), docked, jumped, fight, ship_changed, gone, resisted, off.</summary>
 public sealed record TowReleased(ShipId Tower, ShipId Towed, string Reason, string Message) : SimEvent;
@@ -53,7 +61,7 @@ public sealed record TowReleased(ShipId Tower, ShipId Towed, string Reason, stri
 /// zählt die Differenz der Schübe, bei Gleichstand (±<see cref="EconomyRules.TowTie"/>) die Masse, sonst Patt.</item>
 /// </list>
 /// </summary>
-public static class Towing
+public static partial class Towing
 {
     /// <summary>Hängt dieses Schiff als ziehendes am Strahl?</summary>
     public static Tow? OfTower(Universe u, ShipId tower)
@@ -71,6 +79,17 @@ public static class Towing
 
     /// <summary>Masse eines Schiffs fürs Schleppen (Modellmasse; ohne Modell eine kleine Pauschale).</summary>
     public static float MassOf(Ship s) => s.Stats.Mass > 0f ? s.Stats.Mass : 10f;
+
+    /// <summary>Masse fürs Schleppen samt Fracht: Modellmasse + Frachteinheiten × <see cref="EconomyRules.TowCargoMass"/> (Schalter 0 = nur Modellmasse).</summary>
+    public static float LoadedMass(Universe u, Ship s)
+    {
+        float m = MassOf(s);
+        float per = u.Rules.TowCargoMass;
+        if (per <= 0f || s.Cargo.Count == 0) return m;
+        float units = 0f;
+        foreach (var kv in s.Cargo) units += kv.Value;
+        return m + units * per;
+    }
 
     /// <summary>Ist der Antrieb betriebsbereit? Schub &gt; 0 (ein ausgefallener Antrieb liefert den halben), Reaktorleistung &gt; 0, Treibstoff an Bord (wo er verbraucht wird), nicht überhitzt.</summary>
     public static bool DriveCapable(Universe u, Ship s) =>
@@ -91,9 +110,10 @@ public static class Towing
     public static TowStrain Strain(Universe u, Ship tower, Ship towed)
     {
         var r = u.Rules;
-        float mt = MassOf(tower), mw = MassOf(towed);
+        float mt0 = MassOf(tower);   // Leermasse des Schleppers: sein Tempo ohne Last (der Maßstab des Faktors)
+        float mt = LoadedMass(u, tower), mw = LoadedMass(u, towed);   // Ausbau 15b: Fracht zählt zur Masse (Schalter towCargoMass; aus = Modellmassen wie vorher)
         float tt = tower.Stats.Thrust, tw = towed.Stats.Thrust;
-        float v0 = MathF.Min(ShipStats.MaxSpeed, tt / mt);
+        float v0 = MathF.Min(ShipStats.MaxSpeed, tt / mt0);
         float min = r.TowMinSpeedShare;
         float Factor(float thrust) => v0 <= 1e-4f ? min : Math.Clamp(MathF.Min(ShipStats.MaxSpeed, thrust / (mt + mw)) / v0, min, 1f);
         if (!DriveActive(u, towed)) return new TowStrain(TowOutcome.Passive, Factor(tt), 0f);
@@ -276,8 +296,9 @@ public sealed class TowSystem : ISimSystem
         if (u.Tows.Count == 0) return;
         foreach (var t in u.Tows.ToList())
         {
-            if (!u.Rules.Towing) { Towing.Release(u, t, "off", "Abschleppen ist ausgeschaltet."); continue; }
+            if (!u.Rules.Towing) { Towing.ReleaseFleet(u, t, "off", "Abschleppen ist ausgeschaltet."); continue; }
             if (!u.Ships.TryGetValue(t.Tower, out var tower) || !u.Ships.TryGetValue(t.Towed, out var towed)) { Towing.Release(u, t, "gone", "Das Schiff ist weg."); continue; }
+            if (t.Fleet) { StepFleet(u, t, tower, towed); continue; }
             if (t.Tower != u.PlayerShip || u.PlayerOnFoot) { Towing.Release(u, t, "ship_changed", "Schiffswechsel — der Strahl löst sich."); continue; }
             if (tower.Sector != towed.Sector) { Towing.Release(u, t, "jumped", "Sektorwechsel — der Strahl löst sich."); continue; }
             if (tower.Transit is not null || tower.DockedAt.Value != 0) { Towing.Release(u, t, "docked", "Angedockt — der Strahl löst sich."); continue; }
@@ -285,5 +306,19 @@ public sealed class TowSystem : ISimSystem
             if (u.Fights.IsEngaged(tower.Id) || u.Fights.IsEngaged(towed.Id)) { Towing.Release(u, t, "fight", "Gefecht — der Strahl löst sich."); continue; }
             if (Towing.DriveActive(u, towed)) Towing.HoldAi(u, towed);
         }
+    }
+
+    /// <summary>
+    /// Flottenschlepp (Ausbau 15b): gilt nur, solange der Schlepper den passenden Befehl „Abschleppen“ hat, nicht kämpft und nicht vom Spieler gesteuert wird, und das
+    /// Schleppgut nichts anderes tut; sonst wird er gelöst. Danach wird das Schleppgut an den Schlepper angeglichen (<see cref="Towing.SyncFleet"/>).
+    /// </summary>
+    static void StepFleet(Universe u, Tow t, Ship tower, Ship towed)
+    {
+        if (!u.Rules.TowFleet) { Towing.ReleaseFleet(u, t, "off", "Abschleppen als Befehl ist ausgeschaltet."); return; }
+        if (tower.Command is not TowCommand tc || tc.Target != t.Towed) { Towing.ReleaseFleet(u, t, "ended", "Der Schleppbefehl ist beendet — der Strahl löst sich."); return; }
+        if (tower.Id == u.PlayerShip && !u.PlayerOnFoot && !u.PlayerSpectates) { Towing.ReleaseFleet(u, t, "ship_changed", "Du steuerst den Schlepper selbst — der Strahl löst sich."); return; }
+        if (u.Fights.IsEngaged(tower.Id) || u.Fights.IsEngaged(towed.Id)) { Towing.ReleaseFleet(u, t, "fight", "Gefecht — der Strahl löst sich."); return; }
+        if (towed.Command is not null and not HoldCommand) { Towing.ReleaseFleet(u, t, "resisted", "Das Schiff hat einen eigenen Befehl — der Strahl löst sich."); return; }
+        Towing.SyncFleet(u, t, tower, towed);
     }
 }

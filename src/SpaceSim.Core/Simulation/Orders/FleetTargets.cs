@@ -140,6 +140,41 @@ public static class FleetTargets
         return list;
     }
 
+    /// <summary>
+    /// Abschleppen (15b): Schleppgut im Sektor des Schiffs, im Sektor des aktiven Schiffs und in den Nachbarsektoren (herrenlose Schiffe und eigene Schiffe ohne Befehl/mit „Halt“),
+    /// je mit dem nächsten Ziel, das es annimmt: die nächste Werft/Reparaturstation, bei eigenen Schiffen außerdem die nächste eigene Station. Nur geltende Befehle. Feste Reihenfolge.
+    /// </summary>
+    public static List<FleetTarget> Tow(Universe u, Ship ship)
+    {
+        var list = new List<FleetTarget>();
+        if (!u.Rules.Towing || !u.Rules.TowFleet || ship.Stats.TractorRange <= 0f) return list;
+        var ms = ThreatMap.Where(u, ship).Sector;
+        var sectors = Near(u, ship, neighbours: true);
+        var seen = new HashSet<int>();
+        var cands = new List<(Ship S, float D)>();
+        foreach (var sid in sectors)
+            foreach (var id in u.Tracker.ParkedIn(sid))
+            {
+                if (!seen.Add(id.Value) || !u.Ships.TryGetValue(id, out var t) || Flight.Towing.FleetIssue(u, ship, t) is not null) continue;
+                cands.Add((t, t.Sector == ms ? Vec2.Distance(ship.Position, t.Position) : 1e6f + Hops(u, ms, t.Sector)));
+            }
+        foreach (var (t, _) in cands.OrderBy(x => x.D).ThenBy(x => x.S.Id.Value))
+        {
+            var stations = u.Stations.Values.Where(st => Intel.Knowledge.KnowsStation(u, st) && Flight.Towing.DeliveryKind(u, st, t) is not null && Hops(u, t.Sector, st.Sector) != int.MaxValue)
+                .OrderBy(st => Hops(u, t.Sector, st.Sector)).ThenBy(st => st.Id.Value);
+            var yard = stations.FirstOrDefault(st => Flight.Towing.BuysWrecks(u, st));
+            var own = t.IsDerelict ? null : stations.FirstOrDefault(st => st.Owner == u.PlayerActor);
+            foreach (var st in new[] { yard, own }.Where(x => x is not null).Distinct())
+            {
+                var cmd = new TowCommand(t.Id, st!.Id);
+                if (Commands.Check(u, ship, cmd) is not null) continue;
+                list.Add(new FleetTarget(ShipLabel(u, t), $"→ {Short(StationNames.Short(u, st), 18)}{(t.IsDerelict ? " (Wrack)" : "")}", cmd));
+                if (list.Count >= MaxShips) return list;
+            }
+        }
+        return list;
+    }
+
     /// <summary>Sammelpunkt: Stationen nach Sprüngen vom Schiff.</summary>
     public static List<FleetTarget> Rally(Universe u, Ship ship, IReadOnlyList<Ship> group)
     {
