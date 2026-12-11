@@ -146,6 +146,22 @@ public static class WorldBuilder
                     Slipways = Math.Max(0, sd.Slipways ?? 2), LargeDocks = Math.Max(0, sd.LargeDocks ?? 1),   // Bauauftrag an der Werft
                 };
             }
+            if (t.DealerStock is { } ds)
+            {
+                // Schiffshändler: Modelle, die ein Inhaltsschalter entfernt hat (z. B. Gas aus), fallen still weg; sonst nur S/M
+                var models = new List<string>();
+                foreach (var key in ds.Models)
+                {
+                    if (models.Contains(key)) throw new WorldFormatException($"Stationstyp '{t.Key}': dealerStock nennt '{key}' doppelt");
+                    if (!u.ShipModels.TryGetValue(key, out var dm)) continue;
+                    if (u.ShipClasses.TryGetValue(dm.ClassKey, out var dc) && dc.Size > SlotSize.M)
+                        throw new WorldFormatException($"Stationstyp '{t.Key}': dealerStock '{key}' ist größer als M");
+                    models.Add(key);
+                }
+                int max = ds.Max ?? models.Count;
+                if (max < 0) throw new WorldFormatException($"Stationstyp '{t.Key}': dealerStock.max muss >= 0 sein");
+                if (models.Count > 0) type.DealerStock = new DealerStockConfig { Models = models, Max = max };
+            }
             if (t.Construction is { } cons)
             {
                 type.Construction = new Dictionary<GoodId, float>();
@@ -504,6 +520,7 @@ public static class WorldBuilder
         Simulation.GateAccess.SyncRestricted(u);
         // Phase 12: Liegeplatz der Startschiffe (am Andockpunkt einer Station = angedockt; das aktive Schiff dockt nur die Ansicht an); das Laden älterer Stände bestimmt ihn genauso
         foreach (var ship in u.Ships.Values.Where(x => x.Transit is null && x.Id != u.PlayerShip).OrderBy(x => x.Id.Value)) ship.DockedAt = u.StationAt(ship.Sector, ship.Position);
+        Simulation.ShipDealers.Seed(u);   // Schiffshändler: Anfangsvorrat fertiger Schiffe (Standard-Güteklasse, ohne Zufall; Regel aus = nichts)
         u.AssignMissingTags();   // Phase 29: Kürzel aller Akteure
         // Ausbau Punkt 16: reguläre Startpakete beginnen mit beschränktem Wissen; Welten ohne Startpaket und Testszenarien (außer "knowAll": false) kennen alles
         if (u.Rules.PlayerIntel && chosen is not null && (chosen.Scenario is null || chosen.Scenario.KnowAll == false)) Intel.Knowledge.Init(u, u.PlayerSector);

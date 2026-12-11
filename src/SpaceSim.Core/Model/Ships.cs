@@ -6,7 +6,8 @@ namespace SpaceSim.Core.Model;
 /// gesetzlosen Akteurs (<see cref="Simulation.PirateSystem"/>).
 /// </summary>
 /// <summary>Aufgabe (Etikett). Phase 28: <see cref="Warship"/> = Kriegsschiff einer Fraktion (nur im Krieg gekauft).</summary>
-public enum ShipRole { Trader, Miner, Fighter, Player, Builder, Police, Pirate, Warship, Collector, Salvager, Smuggler, Derelict }
+/// <summary>Aufgabe/Etikett. <see cref="Ferry"/> (angehängt): Überführung eines fertigen Schiffs von der Werft zum Schiffshändler (<see cref="Simulation.ShipDealers"/>).</summary>
+public enum ShipRole { Trader, Miner, Fighter, Player, Builder, Police, Pirate, Warship, Collector, Salvager, Smuggler, Derelict, Ferry }
 public enum TradePhase { Idle, GoingToBuy, GoingToSell }
 public enum MinePhase { Idle, GoingToField, Mining, GoingToStation }
 

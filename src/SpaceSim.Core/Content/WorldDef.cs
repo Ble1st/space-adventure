@@ -253,6 +253,8 @@ public sealed class StationTypeDef
     public ModuleFactoryDef? ModuleFactory { get; set; }
     /// <summary>Schiffshändler (Phase 5c): welche Klassen die Station montiert und verkauft; fehlt = keine Schiffe. Nur sinnvoll mit Dienst "shipdealer".</summary>
     public ShipDealerDef? ShipDealer { get; set; }
+    /// <summary>Schiffshändler mit fertigen Schiffen (Regel <c>rules.shipDealers</c>): Modelle je 1 vorrätig, Obergrenze; fehlt = kein Vorrat.</summary>
+    public DealerStockDef? DealerStock { get; set; }
     /// <summary>Phase 8: eigene Stückliste für den Bau (Warenschlüssel → Einheiten); fehlt = Regel <c>rules.constructionMaterials</c>.</summary>
     public Dictionary<string, float>? Construction { get; set; }
     /// <summary>Phase 10: Regierungsform (headquarters, company_seat, sector_hq, office, police); fehlt = keine.</summary>
@@ -333,6 +335,13 @@ public sealed class ShipDealerDef
     public int? Slipways { get; set; }
     /// <summary>Bauauftrag an der Werft: Großdocks L/XL (fehlt = 1).</summary>
     public int? LargeDocks { get; set; }
+}
+
+/// <summary>Schiffshändler mit fertigen Schiffen: Vorratsmodelle (je 1, nur S/M) und Obergrenze des Vorrats (fehlt = Anzahl der Modelle).</summary>
+public sealed class DealerStockDef
+{
+    public List<string> Models { get; set; } = new();
+    public int? Max { get; set; }
 }
 
 /// <summary>

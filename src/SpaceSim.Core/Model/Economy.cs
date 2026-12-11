@@ -111,6 +111,8 @@ public sealed class StationType
     /// null = Station verkauft keine Schiffe.
     /// </summary>
     public ShipDealerConfig? ShipDealer;
+    /// <summary>Schiffshändler mit fertigen Schiffen (Dienst „shipstock“): Vorratsmodelle und Obergrenze; null = kein Vorrat.</summary>
+    public DealerStockConfig? DealerStock;
     /// <summary>
     /// Phase 8: eigene Stückliste für den Bau einer Station dieses Typs (Ware → Einheiten); null = Regel
     /// <see cref="EconomyRules.ConstructionMaterials"/> × <see cref="EconomyRules.ConstructionMaterialShare"/> der Bausumme.
@@ -167,6 +169,16 @@ public sealed class ShipDealerConfig
 
     /// <summary>Darf diese Station Schiffe dieser Klasse verkaufen?</summary>
     public bool Allows(ShipClass cls) => cls.Size <= MaxSize && (Classes is null ? !cls.Restricted : Classes.Contains(cls.Key));
+}
+
+/// <summary>
+/// Schiffshändler mit fertigen Schiffen (docs/SCHIFFE.md „Schiffshändler“, Regel <see cref="EconomyRules.ShipDealers"/>): Modelle, von denen die Station je
+/// ein fertiges Schiff vorrätig hält (Ziel 1 je Modell), und die Obergrenze des ganzen Vorrats (fertig + bestellt + unterwegs). Nur Klassen S/M.
+/// </summary>
+public sealed class DealerStockConfig
+{
+    public List<string> Models = new();
+    public int Max = 1;
 }
 
 /// <summary>Lagerposten eines Stationstyps: Ware, Anfangsbestand, Wunschbestand (Phase 5a, <see cref="StationType.Stocks"/>).</summary>

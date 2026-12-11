@@ -118,7 +118,7 @@ public class StationServiceConfigTests
     {
         var u = DemoUniverse.Create();
         var registry = StationServices.Default();
-        var st = u.Stations.Values.First(s => s.Market.Count > 0);
+        var st = u.Stations.Values.First(s => s.Market.Count > 0 && !SpaceSim.Core.Simulation.ShipDealers.IsDealer(u, s));   // Schiffshändler hätten zusätzlich „shipstock“
 
         var services = registry.ForStation(u, st);
 
@@ -146,7 +146,7 @@ public class StationServiceConfigTests
     {
         var u = DemoUniverse.Create();
         var registry = StationServices.Default();
-        var st = u.Stations.Values.First(s => s.Market.Count > 0);
+        var st = u.Stations.Values.First(s => s.Market.Count > 0 && !SpaceSim.Core.Simulation.ShipDealers.IsDealer(u, s));   // Schiffshändler hätten zusätzlich „shipstock“
         st.Market.Clear();
 
         Assert.Equal(new[] { HangarService.ServiceKey, MissionService.ServiceKey }, registry.ForStation(u, st).Select(s => s.Key));   // Phase 12: der Hangar braucht keinen Markt; Runde 41: missions hängt an jeder Station

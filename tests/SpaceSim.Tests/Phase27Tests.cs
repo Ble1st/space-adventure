@@ -584,7 +584,8 @@ public class Phase27Tests
                 case CombatJoined: joined++; break;
                 case RefugeReached: refuge++; break;
                 case ShipDeparted sd: departed.Add(sd.Ship); break;
-                case ShipRemoved sr when !departed.Contains(sr.Ship): removedNotDeparted.Add(sr.Ship); break;
+                case ShipRemoved sr when !departed.Contains(sr.Ship) && sr.Reason != "dealer_stock":   // Schiffshändler: Überführung wird Vorrat (kein Abgang)
+                removedNotDeparted.Add(sr.Ship); break;
             }
         };
         var runner = new SimulationRunner();

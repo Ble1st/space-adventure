@@ -196,6 +196,12 @@
   "playerOrderMax": 3,
   "playerOrderMaxXl": 1,
   "playerOrderReminderTicks": 57600,
+  "shipDealers": true,
+  "dealerMarkup": 0.15,
+  "dealerDepositShare": 0.25,
+  "dealerCashReserveShare": 1,
+  "dealerFerryLootShare": 0.5,
+  "dealerShelfKeepShare": 0.5,
   "siegeMuster": true,
   "siegeMusterShare": 0.75,
   "siegeMusterTicks": 2400,
@@ -744,6 +750,7 @@
   },
   {
    "key": "steelworks",
+   "dealerStock": { "models": ["pickaxe"], "max": 1 },
    "name": "Stahlwerk",
    "size": "M",
    "buildCost": 5000,
@@ -804,6 +811,7 @@
   },
   {
    "key": "copper_smelter",
+   "dealerStock": { "models": ["pickaxe"], "max": 1 },
    "name": "Kupferhütte",
    "size": "M",
    "buildCost": 5000,
@@ -844,6 +852,7 @@
   },
   {
    "key": "titanium_works",
+   "dealerStock": { "models": ["pickaxe"], "max": 1 },
    "name": "Titanhütte",
    "size": "M",
    "buildCost": 7000,
@@ -864,6 +873,7 @@
   },
   {
    "key": "platinum_refinery",
+   "dealerStock": { "models": ["pickaxe"], "max": 1 },
    "name": "Platinraffinerie",
    "size": "M",
    "buildCost": 9000,
@@ -1249,6 +1259,7 @@
   },
   {
    "key": "colony",
+   "dealerStock": { "models": ["hauler", "pickaxe"], "max": 2 },
    "name": "Kolonie",
    "size": "L",
    "buildCost": 9000,
@@ -1315,6 +1326,7 @@
   },
   {
    "key": "gas_refinery",
+   "dealerStock": { "models": ["skimmer"], "max": 1 },
    "name": "Gasraffinerie",
    "size": "M",
    "buildCost": 9000,
@@ -1462,6 +1474,7 @@
   },
   {
    "key": "trade_station",
+   "dealerStock": { "models": ["pip", "nomad", "mule", "warden"], "max": 4 },
    "name": "Handelsstation",
    "size": "L",
    "buildCost": 8000,

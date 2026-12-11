@@ -35,6 +35,7 @@ public class Phase22Tests
         foreach (var d in ev.OfType<StationDeparted>()) stationReasons[d.Station] = d.Reason;
         foreach (var r in ev.OfType<ShipRemoved>())
         {
+            if (r.Reason == "dealer_stock") continue;   // Schiffshändler: Überführung wird Vorrat (kein Abgang, das Schiff besteht als Vorratsposten weiter)
             Assert.True(shipReasons.TryGetValue(r.Ship, out var why), $"Schiff {r.Ship.Value} ohne Abgangsgrund entfernt ({r.Reason})");
             Assert.Contains(why, Decay);
             Assert.Equal(DepartureNames.Key(why), r.Reason);

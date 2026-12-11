@@ -40,7 +40,7 @@ public static class PlayerShipOrders
 
     /// <summary>Klassengröße eines Auftrags (KI: Klasse des Modells, Leviathan XL).</summary>
     public static SlotSize SizeOf(Universe u, CapitalOrder o) =>
-        o.IsPlayer ? o.Size : u.ShipModels.TryGetValue(o.ModelKey, out var m) && u.ShipClasses.TryGetValue(m.ClassKey, out var c) ? c.Size : SlotSize.XL;
+        o.IsPlayer || o.IsDealer ? o.Size : u.ShipModels.TryGetValue(o.ModelKey, out var m) && u.ShipClasses.TryGetValue(m.ClassKey, out var c) ? c.Size : SlotSize.XL;
 
     /// <summary>L/XL montiert im Großdock, S/M auf einer Helling.</summary>
     public static bool IsLarge(SlotSize s) => s >= SlotSize.L;
@@ -58,7 +58,7 @@ public static class PlayerShipOrders
         u.CapitalOrders?.Orders.Count(o => o.Yard == yard.Id && Assembling(o) && IsLarge(SizeOf(u, o)) == large) ?? 0;
 
     /// <summary>Montagezeit (Ticks): Spieler je Klassengröße, KI <see cref="EconomyRules.CapitalAssemblyTicks"/>.</summary>
-    public static int AssemblyTicks(Universe u, CapitalOrder o) => o.IsPlayer ? u.Rules.PlayerOrderAssemblyOf(o.Size) : u.Rules.CapitalAssemblyTicks;
+    public static int AssemblyTicks(Universe u, CapitalOrder o) => o.IsPlayer || o.IsDealer ? u.Rules.PlayerOrderAssemblyOf(o.Size) : u.Rules.CapitalAssemblyTicks;
 
     /// <summary>
     /// Muss ein vollständiger KI-Auftrag warten? Nur, wenn ein Spielerauftrag an dieser Werft im selben Platz montiert und alle Plätze belegt sind —
@@ -72,14 +72,18 @@ public static class PlayerShipOrders
         return Busy(u, yard, large) >= Math.Max(1, Capacity(u, yard, large));
     }
 
-    /// <summary>Wartende, vollständige Aufträge derselben Platzart an dieser Werft, die vor diesem kamen (Warteschlange nach Auftrags-Id).</summary>
+    /// <summary>
+    /// Wartende, vollständige Aufträge derselben Platzart an dieser Werft, die vor diesem kamen (Warteschlange nach Auftrags-Id). Schiffshändler-Bestellungen
+    /// kommen nach allen anderen: sie zählen nie vor einem Spieler-/KI-Auftrag, vor ihnen zählen alle anderen wartenden.
+    /// </summary>
     public static int Ahead(Universe u, CapitalOrder o)
     {
         bool large = IsLarge(SizeOf(u, o));
-        return u.CapitalOrders?.Orders.Count(x => x != o && x.Yard == o.Yard && x.Id < o.Id && x.AssemblyStart < 0 && IsLarge(SizeOf(u, x)) == large && x.MaterialComplete) ?? 0;
+        return u.CapitalOrders?.Orders.Count(x => x != o && x.Yard == o.Yard && x.AssemblyStart < 0 && IsLarge(SizeOf(u, x)) == large && x.MaterialComplete
+            && (o.IsDealer ? !x.IsDealer || x.Id < o.Id : !x.IsDealer && x.Id < o.Id)) ?? 0;
     }
 
-    static bool CanStart(Universe u, Station yard, CapitalOrder o)
+    internal static bool CanStart(Universe u, Station yard, CapitalOrder o)
     {
         bool large = IsLarge(o.Size);
         return Busy(u, yard, large) < Capacity(u, yard, large) && Ahead(u, o) == 0;

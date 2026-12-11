@@ -85,7 +85,7 @@ public static class DockAreas
 	{
 		"trade" => "Handel", "repair" => "Reparatur", "refuel" => "Tanken", "outfitter" => "Ausrüster", "shipdealer" => "Schiffshändler",
 		"upgrade" => "Verbessern", "storage" => "Lager", "court" => "Gericht", "bounty" => "Kopfgeldbüro", "hangar" => "Hangar", "taxi" => "Taxi",
-		"rental" => "Verleih", "research" => "Forschung", "rearm" => "Munition", "blackmarket" => "Schwarzmarkt", "bar" => "Bar",
+		"rental" => "Verleih", "research" => "Forschung", "rearm" => "Munition", "blackmarket" => "Schwarzmarkt", "bar" => "Bar", "shipstock" => "Sofort lieferbar",
 		_ => LabelFor(key, u),
 	};
 
@@ -121,7 +121,11 @@ public static class DockAreas
 		string outSub = outfitter ? $"{modules} Module{(upgrade ? " · Upgrades" : " auf Lager")}" : upgrade ? "Upgrades" : "Nicht hier";
 		list.Add(new DockAreaDef { Id = Outfitter, Label = LabelFor(Outfitter), Sub = outSub, Available = outfitter || upgrade });
 		int models = dealer ? ShipDealerService.Models(u, st).Count : 0;
-		list.Add(new DockAreaDef { Id = Shipyard, Label = LabelFor(Shipyard), Sub = dealer ? $"{models} Modelle" : "Nicht hier", Available = dealer });
+		// Schiffshändler: fertige Schiffe (Dienst „shipstock“) im selben Bereich — an Kolonie/Hütte heißt er „Schiffshändler“
+		bool stock = offered.Contains(ShipStockService.ServiceKey);
+		int ready = stock ? SpaceSim.Core.Simulation.ShipDealers.StockAt(u, st.Id).Count : 0;
+		string yardSub = dealer ? $"{models} Modelle{(stock ? $" · {ready} sofort" : "")}" : stock ? $"{ready} sofort lieferbar" : "Nicht hier";
+		list.Add(new DockAreaDef { Id = Shipyard, Label = !dealer && stock ? "Schiffshändler" : LabelFor(Shipyard), Sub = yardSub, Available = dealer || stock });
 		// Phase 12: Hangar echt (Dienst „hangar“: eigene und fremde Schiffe, Wechsel, Heim schicken, Verkaufen, Leihschiff)
 		bool hangar = offered.Contains(HangarService.ServiceKey);
 		int docked = SpaceSim.Core.Simulation.Hangar.DockedShips(u, st).Count(s => s.Id != u.PlayerShip) + 1;   // + das aktive Schiff (die Ansicht hält es angedockt)

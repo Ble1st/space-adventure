@@ -419,3 +419,74 @@ KI-Großkampfschiff-Aufträgen (`Simulation/CapitalOrders.cs`, Welle E: dieselbe
 
 Tests `BauauftragTests` (19), Selbsttest-Stufe 209 (`SelfTest.Bauauftrag.cs`: „In Auftrag geben“ per Tipp, Teile per Debug, Montage, „Besitz“-Zeile,
 „Abholen“ per Tipp).
+
+## Schiffshändler (fertige Schiffe sofort, Nachschub über Bauaufträge an Werften)
+Nutzerentscheidung: Händlerstationen halten fertige kleine Schiffe vorrätig, die der Spieler sofort kauft; was verkauft ist, bestellt der Händler an einer
+Werft nach (gleiche Auftragsmechanik wie der Bauauftrag des Spielers) und lässt es überführen. Schalter `rules.shipDealers` (Code aus, Standardwelt an;
+Werte in `Model/EconomyRules.ShipDealers.cs`), Logik `Simulation/ShipDealers.cs` (`ShipDealerSystem` im Sicherheitsmodul nach den Bauaufträgen,
+Intervall 10; Nachbestellungen werden alle 100 Ticks geprüft), Dienst `Services/ShipStockService.cs` („shipstock“).
+
+- **Wer, was** (Daten je Stationstyp, `dealerStock: { models, max }`; nur Klassen S/M, sonst `WorldFormatException`; Modelle, die ein Inhaltsschalter
+  entfernt, fallen still weg): Handelsstation Kiebitz, Nomade, Maultier, Wächter (max 4; **Entscheidung:** Wächter als Begleitschiff, kleiner und billiger
+  als die Hornisse); Kolonien Lastkahn, Spitzhacke (max 2); Kupferhütte, Stahlwerk, Titanhütte, Platinraffinerie je eine Spitzhacke (max 1);
+  Gasraffinerie ein Gasschöpfer (max 1). Ziel je Modell 1; `max` begrenzt fertig + bestellt + unterwegs. Werften sind keine Händler. Stationen in
+  Spielerbesitz (Spielerakteur oder Spielerfraktion) sind keine Händler.
+- **Vorrat** (**Entscheidung:** leichter Datensatz `DealerStockItem` — Modell, Slots, Fit, gewürfelte Güteklasse, Einkaufspreis — kein Schiff: nicht
+  simuliert, kein Unterhalt, nicht im Raum sichtbar). Anfangsvorrat beim Weltbau je Modell eins in Standard-Güteklasse (Einkaufspreis = Materialwert zu
+  Basispreisen, keine Zufallszahl). Neu gebaute Händlerstationen (z. B. eine neue Hütte) beginnen leer und bestellen.
+- **Kauf** (nur der Spieler; die KI kauft weiter an den Werften): sofort, Preis = Werftpreis des Spielers (`ShipPricing.PlayerPrice` über den
+  Einkaufspreis, mit den Werten des gewürfelten Fits und der Beziehung zum Händler) × (1 + `dealerMarkup` 0,15), gerundet wie Schiffspreise; ohne
+  Spielerpreise Einkaufspreis × 1,15. Geld an die Händlerstation, das Schiff liegt angedockt im Hangar des Händlers (Heimat = Händler), die Person
+  steigt nicht ein. **Entscheidung UI:** kein eigener Dock-Bereich, sondern der Bereich „Werft“ mit dem Abschnitt „Sofort lieferbar“ (an Stationen ohne
+  Werft heißt er „Schiffshändler“; docs/UI.md Abschnitt 11). Der Dienst hängt wie die Bar an jeder Station mit Händlerdaten (nicht in der Dienstliste).
+- **Nachbestellung:** fehlt ein Modell (und `max` ist nicht erreicht), bestellt der Händler an der **nächsten erreichbaren Werft** (Sprünge, dann eigene
+  Fraktion vor fremder, dann Id), die das Modell baut (Klasse, Forschung), eine Helling hat und von seiner oder einer befreundeten Fraktion ist
+  (`CapitalOrders.YardUsable`: kein Krieg, nicht feindlich, nicht außer Gefecht). Die Handelsstation baut ihre Skiffs selbst (eigene Helling, kein
+  Überführungsflug). **Höchstens eine Händlerbestellung je Werft.** Bestellung = `CapitalOrder` mit `Dealer` ≠ 0 (Fraktion 0): Werftpreis fest (KI-Kaufregel:
+  Marktpreise × (1 + Montagegebühr)), **Anzahlung** `dealerDepositShare` 25 % aus der Stationskasse, Teile reserviert, Regalziele um den Rest gehoben, Montage
+  je Klassengröße wie beim Spielerauftrag (S 240, M 480 Ticks). **Geldregel:** nur wenn Kasse − Anzahlung ≥ Betriebskapital (`WorkingCapital.Of`) +
+  `dealerCashReserveShare` 1 × voller Werftpreis — sonst „Ausverkauft – Händler wartet auf Geld“.
+- **Vorrang an der Werft:** Händlerbestellungen kommen nach Spieler- und KI-Aufträgen: sie nehmen keine Ware, die ein vorrangiger Auftrag dort noch braucht,
+  und montieren erst, wenn kein vorrangiger vollständiger Auftrag auf eine Helling wartet (`PlayerShipOrders.Ahead`; umgekehrt zählt eine Händlerbestellung
+  nie vor einem Spielerauftrag). Nur Hellingen, nie das Großdock (nur S/M). **Regalschutz** `dealerShelfKeepShare` 0,5: eine Händlerbestellung nimmt nur, was
+  über der Hälfte des Grundziels im Werftregal liegt (Ziel ohne Auftragsaufschläge) — die KI-Flotte kauft weiter an der Werft (Messung unten).
+- **Fertig:** Restzahlung aus der Händlerkasse (reicht sie nicht, wartet das fertige Schiff an der Werft — die Helling ist dann frei; Karte „fertig,
+  Restzahlung offen“), Anzahlung und Rest an die Werft. Die **Güteklasse wird an der Werft gewürfelt** (gleiche Regel wie beim Kauf: reservierte Teile
+  zählen wieder als Werftlager, bessere Module kommen zusätzlich aus dem Regal). Dann **Überführungsflug** (**Entscheidung:** echtes Schiff, Rolle
+  `ShipRole.Ferry` (angehängt), Steuerer `Controller.None` wie herrenlose Schiffe — kein Wirtschafts-KI-Schiff, kein Auftrag, keine Flotte, keine
+  Kapazität; Besitzer = Besitzer des Händlers; `ShipDealers.StepFerry` fliegt es mit `Travel.Start` zum Andockpunkt des Händlers, Fehlversuch → neu nach
+  100 Ticks). Angedockt beim Händler wird es Vorrat (`Universe.RemoveShip(…, "dealer_stock")` — kein Abgang, das Schiff besteht als Vorratsposten weiter,
+  wie das Verstauen im Träger). **Überfall:** Kaperer sehen es als Opfer mit `dealerFerryLootShare` 0,5 × Einkaufspreis als Beutewert; geht es verloren,
+  verschwindet der Überführungsdatensatz (`DealerFerryLost`) und der Händler bestellt neu, sobald das Geld reicht. Verschwindet der Händler, bleibt das Schiff
+  bei der Werft (`"dealer_lost"`); verschwindet die Werft oder wird sie unbrauchbar (Krieg), endet die Bestellung, Anzahlung zurück, Teile ins Regal.
+- **Karte** (`ShipDealers.Status`): „Ausverkauft – bestellt bei Werft X (Teile 3/7 | Montage m:ss | fertig, Restzahlung offen)“, „– unterwegs von
+  Werft X“, „– Händler wartet auf Geld“, „– Werften ausgelastet“ (jede passende Werft hat schon eine Händlerbestellung), „– keine Werft erreichbar“.
+- **Speichern/Hash:** additiv (`SaveGame.ShipDealers`: Vorrat, Überführungen; `CapitalOrderEntrySave.Dealer`; `StationTypeSave.DealerStock`), v17 bleibt.
+  Überführungen und Händlerbestellungen immer gehasht (wirken auf die NPC-Welt; Marke 0xE009/0xD301), der Vorrat nur mit Spielerpolitik — ohne Kauf ist
+  der Hash ohne Spielerpolitik gleich mit Schalter an und aus (solange keine neue Händlerstation entsteht). Regelschlüssel in der Migrationsbasis gestrichen;
+  Rücknahme `SchiffshaendlerTests.RevertShipDealers` (zuerst in `SchutzKonvoiTests.RevertSchutz`).
+- **Messung** (Balance Release, Standardwelt, `--shipdealers on|off`, Testkäufer `--dealerbuys N`: kauft alle N Ticks reihum ein Vorratsschiff, das
+  Schiff verlässt die Welt sofort wieder). „leer“ = Anteil der Proben, in denen das Regal der drei Werften leer war.
+
+  | Lauf | Käufe | bestellt/fertig/angekommen/verloren | Händlerkasse Mittel / Ende | Reaktor Mk1 leer / Ø Preis | Chem.-Antrieb M leer | Schild Mk1 leer | Urteil |
+  |---|---|---|---|---|---|---|---|
+  | 20 000 aus | – | – | 144 009 / 306 597 | 29 % / 921 | 14 % | 0 % | im Zielbereich |
+  | 20 000 an | 0 | 2/2/2/0 (neue Hütten) | 143 969 / 309 795 | 29 % / 926 | 14 % | 0 % | im Zielbereich |
+  | 20 000 an, alle 2000 | 10 | 11/11/11/0 | 147 367 / 285 759 | 32 % / 972 | 12 % | 14 % | im Zielbereich |
+  | 20 000 an, alle 400, **ohne** Regalschutz | 44 | 35/31/30/1 | 161 954 / 313 452 | **75 % / 1 337** | 5 % | 0 % | **Fusionsreaktor Mk1 3,43× instabil** |
+  | 20 000 an, alle 400, Regalschutz 0,5 | 30 | 18/14/11/1 | 146 269 / 271 589 | 12 % / 926 | 45 % | 0 % | im Zielbereich |
+  | 60 000 aus | – | – | 270 827 / 362 868 | 10 % / 468 | 5 % | 0 % | im Zielbereich |
+  | 60 000 an | 0 | 2/2/2/0 | 270 697 / 321 299 | 10 % / 498 | 5 % | 0 % | im Zielbereich |
+  | 60 000 an, alle 2000 | 30 | 30/30/30/0 | 277 566 / 340 087 | 11 % / 566 | 4 % | 5 % | im Zielbereich |
+  | 60 000 an, alle 400 | 130 | 130/130/129/1 | 273 518 / 345 040 | 4 % / 593 | 15 % | 0 % | im Zielbereich |
+
+  Bausätze leicht/mittel nie leer (Preis leicht 300 → 286–451 bei 60 000). Händler gehen nicht pleite (Kasse wächst um den Aufschlag; „wartet auf Geld“
+  im Mittel 0,3–0,5 Modelle). Ohne Regalschutz leerten die Händlerbestellungen beim Dauerkauf das Reaktorregal der Werften (75 % der Zeit leer, Urteil
+  instabil) — deshalb `dealerShelfKeepShare` 0,5 (statt der Geldregel, die die Händler gar nicht bremste). Beim Dauerkauf (alle 400 Ticks = 100 s) begrenzt
+  „eine Händlerbestellung je Werft“ den Nachschub („Werften ausgelastet“ im Mittel 4,5 Modelle). Rechenzeit unverändert (0,91–0,97 ms/Tick bei 60 000).
+  Ohne Kauf ändert sich die NPC-Welt nur, weil neu gebaute Händlerstationen (Hütten) leer beginnen und bestellen (2 Bestellungen in 60 000 Ticks).
+- **Bekannt / offen:** Der Händler übernimmt einen beim Überfall beschädigten Überführungsflug als vollen Vorrat (Hülle wird nicht gespeichert). Eine
+  Überführung, deren Route dauerhaft gesperrt ist, wartet an der Werft (Neuversuch alle 100 Ticks, kein Abbruch).
+
+Tests `SchiffshaendlerTests` (16), Selbsttest-Stufe 210 (`SelfTest.Schiffshaendler.cs`: Handelsstation, „Sofort lieferbar“, echter Tipp auf „Kaufen“,
+Karte wechselt auf „Ausverkauft – …“).

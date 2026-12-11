@@ -46,6 +46,12 @@ public sealed class CapitalOrder
     /// <summary>Letzte Fehlteil-Nachricht (0 = noch keine; dann zählt <see cref="Placed"/>).</summary>
     public long Reminded;
 
+    // ── Bestellung eines Schiffshändlers (docs/SCHIFFE.md „Schiffshändler“; <see cref="ShipDealers"/>) — sonst 0 ──
+    /// <summary>Bestellender Händler (0 = kein Händlerauftrag). Nutzt <see cref="Fit"/>, <see cref="Label"/>, <see cref="Size"/>, <see cref="Price"/>,
+    /// <see cref="Escrow"/> (Anzahlung) und <see cref="ReadyTick"/> wie ein Spielerauftrag; <see cref="Faction"/> bleibt 0.</summary>
+    public StationId Dealer;
+    public bool IsDealer => Dealer.Value != 0;
+
     /// <summary>Ist das gesamte Material reserviert?</summary>
     public bool MaterialComplete
     {
@@ -106,12 +112,12 @@ public static class CapitalOrders
     {
         int n = 0;
         foreach (var s in u.ShipsById()) if (IsCapital(u, s) && u.FactionOf(s) == f) n++;
-        if (u.CapitalOrders is { } st) foreach (var o in st.Orders) if (o.Faction == f) n++;
+        if (u.CapitalOrders is { } st) foreach (var o in st.Orders) if (o.Faction == f && !o.IsDealer) n++;
         return n;
     }
 
     /// <summary>Laufender Auftrag an dieser Werft (der erste), sonst null.</summary>
-    public static CapitalOrder? AtYard(Universe u, StationId yard) => u.CapitalOrders?.Orders.FirstOrDefault(o => o.Yard == yard && !o.IsPlayer);   // Spieleraufträge: PlayerShipOrders
+    public static CapitalOrder? AtYard(Universe u, StationId yard) => u.CapitalOrders?.Orders.FirstOrDefault(o => o.Yard == yard && !o.IsPlayer && !o.IsDealer);   // Spieleraufträge: PlayerShipOrders, Händler: ShipDealers
 
     /// <summary>Höchste Bedrohung im Gebiet der Fraktion.</summary>
     public static float MaxThreat(Universe u, FactionId f)
@@ -266,7 +272,7 @@ public static class CapitalOrders
         if (!u.Rules.CapitalOrders) return;
         foreach (var f in u.NpcFactionIds()) TryPlace(u, f);
         if (u.CapitalOrders is not { } state) return;
-        foreach (var o in state.Orders.ToList()) if (!o.IsPlayer) Advance(u, o);   // Spieleraufträge laufen in PlayerShipOrderSystem
+        foreach (var o in state.Orders.ToList()) if (!o.IsPlayer && !o.IsDealer) Advance(u, o);   // Spieleraufträge laufen in PlayerShipOrderSystem, Händleraufträge in ShipDealerSystem
     }
 
     static void Advance(Universe u, CapitalOrder o)
@@ -290,7 +296,7 @@ public static class CapitalOrders
     /// Nimmt fehlendes Material aus dem Werftlager (ganze Einheiten, Waren-Id-Reihenfolge) und reserviert es für den Auftrag. KI-Aufträge bezahlen die
     /// Werft je reservierter Einheit aus der Treuhand; Spieleraufträge halten die Anzahlung bis zur Abholung (bzw. Storno). true = alles reserviert.
     /// </summary>
-    internal static bool Reserve(Universe u, Station yard, CapitalOrder o)
+    internal static bool Reserve(Universe u, Station yard, CapitalOrder o, Func<int, float>? keep = null)
     {
         bool complete = true;
         foreach (var (g, need) in o.Need)
@@ -301,12 +307,14 @@ public static class CapitalOrders
             var gid = new GoodId(g);
             if (yard.Market.TryGetValue(gid, out var e))
             {
-                float take = MathF.Min(miss, MathF.Floor(e.Amount + 1e-4f));
+                // Schiffshändler: so viel bleibt im Regal (vorrangiger Auftrag braucht die Ware: alles; sonst ein Teil des Grundziels für die KI-Käufer)
+                float rest = keep is null ? 0f : keep(g);
+                float take = MathF.Min(miss, MathF.Floor(e.Amount - rest + 1e-4f));
                 if (take > 0f)
                 {
                     e.Amount -= take;
                     o.Reserved[g] = have + take;
-                    if (!o.IsPlayer)
+                    if (!o.IsPlayer && !o.IsDealer)   // Spieler und Händler halten die Anzahlung bis zum Schluss
                     {
                         float pay = MathF.Min(o.Escrow, take * u.Goods[gid].BasePrice * o.UnitFactor);
                         o.Escrow -= pay;
@@ -404,6 +412,8 @@ public sealed class CapitalOrderEntrySave
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] public float Price { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public long? ReadyTick { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] public long Reminded { get; set; }
+    // Schiffshändler-Bestellung (additiv; fehlt = keine)
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] public int Dealer { get; set; }
 }
 
 public static class CapitalOrderCodec
@@ -421,9 +431,9 @@ public static class CapitalOrderCodec
                 UnitFactor = o.UnitFactor, Escrow = o.Escrow, AssemblyStart = o.AssemblyStart,
                 Need = new Dictionary<int, float>(o.Need), Reserved = o.Reserved.Count > 0 ? new Dictionary<int, float>(o.Reserved) : null,
                 Raised = o.Raised.Count > 0 ? new Dictionary<int, float>(o.Raised) : null, Created = o.Created.Count > 0 ? o.Created.ToList() : null,
-                Player = o.Player.Value, Fit = o.IsPlayer && o.Fit is not null ? new List<string?>(o.Fit) : null, Blueprint = o.Blueprint,
-                Label = o.IsPlayer ? o.Label : null, Size = o.IsPlayer ? o.Size.ToString() : null, Price = o.Price,
-                ReadyTick = o.IsPlayer ? o.ReadyTick : null, Reminded = o.Reminded,
+                Player = o.Player.Value, Fit = (o.IsPlayer || o.IsDealer) && o.Fit is not null ? new List<string?>(o.Fit) : null, Blueprint = o.Blueprint,
+                Label = o.IsPlayer || o.IsDealer ? o.Label : null, Size = o.IsPlayer || o.IsDealer ? o.Size.ToString() : null, Price = o.Price,
+                ReadyTick = o.IsPlayer || o.IsDealer ? o.ReadyTick : null, Reminded = o.Reminded, Dealer = o.Dealer.Value,
             }).ToList(),
         };
     }
@@ -442,7 +452,7 @@ public static class CapitalOrderCodec
                     UnitFactor = e.UnitFactor, Escrow = e.Escrow, AssemblyStart = e.AssemblyStart,
                     Player = new ActorId(e.Player), Fit = e.Fit is null ? null : new List<string?>(e.Fit), Blueprint = e.Blueprint, Label = e.Label ?? "",
                     Size = e.Size is { } sz && Enum.TryParse<SlotSize>(sz, true, out var size) ? size : SlotSize.S, Price = e.Price,
-                    ReadyTick = e.ReadyTick ?? -1, Reminded = e.Reminded,
+                    ReadyTick = e.ReadyTick ?? -1, Reminded = e.Reminded, Dealer = new StationId(e.Dealer),
                 };
                 if (e.Need is { } n) foreach (var (k, v) in n) o.Need[k] = v;
                 if (e.Reserved is { } r) foreach (var (k, v) in r) o.Reserved[k] = v;
@@ -472,6 +482,11 @@ public static class CapitalOrderCodec
             if (o.IsPlayer)   // Bauauftrag des Spielers (nur dann — KI-Aufträge hashen wie vorher)
             {
                 mix(0xE007u); mix((ulong)o.Player.Value); mix((ulong)o.Blueprint); mix((ulong)o.Size); mixF(o.Price); mix((ulong)o.ReadyTick); mix((ulong)o.Reminded);
+                if (o.Fit is not null) foreach (var k in o.Fit) { mix(0xE008u); if (k is not null) foreach (var c in k) mix(c); }
+            }
+            if (o.IsDealer)   // Schiffshändler-Bestellung (nur dann)
+            {
+                mix(0xE009u); mix((ulong)o.Dealer.Value); mix((ulong)o.Size); mixF(o.Price); mix((ulong)o.ReadyTick);
                 if (o.Fit is not null) foreach (var k in o.Fit) { mix(0xE008u); if (k is not null) foreach (var c in k) mix(c); }
             }
         }

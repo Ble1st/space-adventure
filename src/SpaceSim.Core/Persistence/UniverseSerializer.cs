@@ -203,6 +203,7 @@ public static class UniverseSerializer
         Simulation.WelleQCodec.Save(u, s);   // Welle Q
         Simulation.WelleBCodec.Save(u, s);   // Welle B (Flottenabgabe, Spenden)
         Simulation.CapitalOrderCodec.Save(u, s);   // Welle E (Großkampfschiff-Aufträge)
+        Simulation.ShipDealerCodec.Save(u, s);   // Schiffshändler (Vorrat, Überführungen)
         // Phase 28: Kriege und Friedensschlüsse
         if (u.Wars.Count > 0)
             s.Wars = u.Wars.Select(w => new WarSave { A = w.A.Value, B = w.B.Value, Since = w.Since, Weariness = w.Weariness, LossA = w.LossA, LossB = w.LossB, Sieges = w.Sieges, Blockades = w.Blockades, CeasefireUntil = w.CeasefireUntil, LastOfferTick = w.LastOfferTick, TributePaid = w.TributePaid, Join = w.Join, ShipsLostA = w.ShipsLostA, ShipsLostB = w.ShipsLostB, MediationBonus = w.MediationBonus, LastMediationTick = w.LastMediationTick, BrokeSinceA = w.BrokeSinceA, BrokeSinceB = w.BrokeSinceB, ProgressTick = w.ProgressTick }).ToList();
@@ -302,6 +303,7 @@ public static class UniverseSerializer
                     ? new ShipDealerSave { Classes = sd.Classes is null ? null : new List<string>(sd.Classes), MaxSize = sd.MaxSize.ToString(), Assembly = sd.Assembly,
                         Slipways = sd.Slipways == 2 ? null : sd.Slipways, LargeDocks = sd.LargeDocks == 1 ? null : sd.LargeDocks }
                     : null,
+                DealerStock = t.DealerStock is { } ds ? new DealerStockSave { Models = new List<string>(ds.Models), Max = ds.Max } : null,   // Schiffshändler
                 Construction = t.Construction?.ToDictionary(kv => kv.Key.Value, kv => kv.Value),
                 Government = Content.WorldBuilder.GovernmentKey(t.Government),
                 Influence = t.Influence == 1f ? null : t.Influence,
@@ -704,6 +706,7 @@ public static class UniverseSerializer
         Simulation.WelleQCodec.Load(s, u);   // Welle Q
         Simulation.WelleBCodec.Load(s, u);   // Welle B
         Simulation.CapitalOrderCodec.Load(s, u);   // Welle E
+        Simulation.ShipDealerCodec.Load(s, u);   // Schiffshändler
         // Phase 24: laufende Gefechte (der Index Schiff → Gefecht ist abgeleitet)
         u.Fights.NextId = Math.Max(1, s.NextEncounterId);
         if (s.Fights is not null)
@@ -768,6 +771,7 @@ public static class UniverseSerializer
                     ? new ShipDealerConfig { Classes = sd.Classes is null ? null : new List<string>(sd.Classes), MaxSize = Enum.Parse<SlotSize>(sd.MaxSize, ignoreCase: true), Assembly = sd.Assembly,
                         Slipways = sd.Slipways ?? 2, LargeDocks = sd.LargeDocks ?? 1 }
                     : null,
+                DealerStock = t.DealerStock is { } ds ? new DealerStockConfig { Models = new List<string>(ds.Models), Max = ds.Max } : null,   // Schiffshändler (fehlt = kein Vorrat)
                 Construction = t.Construction?.ToDictionary(kv => new GoodId(kv.Key), kv => kv.Value),
                 // Phase 10: fehlt in älteren Ständen = keine Regierungsform, Einfluss 1, eroberbar und zerstörbar
                 Government = Content.WorldBuilder.ParseGovernment(t.Government, t.Key),
