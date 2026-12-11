@@ -20,6 +20,8 @@ public partial class MiningView : Node3D
 
 	readonly Node3D _laser, _targetRing;
 	readonly List<Node3D> _tractorBeams = new();
+	/// <summary>Abschleppen: Seil zwischen Schlepper und gezogenem Schiff (Traktorfarbe, bei Spannung/Patt orange).</summary>
+	readonly Node3D _towRope, _towRopeStrained;
 	readonly List<MeshInstance3D> _chunks = new();
 	// Modellrunde: kantiges Felsstück (assets/debris/ore_chunk.glb) statt Kugel; Radius 0.7 wie zuvor
 	readonly Mesh _chunkMesh = ChunkOrSphere();
@@ -54,7 +56,18 @@ public partial class MiningView : Node3D
 		Gfx.Mesh(new TorusMesh { InnerRadius = 0.96f, OuterRadius = 1f, Rings = 24, RingSegments = 6 }, Gfx.Mat(new Color(1f, 0.9f, 0.3f), 3f), Vector3.Zero, _targetRing);
 		AddChild(_targetRing);
 		for (int i = 0; i < 6; i++) _tractorBeams.Add(MakeBeam(TractorColor, 0.08f, 2.5f, alpha: 0.55f));
+		_towRope = MakeBeam(TractorColor, 0.16f, 3f, alpha: 0.7f);
+		_towRopeStrained = MakeBeam(new Color(1f, 0.6f, 0.2f), 0.2f, 3.5f, alpha: 0.8f);
 	}
+
+	/// <summary>Abschleppen: das Seil von <paramref name="a"/> (Schlepper) zu <paramref name="b"/> (gezogen); <paramref name="strained"/> = gespannt/Patt/unterlegen (orange). null = kein Seil.</summary>
+	public void SetTow(Vector3? a, Vector3? b, bool strained)
+	{
+		if (a is not { } pa || b is not { } pb) { _towRope.Visible = false; _towRopeStrained.Visible = false; return; }
+		Place(strained ? _towRopeStrained : _towRope, pa, pb);
+		(strained ? _towRope : _towRopeStrained).Visible = false;
+	}
+	public bool TowRopeVisible => _towRope.Visible || _towRopeStrained.Visible;
 
 	Node3D MakeBeam(Color color, float radius, float emissive, float alpha = 1f)
 	{
@@ -128,6 +141,7 @@ public partial class MiningView : Node3D
 		_laser.Visible = false;
 		_laserUntil = 0;
 		foreach (var b in _tractorBeams) b.Visible = false;
+		_towRope.Visible = false; _towRopeStrained.Visible = false;
 		foreach (var c in _chunks) c.Visible = false;
 		_targetRing.Visible = false;
 	}

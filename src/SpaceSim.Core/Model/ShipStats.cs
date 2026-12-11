@@ -78,6 +78,10 @@ public sealed class ShipStats
     public float AmmoCapacity;
     /// <summary>Phase 28: Raketenmagazin (Summe stats missileCapacity der Raketenwerfer), getrennt vom Munitionsmagazin.</summary>
     public float MissileCapacity;
+    /// <summary>Abschleppen: Reichweite des Traktorstrahl-Moduls (stats tractorRange, das beste Modul zählt); 0 = kein Modul, kein Abschleppen. Ein ausgefallenes Modul zählt nicht.</summary>
+    public float TractorRange;
+    /// <summary>Abschleppen: Kennzahl des Traktorstrahl-Moduls (stats tractorPull); die Zugkraft selbst ist der Schub des Schiffs.</summary>
+    public float TractorPull;
     /// <summary>Phase 28: Punktabwehr — Chance je anfliegender Rakete, sie abzuschießen (Summe stats pointDefense, gedeckelt in den Regeln).</summary>
     public float PointDefense;
     /// <summary>Phase 24: Panzerung (Summe stats armor; steckt auch in <see cref="Hull"/>) — zieht je Treffer einen festen Betrag ab (<see cref="Combat.Hit"/>).</summary>
@@ -161,6 +165,7 @@ public sealed class ShipStats
                 s.JumpRange = (int)jr;
                 s.JumpChargeTicks = m.Stat("jumpCharge"); s.JumpCooldownTicks = m.Stat("jumpCooldown"); s.JumpDraw = m.Stat("jumpDraw"); s.JumpFuel = m.Stat("jumpFuel");
             }
+            if (m.Stats.TryGetValue("tractorRange", out var trg) && trg > s.TractorRange) { s.TractorRange = trg; s.TractorPull = m.Stat("tractorPull"); }   // Abschleppen: Traktorstrahl
             if (m.Stats.TryGetValue("passengers", out var pax)) s.Passengers += (int)pax;   // Ausbau Punkt 14: Passagierkabine
             if (m.Stats.TryGetValue("hangarBays", out var hb)) s.HangarBays += (int)hb;   // Träger: Hangarmodul
             if (m.Stats.TryGetValue("cloak", out var ck) && ck > s.Cloak) { s.Cloak = ck; s.CloakDraw = m.Stat("cloakDraw"); }   // Tarnfeld: das beste Modul zählt
