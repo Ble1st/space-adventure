@@ -114,6 +114,64 @@ public partial class SelfTest
 					}
 					v.Root.QueueFree();
 				}
+				// Mehrzweck-Sockel: die Optik folgt dem Modul, nicht der Stellungsart
+				{
+					var bv = ShipModels.Create("bastion", Colors.White)!;
+					_m.AddChild(bv.Root);
+					var missileSlots = bv.Hardpoints.Indices.Where(i => bv.Hardpoints.Def(i)!.Kind == "missile").ToList();
+					Check(missileSlots.Count >= 2, $"WV: Bollwerk hat Schachtstellungen ({missileSlots.Count})");
+					var fit = new System.Collections.Generic.List<string?>();
+					for (int i = 0; i <= bv.Hardpoints.Indices.Max(); i++) fit.Add(null);
+					foreach (int i in missileSlots) fit[i] = "weapon_laser_m";
+					bv.ApplyFit(fit);
+					var rests = missileSlots.ToDictionary(i => i, i => bv.Hardpoints.WeaponNodeOf(i)!.GetParent<Node3D>().Basis);
+					bv.Hardpoints.AimAll(bv.Root.GlobalPosition + new Vector3(40f, 0f, 10f), 0.1f, 0f);
+					foreach (int i in missileSlots)
+					{
+						var wn = bv.Hardpoints.WeaponNodeOf(i);
+						Check(bv.Hardpoints.WeaponKeyOf(i) == "laser_m", $"WV: Laser M auf Schachtstellung {i} zeigt einen Turm ({bv.Hardpoints.WeaponKeyOf(i)})");
+						Check(wn?.GetParent() is { } tp && tp.Name.ToString() == $"Turret_{i}", $"WV: Turm-Node Turret_{i} zur Laufzeit erzeugt");
+						var m0 = bv.Hardpoints.Muzzle(i) ?? Vector3.Zero;
+						Check(m0 != Vector3.Zero, "WV: Mündung des Turms auf der Schachtstellung");
+						var par = wn!.GetParent<Node3D>();
+						Check(!par.Basis.IsEqualApprox(rests[i]), $"WV: Turm auf Schachtstellung {i} richtet sich aus");
+						Check(bv.Hardpoints.Direction(i) is { } dd && dd.Length() > 0.9f, "WV: Schussrichtung der Turmstellung");
+					}
+					Check(bv.Hardpoints.TurretCount >= missileSlots.Count, "WV: Türme zählen für die Ausrichtung");
+					foreach (int i in missileSlots) fit[i] = "missile_launcher_s_mk2";
+					bv.ApplyFit(fit);
+					foreach (int i in missileSlots) Check(bv.Hardpoints.WeaponKeyOf(i) == "missile_s_mk2" && bv.Hardpoints.WeaponNodeOf(i)!.GetParent() == bv.Root, "WV: zurück auf Raketenwerfer: Schachtfeld, Laufzeit-Turm entfernt");
+					foreach (int i in missileSlots) fit[i] = null;
+					bv.ApplyFit(fit);
+					foreach (int i in missileSlots) Check(bv.Hardpoints.WeaponKeyOf(i) == "cap", $"WV: leere Schachtstellung zeigt die Abdeckung ({bv.Hardpoints.WeaponKeyOf(i)})");
+					bv.Root.QueueFree();
+
+					var pv2 = ShipModels.Create("pip", Colors.White)!;
+					_m.AddChild(pv2.Root);
+					int ts = pv2.Hardpoints.Indices.First(i => pv2.Hardpoints.Def(i)!.Kind == "turret");
+					var fit2 = new System.Collections.Generic.List<string?>();
+					for (int i = 0; i <= pv2.Hardpoints.Indices.Max(); i++) fit2.Add(null);
+					fit2[ts] = "missile_launcher_s";
+					int before2 = pv2.Hardpoints.TurretCount;
+					pv2.ApplyFit(fit2);
+					Check(pv2.Hardpoints.WeaponKeyOf(ts) == "missile_s", $"WV: Werfer auf Turmstellung zeigt das Schachtfeld ({pv2.Hardpoints.WeaponKeyOf(ts)})");
+					Check(pv2.Hardpoints.TurretCount == before2 - 1, "WV: Werfer auf Turmsockel dreht nicht");
+					Check((pv2.Hardpoints.Direction(ts) ?? Vector3.Zero).Y > 0.9f, "WV: Werfer auf Turmsockel schießt nach oben");
+					pv2.Root.QueueFree();
+
+					var gb = ShipModels.Create("gunboat", Colors.White)!;
+					_m.AddChild(gb.Root);
+					int gs = gb.Hardpoints.Indices.First(i => gb.Hardpoints.Def(i)!.Kind == "gun");
+					var fit3 = new System.Collections.Generic.List<string?>();
+					for (int i = 0; i <= gb.Hardpoints.Indices.Max(); i++) fit3.Add(null);
+					fit3[gs] = "missile_launcher_s_mk2";
+					gb.ApplyFit(fit3);
+					Check(gb.Hardpoints.WeaponKeyOf(gs) == "missile_s_mk2", $"WV: Werfer auf starrer Stellung zeigt den Werferkasten ({gb.Hardpoints.WeaponKeyOf(gs)})");
+					fit3[gs] = "weapon_massdriver_s";
+					gb.ApplyFit(fit3);
+					Check(gb.Hardpoints.WeaponKeyOf(gs) == "gun_massdriver", $"WV: Massebeschleuniger auf starrer Stellung zeigt das starre Rohr ({gb.Hardpoints.WeaponKeyOf(gs)})");
+					gb.Root.QueueFree();
+				}
 				return true;
 			}
 		}

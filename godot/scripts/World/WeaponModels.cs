@@ -74,22 +74,19 @@ public static class WeaponModels
 	public static string? ForModule(string module) { Load(); return _modules.GetValueOrDefault(module); }
 
 	/// <summary>
-	/// Optikschlüssel für das Modul <paramref name="module"/> an einer Stellung der Art <paramref name="kind"/> (turret/pd/gun/missile). Leerer Slot: Abdeckung bei Türmen,
-	/// bei starren Waffen und Schächten nichts (der Rumpf zeigt Stumpf bzw. Platte). Unbekanntes Modul: Ersatzoptik der Art (PD: Abdeckung). null = keine Waffe.
+	/// Mehrzweck-Sockel: Optikschlüssel für das Modul <paramref name="module"/> an einer Stellung der Rumpfart <paramref name="hpKind"/> (turret/pd/gun/missile) —
+	/// die Optik folgt der Art des MODULS (Laser → Turm, Werfer → Schachtfeld, PD → Kuppel), nicht der Rumpfart. Auf starren Stellungen (gun) wird für Turmwaffen die
+	/// schlanke Rohrfassung (<c>gunVariants</c>) gewählt. Leerer Slot: Abdeckung (auf starren Stellungen nichts). Unbekanntes Modul: Ersatzoptik der Rumpfart
+	/// (PD-Stellung ohne Ersatz: Abdeckung). null = keine Waffe zeigen.
 	/// </summary>
-	public static string? VisualFor(string? module, string kind)
+	public static string? Resolve(string? module, string hpKind)
 	{
 		Load();
-		string? cap = kind is "turret" or "pd" && _entries!.ContainsKey(_empty) ? _empty : null;
+		string? cap = hpKind != "gun" && _entries!.ContainsKey(_empty) ? _empty : null;
 		if (module is null) return cap;
-		string? key = _modules.GetValueOrDefault(module);
-		if (key is not null && kind == "gun" && _gun.TryGetValue(key, out var gv)) key = gv;
-		// Art muss passen (ein Raketenwerfer in einer Turmstellung zeigt die Ersatzoptik der Stellungsart, nie einen Schacht auf dem Turm)
-		if (key is null || !_entries!.TryGetValue(key, out var e) || e.Kind != kind)
-		{
-			key = _fallback.GetValueOrDefault(kind);
-			if (key is null || !_entries!.ContainsKey(key)) return cap;
-		}
+		string? key = _modules.GetValueOrDefault(module) ?? _fallback.GetValueOrDefault(hpKind);
+		if (key is null || !_entries!.TryGetValue(key, out var e)) return cap;
+		if (hpKind == "gun" && e.Kind == "turret" && _gun.TryGetValue(key, out var gv) && _entries.ContainsKey(gv)) key = gv;
 		return key;
 	}
 

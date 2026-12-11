@@ -9,7 +9,7 @@ namespace SpaceSim.Tests;
 
 /// <summary>
 /// „Geschütze je Modul“ (docs/SCHIFFE.md): die Zuordnung Waffenmodul → Optik liegt als Daten in <c>godot/assets/weapons/weapons.json</c>. Jedes Waffenmodul und jede
-/// Punktabwehr der Standardwelt hat eine Optik, jede Optik eine GLB-Datei, jede Stellung in ships.json trägt einen Maßstab, und die Optik passt zur Stellungsart.
+/// Punktabwehr der Standardwelt hat eine Optik, jede Optik eine GLB-Datei, jede Stellung in ships.json trägt einen Maßstab, und die Optik folgt dem Modul (Mehrzweck-Sockel, nicht der Stellungsart).
 /// </summary>
 public class WaffenOptikTests
 {
@@ -41,7 +41,7 @@ public class WaffenOptikTests
     }
 
     [Fact]
-    public void Stellungen_TragenMassstab_UndOptikPasstZurArt()
+    public void Stellungen_TragenMassstab_UndJedeArtZeigtJedesModul()
     {
         using var w = Load("godot", "assets", "weapons", "weapons.json");
         using var s = Load("godot", "assets", "ships", "ships.json");
@@ -51,13 +51,11 @@ public class WaffenOptikTests
             foreach (var hp in model.Value.GetProperty("hardpoints").EnumerateArray())
             {
                 Assert.True(hp.TryGetProperty("size", out _), $"{model.Name} Slot {hp.GetProperty("slot")} ohne size");
+                // Mehrzweck-Sockel: die Optik folgt dem Modul, nicht der Stellungsart — jedes Waffenmodul muss auf jeder Stellungsart eine Optik ergeben
+                string kind = hp.GetProperty("kind").GetString()!;
+                Assert.Contains(kind, new[] { "turret", "pd", "gun", "missile" });
                 if (hp.TryGetProperty("module", out var mod) && mod.ValueKind == JsonValueKind.String && modules.TryGetProperty(mod.GetString()!, out var vis))
-                {
-                    string kind = hp.GetProperty("kind").GetString()!;
-                    string wk = weapons.GetProperty(vis.GetString()!).GetProperty("kind").GetString()!;
-                    // starre Bugwaffen nutzen die schlanke gun-Fassung der Turmoptik (gunVariants), sonst muss die Art gleich sein
-                    Assert.True(kind == wk || kind == "gun" && wk == "turret", $"{model.Name}: {mod} ({wk}) passt nicht zur Stellungsart {kind}");
-                }
+                    Assert.True(weapons.TryGetProperty(vis.GetString()!, out var _), $"{model.Name}: Optik von {mod} fehlt");
             }
     }
 }

@@ -441,3 +441,16 @@ Bisher war die Optik einer Stellung in den Rumpf eingebrannt (fester Turm bzw. S
 **Godot** (`World/WeaponModels.cs`, `HardpointSet.ApplyFit`, `ShipVisual.ApplyFit`): `Create` setzt den Standard-Fit aus `ships.json` (`module`), `Main.UpdateShipModels` (Spielerschiff) und `SectorView.SyncShipBody`-Schleife (NPC, nur nahe Modelle ohne Fern-LOD) rufen `ApplyFit(ship.Fit)` je Bild — ohne Änderung kostet das einen String-Vergleich je Stellung, bei Umbau (Ausrüster, Laden, Kauf) wird die Waffe getauscht. Türme: Waffe als Kind des drehenden Turm-Nodes, Mündung = Waffen-Mündung × Maßstab im Turmraum (`AimAll`/`Muzzle`/`Direction` unverändert). Schächte: Optik auf der Platte, Austritt nach `dir`. Starre Waffen: ihre Mündung liegt auf der Stellungsmündung, die Waffe ragt in den Rumpf. Szenen/Materialien sind je Optik geteilt (PackedScene-Cache); Waffen werfen keine Schatten.
 
 **Neues Modell/Modul:** Optik in `build_weapons.py` ergänzen (und in `MODULES`), `blender --background --factory-startup --python tools/blender/build_weapons.py`, danach `godot-mono --headless --path godot --import`. Ein neues Waffenmodul ohne Eintrag zeigt die Ersatzoptik (Selbsttest Stufe 210 prüft, dass alle Waffenmodule der Standardwelt zugeordnet sind). Stationsgeschütze (`stations.json`) sind nicht Teil dieser Umstellung. Selbsttest Stufe 210: Umrüsten Laser S → Massebeschleuniger → leer → Laser S am Ausrüster.
+
+### Mehrzweck-Sockel (Nachtrag zu „Geschütze je Modul“)
+
+Die Stellungsart im Rumpf (`turret`/`pd`/`gun`/`missile` in `ships.json`) legt nur noch den **Sockel** und die Standard-Schussrichtung (`dir`) fest; die gezeigte Optik folgt der Art des **eingebauten Moduls** (`WeaponModels.Resolve`, `HardpointSet.Place`). Rumpfgeometrie unverändert: Turmsockel (Ring), Grundplatte des Schachtfelds, kurzer Stumpf der starren Waffe — jede trägt jede Optik. Keine neuen Daten in `ships.json` (pos/dir/size reichen; `size` bei Schachtplatten = [Breite, Tiefe]).
+
+| Modul-Art ↓ / Stellung → | Turm / PD (Node `Turret_n` im Rumpf) | Schacht (Platte, Austritt `dir`) | starr (`gun`) |
+|---|---|---|---|
+| Laser / Massebeschleuniger | Turm, richtet sich aus | **Laufzeit-Turm** `Turret_n` auf der Platte (Achse Rumpf-oben, bei Bauchfeldern unten), richtet sich aus | starres Rohr (`gun_*`), Bogenstellung bleibt |
+| Punktabwehr | Kuppel, richtet sich aus | Laufzeit-Turm | kleiner Laufzeit-Turm hinter der Mündung |
+| Raketenwerfer | Schachtfeld auf dem Sockel, dreht nicht, schießt nach oben | Schachtfeld (wie bisher) | Werferkasten nach vorn (`dir`) |
+| leer | Abdeckung | Abdeckung auf der Platte | nur der Stumpf |
+
+Mündung und Richtung kommen immer aus dem aufgesetzten Modell (`Muzzle`/`Direction`); `TurretCount` zählt nur Stellungen, die sich gerade ausrichten (ein Werfer auf einem Turmsockel dreht nicht). Beim Tausch wird die Waffe samt Laufzeit-Turm entfernt und der Rumpf-Anker wiederhergestellt. Nebenbei: die Raketenplatten des Bollwerks lagen im Rumpf (z 1,42 unter der Oberseite) und sind jetzt auf den Rücken gesetzt (z 1,72). Prüfung: Selbsttest-Stufe 210 (Laser M auf den Bollwerk-Schächten, Werfer auf Pip-Turm und Keiler-Stumpf), `WaffenOptikTests`.
