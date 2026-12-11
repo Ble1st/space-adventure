@@ -85,7 +85,7 @@ public sealed partial class FleetScreen : CommandScreen, ISessionScreen
 	public void TestChoose(string kind) { var u = Ctx.U; if (_sel is { } id && u.Ships.TryGetValue(id, out var s)) Choose(u, s, kind); }
 
 	static readonly string[] Targeted = { CommandKinds.GoTo, CommandKinds.Patrol, CommandKinds.Guard, CommandKinds.Escort, CommandKinds.Follow, CommandKinds.Build,
-		CommandKinds.Attack, CommandKinds.Pursue, CommandKinds.Salvage, CommandKinds.Blockade, CommandKinds.Deliver, CommandKinds.Rally, CommandKinds.Convoy, CommandKinds.ExploreSector };   // Ausbau Punkt 1/1b, 16
+		CommandKinds.Attack, CommandKinds.Pursue, CommandKinds.Salvage, CommandKinds.Blockade, CommandKinds.Deliver, CommandKinds.Rally, CommandKinds.Convoy, CommandKinds.ExploreSector, CommandKinds.Tow };   // Ausbau Punkt 1/1b, 16; Abschleppen 15b
 
 	/// <summary>Kurze Beschriftung der Befehlstaste (94 px).</summary>
 	static string ButtonLabel(string kind) => kind switch
@@ -94,6 +94,7 @@ public sealed partial class FleetScreen : CommandScreen, ISessionScreen
 		CommandKinds.Rally => "Sammeln",
 		CommandKinds.Patrol => "Streife",
 		CommandKinds.ExploreSector => "Erkunden",
+		CommandKinds.Tow => "Schleppen",
 		CommandKinds.Taxi => "Taxi",   // Ausbau Punkt 14   // Ausbau Punkt 16: Ziele „Universum“ und Sektoren
 		_ => CommandNames.Kind(kind),
 	};
@@ -200,12 +201,12 @@ public sealed partial class FleetScreen : CommandScreen, ISessionScreen
 		int i = 0;
 		// UI-Umbau (genehmigt): fünf häufige Befehle plus „Mehr“ — die übrigen erst nach „Mehr“ (oder wenn einer davon läuft/gewählt ist)
 		bool showAll = _moreCommands || TestAllCommands || (_pending is { } pp && !MainKinds.Contains(pp)) || (ship.Command is { } sc && !MainKinds.Contains(sc.Kind));
-		foreach (var ex in OrderExecutors.Default.All.Where(e => e.ForPlayer).OrderBy(e => MainKinds.Contains(e.Kind) ? Array.IndexOf(MainKinds, e.Kind) : 99))   // Phase 27: Lauern nur für Piraten
+		foreach (var ex in OrderExecutors.Default.All.Where(e => e.ForPlayer && (e.Kind != CommandKinds.Tow || u.Rules.TowFleet)).OrderBy(e => MainKinds.Contains(e.Kind) ? Array.IndexOf(MainKinds, e.Kind) : 99))   // Phase 27: Lauern nur für Piraten
 		{
 			string kind = ex.Kind;
 			if (!showAll && !MainKinds.Contains(kind)) continue;
 			bool capable = ex.Needs == Capability.None || ship.Has(ex.Needs);
-			bool ok = capable && (Targeted.Contains(kind) || Commands.Check(u, ship, Simple(u, ship, kind)!) is null);
+			bool ok = capable && (kind != CommandKinds.Tow || ship.Stats.TractorRange > 0f) && (Targeted.Contains(kind) || Commands.Check(u, ship, Simple(u, ship, kind)!) is null);
 			if (ok) _enabledCommands++;
 			else if (!capable) missing.Add(CommandNames.Kind(kind));
 			var b = At(det, new KitButton(ButtonLabel(kind), new Vector2(94, 56)) { FontSize = 14,
@@ -344,6 +345,10 @@ public sealed partial class FleetScreen : CommandScreen, ISessionScreen
 			case CommandKinds.Attack: foreach (var t in FleetTargets.Attack(u, ship)) options.Add((t.Label, t.Sub, t.Command)); break;
 			case CommandKinds.Pursue: foreach (var t in FleetTargets.Pursue(u, ship)) options.Add((t.Label, t.Sub, t.Command)); break;
 			case CommandKinds.Salvage: foreach (var t in FleetTargets.Salvage(u, ship)) options.Add((t.Label, t.Sub, t.Command)); break;
+			case CommandKinds.Tow:   // Abschleppen (15b): Schleppgut mit dem nächsten Ziel, das es annimmt
+				foreach (var t in FleetTargets.Tow(u, ship)) options.Add((t.Label, t.Sub, t.Command));
+				if (options.Count == 0) { At(det, Text(ship.Stats.TractorRange <= 0f ? "Kein Traktorstrahl-Modul eingebaut." : "Kein Schleppgut in der Nähe (herrenlose oder eigene Schiffe ohne Befehl).", 14, Dim), 14, y + 4, 590, 20); return y + 30f; }
+				break;
 			case CommandKinds.ExploreSector:   // Ausbau Punkt 16
 				foreach (var t in FleetTargets.ExploreSector(u, ship)) options.Add((t.Label, t.Sub, t.Command));
 				if (options.Count == 0) { At(det, Text("Nichts zu erkunden — alle erreichbaren Sektoren sind bekannt.", 14, Dim), 14, y + 4, 590, 20); return y + 30f; }

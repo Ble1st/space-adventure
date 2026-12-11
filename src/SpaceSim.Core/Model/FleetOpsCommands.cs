@@ -17,6 +17,18 @@ public static partial class CommandKinds
     public const string Convoy = "convoy";
     /// <summary>Ausbau Punkt 14: Taxi fahren — Schiffe mit Passagierkabine fahren automatisch Fahrgäste zwischen Taxi-/Hangarstationen im Umkreis.</summary>
     public const string Taxi = "taxi";
+    /// <summary>Abschleppen (docs/SCHIFFSSLOTS.md 15b): ein Schiff mit Traktorstrahl schleppt ein herrenloses oder eigenes gestrandetes Schiff zu einer Station oder an einen Punkt.</summary>
+    public const string Tow = "tow";
+}
+
+/// <summary>
+/// Abschleppen (Spielerflotte, Schalter <see cref="EconomyRules.TowFleet"/>): <paramref name="Target"/> = das Schleppgut (herrenlos oder eigen ohne Befehl/mit „Halt“); das Ziel ist die
+/// Station <paramref name="Station"/> (Ablieferung in den Hangar, Wracks verkauft eine Werft) oder, ohne Station, der Punkt <paramref name="Point"/> im Sektor <paramref name="Sector"/>.
+/// Der Zustand (Anflug, Schlepp) steckt im <see cref="Flight.Tow"/>, nicht im Befehl.
+/// </summary>
+public sealed record TowCommand(ShipId Target, StationId Station, SectorId Sector = default, Vec2 Point = default) : ShipCommand
+{
+    public override string Kind => CommandKinds.Tow;
 }
 
 /// <summary>
@@ -94,6 +106,7 @@ public static class FleetOpsNames
         CommandKinds.Rally => "Sammelpunkt",
         CommandKinds.Convoy => "Konvoi",
         CommandKinds.Taxi => "Taxi fahren",
+        CommandKinds.Tow => "Abschleppen",
         CommandKinds.Supply => "Versorgen",
         CommandKinds.Rescue => "Retten",
         CommandKinds.ExploreSector => "Erkunden: Sektor",

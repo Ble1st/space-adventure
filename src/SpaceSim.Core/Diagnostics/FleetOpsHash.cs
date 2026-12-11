@@ -26,6 +26,7 @@ public static class FleetOpsHash
                 mix(0xF11Au); mix((ulong)r.Target.Value); mix((ulong)(uint)r.Phase); mix((ulong)(uint)r.Since); if (r.Price > 0f) { mix(0xF11Cu); mixF(r.Price); }
                 if (r.Previous is { } pv) { mix(0xF11Bu); foreach (var ch in pv.Kind) mix(ch); }
                 break;
+            case TowCommand w: mix(0xF11Du); mix((ulong)w.Target.Value); mix((ulong)w.Station.Value); mix((ulong)w.Sector.Value); mixF(w.Point.X); mixF(w.Point.Y); break;   // Abschleppen
             case SupplyCommand v: mix(0xF119u); mix((ulong)v.Sector.Value); break;   // Welle D
             case TaxiCommand t:   // Ausbau Punkt 14
                 mix(0xF118u); mix((ulong)t.Limits.Center.Value); mix((ulong)(uint)t.Limits.RadiusJumps); mixF(t.Limits.MaxBuyFactor); mixF(t.Limits.Reserve);

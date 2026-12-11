@@ -20,4 +20,19 @@ public sealed partial class EconomyRules
     public float TowReelSpeed = 25f;
     /// <summary>Strafe (Credits) für das Abschleppen eines fremden, nicht herrenlosen Schiffs (Verbrechen „theft“; Fahndungshitze = Vorgabe 1 für unbekannte Schlüssel).</summary>
     public float TowTheftFine = 600f;
+
+    // ── Abschleppen, Ausbau (docs/SCHIFFSSLOTS.md Abschnitt 15b): alle Schalter Code AUS, Standardwelt an; ohne Schlepp/Auftrag bitgleich ──
+
+    /// <summary>Flottenbefehl „Abschleppen“: ein eigenes Schiff mit Traktorstrahl-Modul schleppt ein Ziel zu einer Station oder an einen Punkt (<see cref="Simulation.TowExecutor"/>).</summary>
+    public bool TowFleet;
+    /// <summary>Der Schlepp reißt nicht mehr beim Torsprung und beim Andocken: das Schleppgut springt mit und liegt danach im Hangar der Station (Wracks kauft eine Werft ab).</summary>
+    public bool TowCarry;
+    /// <summary>Masse je Frachteinheit beim Schleppen (Schlepper und Schleppgut; 0 = Fracht zählt nicht). Modellmassen liegen bei etwa 8–60.</summary>
+    public float TowCargoMass;
+    /// <summary>Anteil des Hangar-Verkaufswerts (<see cref="Simulation.Hangar.SellPrice"/>), den eine Werft für ein abgeschlepptes herrenloses Schiff zahlt.</summary>
+    public float TowSalvageShare = 0.6f;
+    /// <summary>Chance je Angebotstakt und passender Station auf einen Abschleppauftrag (0 = keine Aufträge; Auftragsart „tow“).</summary>
+    public float MissionTowChance;
+    /// <summary>Grundbelohnung des Abschleppauftrags (Cr) und Zuschlag je Flugminute Abschleppstrecke (hin und zurück).</summary>
+    public float MissionTowBaseReward = 500f, MissionTowRewardPerMinute = 60f;
 }

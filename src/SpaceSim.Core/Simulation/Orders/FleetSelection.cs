@@ -122,9 +122,9 @@ public static class FleetSelection
 
     /// <summary>Befehle im Raster (Reihenfolge).</summary>
     public static readonly string[] Kinds = { CommandKinds.Hold, CommandKinds.Return, CommandKinds.GoTo, CommandKinds.Patrol, CommandKinds.Guard, CommandKinds.Escort,
-        CommandKinds.Follow, CommandKinds.Trade, CommandKinds.Mine, CommandKinds.Attack, CommandKinds.Supply };
+        CommandKinds.Follow, CommandKinds.Trade, CommandKinds.Mine, CommandKinds.Attack, CommandKinds.Supply, CommandKinds.Tow };
     /// <summary>Befehle, die erst ein Ziel brauchen.</summary>
-    public static readonly string[] Targeted = { CommandKinds.GoTo, CommandKinds.Patrol, CommandKinds.Guard, CommandKinds.Escort, CommandKinds.Follow, CommandKinds.Attack };
+    public static readonly string[] Targeted = { CommandKinds.GoTo, CommandKinds.Patrol, CommandKinds.Guard, CommandKinds.Escort, CommandKinds.Follow, CommandKinds.Attack, CommandKinds.Tow };
 
     /// <summary>Befehl ohne Ziel für ein Schiff (Halten, Heimkehr, Handel, Schürfen, Versorgen); null für Befehle mit Ziel oder unbekannte.</summary>
     public static ShipCommand? SimpleCommand(Universe u, string kind, Ship s) => kind switch
@@ -169,6 +169,9 @@ public static class FleetSelection
                 break;
             case CommandKinds.Attack:
                 foreach (var t in FleetTargets.Attack(u, lead).Take(24)) options.Add(new(t.Label, t.Sub, t.Command));
+                break;
+            case CommandKinds.Tow:   // Abschleppen (15b): Ziele des Anführers; Schiffe ohne Strahl lehnen den Befehl einzeln ab (Gründe in der Ergebniszeile)
+                foreach (var t in FleetTargets.Tow(u, selection.FirstOrDefault(s => s.Stats.TractorRange > 0f) ?? lead)) options.Add(new(t.Label, t.Sub, t.Command));
                 break;
         }
         return options;

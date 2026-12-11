@@ -133,7 +133,7 @@ public sealed partial class AssetsScreen
 		foreach (var kind in FleetSelection.Kinds)
 		{
 			if (!OrderExecutors.Default.TryGet(kind, out var ex)) continue;
-			bool capable = sel.Any(s => ex.Needs == Capability.None || s.Has(ex.Needs));
+			bool capable = sel.Any(s => ex.Needs == Capability.None || s.Has(ex.Needs)) && (kind != CommandKinds.Tow || u.Rules.TowFleet && sel.Any(s => s.Stats.TractorRange > 0f));
 			string label = kind == CommandKinds.Patrol ? "Streife" : kind == CommandKinds.Supply ? "Versorgen" : CommandNames.Kind(kind);
 			var b = MBtn(det, "cmd:" + kind, label, "", 14 + (i % 6) * 98, 130 + (i / 6) * 62, 94, 56, () => MChoose(u, kind));
 			b.FontSize = 14;

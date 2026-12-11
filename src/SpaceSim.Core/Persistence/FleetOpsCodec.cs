@@ -18,6 +18,7 @@ public static class FleetOpsCodec
         TaxiCommand t => Taxi(t),   // Ausbau Punkt 14
         SupplyCommand v => new OrderSave { Kind = CommandKinds.Supply, A = v.Sector.Value },   // Welle D
         RescueCommand r => new OrderSave { Kind = CommandKinds.Rescue, A = r.Target.Value, B = r.Phase, C = r.Since, Values = r.Price > 0f ? new List<float> { r.Price } : null, Inner = r.Previous is null ? null : UniverseSerializer.ToSave(r.Previous) },   // Tankerrettung
+        TowCommand w => new OrderSave { Kind = CommandKinds.Tow, A = w.Target.Value, B = w.Station.Value, C = w.Sector.Value, Values = new List<float> { w.Point.X, w.Point.Y } },   // Abschleppen
         _ => null,
     };
 
@@ -37,6 +38,7 @@ public static class FleetOpsCodec
         CommandKinds.Taxi => new TaxiCommand(UniverseSerializer.LimitsFrom(o), new StationId(o.Ids?.ElementAtOrDefault(0) ?? 0), new StationId(o.Ids?.ElementAtOrDefault(1) ?? 0), o.Ids?.ElementAtOrDefault(2) ?? 0),
         CommandKinds.Supply => new SupplyCommand(new SectorId(o.A)),   // Welle D
         CommandKinds.Rescue => new RescueCommand(new ShipId(o.A), o.Inner is null ? null : UniverseSerializer.CommandFromSave(o.Inner), o.B, o.C, o.Values?.ElementAtOrDefault(0) ?? 0f),   // Tankerrettung
+        CommandKinds.Tow => new TowCommand(new ShipId(o.A), new StationId(o.B), new SectorId(o.C), new Vec2(o.Values?.ElementAtOrDefault(0) ?? 0f, o.Values?.ElementAtOrDefault(1) ?? 0f)),   // Abschleppen
         _ => null,
     };
 
