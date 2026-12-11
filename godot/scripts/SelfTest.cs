@@ -2539,7 +2539,7 @@ public partial class SelfTest : Node
 					Check(_m.HudRef.Flight.TestTargetArc.Contains("draußen · Rak. ✓"), $"Zielkarte: außerhalb der Geschütze, Raketen reichen ({_m.HudRef.Flight.TestTargetArc})");
 					Check(_m.TestBayPlaces.Any(n => n.Contains(" Rak. · ") && n.Contains('/')), $"Raketenbucht zeigt den Vorrat ({string.Join(",", _m.TestBayPlaces)})");
 					// Runde 5: Bollwerk mit eigenem Verband — die Zielkarte zeigt das Kräfteverhältnis
-					Check(pl.ModelKey == "bastion" && SpaceSim.Core.Simulation.Squadrons.Get(uni, pl) is { Members.Count: 3 }, "Kriegstest: Bollwerk mit Verband aus zwei weiteren Bollwerken");
+					Check(pl.ModelKey == "bastion" && SpaceSim.Core.Simulation.Squadrons.Get(uni, pl) is { Members.Count: 4 }, "Kriegstest: Bollwerk mit Verband aus drei weiteren Bollwerken");   // Panzerregel A: ein HQ braucht vier Bollwerke
 					Check(_m.HudRef.Flight.TestStationOdds.Contains("Überlegen"), $"Zielkarte: Kräfteverhältnis mit Verband ({_m.HudRef.Flight.TestStationOdds})");   // Welle R (R4): vor dem Angriff steht Besitzer/Urteil vorn, das Kräfteverhältnis dahinter
 					_m.TestArmStation();
 					_m.TestUpdateHud();   // UI-Entscheidung: die Kampftasten erscheinen mit dem scharfen Angriff
@@ -2720,7 +2720,8 @@ public partial class SelfTest : Node
 					float dps = (_p6Hp - hp) / System.MathF.Max(1f, secs);
 					GD.Print($"[selftest] Stationsangriff über die Ansicht: {_p6Hp:0} → {hp:0} in {secs:0} s Simulationszeit ({dps:0.0} je s), Spielerschüsse {_m.TestFight.Shots}");
 					Check(secs > 15f && secs < 25f, $"Zeitraffer ×1: 20 s Echtzeit ≈ 20 s Simulation ({secs:0} s)");
-					Check(dps > 0f && dps < 30f, $"Schaden je Sekunde wie im Core-Test, nicht je Bild ({dps:0.0} je s; vorher ≈ 80)");
+					// Panzerregel A + vier Bollwerke: ≈ 40 je s (der alte Fehler „je Bild“ läge weit darüber)
+					Check(dps > 0f && dps < 60f, $"Schaden je Sekunde wie im Core-Test, nicht je Bild ({dps:0.0} je s; Fehler je Bild ≫ 100)");
 					Check(!SpaceSim.Core.Combat.StationCombat.IsDown(uni, hq), "das HQ steht nach 20 s noch");
 					// Rückzug: Dauerfeuer aus, wegdrehen, voller Schub
 					_m.HudRef.Flight.TestPressAutoFire();
@@ -2734,7 +2735,7 @@ public partial class SelfTest : Node
 				if (f >= 6 + 60 * 20)
 				{
 					var sw = _p6Events!.OfType<SpaceSim.Core.Events.SiegeWithdrawn>().FirstOrDefault();
-					Check(sw is not null && sw.Wingmen == 2, $"Rückzug beendet die Belagerung, der Verband folgt ({sw?.Message ?? "kein Rückzug in 40 s"})");
+					Check(sw is not null && sw.Wingmen == 3, $"Rückzug beendet die Belagerung, der Verband folgt ({sw?.Message ?? "kein Rückzug in 40 s"})");
 					Check(SpaceSim.Core.Combat.Siege.Of(uni, _p28Station) is null, "Belagerung beendet");
 					_m.TestSetSlider(0f);
 					_m.SyncHudForTest();
