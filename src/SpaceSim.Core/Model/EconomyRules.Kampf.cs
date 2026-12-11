@@ -51,6 +51,11 @@ public sealed partial class EconomyRules
     public int CombatStalemateTicks = 480;
     /// <summary>Notgrenze der Gefechtsdauer mit <see cref="CombatUntilDecided"/> (Ticks, 14400 = 1 h), falls Treffer fallen, aber nichts entscheiden (Reparatur gleicht aus).</summary>
     public int CombatDecidedMaxTicks = 14400;
+    /// <summary>
+    /// Panzerung fängt höchstens diesen Anteil eines Treffers ab (nach dem Schild): Abzug = min(fester Abzug, Rest × Anteil). Kleine schnelle Waffen
+    /// verlieren so nicht mehr fast alles an dicker Panzerung; gilt für Schiffe, Stationen und Tore. 0 = aus (alte Regel, bit-identisch).
+    /// </summary>
+    public float ArmorMaxShare;
     /// <summary>Gesamtmasse, ab der ein Schiff frontal statt im Vorbeiflug kämpft.</summary>
     public float StrafeHeavyMass = 25f;
     /// <summary>Vorbeiflug: so nah (Anteil des Wunschabstands) fliegt das Schiff gerade durch, ohne zum Ziel zu drehen.</summary>

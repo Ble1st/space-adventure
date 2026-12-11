@@ -700,7 +700,29 @@ Tests: Folgeflug am bewegten Ziel (Abstand 23, nie unter Mindestabstand), Statio
 | Leviathan gegen Leviathan | räumlich | 1891 s ≈ 32 min | 4512 | einer geflohen | 419 / 332 von 1380 |
 | Leviathan gegen Leviathan | Linie | 3204 s ≈ 53 min | 5613 | beide geflohen | 394 / 107 von 1380 |
 
-Zu lang für ein Gefecht, das man ansieht: Schilde und Regeneration fangen den Großteil der Treffer ab. Noch nichts geändert (Entscheidung des Nutzers offen).
+Zu lang für ein Gefecht, das man ansieht: Schilde und Regeneration fangen den Großteil der Treffer ab. Ursache: die Panzerung zog einen festen Betrag je Treffer ab (Panzerwert × 0,05 × Artfaktor), kleine schnelle Waffen verloren fast alles (Laser S 7 gegen Bollwerk-Panzerung 80: 0,6 Hülle je Treffer). Behoben mit dem nächsten Abschnitt.
+
+### Panzerung nimmt höchstens einen Anteil (Regel `armorMaxShare`, Nutzerentscheidung „A für Panzer“)
+
+`Hit.Damage`: nach dem Schild gilt Abzug = min(alter fester Abzug, Rest × `armorMaxShare`). Große Treffer behalten den festen Abzug, kleine verlieren höchstens den Anteil. Schalter in `Model/EconomyRules.Kampf.cs` (`ArmorMaxShare`, Code 0 = aus, bit-identisch zur alten Regel; Standardwelt **0,5**; im `SaveGameJson`-Streifen und in `KampfTests.RevertKampf` zurückgesetzt). Gilt für Schiffe, Stationen und Tore als Ziel. **Ausnahme (begründet):** Geschütze von Stationen und Toren gegen Schiffe (`StationCombat`, `GateCombat`, Parameter `armorShare: false`) bleiben bei der alten Regel — sonst trafen die Stationsgeschütze das gepanzerte Bollwerk fast doppelt so hart und der Kriegstest (Sieg mit ≥ 30 % Hülle) kippte schon bei 0,7 (Hülle 63/600; 0,5 ohne Ausnahme: 56/600).
+
+Messung `DuellDauerTests` (Standardwelt, Seed 3; Dauer in s räumlich / Linie, Ziel Bollwerk 2–4 min = 120–240 s, Leviathan 5–8 min = 300–480 s; „flieht“ bei etwa 30 % Hülle):
+
+| `armorMaxShare` | Bollwerk räumlich | Bollwerk Linie | Leviathan räumlich | Leviathan Linie |
+|---|---|---|---|---|
+| 0 (alt) | 1246 (zerstört) | 755 | 1891 | 3204 |
+| 0,2 | 291 | 290 | 199 | 183 |
+| 0,25 | 260 | 260 | 193 | 185 |
+| 0,3 | 263 | 254 | 216 | 219 |
+| 0,4 | 412 | 414 | 287 | 258 |
+| **0,5** | **290** | **290** | **290** | **265** |
+| 0,6 | 437 | 400 | 284 | 311 |
+| 0,7 | 467 | 570 | 546 (Patt) | 505 |
+| 0,8 | 687 | 743 | 615 | 569 |
+
+Die Dauern sind nicht streng monoton (die Flucht bei ~30 % Hülle entscheidet über das Ende, kleine Änderungen verschieben die Treffer); ein Wert, der beide Ziele trifft, existiert nicht: Das Bollwerk (kleine Waffen) liegt ab 0,3 bei 4–5 min, der Leviathan erreicht 5 min erst ab ~0,6, dort dauert das Bollwerk 7 min. 0,5 ist der Kompromiss: Bollwerk ≈ 4,8 min (Ziel 2–4, knapp darüber), Leviathan ≈ 4,4–4,8 min (Ziel 5–8, knapp darunter), kein Patt (0,7 endete einmal als „stalemate“). Der neue Laser L verkürzt den Leviathan weiter, daher ist 0,5 für die jetzigen Ausstattungen gewählt, nicht höher.
+
+Weitere Messungen mit 0,5 (gegenüber 0): Kriegstest HQ Beta kapituliert nach **106 s** (vorher 127 s), Bollwerk 299/600 Hülle (vorher 255); `Testwelt_KriegLaeuftDurch…` endet der Krieg erst nach ~39 900 statt 26 000 Ticks (wirksamere Gefechte verlängern den Kriegsfortschritt) — die Schleife der Prüfung läuft deshalb bis 40 000. Balance-Werkzeug 20 000 Ticks: unverändert (Gefechte 63, Schüsse 1679, Treffer 53 %, Hülle 3137 → 3141, Urteil „Preise im Zielbereich“, Karte zusammenhängend). Tests: `PanzerAnteilTests`.
 
 **Offene Punkte nach der Prüfung (2026-12-11), erledigt:** Kriegstest und Wirtschaftstest laufen mit den Standardregeln (siehe oben). Weiterhin offen:
 - Selbsttest: Die alten Kampf-HUD-Stufen laufen mit `simpleCombat` aus (`GameSession.TestForceSimpleCombat`). Das neue Verhalten prüft Stufe 208.

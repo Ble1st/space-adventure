@@ -773,7 +773,9 @@ public class Phase28Tests
         foreach (var yard in u.StationsById().Where(st => st.TypeKey == "shipyard")) FillYard(u, yard, "bastion");
         var ev = Capture(u);
         var runner = new SimulationRunner();
-        for (int i = 0; i < 26000; i++) runner.Step(u);
+        int tick = 0;
+        for (; tick < 26000 || (tick < 40000 && u.Wars.Count > 0); tick++) runner.Step(u);   // Panzeranteil (armorMaxShare): kürzere Gefechte verschieben den Friedensschluss
+        _out.WriteLine($"Krieg vorbei nach {tick} Ticks");
         Assert.Contains(ev.OfType<WarDeclared>(), w => (w.A == Union && w.B == Guild) || (w.A == Guild && w.B == Union));
         Assert.Contains(ev.OfType<WarshipCommissioned>(), _ => true);
         Assert.Contains(ev.OfType<SiegeStarted>(), _ => true);

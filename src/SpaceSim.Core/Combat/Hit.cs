@@ -18,7 +18,7 @@ public readonly record struct HitResult(bool Hit, float Chance, float ShieldDama
 /// <summary>
 /// Phase 24 (KAMPF.md 2, 3.3, 3.4): die eine Trefferregel für alle Schützen (NPC-Gefecht, ab Phase 25 auch der Spieler). Rein und deterministisch: jeder Wurf
 /// zieht genau <see cref="DrawsPerShot"/> Zahlen aus dem übergebenen Zufall (Treffer, Streuung), unabhängig vom Ausgang. Reihenfolge des Schadens: Schild →
-/// Panzerung → Hülle (Modulschaden und Brand kommen mit Phase 26).
+/// Panzerung → Hülle (<paramref name="armorShare"/> false = ohne <see cref="EconomyRules.ArmorMaxShare"/>, für Geschütze von Stationen und Toren; Modulschaden und Brand kommen mit Phase 26).
 /// </summary>
 public static class Hit
 {
@@ -45,7 +45,7 @@ public static class Hit
     /// Schaden eines Treffers nach Art (rein): Der Schild fängt Schaden × Artfaktor ab, solange er reicht; der Rest (zurückgerechnet) verliert an der Panzerung
     /// Panzerwert × <see cref="EconomyRules.ArmorPerHitShare"/> × Artfaktor; was bleibt, trifft die Hülle.
     /// </summary>
-    public static HitResult Damage(float damage, DamageType type, in TargetProfile t, float chance, EconomyRules r)
+    public static HitResult Damage(float damage, DamageType type, in TargetProfile t, float chance, EconomyRules r, bool armorShare = true)
     {
         float rest = MathF.Max(0f, damage), shieldDmg = 0f, armorAbs = 0f;
         float shieldMult = type switch { DamageType.Energy => r.EnergyVsShield, DamageType.Explosive => r.ExplosiveVsShield, _ => r.KineticVsShield };
@@ -59,6 +59,7 @@ public static class Hit
         {
             float armorMult = type switch { DamageType.Energy => r.EnergyVsArmor, DamageType.Explosive => r.ExplosiveVsArmor, _ => r.KineticVsArmor };
             armorAbs = MathF.Min(rest, t.Armor * r.ArmorPerHitShare * armorMult);
+            if (armorShare && r.ArmorMaxShare > 0f) armorAbs = MathF.Min(armorAbs, rest * r.ArmorMaxShare);   // Panzerung fängt höchstens einen Anteil des Treffers ab
             rest -= armorAbs;
         }
         return new HitResult(true, chance, shieldDmg, armorAbs, MathF.Max(0f, rest));
@@ -68,13 +69,13 @@ public static class Hit
     /// Ein Schuss: zieht genau zwei Zahlen (Treffer, Streuung ± <see cref="EconomyRules.HitDamageSpread"/>) und liefert Treffer und Schaden. Rein bis auf
     /// den übergebenen Zufall.
     /// </summary>
-    public static HitResult Roll(DeterministicRng rng, in WeaponProfile w, in TargetProfile t, float distance, float shooterFactor, EconomyRules r)
+    public static HitResult Roll(DeterministicRng rng, in WeaponProfile w, in TargetProfile t, float distance, float shooterFactor, EconomyRules r, bool armorShare = true)
     {
         double roll = rng.NextDouble(), spread = rng.NextDouble();
         float chance = Chance(w, t, distance, shooterFactor, r);
         if (roll >= chance) return new HitResult(false, chance, 0f, 0f, 0f);
         float dmg = w.Damage * (1f + r.HitDamageSpread * (float)(2.0 * spread - 1.0));
-        return Damage(dmg, w.Type, t, chance, r);
+        return Damage(dmg, w.Type, t, chance, r, armorShare);
     }
 
     /// <summary>Schaden auf ein Schiff nach <see cref="EconomyRules.ShipDamageFactor"/> (und Schwerfaktor) skaliert; Treffer/Chance unverändert.</summary>

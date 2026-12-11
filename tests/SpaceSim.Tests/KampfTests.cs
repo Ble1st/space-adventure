@@ -30,6 +30,7 @@ public class KampfTests
         r.CombatUntilDecided = false;
         r.CombatStalemateTicks = 480;
         r.CombatDecidedMaxTicks = 14400;
+        r.ArmorMaxShare = 0f;
         r.ShipDamageFactor = 1f;
         r.MissileSpeedFactor = 1f;
         r.HeavyShipDamageFactor = 1f;
