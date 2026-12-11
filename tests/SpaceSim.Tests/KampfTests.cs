@@ -25,6 +25,7 @@ public class KampfTests
         var r = def.Rules ??= new EconomyRules();
         r.CombatManeuvers = false;
         r.StrafeRuns = false;
+        r.SimpleCombat = false;
         r.ShipDamageFactor = 1f;
         r.MissileSpeedFactor = 1f;
         r.HeavyShipDamageFactor = 1f;

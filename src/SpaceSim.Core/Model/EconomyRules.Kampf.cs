@@ -31,6 +31,13 @@ public sealed partial class EconomyRules
     /// bleiben nah. Aus = altes Verhalten (Angriffslauf, Abdrehen, Kreisen). Nur mit <see cref="CombatManeuvers"/>. Kein Zufall.
     /// </summary>
     public bool StrafeRuns;
+
+    /// <summary>
+    /// Einfacher Kampf (Stufe A, docs/KAMPF.md „Verfolgen und Schießen“): im Spielersektor kein eigener Gefechtsmodus — Angreifer verfolgen ihr Ziel mit
+    /// der Folge-Logik und schießen, sobald es im Schusswinkel und in Reichweite liegt; die Warnphase ist nur eine kurze Funkmeldung (Ergeben/Zahlen über
+    /// Funk), die Ansicht blendet den Gefechtsmodus aus. Andere Sektoren rechnen unverändert auf der Abstandslinie. Aus = bisheriges Verhalten.
+    /// </summary>
+    public bool SimpleCombat;
     /// <summary>Gesamtmasse, ab der ein Schiff frontal statt im Vorbeiflug kämpft.</summary>
     public float StrafeHeavyMass = 25f;
     /// <summary>Vorbeiflug: so nah (Anteil des Wunschabstands) fliegt das Schiff gerade durch, ohne zum Ziel zu drehen.</summary>
