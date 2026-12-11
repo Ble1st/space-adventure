@@ -179,7 +179,8 @@ Werft/Handelsstation (Dock-Bereich „Werft“): fehlen Teile, heißt die Taste 
 bzw. warum kein Auftrag geht). Eigene Aufträge dieser Werft stehen oben als Karten: „Teile 7/12“ → „wartet auf Helling (Platz n)“ → „Montage 2:30“ →
 „abholbereit — Restzahlung X Cr“, mit „Stornieren“ (zwei Tipps, Gebühr in der Unterzeile; nur vor der Montage) bzw. „Abholen“. Kommandozentrale „Besitz“,
 Reiter „Schiffe“: je Auftrag eine Zeile oben (`PlayerShipOrders.Line`) mit „Abholen“ (aus der Ferne nur innerhalb der Befehlskapazität) bzw.
-„Stornieren“. Fertigmeldung als Toast und Comms „Schiff fertig“. Regeln: docs/SCHIFFE.md „Bauauftrag an der Werft“.
+„Stornieren“. Dock-Bereich „Hangar“ derselben Werft: abholbereite Aufträge als Karte („Abholbereit: … · Restzahlung X Cr“, „Abholen“), laufende als
+Infozeile. Fertigmeldung als Toast und Comms „Schiff fertig“. Regeln: docs/SCHIFFE.md „Bauauftrag an der Werft“.
 
 ## 11. Schiffshändler: „Sofort lieferbar“
 Dock-Bereich „Werft“ (an Kolonie, Erzhütten und Gasraffinerie heißt er „Schiffshändler“, Unterzeile „n sofort lieferbar“; an der Handelsstation
@@ -188,4 +189,4 @@ als Standard), Werte des gewürfelten Fits, „Fertig im Hangar · Werftpreis + 
 Schlüssel `stock:<Id>`); ausverkauft = graue Karte mit dem Zustand aus dem Core (`ShipDealers.Status`): „Ausverkauft – bestellt bei Werft X (Teile 3/7 |
 Montage 1:20 | fertig, Restzahlung offen)“, „– unterwegs von Werft X“, „– Händler wartet auf Geld“, „– Werften ausgelastet“, „– keine Werft erreichbar“.
 An der Handelsstation folgt darunter „Werft: auf Bestellung bauen“ mit den bisherigen Modellzeilen und Bauaufträgen. Regeln: docs/SCHIFFE.md
-„Schiffshändler“. Selbsttest-Stufe 210.
+„Schiffshändler“. Selbsttest-Stufe 212.

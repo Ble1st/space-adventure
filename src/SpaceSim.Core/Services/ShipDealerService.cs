@@ -276,11 +276,13 @@ public sealed class ShipDealerService : IStationService
         var o = PlayerShipOrders.Find(u, id);
         if (o is not null && o.Yard != station.Id) return Fail("Dieser Auftrag liegt an einer anderen Werft.");
         if (PlayerShipOrders.CancelIssue(u, o) is { } why) return Fail(why);
-        float fee = PlayerShipOrders.CancelFee(u, o!);
+        float fee = PlayerShipOrders.CancelFee(u, o!), claw = PlayerShipOrders.CancelClawback(o!);
         string label = o!.Label;
         float refund = PlayerShipOrders.Cancel(u, o);
         u.Events.Publish(new ServicePerformed(ship.Id, station.Id, Key, "cancelorder", default, 0f, refund));
-        return new ServiceResult(true, 0f, refund, $"{label} storniert — {refund:0} Cr zurück (Gebühr {fee:0} Cr).");
+        return new ServiceResult(true, 0f, refund, claw > 0f
+            ? $"{label} storniert — {(refund >= 0f ? $"{refund:0} Cr zurück" : $"{-refund:0} Cr nachgezahlt")} (Gebühr {fee:0} Cr, selbst gelieferte Teile {claw:0} Cr zurückgefordert)."
+            : $"{label} storniert — {refund:0} Cr zurück (Gebühr {fee:0} Cr).");
     }
 
     static ServiceResult Fail(string message) => new(false, 0f, 0f, message);

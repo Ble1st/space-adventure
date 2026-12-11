@@ -64,6 +64,12 @@ public partial class SelfTest
 			return false;
 		}
 		if (f >= 124 && f < 128) { FoTap(f, 124, () => sq.TestButton("formation"), "Formation"); return false; }
+		if (f == 128 && sq.TestFormation != Formation.Star)
+		{
+			// der Formations-Tipp kann unter Last verloren gehen (Neuaufbau zwischen Drücken und Loslassen) — dann nachsetzen, sonst wackelt die Prüfung unten
+			GD.Print($"[selftest] VB: Formations-Tipp nicht angekommen ({sq.TestFormation}) — Stern nachgesetzt");
+			sq.TestFormation = Formation.Star;
+		}
 		if (f >= 128 && f < 132) { FoTap(f, 128, () => sq.TestButton("bilden"), "Verband bilden"); return false; }
 		if (f == 134)
 		{

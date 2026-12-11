@@ -46,6 +46,7 @@ Auslegern. Die Silhouette muss aus schräger Draufsicht (15–85°) lesbar sein.
 |---|---|
 | `ship_models.py` | eine Bau-Funktion je Schiffsmodell (`SHIPS`, Key = `shipModels[].key`, ohne `unit_player`) plus `corvette` und `missile_boat`; Größenklasse und Modellidee im Dekorator |
 | `build_ships.py` | baut alle Schiffe, exportiert GLB, schreibt `ships.json`, rendert Vorschaubilder und die Übersicht (nutzt Szene/Kamera/Export aus `build_stations.py`) |
+| `build_weapons.py` | baut die austauschbaren Waffenmodelle (`godot/assets/weapons/*.glb` + `weapons.json`, Zuordnung Modul → Optik); Aufruf `blender --background --factory-startup --python tools/blender/build_weapons.py` (docs/SCHIFFE.md „Geschütze je Modul“) |
 | `verify_ships.py` | Re-Import: ein Mesh, `Accent` und `Engine` vorhanden, Halblänge 1, zentriert, Triebwerke hinten, Dreiecksgrenzen |
 
 Die Schiffs-Bausteine (`hull`, `nozzle`, `canopy`, `gun`) und das Material `Engine` liegen in `stationkit.py`.

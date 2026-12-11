@@ -23,6 +23,8 @@ public sealed partial class SquadronScreen : CommandScreen, ISessionScreen
 	readonly HashSet<int> _sel = new();
 	ShipId? _leader;
 	Formation _formation = Formation.Wedge;
+	/// <summary>Selbsttest: gewählte Formation für einen neuen Verband (und Nachsetzen, wenn ein Tipp unter Last verloren ging).</summary>
+	public Formation TestFormation { get => _formation; set { _formation = value; Invalidate(); } }
 	string? _pending;
 	string _message = "";
 	bool _msgOk = true;

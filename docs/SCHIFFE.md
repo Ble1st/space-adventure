@@ -414,8 +414,46 @@ KI-Großkampfschiff-Aufträgen (`Simulation/CapitalOrders.cs`, Welle E: dieselbe
   Regelschlüssel in der Migrationsbasis gestrichen; Rücknahme `BauauftragTests.RevertShipOrders` (zuerst in `SchutzKonvoiTests.RevertSchutz`).
 - **Messung:** Balance 20 000 Takte Release vorher/nachher EF096B8B5F412C12; Kriegslauf mit KI-Großkampfschiff-Aufträgen
   (`--treasury 1:2000000@3980,2:2000000@3980 --aiwar 2:1@4000 --ticks 30000`) vorher/nachher 60B1A611525C81EC.
-- **Bekannt:** Ein Spieler kann die für seinen Auftrag fehlenden Teile selbst an die Werft verkaufen (gehobenes Regalziel = mehr Annahme) und danach
-  stornieren; Gewinn begrenzt durch die Gebühr von 10 % des Auftragspreises. Reservierte Teile erzeugen keine Rückkaufposten (`PlayerLedger`).
+- **Eigenlieferung und Storno (Lücke geschlossen):** Verkauft der Spieler (jedes Schiff seines Akteurs) nach dem Auftrag an diese Werft eine Ware, die
+  ein offener, noch nicht montierter Auftrag von ihm braucht, merkt sich der Auftrag Einheiten und Erlös (`PlayerShipOrders.NoteSupply`, Haken in
+  `PlayerLedger.BookSale` — der einen Verkaufsbuchung aller Spielerverkäufe). Beim **Storno** wird der Erlös dieser Einheiten zurückgefordert (höchstens so
+  viele, wie der Auftrag von der Ware braucht, anteilig nach Durchschnittspreis; `CancelClawback`): erst aus der Anzahlung, ein Rest aus der Kasse (höchstens
+  bis 0); die Teile bleiben im Werftregal. Begründung: Teile für den eigenen Auftrag gehören zum Auftrag — wer storniert, bekommt sie nicht noch einmal
+  bezahlt. Saldo „bestellen → fehlende Teile selbst verkaufen → stornieren“ = −Gebühr (Test mit kostenlos beschafften Teilen, mit und ohne Reservierung
+  vor dem Storno); ehrlicher Storno weiter Anzahlung − Gebühr. Wird der Auftrag abgeholt, gilt die Eigenlieferung als normaler Verkauf. Reservierte Teile
+  erzeugen keine Rückkaufposten. Gespeichert (`SuppliedUnits`/`SuppliedValue`), gehasht nur bei Spieleraufträgen.
+
+- **Hangar:** Aufträge dieser Werft stehen auch im Dock-Bereich „Hangar“ — abholbereite als Karte mit Restzahlung und „Abholen“, laufende als Infozeile.
+
+Tests `BauauftragTests` (22), Selbsttest-Stufe 209 (`SelfTest.Bauauftrag.cs`: „In Auftrag geben“ per Tipp, Teile per Debug, Montage, „Besitz“-Zeile,
+Hangar-Zeilen, „Abholen“ per Tipp im Hangar).
+
+## Geschütze je Modul (Waffenoptik folgt dem Fit)
+
+Bisher war die Optik einer Stellung in den Rumpf eingebrannt (fester Turm bzw. Schacht), unabhängig von `Ship.Fit[slot]`. Jetzt trägt der Rumpf nur noch einen **Sockel**; die Waffe ist ein eigenes kleines Modell, das zur Laufzeit je nach Modul im Slot aufgesetzt wird. Reine Darstellung, kein Core-/Simulationsbezug (Hash unverändert).
+
+**Modelle** (`tools/blender/build_weapons.py` → `godot/assets/weapons/*.glb` + `weapons.json`, 18 Stück, je 3–21 KiB): Türme `laser_s`, `laser_s_mk2`, `laser_m` (Zwilling), `laser_l` (schwer, Linse), `massdriver_s`, `massdriver_s_mk2` (Zwillingsschienen); Punktabwehr `pd`, `pd_mk2`; Raketenwerfer `missile_s`, `missile_s_mk2`, `missile_optical` (Linse), `missile_radar` (Schüssel); `cap` (Abdeckung des leeren Slots); starre Bugwaffen `gun_laser`, `gun_laser_mk2`, `gun_laser_m`, `gun_massdriver`, `gun_massdriver_mk2` (schlanker, Länge 2). Gleiche Materialnamen wie die Schiffe (`ShipPanel`, `HullDark`, `Light` …, kein `Accent`), deshalb statten `SurfaceDetail` und Schiffs-Beleuchtung sie ohne Sonderfall aus. Ursprung = Sockelmitte, oben +Y, Rohr −Z, Maßstab s = 1 = Turmgröße 1.
+
+**Rumpf:** `hp_turret` baut nur den Sockel (Ring bzw. PD-Sockel) in den Node `Turret_<slot>` (Drehachse, Drehung wie bisher), `hp_shafts` nur die flache Grundplatte, `hp_gun` nur einen kurzen Stumpf. Entscheidung „sauberer“: die eingebrannte Geometrie wurde **aus dem Rumpf entfernt** (nicht zur Laufzeit versteckt) — kein doppeltes Mesh, leere Slots zeigen ehrlich nur den Sockel. Rumpfsilhouetten und `pos`/`dir` der Stellungen bleiben; die Längennormierung der Rümpfe verschob sich minimal, wo ein langes Bugrohr die Länge bestimmt hatte. `ships.json` bekommt je Stellung `size` (Turm/Waffe: Maßstab = s × Rumpfnormierung; Schachtfeld: [Breite, Tiefe]).
+
+**Zuordnung (Daten):** `weapons.json` → `modules` (Modul → Optik), `gunVariants` (Optik → schlanke Fassung für starre Waffen), `fallback` (je Stellungsart, falls ein Modul unbekannt ist), `empty` (Abdeckung). Keine Modulschlüssel im C#-Code. Die Art muss passen (ein Werfer in einer Turmstellung zeigt die Ersatzoptik des Turms).
+
+**Godot** (`World/WeaponModels.cs`, `HardpointSet.ApplyFit`, `ShipVisual.ApplyFit`): `Create` setzt den Standard-Fit aus `ships.json` (`module`), `Main.UpdateShipModels` (Spielerschiff) und `SectorView.SyncShipBody`-Schleife (NPC, nur nahe Modelle ohne Fern-LOD) rufen `ApplyFit(ship.Fit)` je Bild — ohne Änderung kostet das einen String-Vergleich je Stellung, bei Umbau (Ausrüster, Laden, Kauf) wird die Waffe getauscht. Türme: Waffe als Kind des drehenden Turm-Nodes, Mündung = Waffen-Mündung × Maßstab im Turmraum (`AimAll`/`Muzzle`/`Direction` unverändert). Schächte: Optik auf der Platte, Austritt nach `dir`. Starre Waffen: ihre Mündung liegt auf der Stellungsmündung, die Waffe ragt in den Rumpf. Szenen/Materialien sind je Optik geteilt (PackedScene-Cache); Waffen werfen keine Schatten.
+
+**Neues Modell/Modul:** Optik in `build_weapons.py` ergänzen (und in `MODULES`), `blender --background --factory-startup --python tools/blender/build_weapons.py`, danach `godot-mono --headless --path godot --import`. Ein neues Waffenmodul ohne Eintrag zeigt die Ersatzoptik (Selbsttest Stufe 210 prüft, dass alle Waffenmodule der Standardwelt zugeordnet sind). Stationsgeschütze (`stations.json`) sind nicht Teil dieser Umstellung. Selbsttest Stufe 210: Umrüsten Laser S → Massebeschleuniger → leer → Laser S am Ausrüster.
+
+### Mehrzweck-Sockel (Nachtrag zu „Geschütze je Modul“)
+
+Die Stellungsart im Rumpf (`turret`/`pd`/`gun`/`missile` in `ships.json`) legt nur noch den **Sockel** und die Standard-Schussrichtung (`dir`) fest; die gezeigte Optik folgt der Art des **eingebauten Moduls** (`WeaponModels.Resolve`, `HardpointSet.Place`). Rumpfgeometrie unverändert: Turmsockel (Ring), Grundplatte des Schachtfelds, kurzer Stumpf der starren Waffe — jede trägt jede Optik. Keine neuen Daten in `ships.json` (pos/dir/size reichen; `size` bei Schachtplatten = [Breite, Tiefe]).
+
+| Modul-Art ↓ / Stellung → | Turm / PD (Node `Turret_n` im Rumpf) | Schacht (Platte, Austritt `dir`) | starr (`gun`) |
+|---|---|---|---|
+| Laser / Massebeschleuniger | Turm, richtet sich aus | **Laufzeit-Turm** `Turret_n` auf der Platte (Achse Rumpf-oben, bei Bauchfeldern unten), richtet sich aus | starres Rohr (`gun_*`), Bogenstellung bleibt |
+| Punktabwehr | Kuppel, richtet sich aus | Laufzeit-Turm | kleiner Laufzeit-Turm hinter der Mündung |
+| Raketenwerfer | Schachtfeld auf dem Sockel, dreht nicht, schießt nach oben | Schachtfeld (wie bisher) | Werferkasten nach vorn (`dir`) |
+| leer | Abdeckung | Abdeckung auf der Platte | nur der Stumpf |
+
+Mündung und Richtung kommen immer aus dem aufgesetzten Modell (`Muzzle`/`Direction`); `TurretCount` zählt nur Stellungen, die sich gerade ausrichten (ein Werfer auf einem Turmsockel dreht nicht). Beim Tausch wird die Waffe samt Laufzeit-Turm entfernt und der Rumpf-Anker wiederhergestellt. Nebenbei: die Raketenplatten des Bollwerks lagen im Rumpf (z 1,42 unter der Oberseite) und sind jetzt auf den Rücken gesetzt (z 1,72). Prüfung: Selbsttest-Stufe 210 (Laser M auf den Bollwerk-Schächten, Werfer auf Pip-Turm und Keiler-Stumpf), `WaffenOptikTests`.
 
 Tests `BauauftragTests` (19), Selbsttest-Stufe 209 (`SelfTest.Bauauftrag.cs`: „In Auftrag geben“ per Tipp, Teile per Debug, Montage, „Besitz“-Zeile,
 „Abholen“ per Tipp).
@@ -462,7 +500,7 @@ Intervall 10; Nachbestellungen werden alle 100 Ticks geprüft), Dienst `Services
 - **Karte** (`ShipDealers.Status`): „Ausverkauft – bestellt bei Werft X (Teile 3/7 | Montage m:ss | fertig, Restzahlung offen)“, „– unterwegs von
   Werft X“, „– Händler wartet auf Geld“, „– Werften ausgelastet“ (jede passende Werft hat schon eine Händlerbestellung), „– keine Werft erreichbar“.
 - **Speichern/Hash:** additiv (`SaveGame.ShipDealers`: Vorrat, Überführungen; `CapitalOrderEntrySave.Dealer`; `StationTypeSave.DealerStock`), v17 bleibt.
-  Überführungen und Händlerbestellungen immer gehasht (wirken auf die NPC-Welt; Marke 0xE009/0xD301), der Vorrat nur mit Spielerpolitik — ohne Kauf ist
+  Überführungen und Händlerbestellungen immer gehasht (wirken auf die NPC-Welt; Marke 0xE00A/0xD301), der Vorrat nur mit Spielerpolitik — ohne Kauf ist
   der Hash ohne Spielerpolitik gleich mit Schalter an und aus (solange keine neue Händlerstation entsteht). Regelschlüssel in der Migrationsbasis gestrichen;
   Rücknahme `SchiffshaendlerTests.RevertShipDealers` (zuerst in `SchutzKonvoiTests.RevertSchutz`).
 - **Messung** (Balance Release, Standardwelt, `--shipdealers on|off`, Testkäufer `--dealerbuys N`: kauft alle N Ticks reihum ein Vorratsschiff, das
@@ -488,5 +526,5 @@ Intervall 10; Nachbestellungen werden alle 100 Ticks geprüft), Dienst `Services
 - **Bekannt / offen:** Der Händler übernimmt einen beim Überfall beschädigten Überführungsflug als vollen Vorrat (Hülle wird nicht gespeichert). Eine
   Überführung, deren Route dauerhaft gesperrt ist, wartet an der Werft (Neuversuch alle 100 Ticks, kein Abbruch).
 
-Tests `SchiffshaendlerTests` (16), Selbsttest-Stufe 210 (`SelfTest.Schiffshaendler.cs`: Handelsstation, „Sofort lieferbar“, echter Tipp auf „Kaufen“,
+Tests `SchiffshaendlerTests` (16), Selbsttest-Stufe 212 (`SelfTest.Schiffshaendler.cs`: Handelsstation, „Sofort lieferbar“, echter Tipp auf „Kaufen“,
 Karte wechselt auf „Ausverkauft – …“).

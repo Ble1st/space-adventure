@@ -6,7 +6,7 @@ using SpaceSim.Core.Simulation;
 namespace SpaceAdventure;
 
 /// <summary>
-/// Selbsttest-Stufe 210 (Schiffshändler, docs/SCHIFFE.md „Schiffshändler“): neues Spiel (Händler), an der Handelsstation angedockt. Der Bereich
+/// Selbsttest-Stufe 212 (Schiffshändler, docs/SCHIFFE.md „Schiffshändler“): neues Spiel (Händler), an der Handelsstation angedockt. Der Bereich
 /// „Werft“ zeigt oben „Sofort lieferbar“ mit den fertigen Schiffen (Kiebitz, Nomade, Maultier, Wächter); ein echter Tipp auf „Kaufen“ beim Kiebitz bucht
 /// Werftpreis + Händleraufschlag, das Schiff liegt im Hangar der Handelsstation und die Karte wechselt auf „Ausverkauft – …“.
 /// </summary>

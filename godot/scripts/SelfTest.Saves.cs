@@ -65,7 +65,7 @@ public partial class SelfTest
 			{
 				var m = SaveService.List().FirstOrDefault(x => x.Name == "Test Eins");
 				Check(m is { Autosave: false }, "SV: Stand „Test Eins“ gespeichert");
-				Check(sv.TestMessage?.Text.StartsWith("Gespeichert") == true, $"SV: Rückmeldung „{sv.TestMessage?.Text}“");
+				Check(sv.TestMessageText.StartsWith("Gespeichert"), $"SV: Rückmeldung „{sv.TestMessageText}“");   // Meldungstext statt Etikett: der Neuaufbau kann unter Last ein paar Bilder später kommen
 				Check(sv.TestTexts().Contains("Test Eins"), "SV: Liste zeigt den neuen Stand");
 				if (m is not null) { _svId1 = m.Id; _svTick1 = m.Tick; Check(Math.Abs(m.Credits - 1234f) < 0.01f, "SV: Metadaten-Kasse 1234"); }
 				u.Player.Treasury.Credits = 9999f;   // zweiter Stand: andere Kasse

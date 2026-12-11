@@ -200,6 +200,7 @@ public static class UniverseSerializer
         Simulation.WelleNCodec.Save(u, s);   // Welle N
         Simulation.WelleOCodec.Save(u, s);   // Welle O
         Simulation.WellePCodec.Save(u, s);   // Welle P
+        if (u.Tows.Count > 0) s.Tows = u.Tows.Select(t => new long[] { t.Tower.Value, t.Towed.Value, t.Since }).ToList();   // Abschleppen
         Simulation.WelleQCodec.Save(u, s);   // Welle Q
         Simulation.WelleBCodec.Save(u, s);   // Welle B (Flottenabgabe, Spenden)
         Simulation.CapitalOrderCodec.Save(u, s);   // Welle E (Großkampfschiff-Aufträge)
@@ -904,6 +905,10 @@ public static class UniverseSerializer
             u.Ships[ship.Id] = ship;   // AddShip würde ein ShipSpawned-Ereignis auslösen
         }
         CarrierCodec.FromSave(u, s.Hangars);   // Träger: eingeschleuste Bordjäger
+        if (s.Tows is not null)   // Abschleppen: nur Paare, deren Schiffe es noch gibt (Seillänge und Ausgang rechnet der nächste Schritt neu)
+            foreach (var p in s.Tows)
+                if (p.Length >= 3 && u.Ships.ContainsKey(new ShipId((int)p[0])) && u.Ships.TryGetValue(new ShipId((int)p[1]), out var tw))
+                    u.Tows.Add(new Flight.Tow { Tower = new ShipId((int)p[0]), Towed = tw.Id, Since = p[2], Dir = (tw.Position - u.Ships[new ShipId((int)p[0])].Position).Normalized() });
         u.IdCounters = (s.NextShipId, s.NextStationId);
         SectorExtent.Recompute(u);   // Runde 44: abgeleitet (Gefechtsfläche, Sektorkarte)
         u.RebuildTracker();

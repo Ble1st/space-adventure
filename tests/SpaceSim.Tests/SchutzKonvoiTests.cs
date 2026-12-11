@@ -22,6 +22,7 @@ public class SchutzKonvoiTests
     internal static void RevertSchutz(WorldDef def)
     {
         HeavyModuleTests.RevertHeavy(def);   // L-Module (zuerst): Laser/Reaktor/Schild/Panzerung L fehlen, alte Fits von Leviathan und Albatros
+        AbschleppenTests.RevertTowing(def);   // Abschleppen: Schalter aus
         var r = def.Rules ??= new EconomyRules();
         SchiffshaendlerTests.RevertShipDealers(def);   // Schiffshändler (zuerst): kein Vorrat, keine Nachbestellung
         BauauftragTests.RevertShipOrders(def);   // Bauauftrag an der Werft (zuerst): Spieler-Bauaufträge aus

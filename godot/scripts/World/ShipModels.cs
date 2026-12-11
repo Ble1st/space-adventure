@@ -10,7 +10,7 @@ namespace SpaceAdventure.World;
 /// Runde 11: eine sichtbare Geschützstellung (Hardpoint) aus <c>ships.json</c> bzw. <c>stations.json</c> — Mündung <see cref="Pos"/> und Grund-Schussrichtung
 /// <see cref="Dir"/> im Modellraum (Schiffe: Bug −Z, Halblänge 1; Stationen: Radius 1), bei Türmen der Node <c>Turret_&lt;slot&gt;</c> (Drehachse lokal +Y, Rohr in Ruhe −Z).
 /// </summary>
-public sealed record HardpointDef(int Index, string Kind, Vector3 Pos, Vector3 Dir, string? Node, bool Empty);
+public sealed record HardpointDef(int Index, string Kind, Vector3 Pos, Vector3 Dir, string? Node, bool Empty, Vector3 Size = default, string? Module = null);
 
 /// <summary>Daten eines Schiffsmodells aus <c>ships.json</c> (nur die Felder, die das Spiel braucht).</summary>
 public sealed record ShipModelInfo(string Key, string Size, float Scale, List<HardpointDef> Hardpoints, List<string> Rotors, List<string> Jaws, string Mining = "", float ContactRadius = 0f);
@@ -29,15 +29,26 @@ public sealed class HardpointSet
 		public Vector3 LocalDir;             // Schussrichtung im Raum des Ankers
 		public Basis Rest;                   // Ruhelage des Turms (Basis relativ zum Elternknoten)
 		public float Angle;                  // aktuelle Drehung um die Turmachse
-		public bool Turret;
+		public bool Turret;                  // Anker ist ein drehbarer Turm-Node (aus dem Rumpf oder zur Laufzeit erzeugt)
+		public bool Aims = true;             // die aufgesetzte Waffe richtet sich aus (Laser/Massebeschleuniger/PD); Raketenwerfer und Abdeckung nicht
+		public Node3D? HullAnchor;           // Anker des Rumpfs (Turm-Node bzw. Modellwurzel), zu dem Place() zurückkehrt
+		public Basis HullRest;               // Ruhelage des Rumpf-Turms
+		public Vector3 HullLocal, HullLocalDir;   // Mündung/Richtung im Raum des Rumpf-Ankers
+		public bool HullIsTurret;
+		public Node3D? Owned;                // zur Laufzeit erzeugter Turm-Node (Mehrzweck-Sockel auf einer Schacht-/Stumpfstellung)
+		public Node3D? Weapon;               // aufgesetztes Waffenmodell (null = nur Sockel bzw. Rumpfstumpf)
+		public string? WeaponKey;            // Optikschlüssel der aufgesetzten Waffe ("" = keine)
+		public string? Applied = Unset;      // Modulschlüssel, für den die Optik zuletzt gewählt wurde (Unset = noch nie)
 	}
+
+	const string Unset = "\u0000";
 
 	readonly Dictionary<int, Bound> _byIndex = new();
 
 	/// <summary>Zahl der gebundenen Stellungen.</summary>
 	public int Count => _byIndex.Count;
 	/// <summary>Zahl der Stellungen mit drehbarem Turm-Node.</summary>
-	public int TurretCount { get { int n = 0; foreach (var b in _byIndex.Values) if (b.Turret) n++; return n; } }
+	public int TurretCount { get { int n = 0; foreach (var b in _byIndex.Values) if (b.Turret && b.Aims) n++; return n; } }
 
 	/// <summary>Stellungen an ein instanziertes Modell (<paramref name="model"/> = Szenenwurzel, Modellraum = ihr lokaler Raum) binden.</summary>
 	public static HardpointSet Bind(Node3D model, IEnumerable<HardpointDef> defs)
@@ -53,6 +64,7 @@ public sealed class HardpointSet
 				b.Anchor = node; b.Local = inv * d.Pos; b.LocalDir = (inv.Basis * d.Dir).Normalized();
 				b.Rest = node.Transform.Basis; b.Turret = true;
 			}
+			b.HullAnchor = b.Anchor; b.HullRest = b.Rest; b.HullLocal = b.Local; b.HullLocalDir = b.LocalDir; b.HullIsTurret = b.Turret;
 			set._byIndex[d.Index] = b;
 		}
 		return set;
@@ -71,6 +83,138 @@ public sealed class HardpointSet
 		return false;
 	}
 
+	/// <summary>
+	/// „Geschütze je Modul“: setzt je Stellung die Waffenoptik des Moduls im Fit-Slot auf (<see cref="WeaponModels"/>); Slot ohne Modul = Abdeckung (Türme) bzw.
+	/// nur Sockel/Stumpf (starre Waffen, Schächte). Ändert sich der Modulschlüssel einer Stellung nicht, kostet der Aufruf nur einen String-Vergleich je Stellung.
+	/// Stellungen ohne Fit-Eintrag (Slot-Index ≥ Fit-Länge) zeigen das Modul aus <c>ships.json</c> (Standard-Fit des Modells). Die Mündung kommt danach aus dem Waffenmodell.
+	/// Liefert true, wenn sich mindestens eine Stellung geändert hat.
+	/// </summary>
+	public bool ApplyFit(Node3D model, IReadOnlyList<string?>? fit)
+	{
+		bool changed = false;
+		foreach (var b in _byIndex.Values)
+		{
+			string? module = fit is not null && b.Def.Index >= 0 && b.Def.Index < fit.Count ? fit[b.Def.Index] : b.Def.Module;
+			if (ReferenceEquals(module, b.Applied) || (b.Applied != Unset && module == b.Applied)) continue;
+			b.Applied = module;
+			Place(model, b, module);
+			changed = true;
+		}
+		return changed;
+	}
+
+	/// <summary>Optikschlüssel der aufgesetzten Waffe an Stellung <paramref name="index"/> (Selbsttest); "" = nur Sockel, null = keine Stellung.</summary>
+	public string? WeaponKeyOf(int index) => _byIndex.TryGetValue(index, out var b) ? b.WeaponKey ?? "" : null;
+
+	/// <summary>Aufgesetztes Waffenmodell an Stellung <paramref name="index"/> (Selbsttest); null = keins.</summary>
+	public Node3D? WeaponNodeOf(int index) => _byIndex.TryGetValue(index, out var b) ? b.Weapon : null;
+
+	/// <summary>
+	/// Mehrzweck-Sockel: jede Waffenstellung zeigt die Optik des eingebauten Moduls — unabhängig von der Rumpfart der Stellung (Turm, Schacht, starres Rohr).
+	/// Laser/Massebeschleuniger/PD sitzen auf einem drehbaren Turm-Node (aus dem Rumpf oder zur Laufzeit auf der Schachtplatte erzeugt, Drehachse = Rumpf-oben bzw. unten),
+	/// Raketenwerfer zeigen ihr Schachtfeld (auf Platte, Turmsockel oder als Kasten vor der starren Stellung, Austritt nach <c>dir</c>), leer = Abdeckung.
+	/// Starre Bugwaffen (gun) behalten für Laser/Massebeschleuniger die starre Rohrfassung (Bogenstellung), PD sitzt auf einem kleinen Turm, Raketen als Kasten nach vorn.
+	/// </summary>
+	static void Place(Node3D model, Bound b, string? module)
+	{
+		// Rückbau: Waffe, zur Laufzeit erzeugter Turm; Anker zurück auf den Rumpf-Anker
+		if (b.Weapon is { } old) { old.GetParent()?.RemoveChild(old); old.QueueFree(); b.Weapon = null; }
+		if (b.Owned is { } own) { own.GetParent()?.RemoveChild(own); own.QueueFree(); b.Owned = null; }
+		b.Anchor = b.HullAnchor!; b.Turret = b.HullIsTurret; b.Rest = b.HullRest; b.Local = b.HullLocal; b.LocalDir = b.HullLocalDir; b.Angle = 0f; b.Aims = b.HullIsTurret;
+		if (b.HullIsTurret) b.Anchor.Basis = b.HullRest;
+		var d = b.Def;
+		string? key = WeaponModels.Resolve(module, d.Kind);
+		b.WeaponKey = key;
+		if (key is null || WeaponModels.Instantiate(key) is not { } w) return;
+		b.Weapon = w;
+		var info = WeaponModels.Info(key)!;
+		bool missile = info.Kind == "missile";
+		bool aimed = info.Kind is "turret" or "pd";   // "gun" = starre Fassung, nur auf starren Stellungen
+		float sz = d.Size.X > 0f ? d.Size.X : 0.1f;
+		var dir = d.Dir.Normalized();
+		if (d.Kind is "turret" or "pd")
+		{
+			// Rumpf-Turm: Waffe als Kind des Turm-Nodes (Ursprung = Sockelmitte, oben = +Y, Rohr −Z); Raketenwerfer als nicht drehendes Schachtfeld auf dem Sockel
+			float f = missile ? (d.Kind == "pd" ? 0.75f : 1.2f) * sz : sz;
+			var scale = missile ? new Vector3(f, 1.5f * f, f) : Vector3.One * f;
+			w.Basis = Basis.FromScale(scale);
+			w.Position = Vector3.Zero;
+			b.Anchor.AddChild(w);
+			b.Local = info.Muzzle * scale;
+			b.LocalDir = missile ? Vector3.Up : info.Dir;
+			b.Aims = aimed;
+		}
+		else if (d.Kind == "missile")
+		{
+			float sx = d.Size.X > 0f ? d.Size.X : 0.1f, sy = d.Size.Z > 0f ? d.Size.Z : sx;
+			if (aimed)
+			{
+				// Turm zur Laufzeit auf der Schachtplatte: Drehachse = Rumpf-oben (bei Bauchfeldern unten), Rohr in Ruhe nach vorn (−Z)
+				float s = 0.6f * Mathf.Min(sx, sy) / 0.78f;
+				var node = RuntimeTurret(model, b, d.Pos, dir.Y < -0.5f);
+				w.Basis = Basis.FromScale(Vector3.One * s);
+				node.AddChild(w);
+				b.Local = info.Muzzle * s;
+				b.LocalDir = info.Dir;
+			}
+			else
+			{
+				// Schachtfeld (oder Abdeckung): Grundfläche 1×1 → Breite (X) × Tiefe (Z); Austritt nach d.Dir (oben, unten oder vorn)
+				var basis = BasisToward(dir);
+				var scale = key == "cap" ? Vector3.One * Mathf.Min(sx, sy) : new Vector3(sx, 1.5f * 0.5f * (sx + sy), sy);
+				w.Basis = basis * Basis.FromScale(scale);
+				w.Position = d.Pos;
+				model.AddChild(w);
+				b.Local = d.Pos + basis * (info.Muzzle * scale);
+				b.LocalDir = dir;
+				b.Aims = false;
+			}
+		}
+		else
+		{
+			// starre Stellung (gun): Laser/Massebeschleuniger = starres Rohr (Mündung auf der Stellungsmündung); PD = kleiner Turm; Rakete = Kasten nach vorn
+			if (info.Kind == "gun")
+			{
+				var basis = Mathf.Abs(dir.Dot(Vector3.Up)) > 0.99f ? Basis.Identity : Basis.LookingAt(dir, Vector3.Up);
+				w.Basis = basis * Basis.FromScale(Vector3.One * sz);
+				w.Position = d.Pos - basis * (info.Muzzle * sz);
+				model.AddChild(w);
+				b.Local = d.Pos; b.LocalDir = dir; b.Aims = false;
+			}
+			else if (aimed)
+			{
+				var node = RuntimeTurret(model, b, d.Pos - dir * sz, false);
+				float s = 0.8f * sz;
+				w.Basis = Basis.FromScale(Vector3.One * s);
+				node.AddChild(w);
+				b.Local = info.Muzzle * s; b.LocalDir = info.Dir;
+			}
+			else
+			{
+				float f = 1.2f * sz;
+				var basis = BasisToward(dir);
+				var scale = key == "cap" ? Vector3.One * f * 0.6f : new Vector3(f, 1.5f * f, f);
+				w.Basis = basis * Basis.FromScale(scale);
+				w.Position = d.Pos - dir * sz;
+				model.AddChild(w);
+				b.Local = w.Position + basis * (info.Muzzle * scale); b.LocalDir = dir; b.Aims = false;
+			}
+		}
+	}
+
+	/// <summary>Basis, die Modell-+Y auf die Richtung <paramref name="to"/> dreht (nach unten: halbe Drehung um X).</summary>
+	static Basis BasisToward(Vector3 to) => to.Y < -0.99f ? new Basis(Vector3.Right, Mathf.Pi) : new Basis(new Quaternion(Vector3.Up, to));
+
+	/// <summary>Dreh-Node <c>Turret_&lt;slot&gt;</c> zur Laufzeit am Modell (Ursprung <paramref name="at"/>, Drehachse oben bzw. unten, Rohr in Ruhe nach vorn); wird Anker der Stellung.</summary>
+	static Node3D RuntimeTurret(Node3D model, Bound b, Vector3 at, bool down)
+	{
+		var node = new Node3D { Name = $"Turret_{b.Def.Index}", Position = at };
+		node.Basis = down ? new Basis(Vector3.Back, Mathf.Pi) : Basis.Identity;   // unten: Y → −Y, Rohr bleibt nach −Z
+		model.AddChild(node);
+		b.Owned = node; b.Anchor = node; b.Turret = true; b.Aims = true; b.Rest = node.Basis; b.Angle = 0f;
+		return node;
+	}
+
 	/// <summary>Gibt es eine Stellung für diesen Slot/dieses Geschütz?</summary>
 	public bool Has(int index) => _byIndex.ContainsKey(index);
 
@@ -83,7 +227,7 @@ public sealed class HardpointSet
 	/// <summary>Turm <paramref name="index"/> zum Ziel drehen (weich mit <paramref name="rate"/> rad/s; rate ≤ 0 = sofort). Starre Rohre und Schächte bleiben.</summary>
 	public void Aim(int index, Vector3 worldTarget, float delta, float rate = 6f)
 	{
-		if (!_byIndex.TryGetValue(index, out var b) || !b.Turret || !b.Anchor.IsInsideTree() || b.Anchor.GetParent() is not Node3D parent) return;
+		if (!_byIndex.TryGetValue(index, out var b) || !b.Turret || !b.Aims || !b.Anchor.IsInsideTree() || b.Anchor.GetParent() is not Node3D parent) return;
 		var local = parent.GlobalTransform.AffineInverse() * worldTarget - b.Anchor.Transform.Origin;
 		var axis = b.Rest.Y.Normalized();
 		var flat = local - axis * local.Dot(axis);
@@ -120,9 +264,19 @@ public sealed class HardpointSet
 				h.TryGetProperty("kind", out var k) ? k.GetString() ?? "gun" : "gun",
 				Vec(h, "pos", Vector3.Zero), Vec(h, "dir", new Vector3(0, 0, -1)),
 				h.TryGetProperty("node", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null,
-				h.TryGetProperty("empty", out var e) && e.ValueKind == JsonValueKind.True));
+				h.TryGetProperty("empty", out var e) && e.ValueKind == JsonValueKind.True,
+				SizeOf(h), h.TryGetProperty("module", out var mo) && mo.ValueKind == JsonValueKind.String ? mo.GetString() : null));
 		}
 		return list;
+	}
+
+	/// <summary>„size“ aus ships.json: Zahl = Turm-/Waffenmaßstab, [Breite, Tiefe] = Schachtfeld (X, 0, Z); fehlt es: (0,0,0) = Standard.</summary>
+	static Vector3 SizeOf(JsonElement h)
+	{
+		if (!h.TryGetProperty("size", out var a)) return default;
+		if (a.ValueKind == JsonValueKind.Number) { float n = a.GetSingle(); return new Vector3(n, n, n); }
+		if (a.ValueKind == JsonValueKind.Array && a.GetArrayLength() >= 2) return new Vector3(a[0].GetSingle(), 0f, a[1].GetSingle());
+		return default;
 	}
 
 	static Vector3 Vec(JsonElement h, string name, Vector3 fallback)
@@ -170,6 +324,9 @@ public sealed class ShipVisual
 	public float JawOpen { get; private set; }
 	/// <summary>Aktueller Drehwinkel der Werkzeuge (Selbsttest: wächst bei Kontaktabbau).</summary>
 	public float RotorAngle { get; private set; }
+
+	/// <summary>„Geschütze je Modul“: Waffenoptiken der Stellungen nach dem Fit des Schiffs (siehe <see cref="HardpointSet.ApplyFit"/>); true = etwas wurde getauscht.</summary>
+	public bool ApplyFit(IReadOnlyList<string?>? fit) => Hardpoints.ApplyFit(Root, fit);
 
 	/// <summary>Schubleuchten nach Tempoanteil 0..1 (in fünf Stufen, damit die Überschreibungen geteilt bleiben).</summary>
 	public void SetEngine(float share)
@@ -624,6 +781,7 @@ public static class ShipModels
 		ComputeHull(v);            // Runde 45: Rumpfhülle für die Ankertrossen (Seilstart am Rumpf)
 		AddHarpoonLaunchers(v);    // Grafik (Anker): sichtbare Werfergehäuse an den Harpunenmündungen
 		v.Hardpoints = HardpointSet.Bind(node, info.Hardpoints);
+		v.ApplyFit(null);   // Standard-Fit des Modells (ships.json); Spiel und NPC-Ansicht setzen danach den echten Fit
 		v.SetAccent(accent);
 		v.SetEngine(0.2f);
 		return v;
