@@ -231,6 +231,20 @@ public partial class UiCheck : Node
 				if (farm is not null && !w.StationsById().Any(s => s.Owner == w.PlayerActor && s.TypeKey == "farm")) farm.Owner = w.PlayerActor;
 				_m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Assets); _m.HudRef.CcAssets.TestSetTab("stations");
 			}, 12);
+			// Besitz → Schiffe mit Mehrfachwahl: drei eigene Schiffe angekreuzt, einmal ohne und einmal mit Ergebniszeile (Verband bilden)
+			foreach (var withMsg in new[] { false, true })
+				Add(withMsg ? "kz-besitz-mehrfach-ergebnis" : "kz-besitz-mehrfach", () =>
+				{
+					var w = u();
+					if (_m.TestDocked) _m.TestUndock();
+					var ids = new List<SpaceSim.Core.Model.ShipId>();
+					foreach (var s0 in w.Ships.Values.Where(x => x.IsPlayer && x.Id != w.PlayerShip).Take(3)) ids.Add(s0.Id);
+					while (ids.Count < 3) { var sp = SpaceSim.Core.Simulation.DebugSpawn.SpawnShip(w, "pip", out _); if (sp is null) break; ids.Add(sp.Id); }
+					_m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Assets);
+					var a = _m.HudRef.CcAssets;
+					a.TestSetMulti(true); a.TestMultiSelect(ids);
+					if (withMsg) a.TestMultiButton("cmd:" + SpaceSim.Core.Model.CommandKinds.Hold)?.TestPress();
+				}, 12);
 			// Runde 42c (Handytest): Comms-Reiter „Aufträge“ mit aktiver Meldung — Meldungsfach oben, Liste beginnt darunter (nie über Listentext)
 			Add("kz-comms-auftraege-meldung", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Comms); var cs = _m.HudRef.CcComms; cs.TestSetTab("missions"); cs.TestShowMessage("Auftrag angenommen: Transport — versiegelte Fracht 20 m³ → Elektronikfabrik Kalypsо · noch 9:59 (zweite Zeile zum Messen des Umbruchs im Meldungsfach)"); }, 12);
 			// Ausbau Punkt 9: „Meine Fraktion“ mit eigenem Firmensitz und Büro (Karte „Sektorpolitik“ mit Sitz-, Büro- und Schließen-Zeilen)

@@ -543,3 +543,11 @@ Solange ein Funkgespräch offen ist, ist die Kontexttaste ausgeblendet (sie lag 
 Tests: `VerbandTests` (Wende ohne Sprung und ohne Durchfliegen, langsamer Bezug, Verband aus der Auswahl + Befehl an den Verband, Einzelbefehle mit
 Kapazität, Verweigerungsgründe, Funk „Befehl geben“/„Wechseln“ auch aus anderem Sektor); `HailTests` erwartet die neue Themenreihenfolge.
 Selbsttest-Stufe 199 (`SelfTest.Verband.cs`, echte Tipps); ui-check-Zustände `kz-squadrons`, `kz-verbaende-auswahl`, `flug-funk-eigen`.
+
+### Mehrfachwahl im Besitz
+Besitz → Schiffe hat den Schalter „Mehrfachwahl“ (neben den Reitern). An: Schiffszeilen sind Tasten mit ☐/☑, Zähler „n gewählt“, „Alle“/„Keine“; rechts die Aktionskarte
+mit Anführer, Formation, „Verband bilden“ und dem Befehlsraster (Ziele einmal gewählt, gelten für alle). Aus: die Auswahl wird geleert, die Einzelansicht
+(Zeile = Detailfenster) kehrt zurück. Die Logik liegt im Core (`FleetSelection`): `Kinds`/`Targeted` (Raster), `SimpleCommand` (Befehle ohne Ziel), `Targets`
+(Zielliste je Befehl; der Verbandsbildschirm nutzt dieselben), `Summary` („4 von 5 übernommen – Name: Grund“; `SelectionResult.AcceptedShips` zählt Schiffe,
+auch die eines Verbands). Ausführung wie im Verbandsbildschirm über `FleetSelection.Give`/`Form` (Befehlskapazität, ehrliche Kapazität unverändert).
+Tests: `MehrfachwahlTests`; Selbsttest-Stufe 212 (`SelfTest.Mehrfachwahl.cs`); ui-check-Zustände `kz-besitz-mehrfach`, `kz-besitz-mehrfach-ergebnis`.
