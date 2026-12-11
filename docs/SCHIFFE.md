@@ -414,8 +414,16 @@ KI-Großkampfschiff-Aufträgen (`Simulation/CapitalOrders.cs`, Welle E: dieselbe
   Regelschlüssel in der Migrationsbasis gestrichen; Rücknahme `BauauftragTests.RevertShipOrders` (zuerst in `SchutzKonvoiTests.RevertSchutz`).
 - **Messung:** Balance 20 000 Takte Release vorher/nachher EF096B8B5F412C12; Kriegslauf mit KI-Großkampfschiff-Aufträgen
   (`--treasury 1:2000000@3980,2:2000000@3980 --aiwar 2:1@4000 --ticks 30000`) vorher/nachher 60B1A611525C81EC.
-- **Bekannt:** Ein Spieler kann die für seinen Auftrag fehlenden Teile selbst an die Werft verkaufen (gehobenes Regalziel = mehr Annahme) und danach
-  stornieren; Gewinn begrenzt durch die Gebühr von 10 % des Auftragspreises. Reservierte Teile erzeugen keine Rückkaufposten (`PlayerLedger`).
+- **Eigenlieferung und Storno (Lücke geschlossen):** Verkauft der Spieler (jedes Schiff seines Akteurs) nach dem Auftrag an diese Werft eine Ware, die
+  ein offener, noch nicht montierter Auftrag von ihm braucht, merkt sich der Auftrag Einheiten und Erlös (`PlayerShipOrders.NoteSupply`, Haken in
+  `PlayerLedger.BookSale` — der einen Verkaufsbuchung aller Spielerverkäufe). Beim **Storno** wird der Erlös dieser Einheiten zurückgefordert (höchstens so
+  viele, wie der Auftrag von der Ware braucht, anteilig nach Durchschnittspreis; `CancelClawback`): erst aus der Anzahlung, ein Rest aus der Kasse (höchstens
+  bis 0); die Teile bleiben im Werftregal. Begründung: Teile für den eigenen Auftrag gehören zum Auftrag — wer storniert, bekommt sie nicht noch einmal
+  bezahlt. Saldo „bestellen → fehlende Teile selbst verkaufen → stornieren“ = −Gebühr (Test mit kostenlos beschafften Teilen, mit und ohne Reservierung
+  vor dem Storno); ehrlicher Storno weiter Anzahlung − Gebühr. Wird der Auftrag abgeholt, gilt die Eigenlieferung als normaler Verkauf. Reservierte Teile
+  erzeugen keine Rückkaufposten. Gespeichert (`SuppliedUnits`/`SuppliedValue`), gehasht nur bei Spieleraufträgen.
 
-Tests `BauauftragTests` (19), Selbsttest-Stufe 209 (`SelfTest.Bauauftrag.cs`: „In Auftrag geben“ per Tipp, Teile per Debug, Montage, „Besitz“-Zeile,
-„Abholen“ per Tipp).
+- **Hangar:** Aufträge dieser Werft stehen auch im Dock-Bereich „Hangar“ — abholbereite als Karte mit Restzahlung und „Abholen“, laufende als Infozeile.
+
+Tests `BauauftragTests` (22), Selbsttest-Stufe 209 (`SelfTest.Bauauftrag.cs`: „In Auftrag geben“ per Tipp, Teile per Debug, Montage, „Besitz“-Zeile,
+Hangar-Zeilen, „Abholen“ per Tipp im Hangar).

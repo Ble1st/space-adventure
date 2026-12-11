@@ -162,7 +162,7 @@ public sealed partial class ShipyardScreen : DockAreaScreen, ISessionScreen
 		else if (PlayerShipOrders.CancelIssue(u, order) is null)
 		{
 			var b = At(row, new KitButton("Stornieren", new Vector2(150, 56)) { FontSize = 16 }, w - 166, 20);
-			_confirm.Wire(b, $"cancelorder:{id}", "Stornieren", () => Execute($"{ShipDealerService.CancelPrefix}{id}"), $"−{PlayerShipOrders.CancelFee(u, order):0} Cr Gebühr");
+			_confirm.Wire(b, $"cancelorder:{id}", "Stornieren", () => Execute($"{ShipDealerService.CancelPrefix}{id}"), PlayerShipOrders.CancelClawback(order) > 0f ? $"−{PlayerShipOrders.CancelFee(u, order) + PlayerShipOrders.CancelClawback(order):0} Cr Abzug" : $"−{PlayerShipOrders.CancelFee(u, order):0} Cr Gebühr");
 			_orderButtons[$"cancel:{id}"] = b;
 		}
 		return row;

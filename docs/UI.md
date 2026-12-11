@@ -179,4 +179,5 @@ Werft/Handelsstation (Dock-Bereich „Werft“): fehlen Teile, heißt die Taste 
 bzw. warum kein Auftrag geht). Eigene Aufträge dieser Werft stehen oben als Karten: „Teile 7/12“ → „wartet auf Helling (Platz n)“ → „Montage 2:30“ →
 „abholbereit — Restzahlung X Cr“, mit „Stornieren“ (zwei Tipps, Gebühr in der Unterzeile; nur vor der Montage) bzw. „Abholen“. Kommandozentrale „Besitz“,
 Reiter „Schiffe“: je Auftrag eine Zeile oben (`PlayerShipOrders.Line`) mit „Abholen“ (aus der Ferne nur innerhalb der Befehlskapazität) bzw.
-„Stornieren“. Fertigmeldung als Toast und Comms „Schiff fertig“. Regeln: docs/SCHIFFE.md „Bauauftrag an der Werft“.
+„Stornieren“. Dock-Bereich „Hangar“ derselben Werft: abholbereite Aufträge als Karte („Abholbereit: … · Restzahlung X Cr“, „Abholen“), laufende als
+Infozeile. Fertigmeldung als Toast und Comms „Schiff fertig“. Regeln: docs/SCHIFFE.md „Bauauftrag an der Werft“.

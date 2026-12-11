@@ -121,11 +121,12 @@ public sealed partial class HangarScreen : DockAreaScreen, ISessionScreen
 			y += 114f;
 			_parkedRows++;
 		}
-		if (parked.Count > 3) At(inner, Text($"+ {parked.Count - 3} weitere (Flotte in der Kommandozentrale)", 13, Dim), 0, y, lw, 20);
+		if (parked.Count > 3) { At(inner, Text($"+ {parked.Count - 3} weitere (Flotte in der Kommandozentrale)", 13, Dim), 0, y, lw, 20); y += 24f; }
+		y = OrderRows(inner, u, st, lw, y);   // Bauauftrag an der Werft: abholbereite Aufträge (Abholen) und laufende als Info
 
 		// ── Rechts: fremde Schiffe und Leihdienst ──
 		float rx = stacked ? 0f : lw + 8, rw = stacked ? w - 8 : w - rx - 8;
-		float ry = stacked ? y + (parked.Count > 3 ? 28f : 8f) : 114f;
+		float ry = stacked ? y + 8f : 114f;
 		var foreign = Hangar.ForeignDocked(u, st, u.PlayerActor).Where(s => s.Id != ship.Id).ToList();
 		At(inner, Text($"Fremde Schiffe hier ({foreign.Count})", 17, Cyan), rx, ry, rw, 24);
 		float fy = ry + 28f;
@@ -164,6 +165,51 @@ public sealed partial class HangarScreen : DockAreaScreen, ISessionScreen
 				}
 			}
 	}
+
+	/// <summary>
+	/// Bauauftrag an der Werft (docs/SCHIFFE.md): eigene Aufträge dieser Station im Hangar — abholbereite als Karte mit Restzahlung und „Abholen“ (Dienst
+	/// „shipdealer“, Schlüssel „pickup:&lt;Id&gt;“), laufende als Infozeile (Zustand aus dem Core). Gibt die neue Höhe zurück.
+	/// </summary>
+	float OrderRows(Control inner, Universe u, Station st, float lw, float y)
+	{
+		TestOrderLines.Clear();
+		_orderButtons.Clear();
+		var orders = PlayerShipOrders.AtYard(u, st.Id).OrderBy(o => o.ReadyTick >= 0 ? 0 : 1).ThenBy(o => o.Id).ToList();
+		if (orders.Count == 0) return y;
+		foreach (var o in orders.Take(3))
+		{
+			int id = o.Id;
+			if (o.ReadyTick >= 0)
+			{
+				var row = CardBg(inner, 0, y, lw - 8, 68, new Color(0.10f, 0.18f, 0.30f, 0.95f), Green, 10, 2);
+				string line = $"Abholbereit: {o.Label} · Restzahlung {PlayerShipOrders.Rest(o):0} Cr";
+				TestOrderLines.Add(line);
+				var l = Text(line, 15, Green); l.ClipText = true; l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+				At(row, l, 12, 6, lw - 8 - 182, 22);
+				At(row, Text("Bauauftrag dieser Werft — nach dem Abholen liegt das Schiff hier.", 12, Dim), 12, 34, lw - 8 - 182, 18);
+				var b = At(row, new KitButton("Abholen", new Vector2(150, 56)) { FontSize = 17, Sub = $"{PlayerShipOrders.Rest(o):0} Cr" }, lw - 8 - 162, 6);
+				if (PlayerShipOrders.PickupIssue(u, o, inPerson: true) is { } why) { b.State = KitButtonState.Disabled; b.Pressed += () => { _message = why; _msgOk = false; Invalidate(); }; }
+				else { b.State = KitButtonState.Ready; b.Pressed += () => Execute(ShipDealerService.ServiceKey, $"{ShipDealerService.PickupPrefix}{id}"); }
+				_orderButtons[id] = b;
+				y += 74f;
+			}
+			else
+			{
+				string line = $"Bauauftrag {o.Label}: {PlayerShipOrders.Status(u, o)}";
+				TestOrderLines.Add(line);
+				var l = Text(line, 13, Orange); l.ClipText = true; l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+				At(inner, l, 0, y, lw - 8, 20);
+				y += 24f;
+			}
+		}
+		return y;
+	}
+
+	readonly Dictionary<int, KitButton> _orderButtons = new();
+	/// <summary>Selbsttest Bauauftrag: angezeigte Auftragszeilen im Hangar.</summary>
+	public readonly List<string> TestOrderLines = new();
+	/// <summary>Selbsttest Bauauftrag: „Abholen“ eines abholbereiten Auftrags (null = keine Karte).</summary>
+	public KitButton? TestPickupButton(int id) => _orderButtons.TryGetValue(id, out var b) && IsInstanceValid(b) ? b : null;
 
 	/// <summary>Runde 38a: zuletzt gezeigte Gründe unter ausgegrauten Leih-Tasten (Selbsttest).</summary>
 	public readonly System.Collections.Generic.List<string> TestRentalNotes = new();

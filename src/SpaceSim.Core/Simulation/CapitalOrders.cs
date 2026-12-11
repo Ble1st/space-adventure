@@ -45,6 +45,12 @@ public sealed class CapitalOrder
     public long ReadyTick = -1;
     /// <summary>Letzte Fehlteil-Nachricht (0 = noch keine; dann zählt <see cref="Placed"/>).</summary>
     public long Reminded;
+    /// <summary>
+    /// Eigenlieferung: Einheiten und Erlös, die der Auftraggeber seit dem Auftrag an diese Werft von Waren dieses Auftrags verkauft hat (Ware-Id →).
+    /// Beim Storno wird der Erlös der davon reservierten Einheiten zurückgefordert (<see cref="PlayerShipOrders.CancelClawback"/>).
+    /// </summary>
+    public SortedDictionary<int, float> SuppliedUnits = new();
+    public SortedDictionary<int, float> SuppliedValue = new();
 
     /// <summary>Ist das gesamte Material reserviert?</summary>
     public bool MaterialComplete
@@ -404,6 +410,8 @@ public sealed class CapitalOrderEntrySave
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] public float Price { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public long? ReadyTick { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] public long Reminded { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public Dictionary<int, float>? SuppliedUnits { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public Dictionary<int, float>? SuppliedValue { get; set; }
 }
 
 public static class CapitalOrderCodec
@@ -424,6 +432,8 @@ public static class CapitalOrderCodec
                 Player = o.Player.Value, Fit = o.IsPlayer && o.Fit is not null ? new List<string?>(o.Fit) : null, Blueprint = o.Blueprint,
                 Label = o.IsPlayer ? o.Label : null, Size = o.IsPlayer ? o.Size.ToString() : null, Price = o.Price,
                 ReadyTick = o.IsPlayer ? o.ReadyTick : null, Reminded = o.Reminded,
+                SuppliedUnits = o.SuppliedUnits.Count > 0 ? new Dictionary<int, float>(o.SuppliedUnits) : null,
+                SuppliedValue = o.SuppliedValue.Count > 0 ? new Dictionary<int, float>(o.SuppliedValue) : null,
             }).ToList(),
         };
     }
@@ -448,6 +458,8 @@ public static class CapitalOrderCodec
                 if (e.Reserved is { } r) foreach (var (k, v) in r) o.Reserved[k] = v;
                 if (e.Raised is { } ra) foreach (var (k, v) in ra) o.Raised[k] = v;
                 if (e.Created is { } c) foreach (var g in c) o.Created.Add(g);
+                if (e.SuppliedUnits is { } su) foreach (var (k, v) in su) o.SuppliedUnits[k] = v;
+                if (e.SuppliedValue is { } sv) foreach (var (k, v) in sv) o.SuppliedValue[k] = v;
                 st.Orders.Add(o);
             }
         u.CapitalOrders = st;
@@ -473,6 +485,7 @@ public static class CapitalOrderCodec
             {
                 mix(0xE007u); mix((ulong)o.Player.Value); mix((ulong)o.Blueprint); mix((ulong)o.Size); mixF(o.Price); mix((ulong)o.ReadyTick); mix((ulong)o.Reminded);
                 if (o.Fit is not null) foreach (var k in o.Fit) { mix(0xE008u); if (k is not null) foreach (var c in k) mix(c); }
+                foreach (var (k, v) in o.SuppliedUnits) { mix(0xE009u); mix((ulong)k); mixF(v); mixF(o.SuppliedValue.GetValueOrDefault(k)); }
             }
         }
     }

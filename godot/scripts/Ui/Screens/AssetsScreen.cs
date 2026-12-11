@@ -276,7 +276,7 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 		else if (SpaceSim.Core.Simulation.PlayerShipOrders.CancelIssue(u, order) is null)
 		{
 			var b = At(row, new KitButton("Stornieren", new Vector2(120, 56)) { FontSize = 15 }, w - 134, 8);
-			_confirm.Wire(b, $"cancelorder:{id}", "Stornieren", () => CancelOrder(id), $"−{SpaceSim.Core.Simulation.PlayerShipOrders.CancelFee(u, order):0} Cr");
+			_confirm.Wire(b, $"cancelorder:{id}", "Stornieren", () => CancelOrder(id), $"−{SpaceSim.Core.Simulation.PlayerShipOrders.CancelFee(u, order) + SpaceSim.Core.Simulation.PlayerShipOrders.CancelClawback(order):0} Cr");
 		}
 		return row;
 	}
@@ -299,7 +299,7 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 		var o = SpaceSim.Core.Simulation.PlayerShipOrders.Find(u, id);
 		if (SpaceSim.Core.Simulation.PlayerShipOrders.CancelIssue(u, o) is { } why) { _message = why; Invalidate(); return; }
 		float refund = SpaceSim.Core.Simulation.PlayerShipOrders.Cancel(u, o!);
-		_message = $"{o!.Label} storniert — {refund:0} Cr zurück, Teile zurück ins Regal.";
+		_message = refund >= 0f ? $"{o!.Label} storniert — {refund:0} Cr zurück, Teile zurück ins Regal." : $"{o!.Label} storniert — {-refund:0} Cr nachgezahlt (selbst gelieferte Teile).";
 		Invalidate();
 	}
 
