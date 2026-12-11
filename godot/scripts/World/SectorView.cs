@@ -406,6 +406,7 @@ public partial class SectorView : Node3D
 				vis.SetEngine(m.Derelict ? 0f : s.Moving || followMoving ? 1f : 0.15f);
 				if (ship is not null)
 				{
+					vis.ApplyFit(ship.Fit);   // Geschütze je Modul: Waffenoptik je Slot nach dem Fit (nur ein Stringvergleich je Stellung, solange sich nichts ändert)
 					vis.Spin(SpaceSim.Core.Mining.ContactMining.Spin(ship.Stats, s.Mining && (contact || !ship.Stats.UsesContact) ? SpaceSim.Core.Mining.ContactState.Mining : SpaceSim.Core.Mining.ContactState.NoContact), delta);
 					if (vis.Hardpoints.TurretCount > 0 && u.Fights.IsEngaged(s.Id) && CombatTarget(u, s.Id) is { } aim) vis.Hardpoints.AimAll(aim, delta);   // Runde 13: nur im Gefecht
 					vis.AnimateJaws(delta);

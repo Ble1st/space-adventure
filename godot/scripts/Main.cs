@@ -4216,6 +4216,7 @@ public partial class Main : Node3D
 		if (u.Ships.TryGetValue(u.PlayerShip, out var me))
 		{
 			_player.SetModel(me.ModelKey, ShipModels.AccentOf(u, me.Owner));
+			_player.Visual?.ApplyFit(me.Fit);   // Geschütze je Modul: Waffenoptik je Slot nach dem echten Fit (Umbau am Ausrüster wirkt sofort)
 			_player.Animate(SpaceSim.Core.Mining.ContactMining.Spin(me.Stats, _spectate ? (me.AnchorRock != 0 ? SpaceSim.Core.Mining.ContactState.Mining : SpaceSim.Core.Mining.ContactState.NoContact) : _chunks.LastContact), delta);   // Befehlsstand: Werkzeug dreht nach Core-Anker
 			if (_player.Visual is { Hardpoints.TurretCount: > 0 } pv && ShipWorld(_fight.Target) is { } aim) pv.Hardpoints.AimAll(aim, delta);
 			else if (_player.Visual is { Hardpoints.TurretCount: > 0 } sv && _fight.AtStation && _targetStation is { } ts && u.Stations.TryGetValue(ts, out var tst))
