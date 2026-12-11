@@ -148,6 +148,8 @@ public sealed class PathFollower
     /// <summary>So viele Aufrufe ohne Annäherung an den aktuellen Punkt gelten als festgefahren.</summary>
     public const int StallCalls = 25;
 
+    /// <summary>Wenden und Steuerdüsen: Faktor auf <see cref="StallCalls"/> — ein träges Schiff braucht länger zum Wenden zum nächsten Punkt (1 = wie bisher).</summary>
+    public float StallScale = 1f;
     List<Vec2>? _pts;
     int _idx;
     Vec2 _goal;
@@ -191,7 +193,7 @@ public sealed class PathFollower
         while (_idx < _pts!.Count - 1 && Vec2.Distance(pos, _pts[_idx]) <= Reach) { _idx++; _best = float.MaxValue; _stall = 0; }
         float d = Vec2.Distance(pos, _pts[_idx]);
         if (d < _best - 0.2f) { _best = d; _stall = 0; }
-        else if (++_stall > StallCalls)
+        else if (++_stall > StallCalls * StallScale)
         {
             // festgefahren: Seitenschritt weg vom nächsten Hindernis, dann von dort neu planen
             Obstacle? near = null; float nd = float.MaxValue;

@@ -124,6 +124,10 @@ def write_meta(ships):
                 h["module"] = fit[hp["slot"]]
             hps.append(h)
         entry["hardpoints"] = hps
+        if info.get("rcs"):
+            entry["rcs"] = info["rcs"]
+        if info.get("engines"):
+            entry["engines"] = info["engines"]
         models[k] = entry
     meta = {
         "axes": "Bug = -Z (Godot-Vorwaerts), oben = +Y, Steuerbord = +X; Laenge 2 (Halblaenge 1), Ursprung = Mitte der Bounding-Box",
@@ -143,6 +147,10 @@ def write_meta(ships):
                    "pos = Muendung, dir = Abschussrichtung (Einheitsvektor), beides im Godot-Modellraum "
                    "(Bug -Z, oben +Y, Halblaenge 1). Rohr und Winde gehoeren zum Rumpf; Paare sind "
                    "spiegelgleich (x -> -x), ein dritter Werfer liegt mittig.",
+        "rcs": "Steuerduesen (Wenden und Steuerduesen): je Eintrag pos = Duesenaustritt, dir = Ausstossrichtung (Godot-Modellraum, Bug -Z), "
+               "kind = bow (Seitenduese am Bug) | stern (am Heck) | front (nach vorn, bremst). Bug links + Heck rechts drehen nach rechts.",
+        "engines": "Triebwerksduesen: je Schubflaeche des Rumpfs (Material Engine, nach hinten gerichtet) pos = Mittelpunkt, r = Radius; Abgasrichtung +Z. "
+                   "Antriebsschweif und Leuchten kommen aus JEDER Duese.",
         "sizeScale": ship_models.SIZE_SCALE,
         "models": models,
     }

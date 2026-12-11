@@ -94,7 +94,7 @@ public static class CombatManeuvers
         float dist = to.Length;
         var toward = dist > 1e-4f ? to * (1f / dist) : i.Dir;
         float full = MathF.Max(0f, i.MaxSpeed) * seconds;
-        float turn = r.CombatTurnRate * seconds;
+        float turn = i.RateDeg(r) * seconds;
         if (heavy)
         {
             var hd = CombatAutopilot.Turn(i.Dir, toward, turn);
@@ -129,7 +129,7 @@ public static class CombatManeuvers
         var side = new Vec2(-toward.Y, toward.X) * sign;
         var moveDir = dist > i.Wanted * 1.3f ? side : (toward * -0.7f + side * 0.7f).Normalized();
         float travel = MathF.Max(0f, i.MaxSpeed) * seconds;
-        var dir = CombatAutopilot.Turn(i.Dir, toward, r.CombatTurnRate * seconds);
+        var dir = CombatAutopilot.Turn(i.Dir, toward, i.RateDeg(r) * seconds);
         return new CombatPilotStep(i.Pos + moveDir * travel, dir, travel / seconds);
     }
 

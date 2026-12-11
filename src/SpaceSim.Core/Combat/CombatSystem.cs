@@ -1,4 +1,5 @@
 using SpaceSim.Core.Events;
+using SpaceSim.Core.Flight;
 using SpaceSim.Core.Model;
 using SpaceSim.Core.Simulation;
 using SpaceSim.Core.Weapons;
@@ -172,7 +173,7 @@ public sealed class CombatSystem : ISimSystem
             else { _steps.Add(new CombatPilotStep(p.Pos, p.Dir, 0f)); continue; }
             float bodyR = reference is null && !d.Siege.IsNone && SiegeTargets.Resolve(u, d.Siege) is { } stBody ? stBody.Radius : 0f;
             float arena = u.Sectors.TryGetValue(e.Sector, out var asec) ? MathF.Max(50f, asec.ArenaRadius(u.Rules)) : 0f;
-            var input = new CombatPilotInput(p.Pos, p.Dir, speed, refPos, d.Move, d.Distance, CombatSense.MaxRange(u, ship), (i % 2 == 0) ? 1f : -1f, bodyR, arena);
+            var input = new CombatPilotInput(p.Pos, p.Dir, speed, refPos, d.Move, d.Distance, CombatSense.MaxRange(u, ship), (i % 2 == 0) ? 1f : -1f, bodyR, arena, TurnDeg: u.Rules.SizeTurnRates ? ShipHandling.TurnDeg(u.Rules, Docking.SizeOf(u, ship)) : 0f);   // Wenden nach Größenklasse
             if (u.Rules.SimpleCombat)   // Stufe A: verfolgen und schießen (Folge-Flug, kein Kreisen/Vorbeiflug)
             {
                 _steps.Add(CombatPursuit.Step(CombatPursuit.Prepare(u, input, ship, reference, bodyR, seconds), seconds, u.Rules));

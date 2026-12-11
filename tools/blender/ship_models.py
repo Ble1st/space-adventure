@@ -165,6 +165,92 @@ def widen(b, f, parts=()):
             v.co.x += dx
 
 
+# ---------------------------------------------------------------- Steuerduesen (RCS) und Triebwerksduesen (Wenden und Steuerduesen)
+def auto_rcs(b):
+    """Je ein Duesenblock pro Seite an Bug und Heck (vorhandene Bloecke werden mitbenutzt) plus Frontduese am Bug.
+    Setzt b.rcs_out = [(pos, dir, kind)] in Baueinheiten (Blender: Bug +Y); die Bloecke sitzen mit der halben Dicke im Rumpf."""
+    verts = [v.co.copy() for v in b.bm.verts]
+    ys = [c.y for c in verts]
+    ylo, yhi = min(ys), max(ys)
+    L = yhi - ylo
+    s = max(0.25, L * 0.024)
+    existing = list(getattr(b, "rcs_pts", []))
+    out = []
+    for kind, yy in (("bow", yhi - 0.2 * L), ("stern", ylo + 0.12 * L)):
+        slab = [c for c in verts if abs(c.y - yy) < 0.05 * L]
+        if len(slab) < 4:
+            continue
+        zc = sum(c.z for c in slab) / len(slab)
+        zh = max(c.z for c in slab) - min(c.z for c in slab)
+        band = [c for c in slab if abs(c.z - zc) <= 0.2 * max(zh, 1e-6)] or slab
+        top = max(band, key=lambda c: c.x)
+        for side in (1, -1):
+            x = top.x
+            pos = Vector((side * x, yy, top.z))
+            near = [(q, qs) for q, qs in existing if q.x * side > 0 and abs(q.y - yy) < 0.12 * L]
+            if near:
+                q, qs = min(near, key=lambda t: abs(t[0].y - yy))
+                pos = q.copy()
+                half = 0.3 * qs
+            else:
+                b.rcs(pos, s=s)
+                half = 0.3 * s
+            out.append((pos + Vector((side * half * 1.1, 0, 0)), Vector((side, 0, 0)), kind, pos, half))
+            if kind == "bow":
+                # Frontduese: kleiner Zylinder nach vorn am Block
+                fp = pos + Vector((0, half * 1.05, 0))
+                b.cyl(0.12 * s / 0.6 * 0.6, 0.35 * s, material_for("Hull"), seg=6, loc=fp, rot=qdir(Vector((0, 1, 0))), r2=0.2 * s, caps=False)
+                out.append((fp + Vector((0, 0.3 * s, 0)), Vector((0, 1, 0)), "front", pos, half))
+    b.rcs_out = out
+
+
+def material_for(name):
+    return _material(SHIPMAP.get(name, name))
+
+
+def engine_nozzles(ob, c0=None):
+    """Triebwerksduesen aus den Engine-Schubflaechen des fertigen Rumpfs (Godot-Modellraum): je Insel mit nach hinten (-Y) zeigender
+    Normale Mittelpunkt und Radius. Liefert [{pos, r}] sortiert von links nach rechts, hinten nach vorn."""
+    me = ob.data
+    names = [m.name.split(".")[0] if m else "" for m in me.materials]
+    mis = {i for i, n in enumerate(names) if n == "Engine"}
+    if not mis:
+        return []
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    seen, out = set(), []
+    for f in bm.faces:
+        if f.material_index not in mis or f in seen:
+            continue
+        stack, comp = [f], []
+        seen.add(f)
+        while stack:
+            g = stack.pop()
+            comp.append(g)
+            for v in g.verts:
+                for h in v.link_faces:
+                    if h.material_index in mis and h not in seen:
+                        seen.add(h)
+                        stack.append(h)
+        nrm = Vector((0, 0, 0))
+        area = 0.0
+        for g in comp:
+            nrm += g.normal * g.calc_area()
+            area += g.calc_area()
+        if area <= 1e-9 or nrm.length < 1e-9:
+            continue
+        nrm.normalize()
+        if nrm.y > -0.6:
+            continue   # nur nach hinten (Heck) gerichtete Schubflaechen
+        vs = {v for g in comp for v in g.verts}
+        cen = sum((v.co for v in vs), Vector()) / len(vs)
+        r = max((v.co - cen).length for v in vs)
+        out.append({"pos": [round(cen.x, 4), round(cen.z, 4), round(-cen.y, 4)], "r": round(r, 4)})
+    bm.free()
+    out.sort(key=lambda e: (round(e["pos"][0], 2), e["pos"][2]))
+    return out
+
+
 # ---------------------------------------------------------------- Harpunenwerfer (Ankertrossen beim Kontaktabbau)
 def harpoons(b, base, d, s=1.0, pair=True, up=(0, 0, 1)):
     """Harpunenwerfer am Bug: base = Lafettenfuss am Rumpf, d = Abschussrichtung (nach vorn-aussen).
@@ -243,6 +329,7 @@ def build(key):
     for hp in b.hardpoints:
         hp["pos"] = hp["pos"] + Vector((hp["ax"] * (f - 1), 0, 0))
     build_harpoons(b, f)
+    auto_rcs(b)
     parts = getattr(b, "parts", [])
     for src, dst in MERGE:
         if len(b.mats) <= MAX_MATERIALS:
@@ -266,6 +353,9 @@ def build(key):
     ob = b.finish(normalize="none")
     ob.name = "Hull"
     info = {"rotors": [], "jaws": [], "contactRadius": 0.0, "hardpoints": [], "anchors": []}
+    info["rcs"] = [{"pos": [round((p.x - c0.x) * k, 4), round((p.z - c0.z) * k, 4), round(-(p.y - c0.y) * k, 4)],
+                    "dir": [round(d.x, 4), round(d.z, 4), round(-d.y, 4)], "kind": kd} for p, d, kd, _, _ in getattr(b, "rcs_out", [])]
+    info["engines"] = engine_nozzles(ob)
     for rb in parts:
         if rb.kind in ("turret", "pd"):
             # Turm: Blender-lokales +Z (Drehachse) wird nach dem glTF-Export zum lokalen +Y des Nodes,

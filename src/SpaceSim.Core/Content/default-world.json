@@ -213,6 +213,8 @@
   "tankerPriceCap": 1.8,
   "tankerNotrufFallback": true,
   "tankerFleetAutoCall": true,
+  "sizeTurnRates": true,
+  "thrustByMass": true,
   "shipDealers": true,
   "dealerMarkup": 0.15,
   "dealerDepositShare": 0.25,

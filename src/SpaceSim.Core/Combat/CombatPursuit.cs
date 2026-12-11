@@ -75,7 +75,7 @@ public static class CombatPursuit
 
         bool near = slotDist < keep || dist < keep * 1.2f;
         var face = near ? toward : desired;   // nah: Bug aufs Ziel (Waffen tragen), fern: in Flugrichtung
-        var dir = CombatAutopilot.Turn(i.Dir, face, r.CombatTurnRate * seconds);
+        var dir = CombatAutopilot.Turn(i.Dir, face, i.RateDeg(r) * seconds);
         float travel;
         if (near)
         {
