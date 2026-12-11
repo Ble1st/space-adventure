@@ -363,7 +363,6 @@ public partial class Main : Node3D
 		string? shotDir = shotIdx >= 0 && shotIdx + 1 < args.Length ? args[shotIdx + 1] : null;
 		if (selftest || shotDir != null)
 		{
-			if (selftest) Game.GameSession.TestForceSimpleCombat = false;   // Stufe A: alte Kampf-HUD-Stufen laufen mit der Regel aus; Stufe 208 schaltet sie an
 			_allSystems = true;   // Phase 14: Selbsttest/Bildschirmfotos mit Treibstoff und Forschung (Standardwelt: beide aus); der Selbsttest prüft die Standardwelt am Ende
 			SaveService.UseFile(selftest ? "selftest.json" : "ui-shots.json");
 			SaveService.ClearDir();   // immer frisch beginnen (eigenes Verzeichnis user://test-saves/…)

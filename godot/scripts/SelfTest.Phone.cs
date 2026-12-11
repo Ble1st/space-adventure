@@ -117,12 +117,12 @@ public partial class SelfTest
 				if (_m.HudRef.AlertRect is { } alr2 && _m.TestView.ShipPosition(_phLead) is { } lp2 && !_m.TestCam.IsPositionBehind(lp2))
 					Check(!alr2.HasPoint(_m.TestCam.UnprojectPosition(lp2)), "Warnphase: Kaperer nicht unter dem Warnkasten");
 				_m.SyncHudForTest();
-				Check(_m.HudRef.Flight.TestAutoFireHint, "Warnphase: „Dauerfeuer“ pulsiert");
+				Check(!_m.HudRef.Flight.TestAutoFireHint, "Warnphase: kein pulsierender „Dauerfeuer“-Hinweis (Stufe A, Funkmeldung statt Kampfmodus)");
 				pe.DueTick = u.Tick;   // Überfall jetzt
 				return false;
 			}
 			// Runde 16: „Nächster Gegner“ und „Dauerfeuer“ wie am Gerät antippen — das Ziel bleibt der Angreifer (nicht der ferne Verstärkungskaperer)
-			case 200: Check(PhoneTap("Nächster Gegner", true), "Taste „Nächster Gegner“ sichtbar"); return false;
+			case 200: Check(!PhoneTap("Nächster Gegner", true), "Taste „Nächster Gegner“ unter simpleCombat nicht vorhanden"); return false;   // Stufe A: Ziel ist der Angreifer von selbst
 			case 204: PhoneTap("", false); return false;
 			case 210: Check(PhoneTap("Dauerfeuer", true), "Taste „Dauerfeuer“ sichtbar"); return false;
 			case 214: PhoneTap("", false); return false;
