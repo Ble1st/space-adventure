@@ -366,3 +366,41 @@ inhaltlich gleich zum Bestand. Selbsttest-Stufe 205 (`SelfTest.Models.cs`), Bild
 
 ## Schwebende Teile (2026-12-10)
 `stationkit.Builder.finish` ruft `_attach_floating`: lose Netzinseln (Lücke bis 25 % der Ausdehnung) werden entlang der kürzesten Flächenverbindung (BVH, nicht Eckpunkt oder Umgebungsbox) an den Hauptkörper geschoben und sinken leicht ein; Rotoren und Türme (eigene Nodes) bleiben unberührt (`attach=False`). Alle Schiffs- und Stationsmodelle neu exportiert. Die leuchtenden Drehmarker am Werkzeug (`AddRotorMarker`, „Lampen drehen am Rad“) sind abgeschaltet; die Modelle tragen ihre Warnstreifen selbst.
+
+## Bauauftrag an der Werft (Spieler)
+Nutzerentscheidung: Fehlt im Werftlager ein Teil (Bausatz oder Modul-Ware), kann der Spieler das Schiff **in Auftrag geben** statt nur ein graues „Kaufen“
+zu sehen — auch für Baupläne und an der Handelsstation (Skiffs). Liegt alles im Lager, bleibt es beim Sofortkauf wie bisher. Schalter `rules.playerShipOrders`
+(Code aus, Standardwelt an; Werte in `Model/EconomyRules.ShipOrders.cs`), Logik `Simulation/PlayerShipOrders.cs`, gemeinsame Mechanik mit den
+KI-Großkampfschiff-Aufträgen (`Simulation/CapitalOrders.cs`, Welle E: dieselbe Klasse `CapitalOrder` mit `Player` ≠ 0, dieselben Funktionen
+`Reserve`/`Raise`/`Lower`/`ReleaseParts`).
+
+- **Auftrag** (Dienst `shipdealer`, Schlüssel `order:buy:<Modell>` bzw. `order:blueprint:<Id>`): fester Preis = der Kaufpreis zum Auftragszeitpunkt
+  (`ShipDealerService.Quote`, mit Spielerpreisen); spätere Preissprünge zählen nicht. **Anzahlung** `playerOrderDepositShare` 25 % aus der Kasse in die
+  Treuhand des Auftrags; **Rest** bei der Abholung. Beides geht erst bei der Abholung an die Werft. Keine Güteklassen-Würfel (Standard, wie beim Bauplan).
+- **Teile:** vorhandene Teile werden sofort reserviert (aus dem Regal genommen), für fehlende steigen die Regalziele um den Restbedarf (Händler und Werke
+  liefern wie bei den KI-Aufträgen). Aufträge verfallen nicht; fehlen nach `playerOrderReminderTicks` (57 600 = 4 Spielstunden) noch Teile, kommt eine
+  Comms-Nachricht „Bauauftrag: Teile fehlen“ mit der Fehlliste (danach im selben Abstand wieder).
+- **Montage** erst, wenn ALLE Teile reserviert sind und ein Platz frei ist: `playerOrderAssemblyTicks` S 240 (1 min), M 480, L 960, XL 1200 (= KI).
+  **Plätze** je Stationstyp (`shipDealer.slipways`/`largeDocks`, fehlt = 2/1): Werft 2 Helgen (S/M) und 1 Großdock (L/XL), Handelsstation 1 Helling, kein
+  Großdock. **Entscheidung Warteschlange:** wartende Aufträge sammeln schon Teile, nur die Montage braucht den Platz; wer zuerst vollständig ist und einen
+  freien Platz findet, montiert, die übrigen warten nach Auftrags-Id („wartet auf Helling (Platz 2)“). Das Großdock teilen Spieler und KI-Großkampfschiffe:
+  montiert ein Spielerauftrag, wartet ein vollständiger KI-Auftrag (und verfällt dabei nicht); montiert die KI, wartet der Spieler. KI-Aufträge untereinander
+  behalten die alte Regel — ohne Spieleraufträge bleibt die NPC-Welt bitgleich.
+- **Grenzen:** höchstens `playerOrderMax` 3 offene Aufträge je Spieler (abholbereite zählen mit), davon `playerOrderMaxXl` 1 XL.
+- **Storno** (nur vor Montagebeginn, zwei Tipps): Anzahlung minus `playerOrderCancelFeeShare` 10 % **des Auftragspreises** (höchstens die Anzahlung) zurück,
+  die Gebühr bekommt die Werft, reservierte Teile gehen zurück ins Regal, Regalziele zurück. Verschwindet die Werft, gibt es die ganze Anzahlung zurück
+  (Comms „Bauauftrag beendet“); ist sie außer Gefecht, ruht der Auftrag.
+- **Fertig:** Comms „Schiff fertig“ und Toast. **Entscheidung:** Das Schiff entsteht erst bei der Abholung (kein „gesperrtes“ Schiff, das an ~20 Stellen
+  — Wechsel, Befehle, Verkauf, Automatik, Liegegebühr — gesperrt werden müsste). Bis dahin steht der Auftrag als „abholbereit — Restzahlung X Cr“ auf der
+  Werftkarte und in „Besitz“. **Abholen** = Restzahlung; das Schiff liegt danach angedockt im Hangar der Werft (Heimat = Werft), Übernehmen über den Hangar
+  oder den Fernwechsel. Persönlich (angedockt oder zu Fuß an der Werft) immer; aus der Ferne („Besitz“) nur innerhalb der Befehlskapazität
+  (`ShipyardWarning.OverCapacity`), sonst „persönlich an der Werft abholen“.
+- **Speichern/Hash:** additiv in `CapitalOrderEntrySave` (Spielerfelder nur bei Spieleraufträgen), gehasht nur wenn vorhanden (Marke 0xE007); v17 bleibt.
+  Regelschlüssel in der Migrationsbasis gestrichen; Rücknahme `BauauftragTests.RevertShipOrders` (zuerst in `SchutzKonvoiTests.RevertSchutz`).
+- **Messung:** Balance 20 000 Takte Release vorher/nachher EF096B8B5F412C12; Kriegslauf mit KI-Großkampfschiff-Aufträgen
+  (`--treasury 1:2000000@3980,2:2000000@3980 --aiwar 2:1@4000 --ticks 30000`) vorher/nachher 60B1A611525C81EC.
+- **Bekannt:** Ein Spieler kann die für seinen Auftrag fehlenden Teile selbst an die Werft verkaufen (gehobenes Regalziel = mehr Annahme) und danach
+  stornieren; Gewinn begrenzt durch die Gebühr von 10 % des Auftragspreises. Reservierte Teile erzeugen keine Rückkaufposten (`PlayerLedger`).
+
+Tests `BauauftragTests` (19), Selbsttest-Stufe 209 (`SelfTest.Bauauftrag.cs`: „In Auftrag geben“ per Tipp, Teile per Debug, Montage, „Besitz“-Zeile,
+„Abholen“ per Tipp).

@@ -15,11 +15,19 @@ public static class ShipyardWarning
     public static string? For(Universe u, Ship buyer)
     {
         if (!u.Rules.ShipyardCapacityWarning || !buyer.IsPlayer) return null;
-        var actor = buyer.Owner;
+        var (over, cap, free) = Check(u, buyer.Owner);
+        return over ? $"{Text} ({Commands.Count(cap, "Einzelbefehl", "Einzelbefehle")} möglich, dann {free + 1} Schiffe)." : null;
+    }
+
+    /// <summary>Läge ein weiteres Schiff dieses Akteurs über der Befehlskapazität? (unabhängig von der Warnregel; Bauauftrag: Fernabholung)</summary>
+    public static bool OverCapacity(Universe u, ActorId actor) => Check(u, actor).Over;
+
+    static (bool Over, int Cap, int Free) Check(Universe u, ActorId actor)
+    {
         var (cap, _) = Commands.Capacity(u, actor);
         int free = 0;
         foreach (var s in u.Ships.Values)
             if (s.Owner == actor && s.Id != u.PlayerShip && s.Squadron.Value == 0 && s.CarrierHome.Value == 0) free++;
-        return free + 1 > cap ? $"{Text} ({Commands.Count(cap, "Einzelbefehl", "Einzelbefehle")} möglich, dann {free + 1} Schiffe)." : null;
+        return (free + 1 > cap, cap, free);
     }
 }

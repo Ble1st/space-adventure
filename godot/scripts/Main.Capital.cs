@@ -28,6 +28,11 @@ public partial class Main
 				if (u.Stations.TryGetValue(p.Yard, out var py) && py.Sector == u.PlayerSector)
 					_hud.Info($"Bauauftrag an {py.Name}: {CapitalOrders.InfoLine(u, py)?.Replace("Bauauftrag: ", "") ?? p.Model}");
 				return true;
+			// Bauauftrag an der Werft: eigenes Schiff fertig (überall, Text aus dem Core) — Nachricht steht zusätzlich im Posteingang
+			case PlayerShipOrderReady r:
+				TestCapitalToast = "Schiff fertig: " + r.Text;
+				_hud.Toast(TestCapitalToast, 5f);
+				return true;
 		}
 		return false;
 	}

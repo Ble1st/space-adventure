@@ -226,6 +226,8 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 		float lw = InnerW(inner) - 24f;   // Runde 35: Liste in der Breite der Fläche
 		var scroll = At(inner, new KitScroll { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass }, 12, 128, lw, InnerH(inner) - 154);
 		scroll.AddChild(list);
+		TestOrderLines.Clear();
+		foreach (var order in SpaceSim.Core.Simulation.PlayerShipOrders.Of(u)) list.AddChild(OrderRow(u, order, lw - 20f));   // Bauauftrag an der Werft
 		foreach (var s in u.Ships.Values.Where(s => s.IsPlayer).OrderBy(s => s.Id.Value))
 		{
 			bool active = s.Id == u.PlayerShip;
@@ -237,8 +239,68 @@ public sealed partial class AssetsScreen : CommandScreen, ISessionScreen
 			row.AddChild(new AssetRow(u, s2, active, Ctx.Docked, lw - 44f));
 			list.AddChild(row);
 		}
-		if (myShips == 0) At(inner, Text("Du besitzt noch keine Schiffe.", 15, Dim), 24, 140, 600, 22);
-		At(inner, Text("Tippen auf ein Schiff öffnet das Detailfenster.", 13, new Color(Dim, 0.75f)), 20, InnerH(inner) - 20, 600, 18);
+		if (myShips == 0 && TestOrderLines.Count == 0) At(inner, Text("Du besitzt noch keine Schiffe.", 15, Dim), 24, 140, 600, 22);
+		At(inner, Text(_message.Length > 0 ? _message : "Tippen auf ein Schiff öffnet das Detailfenster.", 13, _message.Length > 0 ? Orange : new Color(Dim, 0.75f)), 20, InnerH(inner) - 20, MathF.Max(300f, InnerW(inner) - 40f), 18);
+	}
+
+	/// <summary>Selbsttest Bauauftrag: Zeilen der Aufträge im Reiter „Schiffe“.</summary>
+	public System.Collections.Generic.List<string> TestOrderLines { get; } = new();
+
+	/// <summary>
+	/// Bauauftrag an der Werft (docs/SCHIFFE.md): Auftragszeile im Besitz — Zustand aus dem Core (<see cref="SpaceSim.Core.Simulation.PlayerShipOrders.Line"/>),
+	/// „Abholen“ (Restzahlung; aus der Ferne nur innerhalb der Befehlskapazität) und „Stornieren“ (zwei Tipps, nur vor der Montage).
+	/// </summary>
+	Control OrderRow(Universe u, SpaceSim.Core.Simulation.CapitalOrder order, float w)
+	{
+		var row = new Control { MouseFilter = MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(w, 72) };
+		var panel = new Panel { MouseFilter = MouseFilterEnum.Ignore };
+		panel.AddThemeStyleboxOverride("panel", Box(new Color(0.10f, 0.18f, 0.30f, 0.95f), order.ReadyTick >= 0 ? Green : Edge, 10, 2, 0));
+		row.AddChild(panel);
+		panel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		float tw = w - 28f - 128f;
+		string line = SpaceSim.Core.Simulation.PlayerShipOrders.Line(u, order);
+		TestOrderLines.Add(line);
+		var l1 = Text(line, 15, order.ReadyTick >= 0 ? Green : Orange); l1.ClipText = true; l1.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+		At(row, l1, 14, 8, tw, 22);
+		string miss = SpaceSim.Core.Simulation.PlayerShipOrders.MissingText(u, order);
+		var l2 = Text(miss.Length > 0 ? "Fehlt noch: " + miss : $"Preis {order.Price:0} Cr · Anzahlung {order.Escrow:0} Cr gezahlt", 13, Dim); l2.ClipText = true; l2.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+		At(row, l2, 14, 38, tw, 20);
+		int id = order.Id;
+		if (order.ReadyTick >= 0)
+		{
+			bool here = SpaceSim.Core.Simulation.PlayerShipOrders.InPerson(u, order.Yard);
+			var b = At(row, new KitButton("Abholen", new Vector2(120, 56)) { FontSize = 16, Sub = $"{SpaceSim.Core.Simulation.PlayerShipOrders.Rest(order):0} Cr" }, w - 134, 8);
+			if (SpaceSim.Core.Simulation.PlayerShipOrders.PickupIssue(u, order, here) is { } why) { b.State = KitButtonState.Disabled; b.TooltipText = why; }
+			else b.Pressed += () => Pickup(id);
+		}
+		else if (SpaceSim.Core.Simulation.PlayerShipOrders.CancelIssue(u, order) is null)
+		{
+			var b = At(row, new KitButton("Stornieren", new Vector2(120, 56)) { FontSize = 15 }, w - 134, 8);
+			_confirm.Wire(b, $"cancelorder:{id}", "Stornieren", () => CancelOrder(id), $"−{SpaceSim.Core.Simulation.PlayerShipOrders.CancelFee(u, order):0} Cr");
+		}
+		return row;
+	}
+
+	void Pickup(int id)
+	{
+		var u = Ctx.U;
+		var o = SpaceSim.Core.Simulation.PlayerShipOrders.Find(u, id);
+		bool here = o is not null && SpaceSim.Core.Simulation.PlayerShipOrders.InPerson(u, o.Yard);
+		if (SpaceSim.Core.Simulation.PlayerShipOrders.PickupIssue(u, o, here) is { } why) { _message = why; Invalidate(); return; }
+		float rest = SpaceSim.Core.Simulation.PlayerShipOrders.Rest(o!);
+		var s = SpaceSim.Core.Simulation.PlayerShipOrders.Pickup(u, o!);
+		_message = s is null ? "Abholung nicht möglich." : $"{o!.Label} abgeholt — Restzahlung {rest:0} Cr, Schiff #{s.Id.Value} liegt im Hangar von {StationName(u, s.DockedAt)}.";
+		Invalidate();
+	}
+
+	void CancelOrder(int id)
+	{
+		var u = Ctx.U;
+		var o = SpaceSim.Core.Simulation.PlayerShipOrders.Find(u, id);
+		if (SpaceSim.Core.Simulation.PlayerShipOrders.CancelIssue(u, o) is { } why) { _message = why; Invalidate(); return; }
+		float refund = SpaceSim.Core.Simulation.PlayerShipOrders.Cancel(u, o!);
+		_message = $"{o!.Label} storniert — {refund:0} Cr zurück, Teile zurück ins Regal.";
+		Invalidate();
 	}
 
 	static void EmptyTab(Control inner, string text)

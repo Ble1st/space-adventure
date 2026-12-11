@@ -32,6 +32,28 @@ public sealed class ShipDealerService : IStationService
     public const string Buy = "buy";
     /// <summary>Angebots-Schlüssel Bauplan-Kauf „blueprint:&lt;Id&gt;“ (Baupläne des Spielers, <see cref="Blueprints"/>).</summary>
     public const string BlueprintKey = "blueprint";
+    /// <summary>Bauauftrag an der Werft: „order:&lt;Kaufschlüssel&gt;“ (z. B. „order:buy:falcon“, „order:blueprint:3“) gibt das Angebot in Auftrag.</summary>
+    public const string OrderPrefix = "order:";
+    /// <summary>Bauauftrag: „pickup:&lt;Auftrag&gt;“ holt ein fertiges Schiff an dieser Werft ab (Restzahlung).</summary>
+    public const string PickupPrefix = "pickup:";
+    /// <summary>Bauauftrag: „cancelorder:&lt;Auftrag&gt;“ storniert (nur vor der Montage).</summary>
+    public const string CancelPrefix = "cancelorder:";
+
+    /// <summary>Auftrags-Schlüssel zu einem Kaufschlüssel („buy:…“/„blueprint:…“).</summary>
+    public static string OrderKeyFor(string offerKey) => OrderPrefix + offerKey;
+
+    /// <summary>Angebot zu einem Kaufschlüssel „buy:&lt;Modell&gt;“ oder „blueprint:&lt;Id&gt;“ (null = unbekannt/hier nicht verkauft).</summary>
+    public static ShipQuote? QuoteOffer(Universe u, Station station, Ship buyer, string offerKey) =>
+        BlueprintIdOf(offerKey) is int bp and > 0 ? QuoteBlueprint(u, station, buyer, bp)
+        : ModelKeyOf(offerKey) is { } key && u.ShipModels.ContainsKey(key) ? Quote(u, station, buyer, key) : null;
+
+    /// <summary>Auftrags-Id aus „pickup:&lt;Id&gt;“/„cancelorder:&lt;Id&gt;“ (streng: nur Ziffern); 0 = keiner.</summary>
+    static int OrderIdOf(string offerKey, string prefix)
+    {
+        if (!offerKey.StartsWith(prefix, StringComparison.Ordinal)) return 0;
+        var t = offerKey[prefix.Length..];
+        return t.Length > 0 && t.Length < 9 && t.All(c => c is >= '0' and <= '9') && int.TryParse(t, out int id) ? id : 0;
+    }
 
     public string Key => ServiceKey;
 
@@ -145,6 +167,9 @@ public sealed class ShipDealerService : IStationService
     /// </summary>
     public ServiceResult Execute(Universe u, Station station, Ship ship, ServiceRequest request)
     {
+        if (request.Offer.StartsWith(OrderPrefix, StringComparison.Ordinal)) return ExecuteOrder(u, station, ship, request.Offer[OrderPrefix.Length..]);
+        if (OrderIdOf(request.Offer, PickupPrefix) is int pid and > 0) return ExecutePickup(u, station, ship, pid);
+        if (OrderIdOf(request.Offer, CancelPrefix) is int cid and > 0) return ExecuteCancel(u, station, ship, cid);
         if (BlueprintIdOf(request.Offer) is int bpId and > 0) return ExecuteBlueprint(u, station, ship, bpId);
         var modelKey = ModelKeyOf(request.Offer);
         if (modelKey is null || !u.ShipModels.ContainsKey(modelKey)) return Fail($"Unbekanntes Angebot '{request.Offer}'.");
@@ -211,6 +236,51 @@ public sealed class ShipDealerService : IStationService
         u.Events.Publish(new ShipPurchased(id, station.Id, q.Model.Key, q.Price));
         u.Events.Publish(new BlueprintPurchased(id, station.Id, bpId, q.Price));
         return new ServiceResult(true, 1f, -q.Price, $"Bauplan „{q.Blueprint.Name}“ gebaut für {q.Price:0} Cr – Schiff #{id.Value} liegt hier im Hangar." + (warn is null ? "" : $" Achtung: {warn}"));
+    }
+
+    /// <summary>
+    /// Bauauftrag an der Werft (<see cref="PlayerShipOrders"/>): gibt ein Modell/einen Bauplan in Auftrag, dessen Teile hier nicht vollständig liegen.
+    /// Anzahlung aus der Kasse, fester Preis. Fehlschlag ändert nichts und publiziert nichts.
+    /// </summary>
+    ServiceResult ExecuteOrder(Universe u, Station station, Ship ship, string inner)
+    {
+        if (!IsAvailable(u, station)) return Fail($"Dienst '{Key}' ist an dieser Station nicht verfügbar.");
+        if (!ship.IsPlayer) return Fail("Nur der Spieler gibt Bauaufträge.");
+        if (QuoteOffer(u, station, ship, inner) is not { } q) return Fail($"Unbekanntes Angebot '{OrderPrefix}{inner}'.");
+        if (PlayerShipOrders.OrderIssue(u, station, ship, q) is { } why) return Fail(why);
+        var o = PlayerShipOrders.Place(u, station, ship, q);
+        float dep = o.Escrow;
+        u.Events.Publish(new ServicePerformed(ship.Id, station.Id, Key, "order", u.FindGood(ShipPurchase.KitKeyOf(u, q.Class))!.Id, 0f, -dep));
+        return new ServiceResult(true, 0f, -dep,
+            $"{o.Label} in Auftrag gegeben für {o.Price:0} Cr — Anzahlung {dep:0} Cr, Rest {PlayerShipOrders.Rest(o):0} Cr bei Abholung. {PlayerShipOrders.Status(u, o)}.");
+    }
+
+    /// <summary>Bauauftrag abholen (persönlich an dieser Werft): Restzahlung, Schiff im Hangar.</summary>
+    ServiceResult ExecutePickup(Universe u, Station station, Ship ship, int id)
+    {
+        if (!ship.IsPlayer) return Fail("Nur der Spieler holt hier Schiffe ab.");
+        var o = PlayerShipOrders.Find(u, id);
+        if (o is not null && o.Yard != station.Id) return Fail("Dieser Auftrag liegt an einer anderen Werft.");
+        if (PlayerShipOrders.PickupIssue(u, o, inPerson: true) is { } why) return Fail(why);
+        float rest = PlayerShipOrders.Rest(o!);
+        string label = o!.Label;
+        if (PlayerShipOrders.Pickup(u, o) is not { } s) return Fail("Abholung nicht möglich.");
+        u.Events.Publish(new ServicePerformed(ship.Id, station.Id, Key, "pickup", default, 1f, -rest));
+        return new ServiceResult(true, 1f, -rest, $"{label} abgeholt — Restzahlung {rest:0} Cr, Schiff #{s.Id.Value} liegt hier im Hangar.");
+    }
+
+    /// <summary>Bauauftrag stornieren (nur vor der Montage): Anzahlung minus Gebühr zurück, Teile zurück ins Regal.</summary>
+    ServiceResult ExecuteCancel(Universe u, Station station, Ship ship, int id)
+    {
+        if (!ship.IsPlayer) return Fail("Nur der Spieler storniert Bauaufträge.");
+        var o = PlayerShipOrders.Find(u, id);
+        if (o is not null && o.Yard != station.Id) return Fail("Dieser Auftrag liegt an einer anderen Werft.");
+        if (PlayerShipOrders.CancelIssue(u, o) is { } why) return Fail(why);
+        float fee = PlayerShipOrders.CancelFee(u, o!);
+        string label = o!.Label;
+        float refund = PlayerShipOrders.Cancel(u, o);
+        u.Events.Publish(new ServicePerformed(ship.Id, station.Id, Key, "cancelorder", default, 0f, refund));
+        return new ServiceResult(true, 0f, refund, $"{label} storniert — {refund:0} Cr zurück (Gebühr {fee:0} Cr).");
     }
 
     static ServiceResult Fail(string message) => new(false, 0f, 0f, message);

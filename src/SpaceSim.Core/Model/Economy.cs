@@ -160,6 +160,10 @@ public sealed class ShipDealerConfig
     public SlotSize MaxSize = SlotSize.XL;
     /// <summary>Montagegebühr: Kaufpreis = (Bausatz + Module zum Marktpreis) × (1 + Assembly).</summary>
     public float Assembly;
+    /// <summary>Bauauftrag an der Werft: Helgen für Aufträge der Klassen S/M (gleichzeitige Montagen).</summary>
+    public int Slipways = 2;
+    /// <summary>Bauauftrag an der Werft: Großdocks für L/XL (geteilt mit den Großkampfschiff-Aufträgen der KI, Welle E).</summary>
+    public int LargeDocks = 1;
 
     /// <summary>Darf diese Station Schiffe dieser Klasse verkaufen?</summary>
     public bool Allows(ShipClass cls) => cls.Size <= MaxSize && (Classes is null ? !cls.Restricted : Classes.Contains(cls.Key));

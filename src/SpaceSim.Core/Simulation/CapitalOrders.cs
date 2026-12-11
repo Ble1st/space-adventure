@@ -27,6 +27,35 @@ public sealed class CapitalOrder
     /// <summary>Lagereinträge, die der Auftrag erst angelegt hat (werden beim Ende wieder entfernt, wenn leer).</summary>
     public SortedSet<int> Created = new();
 
+    // ── Bauauftrag des Spielers (docs/SCHIFFE.md „Bauauftrag an der Werft“; <see cref="PlayerShipOrders"/>) — bei KI-Aufträgen leer ──
+    /// <summary>Auftraggeber eines Spielerauftrags (0 = KI-Auftrag einer Fraktion).</summary>
+    public ActorId Player;
+    public bool IsPlayer => Player.Value != 0;
+    /// <summary>Fit des bestellten Schiffs (Werks-Fit oder Bauplan).</summary>
+    public List<string?>? Fit;
+    /// <summary>Bauplan-Id (0 = Modell).</summary>
+    public int Blueprint;
+    /// <summary>Anzeigename (Modellname bzw. „Bauplan „X““).</summary>
+    public string Label = "";
+    /// <summary>Klassengröße (Montagezeit, Helling oder Großdock).</summary>
+    public SlotSize Size;
+    /// <summary>Fester Auftragspreis (beim Auftrag festgelegt). <see cref="Escrow"/> = gehaltene Anzahlung.</summary>
+    public float Price;
+    /// <summary>Montage fertig, Schiff abholbereit seit diesem Tick (−1 = noch nicht).</summary>
+    public long ReadyTick = -1;
+    /// <summary>Letzte Fehlteil-Nachricht (0 = noch keine; dann zählt <see cref="Placed"/>).</summary>
+    public long Reminded;
+
+    /// <summary>Ist das gesamte Material reserviert?</summary>
+    public bool MaterialComplete
+    {
+        get
+        {
+            foreach (var (g, need) in Need) if (need - Reserved.GetValueOrDefault(g) > 1e-4f) return false;
+            return true;
+        }
+    }
+
     public float NeedTotal => Need.Values.Sum();
     public float ReservedTotal => Reserved.Values.Sum();
     /// <summary>Materialanteil 0..1.</summary>
@@ -82,7 +111,7 @@ public static class CapitalOrders
     }
 
     /// <summary>Laufender Auftrag an dieser Werft (der erste), sonst null.</summary>
-    public static CapitalOrder? AtYard(Universe u, StationId yard) => u.CapitalOrders?.Orders.FirstOrDefault(o => o.Yard == yard);
+    public static CapitalOrder? AtYard(Universe u, StationId yard) => u.CapitalOrders?.Orders.FirstOrDefault(o => o.Yard == yard && !o.IsPlayer);   // Spieleraufträge: PlayerShipOrders
 
     /// <summary>Höchste Bedrohung im Gebiet der Fraktion.</summary>
     public static float MaxThreat(Universe u, FactionId f)
@@ -171,7 +200,7 @@ public static class CapitalOrders
     }
 
     /// <summary>Setzt die Regalziele der Werft auf Grundziel + noch fehlenden Bedarf (alter Aufschlag wird erst abgezogen). Idempotent.</summary>
-    static void Raise(Universe u, Station yard, CapitalOrder o)
+    internal static void Raise(Universe u, Station yard, CapitalOrder o)
     {
         foreach (var (g, need) in o.Need)
         {
@@ -192,7 +221,7 @@ public static class CapitalOrders
     }
 
     /// <summary>Zieht alle Aufschläge ab und entfernt selbst angelegte, leere Einträge.</summary>
-    static void Lower(Universe u, Station? yard, CapitalOrder o)
+    internal static void Lower(Universe u, Station? yard, CapitalOrder o)
     {
         if (yard is not null)
         {
@@ -206,14 +235,20 @@ public static class CapitalOrders
         o.Created.Clear();
     }
 
-    /// <summary>Beendet einen Auftrag ohne Schiff: reservierte Ware zurück ins Werftlager (bezahlt ist bezahlt), unbezahlter Rest zurück in die Kasse.</summary>
-    public static void End(Universe u, CapitalOrder o, string reason)
+    /// <summary>Reservierte Ware zurück ins Werftlager, Regalziele zurück (gemeinsam für KI- und Spieleraufträge).</summary>
+    internal static void ReleaseParts(Universe u, Station? yard, CapitalOrder o)
     {
-        var yard = u.Stations.GetValueOrDefault(o.Yard);
         if (yard is not null)
             foreach (var (g, units) in o.Reserved)
                 if (units > 0f && yard.Market.TryGetValue(new GoodId(g), out var e)) e.Amount += units;
         Lower(u, yard, o);
+    }
+
+    /// <summary>Beendet einen Auftrag ohne Schiff: reservierte Ware zurück ins Werftlager (bezahlt ist bezahlt), unbezahlter Rest zurück in die Kasse.</summary>
+    public static void End(Universe u, CapitalOrder o, string reason)
+    {
+        var yard = u.Stations.GetValueOrDefault(o.Yard);
+        ReleaseParts(u, yard, o);
         float refund = MathF.Max(0f, o.Escrow);
         o.Escrow = 0f;
         if (refund > 0f && u.Actors.TryGetValue(o.Faction, out var a))
@@ -231,7 +266,7 @@ public static class CapitalOrders
         if (!u.Rules.CapitalOrders) return;
         foreach (var f in u.NpcFactionIds()) TryPlace(u, f);
         if (u.CapitalOrders is not { } state) return;
-        foreach (var o in state.Orders.ToList()) Advance(u, o);
+        foreach (var o in state.Orders.ToList()) if (!o.IsPlayer) Advance(u, o);   // Spieleraufträge laufen in PlayerShipOrderSystem
     }
 
     static void Advance(Universe u, CapitalOrder o)
@@ -240,35 +275,49 @@ public static class CapitalOrders
         { End(u, o, "yard_lost"); return; }
         if (o.AssemblyStart < 0)
         {
-            if (u.Tick >= o.Expires) { End(u, o, "expired"); return; }
-            bool complete = true;
-            foreach (var (g, need) in o.Need)
-            {
-                float have = o.Reserved.GetValueOrDefault(g);
-                float miss = need - have;
-                if (miss <= 1e-4f) continue;
-                var gid = new GoodId(g);
-                if (yard.Market.TryGetValue(gid, out var e))
-                {
-                    float take = MathF.Min(miss, MathF.Floor(e.Amount + 1e-4f));
-                    if (take > 0f)
-                    {
-                        e.Amount -= take;
-                        o.Reserved[g] = have + take;
-                        float pay = MathF.Min(o.Escrow, take * u.Goods[gid].BasePrice * o.UnitFactor);
-                        o.Escrow -= pay;
-                        yard.Credits += pay;
-                        miss -= take;
-                    }
-                }
-                if (miss > 1e-4f) complete = false;
-            }
-            if (complete) o.AssemblyStart = u.Tick;
+            // wartet ein vollständiger Auftrag nur auf das Großdock (von einem Spielerauftrag belegt), verfällt er nicht
+            if (u.Tick >= o.Expires && !o.MaterialComplete) { End(u, o, "expired"); return; }
+            bool complete = Reserve(u, yard, o);
+            if (complete && !PlayerShipOrders.BlocksNpc(u, yard, o)) o.AssemblyStart = u.Tick;   // Bauauftrag Spieler: Großdock geteilt (KI untereinander wie bisher)
             Raise(u, yard, o);
             return;
         }
         if (u.Tick - o.AssemblyStart < u.Rules.CapitalAssemblyTicks) return;
         Complete(u, o, yard);
+    }
+
+    /// <summary>
+    /// Nimmt fehlendes Material aus dem Werftlager (ganze Einheiten, Waren-Id-Reihenfolge) und reserviert es für den Auftrag. KI-Aufträge bezahlen die
+    /// Werft je reservierter Einheit aus der Treuhand; Spieleraufträge halten die Anzahlung bis zur Abholung (bzw. Storno). true = alles reserviert.
+    /// </summary>
+    internal static bool Reserve(Universe u, Station yard, CapitalOrder o)
+    {
+        bool complete = true;
+        foreach (var (g, need) in o.Need)
+        {
+            float have = o.Reserved.GetValueOrDefault(g);
+            float miss = need - have;
+            if (miss <= 1e-4f) continue;
+            var gid = new GoodId(g);
+            if (yard.Market.TryGetValue(gid, out var e))
+            {
+                float take = MathF.Min(miss, MathF.Floor(e.Amount + 1e-4f));
+                if (take > 0f)
+                {
+                    e.Amount -= take;
+                    o.Reserved[g] = have + take;
+                    if (!o.IsPlayer)
+                    {
+                        float pay = MathF.Min(o.Escrow, take * u.Goods[gid].BasePrice * o.UnitFactor);
+                        o.Escrow -= pay;
+                        yard.Credits += pay;
+                    }
+                    miss -= take;
+                }
+            }
+            if (miss > 1e-4f) complete = false;
+        }
+        return complete;
     }
 
     static void Complete(Universe u, CapitalOrder o, Station yard)
@@ -346,6 +395,15 @@ public sealed class CapitalOrderEntrySave
     public Dictionary<int, float>? Reserved { get; set; }
     public Dictionary<int, float>? Raised { get; set; }
     public List<int>? Created { get; set; }
+    // Bauauftrag des Spielers (additiv; fehlt = KI-Auftrag)
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] public int Player { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public List<string?>? Fit { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] public int Blueprint { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public string? Label { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public string? Size { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] public float Price { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public long? ReadyTick { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] public long Reminded { get; set; }
 }
 
 public static class CapitalOrderCodec
@@ -363,6 +421,9 @@ public static class CapitalOrderCodec
                 UnitFactor = o.UnitFactor, Escrow = o.Escrow, AssemblyStart = o.AssemblyStart,
                 Need = new Dictionary<int, float>(o.Need), Reserved = o.Reserved.Count > 0 ? new Dictionary<int, float>(o.Reserved) : null,
                 Raised = o.Raised.Count > 0 ? new Dictionary<int, float>(o.Raised) : null, Created = o.Created.Count > 0 ? o.Created.ToList() : null,
+                Player = o.Player.Value, Fit = o.IsPlayer && o.Fit is not null ? new List<string?>(o.Fit) : null, Blueprint = o.Blueprint,
+                Label = o.IsPlayer ? o.Label : null, Size = o.IsPlayer ? o.Size.ToString() : null, Price = o.Price,
+                ReadyTick = o.IsPlayer ? o.ReadyTick : null, Reminded = o.Reminded,
             }).ToList(),
         };
     }
@@ -379,6 +440,9 @@ public static class CapitalOrderCodec
                 {
                     Id = e.Id, Faction = new FactionId(e.Faction), Yard = new StationId(e.Yard), ModelKey = e.Model, Placed = e.Placed, Expires = e.Expires,
                     UnitFactor = e.UnitFactor, Escrow = e.Escrow, AssemblyStart = e.AssemblyStart,
+                    Player = new ActorId(e.Player), Fit = e.Fit is null ? null : new List<string?>(e.Fit), Blueprint = e.Blueprint, Label = e.Label ?? "",
+                    Size = e.Size is { } sz && Enum.TryParse<SlotSize>(sz, true, out var size) ? size : SlotSize.S, Price = e.Price,
+                    ReadyTick = e.ReadyTick ?? -1, Reminded = e.Reminded,
                 };
                 if (e.Need is { } n) foreach (var (k, v) in n) o.Need[k] = v;
                 if (e.Reserved is { } r) foreach (var (k, v) in r) o.Reserved[k] = v;
@@ -405,6 +469,11 @@ public static class CapitalOrderCodec
             foreach (var (k, v) in o.Raised) { mix((ulong)k); mixF(v); }
             mix(0xE006u);
             foreach (var g in o.Created) mix((ulong)g);
+            if (o.IsPlayer)   // Bauauftrag des Spielers (nur dann — KI-Aufträge hashen wie vorher)
+            {
+                mix(0xE007u); mix((ulong)o.Player.Value); mix((ulong)o.Blueprint); mix((ulong)o.Size); mixF(o.Price); mix((ulong)o.ReadyTick); mix((ulong)o.Reminded);
+                if (o.Fit is not null) foreach (var k in o.Fit) { mix(0xE008u); if (k is not null) foreach (var c in k) mix(c); }
+            }
         }
     }
 }
