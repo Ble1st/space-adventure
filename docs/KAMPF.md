@@ -656,3 +656,35 @@ Regeln in `Model/EconomyRules.Kampf.cs` (Code 1 = wie bisher, Standardwelt: Wert
 
 ### Nachtrag: Befunde der Prüfung (2026-12-10)
 `shipDamageFactor`/`heavyShipDamageFactor` gelten jetzt auch gegen Stationsgeschütze und Tore (`Hit.ScaleForShip` in `StationCombat`/`GateCombat`). `CombatPilotInput` trägt `TargetRadius` (Station/Tor) und `Arena` (Gefechtsfläche): leichte Schiffe zielen im Vorbeiflug seitlich am Körper vorbei (nicht durch den Mittelpunkt), Anflug- und Streckenlänge beachten die Waffenreichweite, die Bewegung bleibt in der Gefechtsfläche. Ein Mindestabstand schwerer Schiffe vom Körper wurde probiert und verworfen (er kippt `Phase28Tests.Startpaket_Kriegstest_…`: die Polizei stünde weiter weg); das Überlappen mit der Station ist nur Optik.
+
+## Verfolgen und Schießen (Stufe A)
+**Nutzerentscheidung:** im Spielersektor gibt es keinen eigenen Gefechtsmodus mehr. Angreifer verfolgen ihr Ziel mit Folge-Flug und schießen, sobald das Ziel im Schusswinkel und in Reichweite liegt (der Feuerwinkel im räumlichen Gefecht war schon echt: `FiringArc.Contains` mit Blickrichtung und Position — unverändert). Ergeben und Zahlen laufen über das Funkmenü (`Hail`: `bribe`, `threaten`, `stall`, `drop`, `submit`). Schalter `rules.simpleCombat` (Code aus, Standardwelt an; `KampfTests.RevertKampf` setzt ihn und `simpleCombatWarningTicks` zurück; aus = bisheriges Verhalten bit-gleich).
+
+**Bewegung** (`Combat/CombatPursuit.cs`, rein, ohne Zufall; ersetzt unter dem Schalter `CombatManeuvers.Step` im räumlichen Gefecht, Flucht bleibt `CombatAutopilot`):
+- Das Schiff fliegt immer in Blickrichtung (Wenderate `combatTurnRate`). Haltabstand = Wunschabstand der Taktik, höchstens 0,8 × Waffenreichweite, mindestens Mindestabstand + 2.
+- Bewegtes Ziel (> 0,5 E/s): Folge-Platz hinter dem Ziel, seitlich um 35° versetzt (Flanke je Teilnehmer fest); befindet sich der Angreifer vor dem Ziel, fliegt er zuerst seitlich neben es. Stehendes Ziel: Platz auf der eigenen Seite im Haltabstand, dort anhalten.
+- Fern vom Platz: Höchsttempo (bei schlechter Ausrichtung gedrosselt), Bug in Flugrichtung. Nah (Platz näher als Haltabstand): Bug aufs Ziel, Tempo gleicht das des Ziels an, Halt am Platz.
+- Mindestabstand der Mittelpunkte = halbe Länge beider Schiffe (`ShipSizes.HalfLength` nach `Docking.SizeOf`) bzw. Körperradius + halbe eigene Länge; wird hart gehalten (kein Durchflug), nahe am Ziel wird vom Ziel weggedrückt.
+- Station/Tor (`TargetRadius` > 0): außerhalb des Körpers auf Haltabstand heranfliegen, stehen, Bug auf das Ziel, feuern. „Halten“ (bewaffnete Händler) in Reichweite und Fliehen unverändert; Gefechtsfläche (`Arena`) wie bisher.
+- Schwere Schiffe (Masse ≥ `strafeHeavyMass`) fliegen dieselbe Regel (keine eigene Wendezahl).
+
+**Warnphase = Funk** (Piratenüberfall auf das aktive Schiff): Frist `simpleCombatWarningTicks` = 20 (5 s; `EconomyRules.RaidWarningTicks` liefert sie bzw. `playerWarningTicks` ohne Schalter), Meldung „<Pirat> (Funk): Fracht her oder wir schießen!“ statt „andocken oder den Sektor verlassen (N s)“. „Hinhalten“ gibt die Hälfte der neuen Frist, `bribe`/`drop`/`threaten` wirken wie bisher. Die Ansicht zeigt keinen Countdown mehr. Polizei-Festnahme, Krieg und Außenposten behalten ihre Warnzeit `playerWarningTicks`.
+
+**Was bleibt:** andere Sektoren rechnen unverändert auf der Gefechtslinie (Abstandszahl X); `CombatSpace.Sync` überführt ein laufendes Liniengefecht beim Betreten des Sektors in den Raum, ab da gilt die neue Bewegung. Trefferregel (`Hit`, `Gunnery.Shoot`) unverändert. **Was aus ist** (im Spielersektor): Angriffslauf, Abdrehen, Kreisen, Vorbeiflug/Wende (`StrafeRuns`) und Ausweichhaken (`Jink`); `CombatManeuvers.Retarget` (Zielwechsel nach Bedrohung) läuft weiter.
+
+**Messung** (`GefechtsbahnTests`, Standardwelt Seed 3, Quer = Anteil Querflug am bewegten Flug):
+
+| Fall | Ticks | Abstand | Quer | in Reichweite | Treffer | kleinster Abstand über Längen |
+|---|---|---|---|---|---|---|
+| Streife „warden“ (m40) gegen Kaperer | 76 | 30–60 | 0 % | 100 % | 27 | 23 |
+| Kaperer gegen stehendes Spielerschiff | 129 | 31,5–38 | 0 % | 100 % | 21 | 27 |
+| Kaperer folgt fliegendem Spieler | 168 | 24–48 | 0 % | 100 % | 23 | 19 |
+| Belagerung Beta-HQ, Streife verteidigt | 600 | 31,5–208 | 0 % | 85 % | 223 | 18 |
+
+Tests: Folgeflug am bewegten Ziel (Abstand 23, nie unter Mindestabstand), Stationsziel (Endabstand 25 bei Körperradius 15, steht, Bug aufs Ziel), Warnphase (Angriff nach 21 Ticks, Funktext, `bribe`/`drop` beenden), Speichern/Laden mitten im Gefecht bit-gleich.
+
+**Offene Punkte nach der Prüfung (2026-12-11).**
+- `Phase28Tests.Startpaket_Kriegstest_MitVerbandSchaffbar`: Mit Stufe A war das Sektor-HQ Beta nach 232 s nicht ausgeschaltet, der Richtwert ist 2–4 min. Die Polizei bleibt jetzt dauernd in Reichweite und trifft öfter. Der Test läuft vorerst mit `simpleCombat` aus. Es ist offen, ob die Verteidigung schwächer werden soll oder ob der Richtwert neu gesetzt wird.
+- `EconomyFixTests.Standardwelt_20000Ticks_…`: Der Standard-Seed reagiert pfadempfindlich, der Mk1-Reaktor der Werft steht mit Stufe A 58 % statt 22 % der Zeit am Deckel. Die Seeds 1–3 zeigen keinen Effekt (10/10, 26/26, 10/15 %). Deshalb läuft der Test mit der alten Gefechtsbewegung. Er prüft die Wirtschaft, nicht den Kampf.
+- Selbsttest: Die alten Kampf-HUD-Stufen laufen mit `simpleCombat` aus (`GameSession.TestForceSimpleCombat`). Das neue Verhalten prüft Stufe 208.
+- Auf dem Gerät noch nicht gesehen.

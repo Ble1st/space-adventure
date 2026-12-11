@@ -148,7 +148,7 @@ public static class Hail
                 topics.Add(new HailTopic("threaten", $"Drohen ({ch * 100f:0} %)", "Gelingt es, drehen sie ab — sonst greifen sie sofort an.", true, null));
                 topics.Add(pending.Stalled
                     ? new HailTopic("stall", "Hinhalten", "", false, "Sie lassen sich nicht noch einmal hinhalten.")
-                    : new HailTopic("stall", "Hinhalten", $"Verschafft dir etwa {u.Rules.PlayerWarningTicks / 2 / SimClock.TicksPerSecond:0} s.", true, null));
+                    : new HailTopic("stall", "Hinhalten", $"Verschafft dir etwa {u.Rules.RaidWarningTicks / 2 / SimClock.TicksPerSecond:0} s.", true, null));
             }
             string? dropIssue = PlayerSurrender.Issue(u);
             topics.Add(new HailTopic("drop", "Fracht abwerfen", $"Du wirfst {u.Rules.PlayerSurrenderDropShare * 100f:0} % jeder Ware ab, sie drehen ab.", dropIssue is null, dropIssue));
@@ -294,7 +294,7 @@ public static class Hail
     {
         var pending = PendingRaid(u, me, t.Ship)!;
         pending.Stalled = true;
-        long add = u.Rules.PlayerWarningTicks / 2;
+        long add = u.Rules.RaidWarningTicks / 2;
         pending.DueTick += add;
         return new HailResult(true, $"Du hältst sie hin — etwa {add / SimClock.TicksPerSecond:0} s mehr Zeit.");
     }

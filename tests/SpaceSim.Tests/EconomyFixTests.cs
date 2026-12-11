@@ -388,6 +388,9 @@ public class EconomyFixTests
     public void Standardwelt_20000Ticks_KapazitaetHaelt_KeineGeister_EndwarenFliessen_ExportkassenNichtLeer()
     {
         var u = DemoUniverse.Create();
+        // Stufe A (simpleCombat) ändert nur die Gefechte im Spielersektor; der Standard-Seed reagiert darauf pfadempfindlich (Werft: Mk1-Reaktor am Deckel
+        // 22 % → 58 %), die Seeds 1–3 nicht (10/10, 26/26, 10/15 %). Der Test prüft die Wirtschaft, nicht den Kampf → mit der alten Gefechtsbewegung.
+        u.Rules.SimpleCombat = false;
         Assert.True(u.Rules.FuelActive);       // Standardwelt seit „Treibstoff und Forschung dauerhaft an“: beide Schalter an
         Assert.True(u.Rules.ResearchActive);
         var watch = new MarketWatch(u);

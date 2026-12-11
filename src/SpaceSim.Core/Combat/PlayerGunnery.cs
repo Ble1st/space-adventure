@@ -428,7 +428,7 @@ public static class PlayerCombat
 
     /// <summary>Runde 17: Kaperer, deren Überfall auf den Spieler angekündigt ist (Warnzeit läuft), nach Fälligkeit.</summary>
     public static List<ShipId> Announced(Universe u, Ship player) =>
-        u.PendingEncounters.Where(p => p.Target == player.Id && p.Kind == EncounterKind.Raid && p.Source.Value != 0 && p.DueTick - u.Tick <= u.Rules.PlayerWarningTicks)
+        u.PendingEncounters.Where(p => p.Target == player.Id && p.Kind == EncounterKind.Raid && p.Source.Value != 0 && p.DueTick - u.Tick <= Math.Max(u.Rules.PlayerWarningTicks, u.Rules.RaidWarningTicks))
             .OrderBy(p => p.DueTick).ThenBy(p => p.Source.Value).Select(p => p.Source).ToList();
 
     /// <summary>Gegner im eigenen Gefecht nach Abstand (leer ohne Gefecht).</summary>

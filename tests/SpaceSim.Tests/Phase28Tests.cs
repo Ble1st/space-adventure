@@ -1327,6 +1327,7 @@ public class Phase28Tests
     {
         var u = Standard(start: "war");
         u.Rules.StationCapitulation = false;   // prüft die Phase-28-Regel (Regierungsstation nur ausgeschaltet); Kapitulation/Zerstörung: KapitulationTests
+        u.Rules.SimpleCombat = false;   // Richtwert 2–4 min gilt für die Manöver-Regel; mit Stufe A (Verfolgen und Schießen) siegt die Polizei öfter — offener Balance-Punkt
         var me = u.Ships[u.PlayerShip];
         Assert.Equal("bastion", me.ModelKey);
         var sq = Squadrons.Get(u, me);

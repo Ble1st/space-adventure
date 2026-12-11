@@ -85,10 +85,10 @@ public class HailTests
         var (u, _, raider, p) = Raid();
         long due = p.DueTick;
         Assert.True(Hail.Execute(u, HailTarget.OfShip(raider.Id), "stall").Success);
-        Assert.Equal(due + u.Rules.PlayerWarningTicks / 2, p.DueTick);
+        Assert.Equal(due + u.Rules.RaidWarningTicks / 2, p.DueTick);
         Assert.True(p.Stalled);
         Assert.False(Hail.Execute(u, HailTarget.OfShip(raider.Id), "stall").Success);
-        Assert.Equal(due + u.Rules.PlayerWarningTicks / 2, p.DueTick);
+        Assert.Equal(due + u.Rules.RaidWarningTicks / 2, p.DueTick);
     }
 
     [Fact]

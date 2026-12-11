@@ -26,6 +26,7 @@ public class KampfTests
         r.CombatManeuvers = false;
         r.StrafeRuns = false;
         r.SimpleCombat = false;
+        r.SimpleCombatWarningTicks = 20;
         r.ShipDamageFactor = 1f;
         r.MissileSpeedFactor = 1f;
         r.HeavyShipDamageFactor = 1f;
@@ -120,6 +121,7 @@ public class KampfTests
     {
         var def = TestWorlds.Def(fuel: false, research: false);
         if (!on) RevertKampf(def);
+        def.Rules!.SimpleCombat = false;   // dieser Test prüft die Manöver-Regel (Stufe A „Verfolgen und Schießen“: GefechtsbahnTests)
         var u = WorldBuilder.Build(def, 3);
         u.Rules.PlayerRaids = false;
         var me = u.Ships[u.PlayerShip];

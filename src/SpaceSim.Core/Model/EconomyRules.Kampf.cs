@@ -38,6 +38,8 @@ public sealed partial class EconomyRules
     /// Funk), die Ansicht blendet den Gefechtsmodus aus. Andere Sektoren rechnen unverändert auf der Abstandslinie. Aus = bisheriges Verhalten.
     /// </summary>
     public bool SimpleCombat;
+    /// <summary>Stufe A: Zeit zwischen Funkwarnung (Piratenüberfall) und Angriff in Ticks (20 = 5 s); nur mit <see cref="SimpleCombat"/>. „Hinhalten“ verlängert um die Hälfte.</summary>
+    public int SimpleCombatWarningTicks = 20;
     /// <summary>Gesamtmasse, ab der ein Schiff frontal statt im Vorbeiflug kämpft.</summary>
     public float StrafeHeavyMass = 25f;
     /// <summary>Vorbeiflug: so nah (Anteil des Wunschabstands) fliegt das Schiff gerade durch, ohne zum Ziel zu drehen.</summary>

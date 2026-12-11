@@ -254,10 +254,12 @@ public sealed class PirateSystem : ISimSystem
         foreach (var (s, w) in victims) { pick -= w; if (pick < 0) { victim = s; break; } }
         if (victim.Id == u.PlayerShip)   // Phase 12: nur das aktive Schiff bekommt eine Vorwarnung, Flottenschiffe werden sofort aufgelöst
         {
-            var pending = new PendingEncounter { Kind = EncounterKind.Raid, Source = raider.Id, Target = victim.Id, Sector = sector.Id, DueTick = u.Tick + u.Rules.PlayerWarningTicks };
+            var pending = new PendingEncounter { Kind = EncounterKind.Raid, Source = raider.Id, Target = victim.Id, Sector = sector.Id, DueTick = u.Tick + u.Rules.RaidWarningTicks };
             u.PendingEncounters.Add(pending);
             u.Events.Publish(new EncounterWarning(EncounterKind.Raid, sector.Id, raider.Id, victim.Id, pending.DueTick,
-                $"Piraten! {u.ActorName(raider.Owner)} nimmt Kurs auf dich — andocken oder den Sektor verlassen ({u.Rules.PlayerWarningTicks / SimClock.TicksPerSecond:0} s)."));
+                u.Rules.SimpleCombat
+                    ? $"{u.ActorName(raider.Owner)} (Funk): Fracht her oder wir schießen!"
+                    : $"Piraten! {u.ActorName(raider.Owner)} nimmt Kurs auf dich — andocken oder den Sektor verlassen ({u.Rules.PlayerWarningTicks / SimClock.TicksPerSecond:0} s)."));
             return;
         }
         // Phase 24: NPC-Opfer (auch Flottenschiffe des Spielers) im Rundengefecht; die Sofortauflösung bleibt als Schalter und für das aktive Spielerschiff
@@ -432,7 +434,7 @@ public sealed class PirateSystem : ISimSystem
                     Combat.Reinforcements.JoinSide(u, fight, raider, 1 - me.Side, "pack", fight.Participants.FirstOrDefault(p => p.Active && p.Side != me.Side));
                 else
                 {
-                    e.DueTick = u.Tick + u.Rules.PlayerWarningTicks;
+                    e.DueTick = u.Tick + u.Rules.RaidWarningTicks;
                     u.PendingEncounters.Add(e);
                 }
             }
