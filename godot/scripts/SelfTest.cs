@@ -2889,6 +2889,7 @@ public partial class SelfTest : Node
 			case 162: if (BlueprintMercStage(_frame - _stageStart)) Next(); break;   // Lücken IP2: Bauplan speichern/kaufen, Söldner anheuern (SelfTest.BlueprintMerc.cs)
 			case 160: if (UniverseEventStage(_frame - _stageStart)) Next(); break;   // Universumsereignisse: Frachtfund erzwungen, Toast/Marker, Behälter per Traktor-Tipp (SelfTest.UniverseEvents.cs)
 			case 156: if (HailStage(_frame - _stageStart)) Next(); break;   // Funk Stufe 1: Scanliste → 📡 Funk → Gespräch mit Kaperer und Station (SelfTest.Hail.cs)   // Nutzerwünsche: Aussteigen mit einem Tipp, Befehl angedockt, Debug-Spawn, Schiffsmenü (SelfTest.DockFlow.cs)
+			case 209: if (WeaponVisualStage(_frame - _stageStart)) Next(); break;   // Geschütze je Modul: Waffenoptik folgt dem Fit (SelfTest.Weapons.cs)
 			case 208: if (SimpleCombatStage(_frame - _stageStart)) Next(); break;   // Stufe A: kein Kampfmodus im HUD, Funk statt Ergeben-Taste (SelfTest.SimpleCombat.cs)
 			case 207: if (CarrierLandStage(_frame - _stageStart)) Next(); break;   // Träger-Landung: Kontexttaste, Hangar-Reiter, Übernehmen (SelfTest.CarrierLand.cs)
 			case 205: if (ModelsStage(_frame - _stageStart)) Next(); break;   // Modellrunde
@@ -2920,7 +2921,7 @@ public partial class SelfTest : Node
 
 	void Next() { _stage++; _stageStart = _frame; Ui.Screens.CommandScreen.TestHoldRebuild = false; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
-	const int LastStage = 208;
+	const int LastStage = 209;
 	string _p25RaiderEnd = "";
 	int _p25RaiderFight;
 	List<SectorId> _p8Sectors = new(); readonly HashSet<string> _p8Types = new(); int _p8Over;

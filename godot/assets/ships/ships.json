@@ -1,7 +1,7 @@
 {
   "axes": "Bug = -Z (Godot-Vorwaerts), oben = +Y, Steuerbord = +X; Laenge 2 (Halblaenge 1), Ursprung = Mitte der Bounding-Box",
   "nodes": "Rumpf = Node 'Hull'; drehende Werkzeuge = Kind-Nodes 'Rotor_*', Spaltbacken = 'Jaw_*'. Bei allen ist die lokale Z-Achse die Drehachse und der Node-Ursprung liegt auf ihr (spin beschreibt die Richtung im Schiff). contactRadius = Radius der Werkzeugfront quer zur Flugrichtung, relativ zur Halblaenge 1.",
-  "hardpoints": "Je Waffen-/PD-Slot der Klasse genau eine sichtbare Stellung, in Slot-Reihenfolge. slot = Index in shipClasses[].slots, kind = gun (starre Bugwaffe) | turret (Drehturm) | missile (Schachtfeld in der Huelle; bei missile_boat Werferkasten) | pd (Punktverteidigung), pos = Muendung bzw. Schachtoeffnung, dir = Grund-Schussrichtung, beides im Godot-Modellraum (Bug -Z, oben +Y, Halblaenge 1). node = eigener Turm-Node 'Turret_<slot>': Ursprung auf der Drehachse, Drehachse = lokales +Y, Rohr in Ruhe nach lokal -Z. empty = Slot ohne Modul (Lafette ohne Rohr). module = Modul laut fit.",
+  "hardpoints": "Je Waffen-/PD-Slot der Klasse genau eine sichtbare Stellung, in Slot-Reihenfolge (der Rumpf traegt nur den Sockel, die Waffe kommt aus godot/assets/weapons, size = Massstab der Waffe bzw. Schachtfeld [Breite, Tiefe]). slot = Index in shipClasses[].slots, kind = gun (starre Bugwaffe) | turret (Drehturm) | missile (Schachtfeld in der Huelle; bei missile_boat Werferkasten) | pd (Punktverteidigung), pos = Muendung bzw. Schachtoeffnung, dir = Grund-Schussrichtung, beides im Godot-Modellraum (Bug -Z, oben +Y, Halblaenge 1). node = eigener Turm-Node 'Turret_<slot>': Ursprung auf der Drehachse, Drehachse = lokales +Y, Rohr in Ruhe nach lokal -Z. empty = Slot ohne Modul (Lafette ohne Rohr). module = Modul laut fit.",
   "anchors": "Harpunenwerfer der Kontaktschuerfer (Ankertrossen): node = Kind-Node 'Harpoon_<n>' von 'Hull' (die Harpunenspitze, Ursprung an der Rohrmuendung, lokale -Z = Abschussrichtung), pos = Muendung, dir = Abschussrichtung (Einheitsvektor), beides im Godot-Modellraum (Bug -Z, oben +Y, Halblaenge 1). Rohr und Winde gehoeren zum Rumpf; Paare sind spiegelgleich (x -> -x), ein dritter Werfer liegt mittig.",
   "sizeScale": {
     "S": 1.0,
@@ -20,7 +20,7 @@
           "kind": "turret",
           "pos": [
             -0.0021,
-            0.2703,
+            0.2869,
             -0.5794
           ],
           "dir": [
@@ -29,6 +29,7 @@
             -1.0
           ],
           "node": "Turret_4",
+          "size": 0.0621,
           "module": "weapon_laser_s"
         }
       ]
@@ -52,6 +53,7 @@
             -1.0
           ],
           "node": "Turret_4",
+          "size": 0.054,
           "module": "weapon_laser_s"
         }
       ]
@@ -167,6 +169,7 @@
             -1.0
           ],
           "node": "Turret_6",
+          "size": 0.0658,
           "module": "weapon_laser_s"
         }
       ]
@@ -190,6 +193,7 @@
             -1.0
           ],
           "node": "Turret_6",
+          "size": 0.057,
           "module": "weapon_laser_s"
         }
       ]
@@ -241,8 +245,8 @@
           "kind": "turret",
           "pos": [
             -0.0018,
-            0.067,
-            -0.2756
+            0.0551,
+            -0.3694
           ],
           "dir": [
             0.0,
@@ -251,6 +255,7 @@
           ],
           "node": "Turret_6",
           "empty": true,
+          "size": 0.0457,
           "module": null
         }
       ]
@@ -274,6 +279,7 @@
             -1.0
           ],
           "node": "Turret_4",
+          "size": 0.048,
           "module": "weapon_laser_s"
         }
       ]
@@ -345,6 +351,7 @@
             0.0,
             -1.0
           ],
+          "size": 0.1915,
           "module": "weapon_laser_s"
         },
         {
@@ -360,6 +367,7 @@
             0.0,
             -1.0
           ],
+          "size": 0.2489,
           "module": "weapon_massdriver_s"
         }
       ]
@@ -382,6 +390,7 @@
             0.0,
             -1.0
           ],
+          "size": 0.2299,
           "module": "weapon_laser_s"
         },
         {
@@ -397,6 +406,7 @@
             0.0,
             -1.0
           ],
+          "size": 0.2299,
           "module": "weapon_massdriver_s"
         }
       ]
@@ -420,6 +430,7 @@
             -1.0
           ],
           "node": "Turret_3",
+          "size": 0.0443,
           "module": "weapon_laser_s"
         }
       ]
@@ -443,6 +454,7 @@
             -1.0
           ],
           "node": "Turret_3",
+          "size": 0.0494,
           "module": "weapon_laser_s"
         }
       ]
@@ -458,7 +470,7 @@
           "kind": "turret",
           "pos": [
             -0.0015,
-            0.1459,
+            0.1533,
             -0.2864
           ],
           "dir": [
@@ -467,6 +479,7 @@
             -1.0
           ],
           "node": "Turret_3",
+          "size": 0.0531,
           "module": "weapon_laser_s"
         }
       ]
@@ -490,6 +503,7 @@
             -1.0
           ],
           "node": "Turret_9",
+          "size": 0.0444,
           "module": "weapon_laser_s"
         }
       ]
@@ -513,6 +527,7 @@
             -1.0
           ],
           "node": "Turret_8",
+          "size": 0.0369,
           "module": "weapon_laser_s"
         }
       ]
@@ -789,6 +804,7 @@
             -1.0
           ],
           "node": "Turret_5",
+          "size": 0.048,
           "module": "weapon_laser_s"
         }
       ]
@@ -812,6 +828,7 @@
             -1.0
           ],
           "node": "Turret_6",
+          "size": 0.0416,
           "module": "weapon_laser_s"
         }
       ]
@@ -826,7 +843,7 @@
           "kind": "gun",
           "pos": [
             -0.1665,
-            0.1177,
+            0.1034,
             -0.6814
           ],
           "dir": [
@@ -834,6 +851,7 @@
             0.0,
             -1.0
           ],
+          "size": 0.1883,
           "module": "weapon_laser_s"
         },
         {
@@ -841,7 +859,7 @@
           "kind": "gun",
           "pos": [
             0.1665,
-            0.1177,
+            0.1034,
             -0.6524
           ],
           "dir": [
@@ -849,6 +867,7 @@
             0.0,
             -1.0
           ],
+          "size": 0.1738,
           "module": "weapon_massdriver_s"
         },
         {
@@ -856,7 +875,7 @@
           "kind": "turret",
           "pos": [
             -0.0,
-            -0.1658,
+            -0.1801,
             0.0605
           ],
           "dir": [
@@ -865,6 +884,7 @@
             -1.0
           ],
           "node": "Turret_7",
+          "size": 0.0652,
           "module": "weapon_laser_s"
         }
       ]
@@ -878,30 +898,32 @@
           "slot": 3,
           "kind": "gun",
           "pos": [
-            -0.3367,
-            -0.0188,
-            -0.999
+            -0.3588,
+            -0.0064,
+            -1.13
           ],
           "dir": [
             0.0,
             0.0,
             -1.0
           ],
+          "size": 0.104,
           "module": "weapon_laser_s"
         },
         {
           "slot": 4,
           "kind": "gun",
           "pos": [
-            0.3367,
-            -0.0188,
-            -0.999
+            0.3588,
+            -0.0064,
+            -1.13
           ],
           "dir": [
             0.0,
             0.0,
             -1.0
           ],
+          "size": 0.104,
           "module": "weapon_massdriver_s"
         },
         {
@@ -909,8 +931,8 @@
           "kind": "turret",
           "pos": [
             0.0,
-            0.134,
-            -0.2704
+            0.1564,
+            -0.3536
           ],
           "dir": [
             0.0,
@@ -918,6 +940,7 @@
             -1.0
           ],
           "node": "Turret_5",
+          "size": 0.0715,
           "module": "weapon_laser_s"
         },
         {
@@ -925,8 +948,8 @@
           "kind": "turret",
           "pos": [
             0.0,
-            0.134,
-            0.2665
+            0.1564,
+            0.2184
           ],
           "dir": [
             0.0,
@@ -934,15 +957,16 @@
             -1.0
           ],
           "node": "Turret_6",
+          "size": 0.0715,
           "module": "weapon_laser_s"
         },
         {
           "slot": 9,
           "kind": "pd",
           "pos": [
-            0.3367,
-            0.1314,
-            0.1654
+            0.3588,
+            0.1536,
+            0.1107
           ],
           "dir": [
             0.0,
@@ -950,6 +974,7 @@
             -1.0
           ],
           "node": "Turret_9",
+          "size": 0.0546,
           "module": "point_defense_s"
         }
       ]
@@ -965,12 +990,16 @@
           "pos": [
             -0.2574,
             -0.0427,
-            -0.3388
+            -0.3309
           ],
           "dir": [
             0.0,
             0.0,
             -1.0
+          ],
+          "size": [
+            0.2568,
+            0.2305
           ],
           "module": "missile_launcher_s"
         },
@@ -980,12 +1009,16 @@
           "pos": [
             0.2543,
             -0.0427,
-            -0.3388
+            -0.3309
           ],
           "dir": [
             0.0,
             0.0,
             -1.0
+          ],
+          "size": [
+            0.2568,
+            0.2305
           ],
           "module": "missile_launcher_radar_s"
         },
@@ -1003,6 +1036,7 @@
             -1.0
           ],
           "node": "Turret_5",
+          "size": 0.0527,
           "module": "weapon_laser_s"
         },
         {
@@ -1019,6 +1053,7 @@
             -1.0
           ],
           "node": "Turret_7",
+          "size": 0.0474,
           "module": "point_defense_s"
         }
       ]
@@ -1033,13 +1068,17 @@
           "kind": "missile",
           "pos": [
             -0.0954,
-            -0.0162,
+            -0.0203,
             -0.6575
           ],
           "dir": [
             0.0,
             1.0,
             -0.0
+          ],
+          "size": [
+            0.0879,
+            0.0625
           ],
           "module": "missile_launcher_s"
         },
@@ -1048,13 +1087,17 @@
           "kind": "missile",
           "pos": [
             0.093,
-            -0.0162,
+            -0.0203,
             -0.6575
           ],
           "dir": [
             0.0,
             1.0,
             -0.0
+          ],
+          "size": [
+            0.0879,
+            0.0625
           ],
           "module": "missile_launcher_s"
         },
@@ -1072,6 +1115,7 @@
             -1.0
           ],
           "node": "Turret_5",
+          "size": 0.0745,
           "module": "weapon_laser_s"
         },
         {
@@ -1088,6 +1132,7 @@
             -1.0
           ],
           "node": "Turret_6",
+          "size": 0.0782,
           "module": "weapon_massdriver_s"
         },
         {
@@ -1104,6 +1149,7 @@
             -1.0
           ],
           "node": "Turret_12",
+          "size": 0.0447,
           "module": "point_defense_s"
         }
       ]
@@ -1118,13 +1164,17 @@
           "kind": "missile",
           "pos": [
             -0.2148,
-            0.0101,
+            -0.0001,
             0.0356
           ],
           "dir": [
             0.0,
             1.0,
             -0.0
+          ],
+          "size": [
+            0.1405,
+            0.1405
           ],
           "module": "missile_launcher_s"
         },
@@ -1133,13 +1183,17 @@
           "kind": "missile",
           "pos": [
             0.2105,
-            0.0101,
+            -0.0001,
             0.0356
           ],
           "dir": [
             0.0,
             1.0,
             -0.0
+          ],
+          "size": [
+            0.1405,
+            0.1405
           ],
           "module": "missile_launcher_optical_s"
         }
@@ -1154,30 +1208,32 @@
           "slot": 2,
           "kind": "gun",
           "pos": [
-            -0.434,
-            -0.041,
-            -1.0
+            -0.5429,
+            -0.0208,
+            -1.5019
           ],
           "dir": [
             0.0,
             0.0,
             -1.0
           ],
+          "size": 0.289,
           "module": "weapon_laser_m"
         },
         {
           "slot": 3,
           "kind": "gun",
           "pos": [
-            0.434,
-            -0.041,
-            -1.0
+            0.5429,
+            -0.0208,
+            -1.5019
           ],
           "dir": [
             0.0,
             0.0,
             -1.0
           ],
+          "size": 0.289,
           "module": "weapon_laser_m"
         },
         {
@@ -1185,8 +1241,8 @@
           "kind": "turret",
           "pos": [
             0.0,
-            0.1793,
-            -0.0258
+            0.2548,
+            -0.2833
           ],
           "dir": [
             0.0,
@@ -1194,6 +1250,7 @@
             -1.0
           ],
           "node": "Turret_4",
+          "size": 0.1141,
           "module": "weapon_massdriver_s"
         }
       ]
@@ -1208,7 +1265,7 @@
           "kind": "turret",
           "pos": [
             -0.0012,
-            0.0661,
+            0.0524,
             -0.5823
           ],
           "dir": [
@@ -1217,6 +1274,7 @@
             -1.0
           ],
           "node": "Turret_3",
+          "size": 0.0621,
           "module": "weapon_laser_m"
         },
         {
@@ -1224,7 +1282,7 @@
           "kind": "turret",
           "pos": [
             -0.0012,
-            0.0661,
+            0.0524,
             -0.3193
           ],
           "dir": [
@@ -1233,6 +1291,7 @@
             -1.0
           ],
           "node": "Turret_4",
+          "size": 0.0621,
           "module": "weapon_laser_m"
         },
         {
@@ -1240,7 +1299,7 @@
           "kind": "turret",
           "pos": [
             -0.0012,
-            0.0661,
+            0.0524,
             -0.0563
           ],
           "dir": [
@@ -1249,6 +1308,7 @@
             -1.0
           ],
           "node": "Turret_5",
+          "size": 0.0621,
           "module": "weapon_laser_m"
         },
         {
@@ -1256,7 +1316,7 @@
           "kind": "turret",
           "pos": [
             -0.0012,
-            -0.2592,
+            -0.2729,
             -0.3845
           ],
           "dir": [
@@ -1265,6 +1325,7 @@
             -1.0
           ],
           "node": "Turret_6",
+          "size": 0.0511,
           "module": "weapon_massdriver_s"
         },
         {
@@ -1272,7 +1333,7 @@
           "kind": "pd",
           "pos": [
             -0.0012,
-            -0.2532,
+            -0.2668,
             0.0966
           ],
           "dir": [
@@ -1281,6 +1342,7 @@
             -1.0
           ],
           "node": "Turret_10",
+          "size": 0.0402,
           "module": "point_defense_s"
         }
       ]
@@ -1295,8 +1357,8 @@
           "kind": "turret",
           "pos": [
             -0.1522,
-            -0.0182,
-            -0.9357
+            -0.027,
+            -0.943
           ],
           "dir": [
             0.0,
@@ -1304,6 +1366,7 @@
             -1.0
           ],
           "node": "Turret_4",
+          "size": 0.0732,
           "module": "weapon_laser_l"
         },
         {
@@ -1311,8 +1374,8 @@
           "kind": "turret",
           "pos": [
             0.1522,
-            -0.0182,
-            -0.9357
+            -0.027,
+            -0.943
           ],
           "dir": [
             0.0,
@@ -1320,6 +1383,7 @@
             -1.0
           ],
           "node": "Turret_5",
+          "size": 0.0732,
           "module": "weapon_laser_l"
         },
         {
@@ -1327,13 +1391,17 @@
           "kind": "missile",
           "pos": [
             -0.0926,
-            0.0291,
+            0.0232,
             -0.456
           ],
           "dir": [
             0.0,
             1.0,
             -0.0
+          ],
+          "size": [
+            0.0502,
+            0.0711
           ],
           "module": "missile_launcher_s_mk2"
         },
@@ -1342,13 +1410,17 @@
           "kind": "missile",
           "pos": [
             0.0926,
-            0.0291,
+            0.0232,
             -0.456
           ],
           "dir": [
             0.0,
             1.0,
             -0.0
+          ],
+          "size": [
+            0.0502,
+            0.0711
           ],
           "module": "missile_launcher_s_mk2"
         },
@@ -1357,7 +1429,7 @@
           "kind": "turret",
           "pos": [
             -0.1588,
-            0.0543,
+            0.0513,
             0.1465
           ],
           "dir": [
@@ -1366,6 +1438,7 @@
             -1.0
           ],
           "node": "Turret_8",
+          "size": 0.0445,
           "module": "weapon_laser_m"
         },
         {
@@ -1373,7 +1446,7 @@
           "kind": "turret",
           "pos": [
             0.1588,
-            0.0543,
+            0.0513,
             0.1465
           ],
           "dir": [
@@ -1382,6 +1455,7 @@
             -1.0
           ],
           "node": "Turret_9",
+          "size": 0.0445,
           "module": "weapon_laser_m"
         },
         {
@@ -1389,7 +1463,7 @@
           "kind": "pd",
           "pos": [
             0.0,
-            0.0866,
+            0.0836,
             -0.1767
           ],
           "dir": [
@@ -1398,6 +1472,7 @@
             -1.0
           ],
           "node": "Turret_14",
+          "size": 0.0366,
           "module": "point_defense_s_mk2"
         },
         {
@@ -1405,7 +1480,7 @@
           "kind": "pd",
           "pos": [
             -0.0,
-            -0.2937,
+            -0.2967,
             -0.6213
           ],
           "dir": [
@@ -1414,6 +1489,7 @@
             -1.0
           ],
           "node": "Turret_16",
+          "size": 0.0366,
           "module": "point_defense_s_mk2"
         },
         {
@@ -1421,7 +1497,7 @@
           "kind": "turret",
           "pos": [
             -0.4367,
-            -0.0686,
+            -0.0716,
             0.4342
           ],
           "dir": [
@@ -1430,6 +1506,7 @@
             -1.0
           ],
           "node": "Turret_18",
+          "size": 0.0445,
           "module": "weapon_laser_m"
         },
         {
@@ -1437,7 +1514,7 @@
           "kind": "turret",
           "pos": [
             0.4367,
-            -0.0686,
+            -0.0716,
             0.4342
           ],
           "dir": [
@@ -1446,6 +1523,7 @@
             -1.0
           ],
           "node": "Turret_19",
+          "size": 0.0445,
           "module": "weapon_laser_m"
         },
         {
@@ -1453,7 +1531,7 @@
           "kind": "turret",
           "pos": [
             -0.0,
-            -0.317,
+            -0.3199,
             -0.2075
           ],
           "dir": [
@@ -1462,6 +1540,7 @@
             -1.0
           ],
           "node": "Turret_20",
+          "size": 0.0314,
           "module": "weapon_laser_s"
         }
       ]
@@ -1485,6 +1564,7 @@
             -1.0
           ],
           "node": "Turret_3",
+          "size": 0.0517,
           "module": "weapon_laser_m"
         },
         {
@@ -1501,6 +1581,7 @@
             -1.0
           ],
           "node": "Turret_4",
+          "size": 0.0517,
           "module": "weapon_laser_m"
         },
         {
@@ -1517,6 +1598,7 @@
             -1.0
           ],
           "node": "Turret_5",
+          "size": 0.0353,
           "module": "weapon_laser_s"
         },
         {
@@ -1533,6 +1615,7 @@
             -1.0
           ],
           "node": "Turret_6",
+          "size": 0.0353,
           "module": "weapon_laser_s"
         },
         {
@@ -1549,6 +1632,7 @@
             -1.0
           ],
           "node": "Turret_9",
+          "size": 0.0335,
           "module": "point_defense_s"
         },
         {
@@ -1565,6 +1649,7 @@
             -1.0
           ],
           "node": "Turret_10",
+          "size": 0.0335,
           "module": "point_defense_s"
         }
       ]
