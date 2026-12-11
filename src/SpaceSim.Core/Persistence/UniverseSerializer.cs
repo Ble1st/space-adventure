@@ -418,6 +418,7 @@ public static class UniverseSerializer
                 BuiltTick = st.BuiltTick, Activity = st.Activity, Starved = st.Starved, Panic = st.Panic, Profit = ToSave(st.Profit),
                 CalmSince = st.CalmSince < 0 ? null : st.CalmSince,
                 Integrity = st.Integrity == 1f ? null : st.Integrity,   // Ausbau Punkt 8
+                TankerRespawnAt = st.TankerRespawnAt,   // Tankerrettung
                 Rotation = st.Rotation == 0f ? null : st.Rotation,
                 CapitulationLockUntil = st.CapitulationLockUntil, Unpaid = st.Unpaid, Dormant = st.Dormant,   // Ausgleich, Welle C (additiv)
             });
@@ -889,6 +890,7 @@ public static class UniverseSerializer
                 BuiltTick = st.BuiltTick, Activity = st.Activity, Starved = st.Starved, Panic = st.Panic, Profit = FromSave(st.Profit),
                 CalmSince = st.CalmSince ?? -1,
                 Integrity = st.Integrity ?? 1f,   // Ausbau Punkt 8
+                TankerRespawnAt = st.TankerRespawnAt,
                 Rotation = st.Rotation ?? 0f,
                 CapitulationLockUntil = st.CapitulationLockUntil, Unpaid = st.Unpaid, Dormant = st.Dormant,   // Ausgleich, Welle C (additiv)
             };
@@ -936,7 +938,7 @@ public static class UniverseSerializer
     };
 
     /// <summary>Phase 12: Befehl ins erweiterte <see cref="OrderSave"/> (Art + Ganzzahlen, Listen für Streifenrunde und Kommazahlen).</summary>
-    static OrderSave ToSave(ShipCommand c) => c switch
+    internal static OrderSave ToSave(ShipCommand c) => c switch
     {
         GoToCommand g => new OrderSave { Kind = CommandKinds.GoTo, A = g.Sector.Value, B = g.Station.Value, Values = new List<float> { g.Position.X, g.Position.Y } },
         HoldCommand => new OrderSave { Kind = CommandKinds.Hold },
@@ -961,7 +963,7 @@ public static class UniverseSerializer
     internal static AutoLimits LimitsFrom(OrderSave o) =>
         new(new SectorId(o.A), o.B, o.Values is { Count: > 0 } v ? v[0] : 0f, o.Values is { Count: > 1 } w ? w[1] : 0f, o.Values is { Count: > 2 } x && x[2] > 0.5f);
 
-    static ShipCommand CommandFromSave(OrderSave o) => o.Kind switch
+    internal static ShipCommand CommandFromSave(OrderSave o) => o.Kind switch
     {
         CommandKinds.GoTo => new GoToCommand(new SectorId(o.A), new Vec2(o.Values?.ElementAtOrDefault(0) ?? 0f, o.Values?.ElementAtOrDefault(1) ?? 0f), new StationId(o.B)),
         CommandKinds.Hold => new HoldCommand(),

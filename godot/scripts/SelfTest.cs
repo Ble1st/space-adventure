@@ -324,7 +324,9 @@ public partial class SelfTest : Node
 					pl.Fuel[prop] = 0f;
 					Check(SpaceSim.Core.Flight.PlayerFuel.ThrottleCap(_m.Session.U, pl) < 1f, "Leerer Tank deckelt das Tempo (Notantrieb)");
 					float cr = _m.Session.U.PlayerWallet.Credits;
+					bool rescueRule = u.Rules.TankerRescue; u.Rules.TankerRescue = false;   // Tankerrettung (Stufe 211) hat ihre eigene Prüfung: hier der alte Sofort-Notruf
 					_m.TestCommand("emergency");
+					u.Rules.TankerRescue = rescueRule;
 					Check(pl.TotalFuel > 0f && _m.Session.U.PlayerWallet.Credits < cr, $"Notruf liefert Treibstoff gegen Credits (Tank {pl.TotalFuel:0.0})");
 					Check(SpaceSim.Core.Flight.PlayerFuel.ThrottleCap(_m.Session.U, pl) >= 1f, "Nach dem Notruf wieder volles Tempo");
 					pl.Fuel[prop] = saved;
@@ -2889,6 +2891,7 @@ public partial class SelfTest : Node
 			case 162: if (BlueprintMercStage(_frame - _stageStart)) Next(); break;   // Lücken IP2: Bauplan speichern/kaufen, Söldner anheuern (SelfTest.BlueprintMerc.cs)
 			case 160: if (UniverseEventStage(_frame - _stageStart)) Next(); break;   // Universumsereignisse: Frachtfund erzwungen, Toast/Marker, Behälter per Traktor-Tipp (SelfTest.UniverseEvents.cs)
 			case 156: if (HailStage(_frame - _stageStart)) Next(); break;   // Funk Stufe 1: Scanliste → 📡 Funk → Gespräch mit Kaperer und Station (SelfTest.Hail.cs)   // Nutzerwünsche: Aussteigen mit einem Tipp, Befehl angedockt, Debug-Spawn, Schiffsmenü (SelfTest.DockFlow.cs)
+			case 211: if (RescueStage(_frame - _stageStart)) Next(); break;   // Tankerrettung: Notruf ruft die Minizisterne, Tanken nur im Stillstand, Routenzeile (SelfTest.Rescue.cs)
 			case 209: if (BauauftragStage(_frame - _stageStart)) Next(); break;   // Bauauftrag an der Werft: „In Auftrag geben“ per Tipp, Teile per Debug, Montage, „Besitz“-Zeile, Abholen per Tipp (SelfTest.Bauauftrag.cs)
 			case 208: if (SimpleCombatStage(_frame - _stageStart)) Next(); break;   // Stufe A: kein Kampfmodus im HUD, Funk statt Ergeben-Taste (SelfTest.SimpleCombat.cs)
 			case 207: if (CarrierLandStage(_frame - _stageStart)) Next(); break;   // Träger-Landung: Kontexttaste, Hangar-Reiter, Übernehmen (SelfTest.CarrierLand.cs)
@@ -2921,7 +2924,7 @@ public partial class SelfTest : Node
 
 	void Next() { _stage++; _stageStart = _frame; Ui.Screens.CommandScreen.TestHoldRebuild = false; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
-	const int LastStage = 209;
+	const int LastStage = 211;
 	string _p25RaiderEnd = "";
 	int _p25RaiderFight;
 	List<SectorId> _p8Sectors = new(); readonly HashSet<string> _p8Types = new(); int _p8Over;

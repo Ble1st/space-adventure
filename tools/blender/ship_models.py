@@ -1102,6 +1102,30 @@ def cistern(b):
     navl(b, 2.4, -5.0, 0.0)
 
 
+@ship("mini_cistern", "S", "Minizisterne (Rettungstanker der Raffinerien): kleine Tankspindel wie die Zisterne, 6 Druckkoerper-Woelbungen (3 je Seite, 120) unter Panzerkragen, Bugkapsel mit Fensterring, ein beringtes Triebwerk mittig, kleiner Laserturm", cargo=120)
+def mini_cistern(b):
+    n = segs("mini_cistern") // 2
+    y0 = 2.0
+    S = [(4.6, 0.0, 0.0), (4.0, 0.6, 0.45), (3.2, 1.0, 0.8), (y0, 1.15, 0.9), (y0 - n * SEG, 1.15, 0.9),
+         (-2.8, 0.95, 0.75), (-4.2, 0.6, 0.5)]
+    b.loft(S, M("Hull"), shape="round", n=10)
+    dress(b, S, seed=21.0, shape="round")
+    for i in range(n):
+        y = y0 - SEG * (i + 0.5)
+        for s in (1, -1):
+            b.sphere(0.5, M("Steel"), seg=8, rings=5, loc=(s * 1.02, y, 0.1))
+    for i in range(0, n + 1, 3):
+        band(b, S, y0 - SEG * i, shape="round", g=1.3, t=0.24, mat="Armor")
+    b.loft([(3.8, 0.62, 0.5), (3.3, 1.06, 0.86)], M("Glass"), shape="round", n=10)
+    b.strut(V(0, 2.4, 0.95), V(0, -1.6, 0.95), 0.1, M("Copper"), seg=5)
+    for x in (-0.4, 0.4):
+        b.box(0.1, 0.9, 0.2, M("Hazard"), loc=(x * 1.6, -3.0, 0.78))
+    engine(b, (0, -4.3, 0.0), 0.62)
+    thrusters(b, [(1.0, -2.9, 0.0), (-1.0, -2.9, 0.0)], s=0.32)
+    hp_turret(b, 6, (0, 2.9, 0.82), s=0.3)
+    navl(b, 1.25, -1.6, 0.0)
+
+
 @ship("behemoth", "L", "Schwerer Frachter (Kastenrueckgrat): langer massiger Rumpf mit fuenf Frachtbloecken zu je 5 Segmenten (500) zwischen Panzerkragen, Keilbug mit Fensterband, Laserturm, Triebwerksblock mit drei beringten Duesen, Antennen", cargo=500)
 def behemoth(b):
     nb, per = 5, segs("behemoth") // 5

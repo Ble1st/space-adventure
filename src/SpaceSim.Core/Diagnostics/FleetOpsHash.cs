@@ -22,6 +22,10 @@ public static class FleetOpsHash
                 break;
             case ExploreSectorCommand e: mix(0xF116u); mix((ulong)e.Sector.Value); break;   // Ausbau Punkt 16
             case ExploreUniverseCommand: mix(0xF117u); break;
+            case RescueCommand r:   // Tankerrettung
+                mix(0xF11Au); mix((ulong)r.Target.Value); mix((ulong)(uint)r.Phase); mix((ulong)(uint)r.Since); if (r.Price > 0f) { mix(0xF11Cu); mixF(r.Price); }
+                if (r.Previous is { } pv) { mix(0xF11Bu); foreach (var ch in pv.Kind) mix(ch); }
+                break;
             case SupplyCommand v: mix(0xF119u); mix((ulong)v.Sector.Value); break;   // Welle D
             case TaxiCommand t:   // Ausbau Punkt 14
                 mix(0xF118u); mix((ulong)t.Limits.Center.Value); mix((ulong)(uint)t.Limits.RadiusJumps); mixF(t.Limits.MaxBuyFactor); mixF(t.Limits.Reserve);

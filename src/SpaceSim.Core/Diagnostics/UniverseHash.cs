@@ -35,6 +35,7 @@ public static class UniverseHash
             foreach (var rr in st.Production) if (rr.Research is { } rk) { Mix(0x0701UL); MixString(rk); }   // Ausbau Punkt 7: Forschungsrezepte (nur wenn vorhanden)
             if (st.Rotation != 0f) { Mix(0x2074UL); MixF(st.Rotation); }   // eigene Stationen: Drehung (nur wenn gesetzt)
             if (st.CapitulationLockUntil != 0) { Mix(0x2076UL); Mix((ulong)st.CapitulationLockUntil); }   // Ausgleich: Kapitulationssperre
+            if (st.TankerRespawnAt != 0) { Mix(0x2079UL); Mix((ulong)st.TankerRespawnAt); }   // Tankerrettung: Minizisterne (nur wenn gesetzt)
             if (st.Unpaid) Mix(0x2077UL);   // Ausgleich: Regierungsunterhalt unbezahlt
             if (st.Dormant) Mix(0x2078UL);   // Welle C: ruhende eigene Behörde
             foreach (var (g, e) in st.Market.OrderBy(k => k.Key.Value))

@@ -6,7 +6,7 @@ namespace SpaceSim.Core.Model;
 /// gesetzlosen Akteurs (<see cref="Simulation.PirateSystem"/>).
 /// </summary>
 /// <summary>Aufgabe (Etikett). Phase 28: <see cref="Warship"/> = Kriegsschiff einer Fraktion (nur im Krieg gekauft).</summary>
-public enum ShipRole { Trader, Miner, Fighter, Player, Builder, Police, Pirate, Warship, Collector, Salvager, Smuggler, Derelict }
+public enum ShipRole { Trader, Miner, Fighter, Player, Builder, Police, Pirate, Warship, Collector, Salvager, Smuggler, Derelict, Tanker }
 public enum TradePhase { Idle, GoingToBuy, GoingToSell }
 public enum MinePhase { Idle, GoingToField, Mining, GoingToStation }
 
@@ -179,7 +179,7 @@ public sealed class Ship : ICreditAccount
     public long DerelictUntil;
 
     /// <summary>Wirtschaftlich aktives KI-Schiff (Händler oder Miner): Fracht- oder Schürffähigkeit, von der KI gesteuert.</summary>
-    public bool IsEconomyAi => Controller == Controller.Ai && (Has(Capability.Cargo) || Has(Capability.Mining));
+    public bool IsEconomyAi => Controller == Controller.Ai && Role != ShipRole.Tanker && (Has(Capability.Cargo) || Has(Capability.Mining));
 
     /// <summary>Phase 8: von der KI gesteuertes Bauschiff (Etikett <see cref="ShipRole.Builder"/> und Fähigkeit <see cref="Capability.Construction"/>).</summary>
     public bool IsAiBuilder => Controller == Controller.Ai && Role == ShipRole.Builder && Has(Capability.Construction);

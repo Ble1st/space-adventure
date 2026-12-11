@@ -543,3 +543,45 @@ Solange ein Funkgespräch offen ist, ist die Kontexttaste ausgeblendet (sie lag 
 Tests: `VerbandTests` (Wende ohne Sprung und ohne Durchfliegen, langsamer Bezug, Verband aus der Auswahl + Befehl an den Verband, Einzelbefehle mit
 Kapazität, Verweigerungsgründe, Funk „Befehl geben“/„Wechseln“ auch aus anderem Sektor); `HailTests` erwartet die neue Themenreihenfolge.
 Selbsttest-Stufe 199 (`SelfTest.Verband.cs`, echte Tipps); ui-check-Zustände `kz-squadrons`, `kz-verbaende-auswahl`, `flug-funk-eigen`.
+
+## 21. Tankerrettung: echter Retter statt Sofort-Notruf
+
+Nutzerentscheidung: der Notruf bei leerem Tank kauft nicht mehr sofort Treibstoff zum doppelten Preis, sondern ruft einen **Tanker**. Das Tanken dauert
+und braucht Stillstand. Schalter `rules.tankerRescue` (Code aus = alter Notruf und sofortiger Versorger, Standardwelt an); Regeln in
+`Model/EconomyRules.Rescue.cs`, Logik `Simulation/TankerRescue.cs` (Befehl „Retten“ `RescueCommand`, Ausführer `RescueExecutor`, `TankerRescueSystem` im
+Aufträge-Modul, Intervall 20), Comms `Comms/TankerRescueAction.cs`, Ansicht `godot/scripts/Main.Rescue.cs`.
+
+**Wer kommt (in dieser Reihenfolge).**
+1. *Eigener Tanker:* das nächste eigene Schiff (Besitzer des Gestrandeten, nicht das aktive Schiff, kein Minizisternen-Schiff), das ≥ 5 Einheiten einer
+   Treibstoffsorte im Laderaum hat, die der Tank des Gestrandeten fasst, nicht im Gefecht/Notfall, Ziel erreichbar (auch über Tore) und der eigene Tank
+   reicht. Es fliegt hin (Meldung „Zisterne unterwegs · 3 Sprünge · ~4 min“), tankt aus seiner Fracht (keine Extrakosten, die Fracht war schon gekauft) und
+   **nimmt danach seinen früheren Befehl wieder auf** (`RescueCommand.Previous`, gespeichert).
+2. *Minizisterne:* jede fertige **Treibstoffraffinerie** und **Gasraffinerie** (`rules.tankerStationTypes`; Anreicherungsanlage nicht) besitzt eine
+   Minizisterne (Modell `mini_cistern`, Klasse Skiff S, zwei Kanisterräume = 120 Einheiten, kleiner Laserturm, Rolle `Tanker`). Sie entsteht, sobald die
+   Raffinerie fertig ist (auch bei neu gebauten), gehört dem Besitzer der Station, handelt nicht und schürft nicht (`Ship.IsEconomyAi` schließt die Rolle
+   aus: kein Handel, keine Flottengrenze, keine Messung, kein Unterhalt). Geht sie verloren, wird sie nach `tankerRespawnTicks` (6000 = 25 min) ersetzt
+   (`Station.TankerRespawnAt`: 0 noch nie, −1 vorhanden, sonst Tick). Beim Ruf lädt sie bis zu 120 Einheiten aus dem Lager der Raffinerie, fliegt zum Schiff,
+   tankt gegen Bezahlung und fliegt heim; was übrig ist, geht zurück ins Lager.
+3. *Letzte Rettung* (`tankerNotrufFallback`, nur für das aktive Schiff): ist kein Tanker erreichbar, kauft der alte Sofort-Notruf (2 × Basispreis, nur bis
+   zur nächsten Tankstelle) — mit der klaren Meldung „Kein Tanker erreichbar – letzte Rettung: …“. Aus: dann keine Hilfe.
+
+**Preis der Minizisterne.** Einsatzpauschale `tankerCallFee` 60 Cr (bei Ankunft, wird sie nicht gezahlt, bricht der Einsatz ab) plus je Einheit
+min(Marktpreis der Raffinerie × `tankerPriceFactor` 1,5; Basispreis × `tankerPriceCap` 1,8), beim Abflug festgelegt (`RescueCommand.Price`, das leere Lager
+treibt den Preis nicht hoch). Das Geld geht an die Station. Damit ist der Einheitspreis nie über dem alten Notruf (2 ×) und meist darunter; der Notruf kaufte
+aber nur den Weg bis zur Tankstelle, die Minizisterne füllt bis 120 Einheiten (Vorschau „ca. n Cr“ in der Meldung und in Comms).
+
+**Tanken dauert (auch beim Versorger).** Rate je Sekunde nach Größe des Spenders (`tankerRateS/M/L/Xl` 4 · 8 · 16 · 24; 4 Ticks = 1 s). Beide Schiffe müssen
+**stillstehen** (NPC: nicht unterwegs; aktives Schiff im Flug: `Universe.PlayerSpeed ≤ tankerStillSpeed` 0,5, die Ansicht setzt es je Bild, nie gespeichert) und
+nah beieinander liegen (`tankerTransferRange` 30, oder an derselben Station). Bewegt sich das Ziel, ruht das Tanken; steht es `tankerWaitTicks` (1200 = 5 min)
+nicht still, gibt der Tanker auf. Der Befehl „Versorgen“ (Welle D) fließt jetzt ebenfalls mit Rate und nur im Stillstand (Reichweite wie bisher
+`fleetSupplyRange`; Munition und Raketen bleiben sofort; sich selbst tanken geht sofort). Regel aus = wie vorher.
+
+**Oberfläche.** Menü „Notruf“ (nur mit Treibstoff) ruft den Tanker; die Routenzeile zeigt „Zisterne unterwegs · n Sprünge · ~n min“, dann „Bitte anhalten
+(Schub 0) – Tanker wartet“, dann „Tanken 40 %“; Toasts bei Ende (voll, leer, aufgegeben, Kasse).
+
+**Eigene Flottenschiffe ohne Treibstoff** (nicht das aktive, frei im Raum): `tankerFleetAutoCall` — gibt es einen eigenen Tanker, ruft das Schiff ihn selbst
+(das System prüft alle 20 Ticks); sonst kommt eine Funknachricht „Ohne Treibstoff – Schiff X“ (einmal je Schiff, Verfall nach einem Tag) mit der Antwort
+„Tanker schicken“ (Comms-Aktion `rescue:<ShipId>`: eigener Tanker, sonst Minizisterne; Vorschau mit Kosten).
+
+**Speichern.** Additiv (Save bleibt v17): `OrderSave.Inner` (der unterbrochene Befehl), `StationSave.TankerRespawnAt`; die Minizisterne ist ein normales Schiff mit
+`HomeBase`. Die Migrationsbasis streicht Modell und Regeln. Tests: `TankerRescueTests` (12), Selbsttest-Stufe 211.

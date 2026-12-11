@@ -17,7 +17,7 @@ public class Phase29Tests
         "weapon_massdriver_s_mk2", "missile_launcher_s_mk2", "power_bank_s_mk2", "point_defense_s_mk2", "reactor_m",
         "drill_head_s", "cutting_wheel_s", "cutting_wheel_m", "cutting_drum_l" };
 
-    static readonly string[] LateShips = { "corvette", "missile_boat", "bomber", "gunboat", "destroyer", "battlecruiser", "strip_miner" };
+    static readonly string[] LateShips = { "corvette", "missile_boat", "bomber", "gunboat", "destroyer", "battlecruiser", "strip_miner", "mini_cistern" };
 
     /// <summary>Phase 29 zurückdrehen (für die Referenz-Hash-Tests über <see cref="Phase28Tests.RevertPhase28"/>).</summary>
     /// <summary>Runde 24 zurückdrehen: Startbestände der Werftregale wie vorher; Befehlsstufe ohne Abschlag für eigene Schiffe.</summary>
@@ -162,7 +162,7 @@ public class Phase29Tests
             var st = StatsOf(u, m);
             Assert.Null(FitRules.Check(u.SlotTypes, u.Modules, cls, cls.Slots, m.Fit));   // Energiebilanz und Slots gültig
             string role = CombatModels.IsCombat(st) ? "Kampf" : m.Jobs.Contains("build") ? "Bau" : m.Jobs.Contains("trade") && m.Jobs.Contains("mine") ? "Mehrzweck"
-                : m.Jobs.Contains("trade") ? "Handel" : m.Jobs.Contains("gas") ? "Gasernte" : m.Jobs.Contains("salvage") ? "Bergung" : m.Key == "shadow" ? "Schmuggel" : (st.Capabilities & Capability.Mining) != 0 || st.SplitPower > 0f ? "Bergbau" : "?";
+                : m.Jobs.Contains("trade") ? "Handel" : m.Jobs.Contains("gas") ? "Gasernte" : m.Jobs.Contains("salvage") ? "Bergung" : m.Key == "shadow" ? "Schmuggel" : m.Key == "mini_cistern" ? "Rettung" : (st.Capabilities & Capability.Mining) != 0 || st.SplitPower > 0f ? "Bergbau" : "?";
             Assert.True(role != "?", $"{m.Key}: keine Rolle");
             cells.Add($"{role}/{cls.Size}");
             string core = $"{st.Cargo}|{st.CargoSolid}|{st.CargoLiquid}|{st.Speed:0.0}|{st.Hull}|{st.WeaponPower:0.0}|{st.Shield}|{st.Armor}|{st.LaserChunkChanceMult}|{st.SplitPower}|{st.ContactMining}";
@@ -172,7 +172,7 @@ public class Phase29Tests
         }
         foreach (var need in new[] { "Handel/S", "Handel/M", "Handel/L", "Bergbau/S", "Bergbau/M", "Bergbau/L", "Mehrzweck/S", "Mehrzweck/M", "Kampf/S", "Kampf/M", "Kampf/L", "Kampf/XL", "Bau/M" })
             Assert.Contains(need, cells);
-        Assert.Equal(34, u.ShipModels.Count);   // Träger: + Albatros; 4 Einheitsmodelle + 27 benannte; Gasernte: + Gasschöpfer; Ausbau Punkt 4: + Bergeschiff; Ausbau Punkt 5: + Schatten (Schmuggler)
+        Assert.Equal(35, u.ShipModels.Count);   // Tankerrettung: + Minizisterne; Träger: + Albatros; 4 Einheitsmodelle + 27 benannte; Gasernte: + Gasschöpfer; Ausbau Punkt 4: + Bergeschiff; Ausbau Punkt 5: + Schatten (Schmuggler)
         // Skiffs sind Standardmodelle; jeder Händler bewaffnet
         Assert.Equal(new[] { "mine", "trade" }, u.ShipModels["pip"].Jobs.OrderBy(j => j));
         Assert.Contains("trade", u.ShipModels["nomad"].Jobs);

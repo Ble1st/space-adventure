@@ -67,6 +67,8 @@ public sealed class Universe
     /// Rein Ansichtszustand (nicht gespeichert, nicht im Hash): das Order-System pausiert den Befehl dann nicht, die Materialisierung zeigt das
     /// aktive Schiff als normales Sektor-Schiff, und die Ansicht sperrt die Steuerung (Kamera bleibt frei).</summary>
     public bool PlayerSpectates;
+    /// <summary>Tankerrettung: Tempo des aktiven Spielerschiffs im Flug in Einheiten/s — von der Ansicht gesetzt, nie gespeichert (0 = steht oder angedockt). Das Tanken braucht Stillstand.</summary>
+    public float PlayerSpeed;
 
     /// <summary>
     /// Akteure (Phase 9): Fraktionsakteure (Id = Fraktions-Id), die Sammelgruppe „Freie“ (<see cref="FreeActor"/>), der Spieler

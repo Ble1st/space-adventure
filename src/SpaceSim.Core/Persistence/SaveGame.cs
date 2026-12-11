@@ -785,6 +785,8 @@ public sealed class StationSave
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? CalmSince { get; set; }
     /// <summary>Ausbau Punkt 8 (additiv): Zustand der Station 0..1, null = 1.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public float? Integrity { get; set; }
+    /// <summary>Tankerrettung (additiv): Zustand der Minizisterne dieser Raffinerie.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long TankerRespawnAt { get; set; }
     /// <summary>Eigene Stationen: Drehung des Modells in Grad (additiv), null = 0.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public float? Rotation { get; set; }
     /// <summary>Ausgleich (additiv): Kapitulationssperre bis Tick.</summary>
@@ -818,6 +820,8 @@ public sealed class OrderSave
     public string Kind { get; set; } = ""; public int A { get; set; } public int B { get; set; } public int C { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<int>? Ids { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<float>? Values { get; set; }
+    /// <summary>Tankerrettung (additiv): der unterbrochene Befehl des Tankers (Befehl „Retten“ nimmt ihn nach der Rettung wieder auf).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public OrderSave? Inner { get; set; }
 }
 public sealed class LegSave { public int Sector { get; set; } public Vec2 From { get; set; } public Vec2 To { get; set; } public long Start { get; set; } public long End { get; set; } }
 

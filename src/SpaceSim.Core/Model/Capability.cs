@@ -48,6 +48,7 @@ public static class CapabilityDefaults
         ShipRole.Warship => Capability.Combat,   // Ausbau Punkt 17: Schutzflotte der Banditen steht in der Startwelt (Kriegsschiffe kommen sonst nur per Kauf, Fähigkeit aus dem Fit)
         ShipRole.Collector => Capability.Cargo | Capability.GasHarvest,   // Gasernte
         ShipRole.Salvager => Capability.Cargo | Capability.Salvage,   // Ausbau Punkt 4: NPC-Bergung
+        ShipRole.Tanker => Capability.Cargo,   // Tankerrettung: Minizisterne einer Raffinerie
         ShipRole.Smuggler => Capability.Cargo,   // Ausbau Punkt 5: Schmuggler (Tarnung/Sprung aus dem Rumpf)
         _ => Capability.None,
     };

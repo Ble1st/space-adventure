@@ -196,6 +196,22 @@
   "playerOrderMax": 3,
   "playerOrderMaxXl": 1,
   "playerOrderReminderTicks": 57600,
+  "tankerRescue": true,
+  "tankerRescueModel": "mini_cistern",
+  "tankerStationTypes": ["fuel_refinery", "gas_refinery"],
+  "tankerRespawnTicks": 6000,
+  "tankerRateS": 4,
+  "tankerRateM": 8,
+  "tankerRateL": 16,
+  "tankerRateXl": 24,
+  "tankerTransferRange": 30,
+  "tankerStillSpeed": 0.5,
+  "tankerWaitTicks": 1200,
+  "tankerPriceFactor": 1.5,
+  "tankerCallFee": 60,
+  "tankerPriceCap": 1.8,
+  "tankerNotrufFallback": true,
+  "tankerFleetAutoCall": true,
   "siegeMuster": true,
   "siegeMusterShare": 0.75,
   "siegeMusterTicks": 2400,
@@ -5526,6 +5542,20 @@
    ],
    "jobs": [
     "trade"
+   ]
+  },
+  {
+   "key": "mini_cistern",
+   "class": "skiff",
+   "name": "Minizisterne",
+   "fit": [
+    "reactor_mk1",
+    "chem_engine_s",
+    null,
+    "canister_bay_s",
+    "canister_bay_s",
+    null,
+    "weapon_laser_s"
    ]
   },
   {

@@ -180,3 +180,10 @@ bzw. warum kein Auftrag geht). Eigene Aufträge dieser Werft stehen oben als Kar
 „abholbereit — Restzahlung X Cr“, mit „Stornieren“ (zwei Tipps, Gebühr in der Unterzeile; nur vor der Montage) bzw. „Abholen“. Kommandozentrale „Besitz“,
 Reiter „Schiffe“: je Auftrag eine Zeile oben (`PlayerShipOrders.Line`) mit „Abholen“ (aus der Ferne nur innerhalb der Befehlskapazität) bzw.
 „Stornieren“. Fertigmeldung als Toast und Comms „Schiff fertig“. Regeln: docs/SCHIFFE.md „Bauauftrag an der Werft“.
+
+## 11. Notruf = Tanker rufen (Tankerrettung)
+
+Der Menüpunkt „Notruf“ (Hamburger-Menü, nur mit Treibstoff) ruft jetzt einen Tanker (Details: docs/FLOTTEN.md Abschnitt 21). Antwort als Toast („Minizisterne
+(Treibstoffraffinerie Beta) unterwegs · im Sektor · ~1 min · ca. 5670 Cr — Schiff anhalten (Schub 0), bis getankt ist“) und als Routenzeile im Flug-HUD:
+Anflug → „Bitte anhalten (Schub 0) – Tanker wartet“ → „Tanken 40 %“. Tanken geht nur im Stillstand (Schubregler auf STOPP, nicht von Hand steuern). Ohne
+Tanker erreichbar bleibt der alte Sofort-Notruf als letzte Rettung. Gestrandete Flottenschiffe melden sich im Posteingang mit „Tanker schicken“.

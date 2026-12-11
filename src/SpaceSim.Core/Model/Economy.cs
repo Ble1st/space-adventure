@@ -260,6 +260,8 @@ public sealed class Station
     public float Rotation;
     /// <summary>Ausgleich (Regel <see cref="EconomyRules.CapitulationCooldownTicks"/>): bis zu diesem Tick kann die Station nicht erneut kapitulieren (0 = keine Sperre).</summary>
     public long CapitulationLockUntil;
+    /// <summary>Tankerrettung: Minizisterne dieser Raffinerie — 0 = noch nie gebaut (sofort bauen), −1 = steht oder wird gerade gebraucht, sonst Tick, ab dem eine verlorene ersetzt wird. Gespeichert, gehasht nur wenn ≠ 0.</summary>
+    public long TankerRespawnAt;
     /// <summary>Ausgleich (Regel <see cref="EconomyRules.PlayerUpkeepFloorActive"/>): Regierungsstation des Spielers, deren Unterhalt nicht bezahlt ist — außer Betrieb.</summary>
     public bool Unpaid;
     /// <summary>Welle C (Regel <see cref="EconomyRules.PlayerUpkeepPriority"/>): vom Spieler ruhen gelassene eigene Behörde — kein Unterhalt, kein Einfluss, kein Gericht.</summary>

@@ -965,7 +965,7 @@ public partial class Main : Node3D
 				break;
 			case "cam_invert": _sfx.Play(SfxId.Click); _orbit.InvertDrag = !_orbit.InvertDrag; PersistCamera(); RefreshCameraMenu(); break;
 			case "cam_reset": ResetCamera(); RefreshCameraMenu(); break;
-			case "emergency": CallEmergency(); break;
+			case "emergency": if (_session.U.Rules.TankerRescue) CallEmergencyRescue(); else CallEmergency(); break;   // Tankerrettung: Notruf ruft einen Tanker
 			// UI-Umbau: eingeklappte Gruppen im Pause-Menü, „Zum Hauptmenü“ statt „Neues Spiel“/„Laden“
 			case "settings": case "dev": _sfx.Play(SfxId.Click); _hud.Command.ToggleGroup(action); break;
 			case "mainmenu": _sfx.Play(SfxId.Click); GoToStartMenu(); break;
@@ -1642,6 +1642,7 @@ public partial class Main : Node3D
 		if (BuildEvent(e)) return;   // eigene Stationen (Main.Build.cs)
 		if (FleetOpsEvent(e)) return;   // Flottenbefehle (Main.FleetOps.cs)
 		if (WelleFEvent(e)) return;   // Welle F (Main.WelleF.cs)
+		if (RescueEvent(e)) return;   // Tankerrettung (Main.Rescue.cs)
 		if (WelleGEvent(e)) return;   // Welle G (Main.WelleG.cs)
 		if (WelleIEvent(e)) return;   // Welle I (Main.WelleI.cs)
 		if (WelleJEvent(e)) return;   // Welle J (Main.WelleJ.cs)
@@ -2029,6 +2030,7 @@ public partial class Main : Node3D
 		// Phase 23: Stellung „Antrieb“ hebt das Höchsttempo (Core-Regel ShipSystems.SpeedFactor)
 		float engine = SpaceSim.Core.Combat.ShipSystems.SpeedFactor(_session.U, PlayerData);
 		_player.Step(dt, turn, dir, throttle, speedScale * fuelCap * engine, _view, brake: hold);
+		SyncRescueSpeed();   // Tankerrettung: Tanken braucht Stillstand (Main.Rescue.cs)
 		if (!_player.Locked)
 		{
 			PlayerFuel.ConsumeFlown(_session.U, PlayerData, new Vector2(_player.Position.X - before.X, _player.Position.Z - before.Z).Length());
@@ -3339,7 +3341,7 @@ public partial class Main : Node3D
 			HeatActive = SpaceSim.Core.Combat.Heat.Active(u), HeatShare = SpaceSim.Core.Combat.Heat.Share(u, PlayerData),
 			HeatLocked = SpaceSim.Core.Combat.Heat.Locked(u, PlayerData), HeatWarning = SunHudWarning(u) is { Length: > 0 } sw ? sw : SpaceSim.Core.Combat.Heat.Warning(u, PlayerData),
 			Mission = SpaceSim.Core.Missions.MissionMarkers.First(u) is { } mk ? mk.Label : "",   // Runde 41: Auftragszeile (Gold)
-			Route = RouteHudLine(),   // Mehrpunkt-Route
+			Route = RescueHudLine() is { Length: > 0 } rescueLine ? rescueLine : RouteHudLine(),   // Tankerrettung vor der Mehrpunkt-Route
 			Tutorial = SpaceSim.Core.Help.TutorialRules.HudLine(u),   // Hilfe und Tutorial: Ziel des Schritts
 			AutopilotOn = _autopilot,
 			AutoMineOn = _miner.Enabled,

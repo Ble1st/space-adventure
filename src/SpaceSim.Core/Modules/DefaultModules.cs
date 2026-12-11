@@ -163,7 +163,8 @@ public sealed class LifecycleModule : ISimModule
     // Seltene, kostengünstige Prüfungen: Skalierung über dt bzw. Zeitstempel
     public void Register(SimulationBuilder b) =>
         b.Add(new UpkeepSystem(), interval: 10).Add(new SupplyPanicSystem(), interval: 20)   // Phase 20: Versorgungspanik vor dem normalen Bau
-         .Add(new StationLifecycleSystem(), interval: 20).Add(new FleetSystem(), interval: 20);
+         .Add(new StationLifecycleSystem(), interval: 20).Add(new FleetSystem(), interval: 20)
+         .Add(new TankerRescueSystem(), TankerRescueSystem.Interval);   // Tankerrettung: Minizisternen der Raffinerien, gestrandete Flottenschiffe rufen Tanker (ohne Regel nichts)
 }
 
 /// <summary>

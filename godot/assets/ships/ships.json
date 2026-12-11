@@ -494,6 +494,29 @@
         }
       ]
     },
+    "mini_cistern": {
+      "name": "Minizisterne",
+      "size": "S",
+      "scale": 1.0,
+      "hardpoints": [
+        {
+          "slot": 6,
+          "kind": "turret",
+          "pos": [
+            0.0,
+            0.203,
+            -0.7764
+          ],
+          "dir": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "node": "Turret_6",
+          "module": "weapon_laser_s"
+        }
+      ]
+    },
     "behemoth": {
       "name": "Behemoth",
       "size": "L",

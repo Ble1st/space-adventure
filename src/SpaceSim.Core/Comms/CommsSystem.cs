@@ -358,6 +358,8 @@ public static class CommsText
             "mission_offer" => OfferText(u, m, "Auftrag angeboten", F(), Msg()),
             "mission_accepted" => ("Auftrag angenommen", Msg()),
             "mission_completed" => ("Auftrag erfüllt", m.Args.TryGetValue("amount", out var am) ? $"{Msg()} Belohnung {am} Cr." : Msg()),
+            "stranded" => ($"Ohne Treibstoff – {Lbl()}",
+                $"{Lbl()} liegt ohne Treibstoff in {(m.Args.TryGetValue("sector", out var sct) ? sct : "einem Sektor")} fest. Ein Tanker kann es betanken: ein eigenes Schiff mit passendem Treibstoff, sonst die Minizisterne einer Raffinerie (gegen Bezahlung)."),
             "shiporder_ready" => ($"Schiff fertig – {Lbl()}", Msg()),
             "shiporder_missing" => ($"Bauauftrag: Teile fehlen – {Lbl()}", Msg()),
             "shiporder_ended" => ($"Bauauftrag beendet – {Lbl()}", Msg()),
@@ -394,6 +396,8 @@ public static class CommsText
             if (m.Kind == "mission_offer")   // Runde 42: Kopfgeld/Eskorte/Patrouille annehmen
                 return LiveOffer(u, m) is not null ? new[] { $"mission:accept:{ov}" } : Array.Empty<string>();
         }
+        if (m.Kind == "stranded" && m.Args.TryGetValue("ship", out var shs) && int.TryParse(shs, out var shv))
+            return u.Ships.TryGetValue(new ShipId(shv), out var shp) && TankerRescue.CallIssue(u, shp) is null ? new[] { $"{TankerRescueAction.KeyId}:{shv}" } : Array.Empty<string>();
         if (m.Args.TryGetValue("faction", out var fs) && int.TryParse(fs, out var fv))
         {
             return m.Kind switch

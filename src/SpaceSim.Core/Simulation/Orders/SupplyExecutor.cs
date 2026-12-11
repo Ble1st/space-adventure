@@ -40,14 +40,18 @@ public static class FleetSupply
     }
 
     /// <summary>Füllt ein Ziel aus der Fracht des Versorgers nach; liefert die übergebenen Mengen. Veröffentlicht <see cref="FleetSupplied"/>, wenn etwas floss.</summary>
-    public static (float Fuel, float Ammo, float Missiles) Transfer(Universe u, Ship supplier, Ship target)
+    public static (float Fuel, float Ammo, float Missiles) Transfer(Universe u, Ship supplier, Ship target, int elapsed = 0)
     {
         float fuelMoved = 0f, ammo = 0f, missiles = 0f;
-        if (Refuel.Active(u))
+        // Tankerrettung: Treibstoff fließt mit der Rate der Spenderklasse und nur, solange beide Schiffe stillstehen und nah beieinander liegen (sich selbst tanken geht sofort)
+        bool timed = TankerRescue.Active(u) && elapsed > 0 && target.Id != supplier.Id;
+        bool fuelOk = !timed || TankerRescue.Still(u, supplier) && TankerRescue.Still(u, target) && TankerRescue.InRange(u, supplier, target, u.Rules.FleetSupplyRange * (supplier.Squadron.Value != 0 && target.Squadron == supplier.Squadron ? 2f : 1f));
+        if (Refuel.Active(u) && fuelOk)
             foreach (var ft in target.Stats.FuelTypes)
             {
                 float have = supplier.Cargo.GetValueOrDefault(ft.Good);
                 float n = MathF.Min(have, target.FuelSpace);
+                if (timed) n = MathF.Min(n, TankerRescue.RatePerTick(u, supplier) * elapsed);
                 if (n < 0.01f) continue;
                 Take(supplier, ft.Good, n);
                 target.Fuel[ft.Good] = target.FuelAmount(ft.Good) + n;
@@ -91,7 +95,7 @@ public static class FleetSupply
         float sum = 0f;
         foreach (var t in Targets(u, supplier))
         {
-            var (f, a, m) = Transfer(u, supplier, t);
+            var (f, a, m) = Transfer(u, supplier, t, Math.Max(1, u.Rules.FleetSupplyTicks));
             sum += f + a + m;
         }
         return sum;

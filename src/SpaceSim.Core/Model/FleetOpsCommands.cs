@@ -95,6 +95,7 @@ public static class FleetOpsNames
         CommandKinds.Convoy => "Konvoi",
         CommandKinds.Taxi => "Taxi fahren",
         CommandKinds.Supply => "Versorgen",
+        CommandKinds.Rescue => "Retten",
         CommandKinds.ExploreSector => "Erkunden: Sektor",
         CommandKinds.ExploreUniverse => "Erkunden: Universum",
         _ => null,

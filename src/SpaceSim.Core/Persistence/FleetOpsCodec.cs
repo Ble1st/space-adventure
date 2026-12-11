@@ -17,6 +17,7 @@ public static class FleetOpsCodec
         ExploreUniverseCommand => new OrderSave { Kind = CommandKinds.ExploreUniverse },
         TaxiCommand t => Taxi(t),   // Ausbau Punkt 14
         SupplyCommand v => new OrderSave { Kind = CommandKinds.Supply, A = v.Sector.Value },   // Welle D
+        RescueCommand r => new OrderSave { Kind = CommandKinds.Rescue, A = r.Target.Value, B = r.Phase, C = r.Since, Values = r.Price > 0f ? new List<float> { r.Price } : null, Inner = r.Previous is null ? null : UniverseSerializer.ToSave(r.Previous) },   // Tankerrettung
         _ => null,
     };
 
@@ -35,6 +36,7 @@ public static class FleetOpsCodec
         CommandKinds.ExploreUniverse => new ExploreUniverseCommand(),
         CommandKinds.Taxi => new TaxiCommand(UniverseSerializer.LimitsFrom(o), new StationId(o.Ids?.ElementAtOrDefault(0) ?? 0), new StationId(o.Ids?.ElementAtOrDefault(1) ?? 0), o.Ids?.ElementAtOrDefault(2) ?? 0),
         CommandKinds.Supply => new SupplyCommand(new SectorId(o.A)),   // Welle D
+        CommandKinds.Rescue => new RescueCommand(new ShipId(o.A), o.Inner is null ? null : UniverseSerializer.CommandFromSave(o.Inner), o.B, o.C, o.Values?.ElementAtOrDefault(0) ?? 0f),   // Tankerrettung
         _ => null,
     };
 

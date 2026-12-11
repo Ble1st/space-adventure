@@ -32,7 +32,7 @@ public partial class CommandMenu : Control, IScreen
 		("Zeitraffer", "×1 · antippen = ×10", "fast", ""),  // HUD-Neu: vorher Taste „Zeit ×1“ im Flug
 		("Karte", "Sternenkarte öffnen", "map", ""),
 		("Hilfe", "Kodex: alle Themen", "help", ""),   // Hilfe und Tutorial
-		("Notruf", "Treibstoff zum Aufpreis bei leerem Tank", "emergency", ""),
+		("Notruf", "Tanker rufen bei leerem Tank", "emergency", ""),   // Tankerrettung: Tanker statt Sofortkauf (Regel aus: alter Notkauf)
 		("Speichern", "Autosave dieses Spiels", "save", ""),
 		("Speichern unter", "eigener Name · überschreiben", "saveas", ""),   // Mehrere Spielstände
 		("Zum Hauptmenü", "speichert vorher", "mainmenu", ""),
