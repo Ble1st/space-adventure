@@ -647,7 +647,7 @@ public class Phase24Tests
             }
             foreach (var e in u.Fights.Encounters)
             {
-                Assert.True(u.Tick - e.StartTick <= u.Rules.CombatMaxTicks + 1, $"{name}: Gefecht {e.Id} läuft zu lange");
+                Assert.True(u.Tick - e.StartTick <= (u.Rules.CombatUntilDecided ? u.Rules.CombatDecidedMaxTicks : u.Rules.CombatMaxTicks) + 1, $"{name}: Gefecht {e.Id} läuft zu lange");
                 foreach (var p in e.Participants.Where(p => p.Active)) Assert.True(u.Ships.ContainsKey(p.Ship));
             }
         }

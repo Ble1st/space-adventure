@@ -226,6 +226,7 @@ public static class UniverseHash
                 if (p.LastShotTick != 0) Mix((ulong)p.LastShotTick + 0x2806u);   // Runde 6: letzter Schuss des Spielers
                 if (p.CastOffUntil != 0) Mix((ulong)p.CastOffUntil + 0x3201u);   // Phase 32: Trossen kappen
             }
+            if (e.LastHitTick != 0) { Mix(0x5A8u); Mix((ulong)e.HitsSeen); Mix((ulong)e.LastHitTick); }   // Stufe A: bis zur Entscheidung
             if (e.Spatial) Mix(0x5A7u);
             if (e.Station.Value != 0) { Mix(0x2803u); Mix((ulong)e.Station.Value); MixF(e.StationX); }   // Phase 28: Belagerung
             if (e.Gate.Value != 0) { Mix(0x3102u); Mix((ulong)e.Gate.Value); MixF(e.StationX); }   // Phase 31: Torbelagerung

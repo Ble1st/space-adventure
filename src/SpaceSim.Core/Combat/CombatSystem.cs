@@ -129,6 +129,15 @@ public sealed class CombatSystem : ISimSystem
         // Runde 6: eine Belagerung, in der der Spieler noch kämpft, endet nicht nach der Höchstdauer (sie endet durch Rückzug, Fall oder Verlust) — vorher brach
         // sie nach 60 s ab und begann mit dem nächsten Schuss neu (neue Meldung, neue Anzeige)
         bool playerSiege = e.Cause == EncounterCause.Siege && e.Of(u.PlayerShip) is { Active: true };
+        if (r.CombatUntilDecided)
+        {
+            // bis zur Entscheidung: nur Pattsituation (kein Treffer über die Frist) oder die Notgrenze beenden ein Gefecht ohne Sieger
+            if (e.Hits != e.HitsSeen || e.LastHitTick == 0) { e.HitsSeen = e.Hits; e.LastHitTick = u.Tick; }
+            if (playerSiege) return;
+            if (u.Tick - e.LastHitTick >= r.CombatStalemateTicks) { Finish(u, e, "stalemate"); return; }
+            if (r.CombatDecidedMaxTicks > 0 && u.Tick - e.StartTick >= r.CombatDecidedMaxTicks) Finish(u, e, "timeout");
+            return;
+        }
         int maxTicks = e.Cause == EncounterCause.Naval && r.NavalBattleMaxTicks > 0 ? r.NavalBattleMaxTicks : r.CombatMaxTicks;   // Ausbau Punkt 2: Seeschlachten dauern länger
         if (u.Tick - e.StartTick >= maxTicks && !playerSiege) Finish(u, e, "timeout");
     }
@@ -310,6 +319,9 @@ public sealed class CombatSystem : ISimSystem
         if (SiegeTargets.Resolve(u, p.TargetSiege) is not { } st || st.IsDown) return;
         var w = WeaponProfile.Of(m);
         float dist = SiegeTargets.Distance(u, e, p, st);
+        // Stufe A: wer im Raum außerhalb des Körpers steht (Verfolgen und Schießen hält am Körperrand), schießt wie der Spieler ab der Oberfläche
+        // (PlayerGunnery: Reichweite + Radius); vorher flogen NPC-Schiffe bis in die Mitte der Station und schossen von dort
+        if (u.Rules.SimpleCombat && e.Spatial && p.InSpace) dist = MathF.Max(0f, dist - st.Radius);
         if (dist > w.Range) return;
         if (missile ? !Missiles.HasMissile(u, ship) : !Gunnery.HasAmmo(u, ship, w)) return;
         float factor = 1f;
@@ -426,7 +438,7 @@ public sealed class CombatSystem : ISimSystem
         // Phase 28: Raketen im Flug verfallen mit dem Gefecht
         foreach (var f in e.Missiles) u.Events.Publish(new MissileResolved(e.Id, e.Sector, f.Shooter, f.Target, f.Station, "lost", 0f, 0f));
         e.Missiles.Clear();
-        foreach (var p in e.Participants) if (p.Active) Engage.Leave(u, e, p, outcome == "timeout" ? CombatExit.Timeout : CombatExit.Ended);
+        foreach (var p in e.Participants) if (p.Active) Engage.Leave(u, e, p, outcome is "timeout" or "stalemate" ? CombatExit.Timeout : CombatExit.Ended);
         var raiderP = e.Raider.Value != 0 ? e.Of(e.Raider) : null;
         var victimP = e.Victim.Value != 0 ? e.Of(e.Victim) : null;
         bool raiderDestroyed = raiderP?.Exit == CombatExit.Destroyed;

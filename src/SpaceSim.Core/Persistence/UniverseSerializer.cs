@@ -265,7 +265,7 @@ public static class UniverseSerializer
             s.Fights = u.Fights.Encounters.Select(e => new EncounterSave
             {
                 Id = e.Id, Sector = e.Sector.Value, Start = e.StartTick, Cause = e.Cause.ToString(), Raider = e.Raider.Value, RaiderOwner = e.RaiderOwner.Value,
-                Victim = e.Victim.Value, Police = e.Police.Value, Loot = e.Loot, Fenced = e.Fenced, Shots = e.Shots, Hits = e.Hits, Spatial = e.Spatial,
+                Victim = e.Victim.Value, Police = e.Police.Value, Loot = e.Loot, Fenced = e.Fenced, Shots = e.Shots, Hits = e.Hits, Spatial = e.Spatial, HitsSeen = e.HitsSeen, LastHitTick = e.LastHitTick,
                 Station = e.Station.Value, StationX = e.StationX, Gate = e.Gate.Value,   // Phase 28: Belagerung; Phase 31: Tor
                 Missiles = e.Missiles.Count == 0 ? null : e.Missiles.Select(m => new MissileSave
                 {
@@ -711,7 +711,7 @@ public static class UniverseSerializer
                 {
                     Id = e.Id, Sector = new SectorId(e.Sector), StartTick = e.Start, Cause = Enum.Parse<EncounterCause>(e.Cause), Raider = new ShipId(e.Raider),
                     RaiderOwner = new ActorId(e.RaiderOwner), Victim = new ShipId(e.Victim), Police = new ShipId(e.Police), Loot = e.Loot, Fenced = e.Fenced,
-                    Shots = e.Shots, Hits = e.Hits, Spatial = e.Spatial,
+                    Shots = e.Shots, Hits = e.Hits, Spatial = e.Spatial, HitsSeen = e.HitsSeen, LastHitTick = e.LastHitTick,
                     Station = new StationId(e.Station), StationX = e.StationX, Gate = new GateId(e.Gate),
                     Missiles = e.Missiles is null ? new List<MissileFlight>() : e.Missiles.Select(m => new MissileFlight
                     {

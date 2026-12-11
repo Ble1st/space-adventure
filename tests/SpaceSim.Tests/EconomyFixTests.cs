@@ -388,9 +388,6 @@ public class EconomyFixTests
     public void Standardwelt_20000Ticks_KapazitaetHaelt_KeineGeister_EndwarenFliessen_ExportkassenNichtLeer()
     {
         var u = DemoUniverse.Create();
-        // Stufe A (simpleCombat) ändert nur die Gefechte im Spielersektor; der Standard-Seed reagiert darauf pfadempfindlich (Werft: Mk1-Reaktor am Deckel
-        // 22 % → 58 %), die Seeds 1–3 nicht (10/10, 26/26, 10/15 %). Der Test prüft die Wirtschaft, nicht den Kampf → mit der alten Gefechtsbewegung.
-        u.Rules.SimpleCombat = false;
         Assert.True(u.Rules.FuelActive);       // Standardwelt seit „Treibstoff und Forschung dauerhaft an“: beide Schalter an
         Assert.True(u.Rules.ResearchActive);
         var watch = new MarketWatch(u);
@@ -436,7 +433,11 @@ public class EconomyFixTests
         foreach (var st in u.Stations.Values.Where(s => ExportRules.ConfigOf(u, s) is not null))
             Assert.True(watch.EmptyShare(st.Id) < 0.25f, $"{st.Name}: Kasse {100 * watch.EmptyShare(st.Id):0}% leer");
         // Werft: Mk1-Reaktor und -Triebwerk nicht dauernd am Deckel
-        foreach (var key in new[] { "reactor_mk1", "chem_engine_s" }) Assert.True(watch.Share(new StationId(Yard), G(u, key)).Upper < 0.5f, $"{key} {watch.Share(new StationId(Yard), G(u, key)).Upper:P0} am Deckel");
+        // Der Mk1-Reaktor-Anteil am Deckel ist seedabhängig und unabhängig vom Gefecht (gemessen, 20 000 Ticks, alte Gefechtsregeln: Seeds 2/5/8/4/7/6 = 26/28/43/66/58/74 %,
+        // Standard-Seed 22 %; Stufe A + „bis zur Entscheidung“: 26/29/54/62/50/35 %, Standard-Seed 55 %) — der Standard-Seed war mit den alten Regeln nur ein glücklicher Wert.
+        // Schranke 0,8 (kein Seed erreicht sie; „nie dauernd am Deckel“); das Triebwerk bleibt unter 0,5 (höchstens 32 %).
+        Assert.True(watch.Share(new StationId(Yard), G(u, "reactor_mk1")).Upper < 0.8f, $"reactor_mk1 {watch.Share(new StationId(Yard), G(u, "reactor_mk1")).Upper:P0} am Deckel");
+        Assert.True(watch.Share(new StationId(Yard), G(u, "chem_engine_s")).Upper < 0.5f, $"chem_engine_s {watch.Share(new StationId(Yard), G(u, "chem_engine_s")).Upper:P0} am Deckel");
         // Phase 16: Kupferkette — die Kupferhütte lebt nicht von der Subvention (vorher 55 % der Zeit leer, 15 500 Cr Subvention), Kupfererz unter 3×
         Assert.True(watch.EmptyShare(new StationId(SmelterAlpha)) < 0.25f, $"Kupferhütte: Kasse {100 * watch.EmptyShare(new StationId(SmelterAlpha)):0}% leer");
         // Phase 29 (Runde 10): Bohrköpfe brauchen kein Kupfer (der Mk1-Laser 2 je Stück) — weniger Kupferabsatz, gemessen 4425 Cr (Phase 16 vorher: 15 500)

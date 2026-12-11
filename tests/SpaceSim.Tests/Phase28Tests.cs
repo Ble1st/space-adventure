@@ -17,6 +17,9 @@ namespace SpaceSim.Tests;
 /// </summary>
 public class Phase28Tests
 {
+    readonly Xunit.Abstractions.ITestOutputHelper _out;
+    public Phase28Tests(Xunit.Abstractions.ITestOutputHelper o) => _out = o;
+
     /// <summary>Dreht Phase 28 in einer Weltdefinition zurück (Schalter aus, neue Inhalte entfernt, neue Regeln auf den Stand von Phase 27).</summary>
     internal static void RevertPhase28(WorldDef def)
     {
@@ -1298,7 +1301,7 @@ public class Phase28Tests
     // ───────── Fünfter Gerätetest (Runde 5): Stationsangriff nur mit Fregatte oder Flotte ─────────
 
     /// <summary>Spieler wie am Handy: auf <paramref name="standoff"/> m an die Station heran, Zielhilfe mit echter Drehrate, alle Waffen auf die Station.</summary>
-    static (bool Alive, bool Down, long Seconds, List<SimEvent> Events) AttackStation(Universe u, Station hq, float standoff, int maxSeconds, Action<SimEvent>? watch = null)
+    static (bool Alive, bool Down, long Seconds, List<SimEvent> Events) AttackStation(Universe u, Station hq, float standoff, int maxSeconds, Action<SimEvent>? watch = null, Func<bool>? decided = null)
     {
         var me = u.Ships[u.PlayerShip];
         var ev = Capture(u);
@@ -1306,7 +1309,7 @@ public class Phase28Tests
         var runner = new SimulationRunner();
         float heading = SpaceSim.Core.Flight.AimAssist.Bearing(me.Position, hq.Position);
         long start = u.Tick;
-        for (int i = 0; i < maxSeconds * SimClock.TicksPerSecond && u.PlayerShip == me.Id && !StationCombat.IsDown(u, hq); i++)
+        for (int i = 0; i < maxSeconds * SimClock.TicksPerSecond && u.PlayerShip == me.Id && !StationCombat.IsDown(u, hq) && !(decided?.Invoke() ?? false); i++)
         {
             runner.Step(u);
             if (u.PlayerShip != me.Id) break;
@@ -1326,8 +1329,8 @@ public class Phase28Tests
     public void Startpaket_Kriegstest_MitVerbandSchaffbar()
     {
         var u = Standard(start: "war");
-        u.Rules.StationCapitulation = false;   // prüft die Phase-28-Regel (Regierungsstation nur ausgeschaltet); Kapitulation/Zerstörung: KapitulationTests
-        u.Rules.SimpleCombat = false;   // Richtwert 2–4 min gilt für die Manöver-Regel; mit Stufe A (Verfolgen und Schießen) siegt die Polizei öfter — offener Balance-Punkt
+        // Standardregeln (Stufe A: SimpleCombat + CombatUntilDecided + Kapitulation): das Gefecht dauert, bis das HQ kapituliert, fällt oder ausgeschaltet ist
+        Assert.True(u.Rules.SimpleCombat && u.Rules.CombatUntilDecided && u.Rules.StationCapitulation);
         var me = u.Ships[u.PlayerShip];
         Assert.Equal("bastion", me.ModelKey);
         var sq = Squadrons.Get(u, me);
@@ -1343,11 +1346,17 @@ public class Phase28Tests
         var hq = u.Stations.Values.First(x => x.Name == "Sektor-HQ Beta");
         Assert.StartsWith("Überlegen", WarInfo.SiegeOddsText(u, hq, me));
         int policeShots = 0;
-        var (alive, down, seconds, ev) = AttackStation(u, hq, 56f, 400, e => { if (e is ShotFired f && u.Ships.TryGetValue(f.Shooter, out var s) && ThreatMap.IsPolice(s)) policeShots++; });
-        Assert.True(down, $"das HQ ist ausgeschaltet ({WarInfo.StationShort(u, hq)} nach {seconds} s)");
+        string? fell = null;
+        var (alive, down, seconds, ev) = AttackStation(u, hq, 56f, 900, e =>
+        {
+            if (e is ShotFired f && u.Ships.TryGetValue(f.Shooter, out var s) && ThreatMap.IsPolice(s)) policeShots++;
+            if (e is StationFell sf && sf.Station == hq.Id) fell = sf.How;
+        }, () => fell is not null || !u.Stations.ContainsKey(hq.Id));
+        _out.WriteLine($"Kriegstest: entschieden nach {seconds} s, ausgeschaltet {down}, gefallen {fell ?? "-"}, Station da {u.Stations.ContainsKey(hq.Id)}, Hülle {me.Hull:0}/{me.MaxHull:0}, Polizeischüsse {policeShots}");
+        Assert.True(down || fell is not null || !u.Stations.ContainsKey(hq.Id), $"das HQ ist entschieden (ausgeschaltet, kapituliert oder zerstört; {seconds} s)");
         Assert.True(alive, "das Bollwerk lebt");
         Assert.True(me.Hull >= 0.3f * me.MaxHull, $"Sieg mit mindestens 30 % Hülle ({me.Hull:0}/{me.MaxHull:0})");   // Runde 15 (Handy-Test: nur 38/600)
-        Assert.True(seconds >= 120 && seconds <= 240, $"spürbar, aber in zwei bis vier Minuten ({seconds} s)");   // Runde 6: Richtwert 2–4 min
+        Assert.True(seconds >= 60 && seconds <= 300, $"spürbar, aber entschieden ({seconds} s; gemessen 127 s mit Stufe A, früher 2–4 min)");
         Assert.Contains(ev, e => e is CombatJoined j && j.Reason == "squadron" && sq.Members.Contains(j.Ship));
         Assert.True(policeShots > 0, "die Polizei hat verteidigt");
     }

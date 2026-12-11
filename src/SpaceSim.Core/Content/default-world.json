@@ -55,6 +55,7 @@
   "combatManeuvers": true,
   "strafeRuns": true,
   "simpleCombat": true,
+  "combatUntilDecided": true,
   "missileSpeedFactor": 1.7,
   "shipDamageFactor": 0.6,
   "heavyShipDamageFactor": 0.7,

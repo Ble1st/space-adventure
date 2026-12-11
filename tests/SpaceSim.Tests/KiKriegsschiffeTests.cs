@@ -115,8 +115,9 @@ public class KiKriegsschiffeTests
         Assert.Contains(events, x => x is EncounterStarted es && es.Cause == EncounterCause.Naval);
         // läuft bis zum Ende: eine Seite zerstört oder geflohen
         var r = new SimulationRunner();
-        for (int i = 0; i < 3000 && u.Fights.Encounters.Contains(e); i++) r.Step(u);
-        Assert.DoesNotContain(e, u.Fights.Encounters);
+        int fightTicks = 0;
+        for (; fightTicks < 14400 && u.Fights.Encounters.Contains(e); fightTicks++) r.Step(u);   // bis zur Entscheidung (kein Abbruch nach 1200 Ticks)
+        Assert.DoesNotContain(e, u.Fights.Encounters);   // nach fightTicks Ticks entschieden
         var end = events.OfType<EncounterEnded>().Single(x => x.Encounter == e.Id);
         Assert.True(end.Destroyed + end.Fled > 0, $"Ausgang {end.Outcome}");
         // ein zerstörtes Schiff zählt als Kriegsverlust (Müdigkeit)

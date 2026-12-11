@@ -27,6 +27,9 @@ public class KampfTests
         r.StrafeRuns = false;
         r.SimpleCombat = false;
         r.SimpleCombatWarningTicks = 20;
+        r.CombatUntilDecided = false;
+        r.CombatStalemateTicks = 480;
+        r.CombatDecidedMaxTicks = 14400;
         r.ShipDamageFactor = 1f;
         r.MissileSpeedFactor = 1f;
         r.HeavyShipDamageFactor = 1f;

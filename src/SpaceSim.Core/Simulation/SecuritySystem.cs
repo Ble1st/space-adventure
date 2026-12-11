@@ -51,11 +51,13 @@ public sealed class SecuritySystem : ISimSystem
         if (u.Rules.ArrestCooldownTicks > 0 && u.Actors.TryGetValue(player.Owner, out var actor) && u.Tick < actor.ArrestCooldownUntil) return;
         var attackers = WarAttackersIn(u, sector.Id);
         if (attackers.Count == 0) return;
-        var pending = new PendingEncounter { Kind = EncounterKind.War, Source = attackers[0].Id, Target = player.Id, Sector = sector.Id, DueTick = u.Tick + u.Rules.PlayerWarningTicks };
+        var pending = new PendingEncounter { Kind = EncounterKind.War, Source = attackers[0].Id, Target = player.Id, Sector = sector.Id, DueTick = u.Tick + u.Rules.EncounterWarningTicks };
         u.PendingEncounters.Add(pending);
         string who = u.Factions.TryGetValue(sector.Owner, out var fac) ? fac.Name : "Kriegsmacht";
         u.Events.Publish(new EncounterWarning(EncounterKind.War, sector.Id, attackers[0].Id, player.Id, pending.DueTick,
-            $"Krieg: {who} stellt dich in {sector.Name} — verlasse den Sektor oder kämpfe ({u.Rules.PlayerWarningTicks / SimClock.TicksPerSecond:0} s), sonst greifen ihre Schiffe an. Kein Ergeben."));
+            u.Rules.SimpleCombat
+                ? $"{who} (Funk): Wir sind im Krieg — du bist in {sector.Name} gestellt, wir schießen!"
+                : $"Krieg: {who} stellt dich in {sector.Name} — verlasse den Sektor oder kämpfe ({u.Rules.PlayerWarningTicks / SimClock.TicksPerSecond:0} s), sonst greifen ihre Schiffe an. Kein Ergeben."));
     }
 
     /// <summary>Runde 40: Polizei und Kriegsschiffe der Fraktion <paramref name="f"/>, die gerade im Sektor <paramref name="sector"/> sind (feste Reihenfolge).</summary>
@@ -352,11 +354,13 @@ public sealed class SecuritySystem : ISimSystem
         if (u.Rules.ArrestCooldownTicks > 0 && u.Actors.TryGetValue(player.Owner, out var wantedActor) && u.Tick < wantedActor.ArrestCooldownUntil) return;
         var police = PirateSystem.PoliceIn(u, sector.Id, player.Position);   // Runde 44: nur Streifen in Reichweite
         if (police.Count == 0) return;
-        var pending = new PendingEncounter { Kind = EncounterKind.Intercept, Source = police[0].Id, Target = player.Id, Sector = sector.Id, DueTick = u.Tick + u.Rules.PlayerWarningTicks };
+        var pending = new PendingEncounter { Kind = EncounterKind.Intercept, Source = police[0].Id, Target = player.Id, Sector = sector.Id, DueTick = u.Tick + u.Rules.EncounterWarningTicks };
         u.PendingEncounters.Add(pending);
         string who = u.Factions.TryGetValue(sector.Owner, out var fac) ? fac.Name : "Polizei";
         u.Events.Publish(new EncounterWarning(EncounterKind.Intercept, sector.Id, police[0].Id, player.Id, pending.DueTick,
-            u.Rules.FleetCombat
+            u.Rules.SimpleCombat
+                ? $"Polizei von {who} (Funk): Du wirst gesucht — ergib dich oder wir schießen!"
+                : u.Rules.FleetCombat
                 ? $"Polizei von {who}: Du wirst gesucht — ergib dich (Strafe zahlen), dock an oder verlasse den Sektor ({u.Rules.PlayerWarningTicks / SimClock.TicksPerSecond:0} s), sonst greift sie an."
                 : $"Polizei von {who}: Du wirst gesucht — Strafe am Gericht zahlen oder den Sektor verlassen ({u.Rules.PlayerWarningTicks / SimClock.TicksPerSecond:0} s)."));
     }

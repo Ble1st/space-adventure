@@ -106,6 +106,9 @@ public sealed class Encounter
     public float Fenced;
     public int Shots;
     public int Hits;
+    /// <summary>Stufe A „bis zur Entscheidung“: Trefferzahl beim letzten Fortschritt und Tick dieses Fortschritts (Gefecht ohne Treffer über <c>combatStalemateTicks</c> endet als „stalemate“). Gespeichert, gehasht nur wenn gesetzt.</summary>
+    public int HitsSeen;
+    public long LastHitTick;
     /// <summary>
     /// Phase 25: Das Gefecht läuft räumlich (im Spielersektor): Abstand und Feuerwinkel kommen aus <see cref="CombatParticipant.Pos"/>/<see cref="CombatParticipant.Dir"/>,
     /// die Simulation schreibt die Positionen fort (<see cref="Combat.CombatAutopilot"/>). Wechselt beim Betreten/Verlassen des Sektors durch den Spieler

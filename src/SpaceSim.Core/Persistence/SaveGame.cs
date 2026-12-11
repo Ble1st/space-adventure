@@ -473,6 +473,8 @@ public sealed class EncounterSave
     public int Id { get; set; } public int Sector { get; set; } public long Start { get; set; } public string Cause { get; set; } = "";
     public int Raider { get; set; } public int RaiderOwner { get; set; } public int Victim { get; set; } public int Police { get; set; }
     public float Loot { get; set; } public float Fenced { get; set; } public int Shots { get; set; } public int Hits { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int HitsSeen { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long LastHitTick { get; set; }
     /// <summary>Phase 25: räumliches Gefecht (Spielersektor).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Spatial { get; set; }
     /// <summary>Phase 28: belagerte Station und ihre Linienposition; Raketen im Flug.</summary>

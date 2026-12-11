@@ -40,6 +40,17 @@ public sealed partial class EconomyRules
     public bool SimpleCombat;
     /// <summary>Stufe A: Zeit zwischen Funkwarnung (Piratenüberfall) und Angriff in Ticks (20 = 5 s); nur mit <see cref="SimpleCombat"/>. „Hinhalten“ verlängert um die Hälfte.</summary>
     public int SimpleCombatWarningTicks = 20;
+    /// <summary>
+    /// Gefechte dauern, bis sie entschieden sind (Stufe A, Nutzerentscheidung): kein Abbruch nach <see cref="CombatMaxTicks"/>/<see cref="NavalBattleMaxTicks"/>, sondern
+    /// bis eine Seite aufgibt, flieht oder vernichtet ist bzw. die belagerte Station kapituliert, fällt oder erobert wird. Gegen unentscheidbare Gefechte:
+    /// kein Treffer über <see cref="CombatStalemateTicks"/> (Pattsituation, keiner kann feuern oder treffen) und die Notgrenze <see cref="CombatDecidedMaxTicks"/>.
+    /// Aus = bisherige Höchstdauer.
+    /// </summary>
+    public bool CombatUntilDecided;
+    /// <summary>Ohne Treffer so lange (Ticks, 480 = 120 s) endet das Gefecht als „stalemate“ (nur mit <see cref="CombatUntilDecided"/>).</summary>
+    public int CombatStalemateTicks = 480;
+    /// <summary>Notgrenze der Gefechtsdauer mit <see cref="CombatUntilDecided"/> (Ticks, 14400 = 1 h), falls Treffer fallen, aber nichts entscheiden (Reparatur gleicht aus).</summary>
+    public int CombatDecidedMaxTicks = 14400;
     /// <summary>Gesamtmasse, ab der ein Schiff frontal statt im Vorbeiflug kämpft.</summary>
     public float StrafeHeavyMass = 25f;
     /// <summary>Vorbeiflug: so nah (Anteil des Wunschabstands) fliegt das Schiff gerade durch, ohne zum Ziel zu drehen.</summary>

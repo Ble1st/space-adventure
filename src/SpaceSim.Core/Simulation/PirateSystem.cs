@@ -254,7 +254,7 @@ public sealed class PirateSystem : ISimSystem
         foreach (var (s, w) in victims) { pick -= w; if (pick < 0) { victim = s; break; } }
         if (victim.Id == u.PlayerShip)   // Phase 12: nur das aktive Schiff bekommt eine Vorwarnung, Flottenschiffe werden sofort aufgelöst
         {
-            var pending = new PendingEncounter { Kind = EncounterKind.Raid, Source = raider.Id, Target = victim.Id, Sector = sector.Id, DueTick = u.Tick + u.Rules.RaidWarningTicks };
+            var pending = new PendingEncounter { Kind = EncounterKind.Raid, Source = raider.Id, Target = victim.Id, Sector = sector.Id, DueTick = u.Tick + u.Rules.EncounterWarningTicks };
             u.PendingEncounters.Add(pending);
             u.Events.Publish(new EncounterWarning(EncounterKind.Raid, sector.Id, raider.Id, victim.Id, pending.DueTick,
                 u.Rules.SimpleCombat
@@ -434,7 +434,7 @@ public sealed class PirateSystem : ISimSystem
                     Combat.Reinforcements.JoinSide(u, fight, raider, 1 - me.Side, "pack", fight.Participants.FirstOrDefault(p => p.Active && p.Side != me.Side));
                 else
                 {
-                    e.DueTick = u.Tick + u.Rules.RaidWarningTicks;
+                    e.DueTick = u.Tick + u.Rules.EncounterWarningTicks;
                     u.PendingEncounters.Add(e);
                 }
             }

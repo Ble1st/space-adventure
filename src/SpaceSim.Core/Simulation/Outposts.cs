@@ -148,10 +148,12 @@ public sealed class OutpostDefenseSystem : ISimSystem
     {
         if (u.PendingEncounters.Any(e => e.Target == player.Id)) return;
         if (u.Actors.TryGetValue(player.Owner, out var a) && u.Rules.ArrestCooldownTicks > 0 && u.Tick < a.ArrestCooldownUntil) return;
-        var pending = new PendingEncounter { Kind = EncounterKind.Intercept, Target = player.Id, Sector = st.Sector, Station = st.Id, DueTick = u.Tick + u.Rules.PlayerWarningTicks };
+        var pending = new PendingEncounter { Kind = EncounterKind.Intercept, Target = player.Id, Sector = st.Sector, Station = st.Id, DueTick = u.Tick + u.Rules.EncounterWarningTicks };
         u.PendingEncounters.Add(pending);
         u.Events.Publish(new EncounterWarning(EncounterKind.Intercept, st.Sector, default, player.Id, pending.DueTick,
-            $"{st.Name}: Du wirst gesucht — verlasse den Geschützbereich ({StationCombat.GunRange(u, st):0} m) oder ergib dich ({u.Rules.PlayerWarningTicks / SimClock.TicksPerSecond:0} s), sonst eröffnet sie das Feuer."));
+            u.Rules.SimpleCombat
+                ? $"{st.Name} (Funk): Du wirst gesucht — raus aus dem Geschützbereich oder wir schießen!"
+                : $"{st.Name}: Du wirst gesucht — verlasse den Geschützbereich ({StationCombat.GunRange(u, st):0} m) oder ergib dich ({u.Rules.PlayerWarningTicks / SimClock.TicksPerSecond:0} s), sonst eröffnet sie das Feuer."));
     }
 
     /// <summary>Fällige Warnungen der Stellungen: noch in Reichweite, frei und gesucht → Abwehrgefecht; sonst entkommen (mit Festnahme-Sperre gegen Schleifen).</summary>

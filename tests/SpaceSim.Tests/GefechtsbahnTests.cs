@@ -293,8 +293,8 @@ public class GefechtsbahnTests
         var on = World(true); var off = World(false);
         Assert.True(on.Rules.SimpleCombat);
         Assert.False(off.Rules.SimpleCombat);
-        Assert.Equal(20, on.Rules.RaidWarningTicks);
-        Assert.Equal(off.Rules.PlayerWarningTicks, off.Rules.RaidWarningTicks);
+        Assert.Equal(20, on.Rules.EncounterWarningTicks);
+        Assert.Equal(off.Rules.PlayerWarningTicks, off.Rules.EncounterWarningTicks);
     }
 
     // ───────── Warnphase = Funk ─────────

@@ -348,8 +348,8 @@ public sealed partial class EconomyRules
     public float PirateSecurityAversion = 1f;
     /// <summary>Spieler: Vorwarnzeit einer Begegnung (Ticks), Gewicht des Spielers bei der Opferwahl, Schutzradius um Stationen.</summary>
     public int PlayerWarningTicks = 60;
-    /// <summary>Warnzeit eines Überfalls auf das aktive Schiff: mit <see cref="SimpleCombat"/> die kurze Funkfrist, sonst <see cref="PlayerWarningTicks"/>.</summary>
-    public int RaidWarningTicks => SimpleCombat ? SimpleCombatWarningTicks : PlayerWarningTicks;
+    /// <summary>Warnzeit jeder Ankündigung gegen das aktive Schiff (Überfall, Festnahme, Krieg, Außenposten): mit <see cref="SimpleCombat"/> die kurze Funkfrist, sonst <see cref="PlayerWarningTicks"/>.</summary>
+    public int EncounterWarningTicks => SimpleCombat ? SimpleCombatWarningTicks : PlayerWarningTicks;
     public float PlayerRaidWeight = 0.5f;
     public float StationSafeRadius = 35f;
     /// <summary>Spieler: Ein Überfall lässt mindestens diesen Hüllenanteil übrig (nichts, was den Spieler ohne Vorwarnung ruiniert).</summary>
