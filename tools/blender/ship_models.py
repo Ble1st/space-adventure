@@ -1469,8 +1469,8 @@ def warden(b):
     visor(b, T, 3.6, width=1.0)
     b.box(0.5, 0.25, 0.12, M("Light"), loc=(0.3, 2.6, 1.25))
     b.box(0.5, 0.25, 0.12, M("LightRed"), loc=(-0.3, 2.6, 1.25))
-    hp_gun(b, 2, (-1.0, 2.2, 0.85), 2.6, r=0.12)
-    hp_gun(b, 3, (1.0, 2.2, 0.85), 2.4, r=0.15)
+    hp_gun(b, 2, (-1.9, 1.6, 0.8), 2.6, r=0.12)   # seitlich vom Rueckenkamm, nicht ueber dem Cockpitfenster
+    hp_gun(b, 3, (1.9, 1.6, 0.8), 2.4, r=0.15)
     b.cyl(0.7, 0.2, M("HullDark"), seg=8, loc=(0, -1.2, -0.78))
     hp_turret(b, 7, (0, -1.2, -0.86), s=0.45, up=False, length=1.5)
     for x in (-1.2, 1.2):
@@ -1543,8 +1543,8 @@ def bastion(b):
     sensor(b, (0, -1.6, 3.4), r=0.45)
     hp_shafts(b, 3, (-1.0, 8.4, 1.72), rows=2, cols=3)
     hp_shafts(b, 4, (1.0, 8.4, 1.72), rows=2, cols=3)
-    hp_turret(b, 5, (0, 5.4, 2.85), s=1.0, twin=True)
-    hp_turret(b, 6, (0, 1.0, 2.95), s=1.05, length=2.0)
+    hp_turret(b, 5, (0, 3.8, 2.9), s=1.0, twin=True)   # hinter dem Bruecken-Fenster (y 7.6)
+    hp_turret(b, 6, (0, 0.0, 2.95), s=1.05, length=2.0)
     hp_turret(b, 12, (4.0, 3.8, 2.0), s=0.6, kind="pd")
     for s in (1, -1):
         b.sphere(1.0, M("Light"), seg=8, rings=4, loc=(s * 5.5, -1.8, 1.0), scale=(0.6, 1.3, 0.6))

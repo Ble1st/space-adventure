@@ -253,7 +253,7 @@ def water_plant(b):
     b.ring(1.2, 0.3, 0.6, M("Accent"), seg=12, loc=(0, 0, -2.6))
     b.window_band(1.05, -0.8, 0.3, n=6, seg=12)
     b.lathe([(0.9, 4.5), (2.4, 5.7), (3.3, 6.2), (3.2, 6.4), (2.2, 5.9), (0.9, 4.9)], M("HullDark"), seg=16, closed=True)
-    b.lathe([(0, 6.05), (2.9, 6.05)], M("Ice"), seg=16)
+    b.lathe([(0, 6.05), (2.9, 6.05)], M("Water"), seg=16)
     for x, y, a in polar(3, 5.0, 90):
         b.sphere(2.4, M("Ice"), seg=16, rings=10, loc=(x, y, 0))
         b.torus(2.42, 0.18, M("HullDark"), seg=16, minor=4, loc=(x, y, 0))
@@ -376,7 +376,7 @@ def titanium_works(b):
 @model("platinum_refinery", "Zentrifugen-Turm: goldene Doppelringe mit Speichen, sechs haengende Zentrifugenkapseln, Tresorkugel")
 def platinum_refinery(b):
     b.cyl(0.7, 13.0, M("Hull"), seg=10)
-    b.lathe([(0.7, 4.6), (2.0, 5.0), (2.2, 6.0), (1.6, 6.9), (0, 7.2)], M("Gold"), seg=14)
+    b.lathe([(0.7, 4.6), (2.0, 5.0), (2.2, 6.0), (1.6, 6.9), (0, 7.2)], M("GoldDome"), seg=14)
     b.window_band(2.22, 5.6, 0.3, n=6, seg=12)
     for z, R in ((1.6, 6.0), (-1.4, 5.0)):
         b.torus(R, 0.55, M("Gold"), seg=24, minor=6, loc=(0, 0, z))

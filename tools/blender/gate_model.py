@@ -431,6 +431,8 @@ def station(b):
     # kurzer Zollgang zum Tunnel
     b.box((4.75, 0, -0.3), (1.0, 1.1, 0.9), "Trim")
     b.box((4.3, 0, -0.3), (0.3, 1.3, 1.1), "Dark")
+    # Querbalken Zollgang -> Innenringe: schliesst den Spalt (~0.65, im Export ~0.22) zwischen Zollgang und Tunnel
+    b.box((3.85, 0, -0.3), (0.9, 2.6, 1.0), "Dark")
     # zwei kurze Andockausleger
     for sg in (-1, 1):
         b.box((sx, sg * 1.75, -1.35), (1.3, 1.2, 0.9), "Hull")

@@ -33,6 +33,8 @@ PALETTE = {
     "Plasma":    ((0.02, 0.15, 0.55), 0.00, 0.30, (0.03, 0.30, 1.00), 1.8),
     "Rock":      ((0.12, 0.105, 0.095), 0.00, 0.92, None, 0),
     "Gold":      ((0.75, 0.55, 0.22), 0.70, 0.35, None, 0),
+    "GoldDome":  ((0.46, 0.33, 0.13), 0.35, 0.62, None, 0),       # matte Kuppel (Platinum-Raffinerie): Gold ueberstrahlte im Spiel
+    "Water":     ((0.10, 0.27, 0.40), 0.00, 0.30, (0.03, 0.12, 0.20), 0.2),   # Wasserflaeche der Eisfaenger-Schuessel: Ice ueberstrahlte im Spiel
     "Copper":    ((0.62, 0.30, 0.15), 0.60, 0.40, None, 0),
     "Hazard":    ((0.85, 0.58, 0.03), 0.05, 0.55, None, 0),
     "Plant":     ((0.05, 0.40, 0.08), 0.00, 0.60, (0.05, 0.85, 0.10), 1.0),
