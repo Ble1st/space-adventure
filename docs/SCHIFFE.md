@@ -239,6 +239,8 @@ Zerstörer, Schlachtkreuzer, sofern bezahlbar und lieferbar). `ShipClass.KitCoun
 `reactor_m` (M, 24). M-Slots an M/L-Kampfklassen (Schild, Bugwaffe, Panzerung, Reaktor); kleinere Module passen weiter (FitRules unverändert).
 
 ### L-Module (Schwerer Laser und L-Ausstattung)
+
+**Entschieden (Nutzer, 2026-12-11): so gewollt.** Die L-Module haben keine regelmäßige Nachfrage; sie entsteht nur durch Großkampfschiff-Aufträge (NPC-Welle E, Bauauftrag des Spielers) und durch Käufe beim Ausrüster.
 Nutzerentscheidung: jede Slotart (außer Werkzeug) hat auch eine Größe-L-Variante, damit Schiffe mit L-Slots sie bestücken können (Triebwerk L = `fusion_drive_l` gab es schon).
 Alle Stufe 2, damit das Waffen- und Schildwerk (`maxTier` 2) und das Antriebs- und Reaktorwerk (`maxTier` 3) sie über die normale Modulfabrik herstellen (kein Eingriff in `maxTier`).
 
@@ -443,6 +445,8 @@ Bisher war die Optik einer Stellung in den Rumpf eingebrannt (fester Turm bzw. S
 **Neues Modell/Modul:** Optik in `build_weapons.py` ergänzen (und in `MODULES`), `blender --background --factory-startup --python tools/blender/build_weapons.py`, danach `godot-mono --headless --path godot --import`. Ein neues Waffenmodul ohne Eintrag zeigt die Ersatzoptik (Selbsttest Stufe 210 prüft, dass alle Waffenmodule der Standardwelt zugeordnet sind). Stationsgeschütze (`stations.json`) sind nicht Teil dieser Umstellung. Selbsttest Stufe 210: Umrüsten Laser S → Massebeschleuniger → leer → Laser S am Ausrüster.
 
 ### Mehrzweck-Sockel (Nachtrag zu „Geschütze je Modul“)
+
+**Entschieden (Nutzer, 2026-12-11): so gewollt.** Raketenwerfer auf starren Bugplätzen (z. B. Keiler) zeigen einen großen, flachen Werferkasten nach vorne; das bleibt so.
 
 Nachtrag „Türme richten aus“ (docs/KAMPF.md): mit `turretTracking` zeigt die Optik den Zustandswinkel des Turms (`HardpointSet.ShowAngles`), nicht mehr ein eigenes Zielen.
 

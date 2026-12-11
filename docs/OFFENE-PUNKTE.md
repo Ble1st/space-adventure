@@ -253,7 +253,7 @@ Befund (Seed 12, Analyse der Ausgabedateien): kein Vertragsweg (HQ erst bei 500 
 - **Schleifen:**
   - „Sektor Leere hat keine Tore“ 256 × / 249 ×: Der Bot versucht immer wieder einen Sprungsektor ohne Sprungantrieb.
   - `PlayerSurrendered` 413 × (Seed 12).
-- **Spieler-HQ ging in Seed 12 und 13 verloren** (Tick 1 237 626 bzw. 1 271 661, an Fraktion 1), danach neu gegründet. In Seed 13 bildete sich die Koalition 12 059 Ticks nach dem Vertrag, also direkt nach Ende der Schonfrist. Ob beides so gewollt ist, muss als Spielregel geprüft werden.
+- **Spieler-HQ ging in Seed 12 und 13 verloren** (Tick 1 237 626 bzw. 1 271 661, an Fraktion 1), danach neu gegründet. In Seed 13 bildete sich die Koalition 12 059 Ticks nach dem Vertrag, also direkt nach Ende der Schonfrist. **Entschieden (Nutzer, 2026-12-11): beides gewollt** — das Spieler-HQ darf an eine Fraktion verloren gehen, und eine Koalition darf sich direkt nach Ende der Vertragsschonfrist bilden.
 - **Messlücke:** Der Kassenabgleich des Bots zeigt −2,51 Mio (Seed 11). Die Ursache: Comms-Käufe in `WelleIStep` (Vertrag, Stationskauf, Ausbaustufen) laufen ohne `P.Book`. Das ist kein Spielfehler.
 
 Vorschläge, nach Wirkung geordnet (alle Bot, nicht umgesetzt):
