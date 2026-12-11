@@ -112,12 +112,14 @@ public sealed partial class ShipMenuScreen : Control, IScreen, ISessionScreen, I
 		var tabs = new List<(Tab, string)> { (Tab.Overview, "Übersicht"), (Tab.Modules, "Module"), (Tab.Cargo, "Inventar"), (Tab.Command, "Befehl"), (Tab.Fleet, "Verband") };
 		if (u.Rules.Carriers && SpaceSim.Core.Combat.Carriers.IsCarrier(s)) tabs.Insert(4, (Tab.Hangar, "Hangar"));   // Träger: eigenes Dock-Menü mit Übersicht der angedockten Schiffe
 		if (Current == Tab.Hangar && !tabs.Any(t => t.Item1 == Tab.Hangar)) Current = Tab.Overview;
+		// ui-check (Träger, Faktor 1,3): sechs Reiter à 150 ragten über den Rahmen („Verband“ beschnitten) — Breite aus der Kartenbreite, höchstens 150
+		float tabW = MathF.Min(150f, (pw - 40f - 8f * (tabs.Count - 1)) / tabs.Count);
 		foreach (var (tab, label) in tabs)
 		{
-			var b = At(card, new KitButton(label, new Vector2(150, 56)) { FontSize = 17, State = Current == tab ? KitButtonState.On : KitButtonState.Normal }, tx, 78);
+			var b = At(card, new KitButton(label, new Vector2(tabW, 56)) { FontSize = 17, State = Current == tab ? KitButtonState.On : KitButtonState.Normal }, tx, 78);
 			var t = tab;
 			b.Pressed += () => { Current = t; Rebuild(); };
-			tx += 158f;
+			tx += tabW + 8f;
 		}
 		var scroll = At(card, new KitScroll { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }, 20, 146, pw - 40, ph - 160);
 		var body = new Control { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };

@@ -59,12 +59,16 @@ public sealed partial class HailPanel : Control
 		// oben rechts neben dem Namen, die Antwort nur dann unten, wenn Text da ist; die Themenliste bekommt den ganzen Rest.
 		float w = Size.X - 32f;
 		float closeW = 112f;
-		bool cap = _captain.Visible;
 		_close.CustomMinimumSize = new Vector2(closeW, 48); _close.Size = new Vector2(closeW, 48);
+		var cmin = _close.GetCombinedMinimumSize();   // bei größerem UI-Faktor wächst die Taste über ihre Sollmaße (ui-check: Gruß unter „Funk aus“)
+		closeW = MathF.Max(closeW, MathF.Max(_close.Size.X, cmin.X)); float closeH = MathF.Max(48f, MathF.Max(_close.Size.Y, cmin.Y));
+		_close.Size = new Vector2(closeW, closeH);
 		_close.Position = new Vector2(Size.X - closeW - 8f, 6f);
 		_who.Size = new Vector2(MathF.Max(60f, w - closeW), 26); _captain.Size = new Vector2(MathF.Max(60f, w - closeW), 20);
-		_greet.Position = new Vector2(16, cap ? 56 : 36); _greet.Size = new Vector2(w, 44);
-		float top = cap ? 104 : 84;
+		// ui-check (flug-funk-eigen): die Gruß-Zeile lief in der Höhe der Taste „Funk aus“ (oben rechts bis y 54+) — sie sitzt jetzt immer darunter
+		float greetY = MathF.Max(56f, 6f + closeH + 2f);
+		_greet.Position = new Vector2(16, greetY); _greet.Size = new Vector2(w, 44);
+		float top = greetY + 48f;
 		float replyH = string.IsNullOrEmpty(_reply.Text) ? 0f : 48f;
 		float bottom = Size.Y - 8f;
 		_reply.Position = new Vector2(16, bottom - replyH); _reply.Size = new Vector2(w, MathF.Max(0f, replyH - 2f)); _reply.Visible = replyH > 0f;
