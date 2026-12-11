@@ -414,11 +414,19 @@ KI-Großkampfschiff-Aufträgen (`Simulation/CapitalOrders.cs`, Welle E: dieselbe
   Regelschlüssel in der Migrationsbasis gestrichen; Rücknahme `BauauftragTests.RevertShipOrders` (zuerst in `SchutzKonvoiTests.RevertSchutz`).
 - **Messung:** Balance 20 000 Takte Release vorher/nachher EF096B8B5F412C12; Kriegslauf mit KI-Großkampfschiff-Aufträgen
   (`--treasury 1:2000000@3980,2:2000000@3980 --aiwar 2:1@4000 --ticks 30000`) vorher/nachher 60B1A611525C81EC.
-- **Bekannt:** Ein Spieler kann die für seinen Auftrag fehlenden Teile selbst an die Werft verkaufen (gehobenes Regalziel = mehr Annahme) und danach
-  stornieren; Gewinn begrenzt durch die Gebühr von 10 % des Auftragspreises. Reservierte Teile erzeugen keine Rückkaufposten (`PlayerLedger`).
+- **Eigenlieferung und Storno (Lücke geschlossen):** Verkauft der Spieler (jedes Schiff seines Akteurs) nach dem Auftrag an diese Werft eine Ware, die
+  ein offener, noch nicht montierter Auftrag von ihm braucht, merkt sich der Auftrag Einheiten und Erlös (`PlayerShipOrders.NoteSupply`, Haken in
+  `PlayerLedger.BookSale` — der einen Verkaufsbuchung aller Spielerverkäufe). Beim **Storno** wird der Erlös dieser Einheiten zurückgefordert (höchstens so
+  viele, wie der Auftrag von der Ware braucht, anteilig nach Durchschnittspreis; `CancelClawback`): erst aus der Anzahlung, ein Rest aus der Kasse (höchstens
+  bis 0); die Teile bleiben im Werftregal. Begründung: Teile für den eigenen Auftrag gehören zum Auftrag — wer storniert, bekommt sie nicht noch einmal
+  bezahlt. Saldo „bestellen → fehlende Teile selbst verkaufen → stornieren“ = −Gebühr (Test mit kostenlos beschafften Teilen, mit und ohne Reservierung
+  vor dem Storno); ehrlicher Storno weiter Anzahlung − Gebühr. Wird der Auftrag abgeholt, gilt die Eigenlieferung als normaler Verkauf. Reservierte Teile
+  erzeugen keine Rückkaufposten. Gespeichert (`SuppliedUnits`/`SuppliedValue`), gehasht nur bei Spieleraufträgen.
 
-Tests `BauauftragTests` (19), Selbsttest-Stufe 209 (`SelfTest.Bauauftrag.cs`: „In Auftrag geben“ per Tipp, Teile per Debug, Montage, „Besitz“-Zeile,
-„Abholen“ per Tipp).
+- **Hangar:** Aufträge dieser Werft stehen auch im Dock-Bereich „Hangar“ — abholbereite als Karte mit Restzahlung und „Abholen“, laufende als Infozeile.
+
+Tests `BauauftragTests` (22), Selbsttest-Stufe 209 (`SelfTest.Bauauftrag.cs`: „In Auftrag geben“ per Tipp, Teile per Debug, Montage, „Besitz“-Zeile,
+Hangar-Zeilen, „Abholen“ per Tipp im Hangar).
 
 ## Geschütze je Modul (Waffenoptik folgt dem Fit)
 
@@ -432,4 +440,4 @@ Bisher war die Optik einer Stellung in den Rumpf eingebrannt (fester Turm bzw. S
 
 **Godot** (`World/WeaponModels.cs`, `HardpointSet.ApplyFit`, `ShipVisual.ApplyFit`): `Create` setzt den Standard-Fit aus `ships.json` (`module`), `Main.UpdateShipModels` (Spielerschiff) und `SectorView.SyncShipBody`-Schleife (NPC, nur nahe Modelle ohne Fern-LOD) rufen `ApplyFit(ship.Fit)` je Bild — ohne Änderung kostet das einen String-Vergleich je Stellung, bei Umbau (Ausrüster, Laden, Kauf) wird die Waffe getauscht. Türme: Waffe als Kind des drehenden Turm-Nodes, Mündung = Waffen-Mündung × Maßstab im Turmraum (`AimAll`/`Muzzle`/`Direction` unverändert). Schächte: Optik auf der Platte, Austritt nach `dir`. Starre Waffen: ihre Mündung liegt auf der Stellungsmündung, die Waffe ragt in den Rumpf. Szenen/Materialien sind je Optik geteilt (PackedScene-Cache); Waffen werfen keine Schatten.
 
-**Neues Modell/Modul:** Optik in `build_weapons.py` ergänzen (und in `MODULES`), `blender --background --factory-startup --python tools/blender/build_weapons.py`, danach `godot-mono --headless --path godot --import`. Ein neues Waffenmodul ohne Eintrag zeigt die Ersatzoptik (Selbsttest Stufe 209 prüft, dass alle Waffenmodule der Standardwelt zugeordnet sind). Stationsgeschütze (`stations.json`) sind nicht Teil dieser Umstellung. Selbsttest Stufe 209: Umrüsten Laser S → Massebeschleuniger → leer → Laser S am Ausrüster.
+**Neues Modell/Modul:** Optik in `build_weapons.py` ergänzen (und in `MODULES`), `blender --background --factory-startup --python tools/blender/build_weapons.py`, danach `godot-mono --headless --path godot --import`. Ein neues Waffenmodul ohne Eintrag zeigt die Ersatzoptik (Selbsttest Stufe 210 prüft, dass alle Waffenmodule der Standardwelt zugeordnet sind). Stationsgeschütze (`stations.json`) sind nicht Teil dieser Umstellung. Selbsttest Stufe 210: Umrüsten Laser S → Massebeschleuniger → leer → Laser S am Ausrüster.

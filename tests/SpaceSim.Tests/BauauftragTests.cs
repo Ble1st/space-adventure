@@ -288,6 +288,61 @@ public class BauauftragTests
         Assert.False(Svc.Execute(u, yard, ship, new ServiceRequest($"cancelorder:{o2.Id}", default, 0f)).Success);
     }
 
+    /// <summary>
+    /// Lücke „fehlende Teile selbst an die Werft verkaufen, dann stornieren“: Der Auftrag hebt das Regalziel (die Werft nimmt mehr an); der Spieler liefert
+    /// den fehlenden Bausatz selbst, kassiert den Erlös und storniert. Der Erlös der selbst gelieferten Teile wird beim Storno zurückgefordert — Saldo über
+    /// alles = −Gebühr (≤ 0), die Teile bleiben im Werftregal. Mit und ohne Reservierung vor dem Storno (Storno im selben Takt).
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Storno_NachEigenlieferung_KeinGewinn(bool reservedFirst)
+    {
+        var u = World();
+        var yard = Yard(u); var ship = Docked(u, yard);
+        string model = ModelOf(u, yard, SlotSize.L);
+        var kit = KitMissing(u, yard, model);
+        // die Werft baut Bausätze selbst (nimmt keine an) — der Spieler liefert ein fehlendes Modul; der Bausatz fehlt weiter, die Montage kann nicht beginnen
+        var part = Needs(u, model).First(n => n.Good != kit && u.Modules.ContainsKey(u.Goods[n.Good].Key)).Good;
+        yard.Stock(part).Amount = 0f;
+        float cash0 = u.PlayerWallet.Credits, yardCash0 = yard.Credits;
+        var o = Order(u, yard, ship, model);
+        float fee = PlayerShipOrders.CancelFee(u, o);
+        // eigene Lieferung der fehlenden Teile (sie kosten den Spieler hier nichts — der strengste Fall)
+        float need = o.Need[part.Value];
+        ship.Cargo[part] = need;
+        var sale = SpaceSim.Core.Trading.TradeActions.Sell(u, ship, yard, part, need);
+        Assert.True(sale.Revenue > 0f, "die Werft kauft das fehlende Modul (gehobenes Ziel)");
+        Assert.Equal(sale.Sold[part], o.SuppliedUnits[part.Value], 3);
+        if (reservedFirst) { Steps(u, 10); Assert.True(o.Reserved.GetValueOrDefault(part.Value) >= sale.Sold[part] - 1e-3f); Assert.Equal(-1, o.AssemblyStart); }
+        Assert.Equal(sale.Revenue, PlayerShipOrders.CancelClawback(o), 1);
+        var r = Svc.Execute(u, yard, ship, new ServiceRequest($"cancelorder:{o.Id}", default, 0f));
+        Assert.True(r.Success, r.Message);
+        float net = u.PlayerWallet.Credits - cash0;
+        Assert.True(net <= 0.01f, $"kein Gewinn: Saldo {net:0.##}");
+        Assert.Equal(-fee, net, 1);
+        Assert.Equal(yardCash0 + fee, yard.Credits, 1);   // Werft: Erlös gezahlt, zurückbekommen, plus Gebühr
+        Assert.True(yard.Stock(part).Amount >= MathF.Floor(sale.Sold[part]) - 1e-3f, "die gelieferten Teile bleiben im Werftregal");
+        Assert.Empty(PlayerShipOrders.Of(u));
+    }
+
+    [Fact]
+    public void Storno_Ehrlich_KeineRueckforderung()
+    {
+        var u = World();
+        var yard = Yard(u); var ship = Docked(u, yard);
+        string model = ModelOf(u, yard, SlotSize.M);
+        KitMissing(u, yard, model);
+        // eine fremde Ware (nicht Teil des Auftrags) an dieselbe Werft verkaufen: zählt nicht
+        var o = Order(u, yard, ship, model);
+        var other = yard.Market.Keys.First(g => !o.Need.ContainsKey(g.Value) && yard.Market[g].Price > 0f);
+        ship.Cargo[other] = 1f;
+        SpaceSim.Core.Trading.TradeActions.Sell(u, ship, yard, other, 1f);
+        Assert.Empty(o.SuppliedUnits);
+        Assert.Equal(0f, PlayerShipOrders.CancelClawback(o));
+        Assert.Equal(o.Escrow - PlayerShipOrders.CancelFee(u, o), PlayerShipOrders.CancelRefund(u, o), 2);
+    }
+
     [Fact]
     public void Abholung_Restzahlung_SchiffImHangar()
     {
@@ -445,6 +500,7 @@ public class BauauftragTests
         Assert.Equal(o.Escrow, w.Escrow);
         Assert.Equal(o.Fit, w.Fit);
         Assert.Equal(o.Size, w.Size);
+        Assert.Equal(o.SuppliedUnits, w.SuppliedUnits);
         new SimulationRunner().Run(u, 600);
         new SimulationRunner().Run(v, 600);
         Assert.Equal(UniverseHash.Compute(u), UniverseHash.Compute(v));
