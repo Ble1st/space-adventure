@@ -300,6 +300,7 @@ public static class Carriers
                 ModelKey = model.Key, Slots = cls.Slots.Select(s => new ClassSlot { Type = s.Type, Size = s.Size, Facing = s.Facing, Arc = s.Arc }).ToList(),
                 Fit = new List<string?>(model.Fit), HomeBase = carrier.HomeBase,
             };
+            model.ApplySlotArcs(f.Slots, u.Rules);
             if (f.RecomputeStats(u)) { f.CargoCapacity = f.Stats.Cargo; f.Hull = f.MaxHull; f.FillFuel(); }
             AddToHangar(u, carrier, f);
             u.Events.Publish(new TreasuryUpkeep(payer.Id, "carrier_fighters", price, 0f));

@@ -96,6 +96,7 @@ public static class ShipPurchase
             Slots = slots.Select(s => new ClassSlot { Type = s.Type, Size = s.Size, Facing = s.Facing, Arc = s.Arc }).ToList(),
             Fit = new List<string?>(fit),
         };
+        if (u.ShipModels.TryGetValue(modelKey, out var smodel)) smodel.ApplySlotArcs(ship.Slots, u.Rules);   // Schwenkbereich des Modells (idempotent)
         if (ship.RecomputeStats(u))
         {
             ship.CargoCapacity = ship.Stats.Cargo;

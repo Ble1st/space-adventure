@@ -212,6 +212,15 @@ public sealed class ShipModelDef
     public List<string?> Fit { get; set; } = new();
     /// <summary>Phase 6: KI-Aufgaben dieses Modells ("trade", "mine"); fehlt = keine (Spielermodell, die KI kauft es nicht).</summary>
     public List<string>? Jobs { get; set; }
+    /// <summary>Schwenkbereich je Slot dieses Modells (Slotindex → Ausrichtung/Halbbogen), überschreibt die Klassenwerte; nur mit Regel <c>modelSlotArcs</c>.</summary>
+    public Dictionary<int, SlotArcDef>? SlotArcs { get; set; }
+}
+
+/// <summary>Abweichung von Ausrichtung (bow/port/starboard/stern) und/oder Halbbogen (Grad, 0 &lt; Wert ≤ 360) eines Modells gegenüber der Klasse.</summary>
+public sealed class SlotArcDef
+{
+    public string? Facing { get; set; }
+    public float? Arc { get; set; }
 }
 
 public sealed class AsteroidClassDef

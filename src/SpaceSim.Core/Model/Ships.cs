@@ -87,8 +87,11 @@ public sealed class Ship : ICreditAccount
         if (ModelKey.Length > 0 && u.ShipModels.TryGetValue(ModelKey, out var model) && u.ShipClasses.TryGetValue(model.ClassKey, out var cls))
         {
             if (Slots.Count == 0)
+            {
                 foreach (var s in cls.Slots)
                     Slots.Add(new ClassSlot { Type = s.Type, Size = s.Size, Facing = s.Facing, Arc = s.Arc });
+                model.ApplySlotArcs(Slots, u.Rules);   // nur die frisch von der Klasse übernommene Liste bekommt die Modellwerte
+            }
             while (Fit.Count < Slots.Count) Fit.Add(null);
             var fit = new List<Module?>(Slots.Count);
             for (int i = 0; i < Slots.Count; i++)

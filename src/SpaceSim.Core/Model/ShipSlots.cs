@@ -134,4 +134,25 @@ public sealed class ShipModel
     /// zwei und mehr = Multirole (die <c>JobAssignmentSystem</c> wählt die Aufgabe).
     /// </summary>
     public List<string> Jobs = new();
+    /// <summary>
+    /// Schwenkbereich je Slot dieses Modells (JSON <c>slotArcs</c>, Slotindex → Ausrichtung/Halbbogen): überschreibt beim Anlegen von
+    /// <see cref="Ship.Slots"/> die Werte der Klasse, weil mehrere Modelle eine Klasse teilen, aber verschiedene Rümpfe um den Turm haben.
+    /// Wirkt nur bei <see cref="EconomyRules.ModelSlotArcs"/>; null = keine Abweichung.
+    /// </summary>
+    public Dictionary<int, SlotArcOverride>? SlotArcs;
+
+    /// <summary>Legt die Modellwerte (Ausrichtung/Bogen) über eine frisch kopierte Slotliste; ohne Regel oder ohne Eintrag unverändert. Idempotent.</summary>
+    public void ApplySlotArcs(IList<ClassSlot> slots, EconomyRules rules)
+    {
+        if (!rules.ModelSlotArcs || SlotArcs is null) return;
+        foreach (var (i, o) in SlotArcs)
+        {
+            if (i < 0 || i >= slots.Count) continue;
+            if (o.Facing is not null) slots[i].Facing = o.Facing;
+            if (o.Arc is not null) slots[i].Arc = o.Arc;
+        }
+    }
 }
+
+/// <summary>Abweichung eines Modells von den Slotwerten seiner Klasse (null = Klassenwert behalten).</summary>
+public sealed record SlotArcOverride(string? Facing, float? Arc);

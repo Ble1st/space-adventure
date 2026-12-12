@@ -905,7 +905,22 @@ public static class WorldBuilder
                     jobs.Add(key);
                 }
             }
-            if (!u.ShipModels.TryAdd(md.Key, new ShipModel { Key = md.Key, ClassKey = md.Class, Name = md.Name, Fit = new List<string?>(md.Fit), Jobs = jobs }))
+            // Schwenkbereich je Modell: Slotindex im Fit, bekannte Ausrichtung, Bogen in (0, 360]; ohne Regel modelSlotArcs ignoriert (Welt bitgleich)
+            Dictionary<int, SlotArcOverride>? arcs = null;
+            if (md.SlotArcs is { Count: > 0 })
+            {
+                arcs = new Dictionary<int, SlotArcOverride>();
+                foreach (var (idx, a) in md.SlotArcs.OrderBy(k => k.Key))
+                {
+                    if (idx < 0 || idx >= cls.Slots.Count) throw new WorldFormatException($"Schiffsmodell '{md.Key}': slotArcs-Slot {idx} existiert nicht (Klasse '{md.Class}' hat {cls.Slots.Count} Slots)");
+                    if (a.Facing is null && a.Arc is null) throw new WorldFormatException($"Schiffsmodell '{md.Key}': slotArcs-Slot {idx} setzt weder facing noch arc");
+                    if (a.Facing is not null && a.Facing is not ("bow" or "port" or "starboard" or "stern")) throw new WorldFormatException($"Schiffsmodell '{md.Key}': slotArcs-Slot {idx}: unbekannte Ausrichtung '{a.Facing}' (bow/port/starboard/stern)");
+                    if (a.Arc is { } av && !(av > 0f && av <= 360f)) throw new WorldFormatException($"Schiffsmodell '{md.Key}': slotArcs-Slot {idx}: arc {av} muss in (0, 360] liegen");
+                    arcs[idx] = new SlotArcOverride(a.Facing, a.Arc);
+                }
+            }
+            if (!u.Rules.ModelSlotArcs) arcs = null;
+            if (!u.ShipModels.TryAdd(md.Key, new ShipModel { Key = md.Key, ClassKey = md.Class, Name = md.Name, Fit = new List<string?>(md.Fit), Jobs = jobs, SlotArcs = arcs }))
                 throw new WorldFormatException($"Schiffsmodell '{md.Key}' doppelt");
         }
         // Phase 7: Verbesserungen — Zielmodul bekannt, gleiche Slotart, nicht größer, nicht das Modul selbst; Material bekannt und > 0

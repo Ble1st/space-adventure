@@ -925,6 +925,14 @@ public sealed class ShipModelSave
     public List<string?> Fit { get; set; } = new();
     /// <summary>KI-Aufgaben des Modells (Phase 6, v9); fehlt in älteren Spielständen (die Migration v8→v9 trägt sie für Default-Modelle nach).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? Jobs { get; set; }
+    /// <summary>Schwenkbereich je Slot (Slotindex → Ausrichtung/Halbbogen), additiv; fehlt = Klassenwerte.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<int, SlotArcSave>? SlotArcs { get; set; }
+}
+
+public sealed class SlotArcSave
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Facing { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public float? Arc { get; set; }
 }
 
 public sealed class TransitSave
