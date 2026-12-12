@@ -213,6 +213,10 @@ public partial class CommandMenu : Control, IScreen
 		zoomIn.Pressed += () => Action?.Invoke("zoom_in");
 		zoomRow.AddChild(zoomOut); zoomRow.AddChild(_zoomText); zoomRow.AddChild(zoomIn);
 		list.AddChild(zoomRow);
+		// Fernkampf (AP 2): einmaliger Taktikzoom — Schiff und Ziel ins Bild (keine Automatik)
+		var tactic = new KitButton("Taktikzoom", new Vector2(290, 56)) { FontSize = 17, Sub = "Schiff und Ziel ins Bild", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+		tactic.Pressed += () => Action?.Invoke("cam_tactic");
+		list.AddChild(tactic);
 
 		var modeRow = new HBoxContainer { CustomMinimumSize = new Vector2(0, 56) };
 		modeRow.AddThemeConstantOverride("separation", 10);

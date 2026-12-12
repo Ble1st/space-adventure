@@ -19,6 +19,8 @@ public sealed class BayView
 	public float Reload;
 	public Facing Facing;
 	public float ArcDegrees;
+	/// <summary>Fernkampf (AP 2): Farbe der Zustandszeile (Trefferchance-Stufe); null = Standardfarbe des Zustands.</summary>
+	public Color? DetailColor;
 }
 
 /// <summary>HUD-Neu: Anzeigedaten eines Gruppenknopfs (Waffentyp oder einzelner Bergbauschacht).</summary>
@@ -87,6 +89,8 @@ public sealed class FlightHudData
 	public bool TargetHasInfo;
 	public float TargetRelBearing;      // Peilung des Ziels relativ zur Schiffsnase, Grad (für Radar)
 	public float TargetDistance = -1f;
+	/// <summary>Fernkampf (AP 2): Farbstufe der Trefferchance in der Zeile „Entfernung … · Treffer n %“ (None = Standardfarbe).</summary>
+	public SpaceSim.Core.Combat.ChanceBand TargetChanceBand;
 	// Schalter
 	public bool AutopilotOn, AutoMineOn, TractorOn, FastOn;
 	/// <summary>Kamera/Hitbox-Runde: Zeitraffer im Gefecht/bei Warnung gesperrt (Taste ausgegraut).</summary>
@@ -755,7 +759,7 @@ public partial class FlightHud : Control, IScreen
 		_camPanel.AddChild(cbg); cbg.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 		At(_camPanel, Text("Kamera", 18, UiKit.Cyan), 14, 8, 200, 26);
 		float cy = 40;
-		foreach (var row in new[] { new[] { ("cam_free", "Frei"), ("cam_lock", "Zielfolge"), ("cam_chase", "Rückansicht") }, new[] { ("zoom_out", "Weiter weg"), ("zoom_in", "Näher"), ("cam_reset", "Zurücksetzen") } })
+		foreach (var row in new[] { new[] { ("cam_free", "Frei"), ("cam_lock", "Zielfolge"), ("cam_chase", "Rückansicht") }, new[] { ("zoom_out", "Weiter weg"), ("zoom_in", "Näher"), ("cam_reset", "Zurücksetzen") }, new[] { ("cam_tactic", "Taktikzoom") } })
 		{
 			float cx = 12;
 			foreach (var (key, label) in row)
@@ -1168,6 +1172,7 @@ public partial class FlightHud : Control, IScreen
 			{ b.Sub = alt; if (b.Overflow() != alt) break; }
 			over = b.Overflow();
 		}
+		if (over == det && det.StartsWith("FEUER · ") && det.EndsWith('%')) { b.Detail = det[8..]; if (b.Overflow() != b.Detail) return; }   // Fernkampf (AP 2): schmale Zelle — nur „62 %“
 		if (over == det && BayShort.TryGetValue(det, out var shorts))
 			foreach (var alt in shorts) { b.Detail = alt; if (b.Overflow() != alt) break; }
 	}
@@ -1471,6 +1476,7 @@ public partial class FlightHud : Control, IScreen
 		_tName.Text = d.TargetNameOptions is { Count: > 0 } tno ? FitTargetName(d.TargetPrefix, tno) : FitTargetName(d.TargetName);
 		_tName.AddThemeColorOverride("font_color", d.TargetHasInfo ? UiKit.Green : UiKit.Dim);
 		_tInfo.Text = d.TargetInfo;
+		_tInfo.AddThemeColorOverride("font_color", d.TargetChanceBand == SpaceSim.Core.Combat.ChanceBand.None ? UiKit.Dim : Hud.ChanceColor(d.TargetChanceBand));
 		// Welle R (ui-check: „Geschütze 70 m: draußen · Rak. ≤125“ an Wirtschaftsstationen gekürzt): kürzere Formen nach gemessener Breite
 		_tArc.Text = d.TargetArc.Length == 0 ? "" : FitTo(_tArc, new[] { d.TargetArc, d.TargetArc.Replace("Geschütze ", "Gesch. "), d.TargetArc.Replace("Geschütze ", "Gesch. ").Split(" · ")[0] }, 246f);
 		_radar.RelBearing = d.TargetRelBearing;
@@ -1530,7 +1536,7 @@ public partial class FlightHud : Control, IScreen
 			b.Sub = bay.Place;
 			(b.State, b.Detail, b.DetailColor) = bay.State switch
 			{
-				BayState.Ready => (KitButtonState.Ready, bay.Detail, UiKit.Green),
+				BayState.Ready => (KitButtonState.Ready, bay.Detail, bay.DetailColor ?? UiKit.Green),
 				BayState.OutsideArc or BayState.Aligning => (KitButtonState.Warn, bay.Detail, UiKit.Orange),
 				BayState.Reloading => (KitButtonState.Busy, bay.Detail, UiKit.Dim),
 				BayState.NoPower or BayState.NoAmmo => (KitButtonState.Disabled, bay.Detail, UiKit.Red),

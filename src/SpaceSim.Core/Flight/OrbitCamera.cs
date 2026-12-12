@@ -38,8 +38,8 @@ public sealed class OrbitCamera
     public const float MaxPitchDeg = 85f;
     /// <summary>Minimaler Abstand zum Schiff.</summary>
     public const float MinDistance = 18f;
-    /// <summary>Maximaler Abstand zum Schiff. Runde 9: 100 → 140, damit eine Station (Radius 15) samt Schiff bei größtem Abstand ganz ins Bild passt.</summary>
-    public const float MaxDistance = 140f;
+    /// <summary>Maximaler Abstand zum Schiff. Runde 9: 100 → 140, damit eine Station (Radius 15) samt Schiff bei größtem Abstand ganz ins Bild passt. Fernkampf (AP 2): 140 → 450, damit Gegner in 150–400 m Gefechtsabstand mit ins Bild passen.</summary>
+    public const float MaxDistance = 450f;
     /// <summary>Bisheriger fester Kamera-Offset: Y-Komponente (Höhe).</summary>
     public const float LegacyOffsetY = 38f;
     /// <summary>Bisheriger fester Kamera-Offset: Z-Komponente (hinter dem Schiff).</summary>
@@ -68,7 +68,7 @@ public sealed class OrbitCamera
     public const float DefaultChaseHeight = 45f;
     /// <summary>Runde 44: Rückansicht — waagrechter Standardabstand hinter dem Bug.</summary>
     public const float DefaultChaseBack = 35f;
-    public const float MinChaseHeight = 8f, MaxChaseHeight = 120f, MinChaseBack = 8f, MaxChaseBack = 140f;
+    public const float MinChaseHeight = 8f, MaxChaseHeight = 250f, MinChaseBack = 8f, MaxChaseBack = 300f;   // Fernkampf (AP 2): 120/140 → 250/300
     /// <summary>Runde 44: Höhenänderung je Pixel senkrechten Wischens in der Rückansicht.</summary>
     public const float ChaseHeightPerPixel = 0.15f;
     /// <summary>Runde 44: Vorausblick — der Blickpunkt liegt um diesen Anteil des Abstands vor dem Bug (Schiff im unteren Bilddrittel).</summary>

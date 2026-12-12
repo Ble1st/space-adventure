@@ -95,9 +95,34 @@ public partial class Hud : CanvasLayer
 	public List<Vector2> WormholeEdgeMarkers { get; } = new();
 	/// <summary>Runde 16: freies Feld (Bildpunkte) für Randpfeile; Zielpfeil (Bildposition, Name, feindlich) — gesetzt von Main.</summary>
 	public Func<Rect2>? FreeField { get; set; }
-	public Func<(Vector2 Screen, string Label, bool Hostile)?>? TargetEdge { get; set; }
+	public Func<(Vector2 Screen, string Label, bool Hostile, string Chance, SpaceSim.Core.Combat.ChanceBand Band)?>? TargetEdge { get; set; }
+	/// <summary>Fernkampf (AP 2): weitere Gegner außerhalb des Bildes (Pfeilgruppe; Bildposition, Beschriftung mit Entfernung), nächste zuerst; zuletzt gezeichnete Spitzen (Selbsttest).</summary>
+	public Func<IReadOnlyList<(Vector2 Screen, string Label)>>? ThreatEdges { get; set; }
+	public List<Vector2> ThreatArrowMarkers { get; } = new();
+	/// <summary>Fernkampf (AP 2): Reichweitenmarken (Ringbogen wirksam grün / maximal gelb) in Bildpunkten; zuletzt gezeichnete Bögen (Selbsttest).</summary>
+	public Func<IReadOnlyList<RangeArcView>>? RangeArcs { get; set; }
+	public int RangeArcsDrawn { get; set; }
+	/// <summary>Fernkampf (AP 2): Randimpuls — ein Treffer fiel außerhalb des Bildes; der Impuls blitzt am Rand des freien Felds in Richtung der Bildposition auf.</summary>
+	public void EdgePulse(Vector2 screen, Color color) { _pulses.Add((screen, color, Time.GetTicksMsec() / 1000.0)); if (_pulses.Count > 12) _pulses.RemoveAt(0); }
+	readonly List<(Vector2 Screen, Color Color, double At)> _pulses = new();
+	/// <summary>Selbsttest: Zahl der noch sichtbaren Randimpulse und der zuletzt gezeichneten.</summary>
+	public int EdgePulsesDrawn { get; set; }
+	public int EdgePulsesQueued => _pulses.Count;
 	public bool TargetArrowShown { get; set; }
+	/// <summary>Fernkampf (AP 2): zuletzt gezeichneter Text am Zielpfeil („Korsar · 412 m“) und Farbstufe der Trefferchance (Selbsttest).</summary>
+	public string TargetArrowText { get; set; } = "";
+	public string TargetArrowChance { get; set; } = "";
+	public SpaceSim.Core.Combat.ChanceBand TargetArrowBand { get; set; }
 	public Vector2 TargetArrowAt { get; set; }
+
+	/// <summary>Farbe der Trefferchance-Stufe (Anzeige am Zielpfeil, auf der Waffentaste und der Zielkarte).</summary>
+	public static Color ChanceColor(SpaceSim.Core.Combat.ChanceBand b) => b switch
+	{
+		SpaceSim.Core.Combat.ChanceBand.Green => UiKit.Green,
+		SpaceSim.Core.Combat.ChanceBand.Yellow => new Color(1f, 0.85f, 0.25f),
+		_ => new Color(0.65f, 0.67f, 0.7f),
+	};
+
 
 	readonly Label _toast = new();
 	readonly ColorRect _flash = new() { Color = Colors.White, MouseFilter = Control.MouseFilterEnum.Ignore, Modulate = new Color(1, 1, 1, 0) };
@@ -838,8 +863,12 @@ public partial class Hud : CanvasLayer
 			// Runde 35c: mit der Schrift eingepasst (erst kleiner, dann „…“) statt nach 22 Zeichen abgeschnitten
 			// lange Zielnamen ohne Besitzernamen (Kürzel bleibt): „Korsar #22 ([RSC] Rostige Schakale)“ → „Korsar #22 [RSC]“
 			string tl = System.Text.RegularExpressions.Regex.Replace(t.Label, @"\s*\((\[[A-Z]{2,4}\])[^)]*\)", " $1");
-			var (label, lfs) = UiKit.FitText(this, font, tl, 14, 200f);
-			float w = font.GetStringSize(label, HorizontalAlignment.Left, -1, lfs).X;
+			// Fernkampf (AP 2): Trefferchance der Waffe hinter dem Namen, in der Farbstufe (grün ≥ 60 %, gelb 30–59 %, grau darunter)
+			string chance = t.Chance.Length > 0 ? " · " + t.Chance : "";
+			float cw = chance.Length > 0 ? font.GetStringSize(chance, HorizontalAlignment.Left, -1, 14).X : 0f;
+			var (label, lfs) = UiKit.FitText(this, font, tl, 14, 220f - cw);
+			float lw = font.GetStringSize(label, HorizontalAlignment.Left, -1, lfs).X;
+			float w = lw + cw;
 			var lp = tip - dir * 44f - new Vector2(w / 2f, -5f);
 			var box = new Rect2(lp - new Vector2(4f, 14f), new Vector2(w + 8f, 19f));
 			// Runde 17: Beschriftung nicht über HUD/Kurzmeldung (Warnphase: Textknäuel oben) — sonst weiter innen, notfalls nur der Pfeil
@@ -850,9 +879,96 @@ public partial class Hud : CanvasLayer
 			{
 				DrawRect(box, new Color(0.1f, 0.02f, 0.02f, 0.8f));
 				UiKit.DrawText(this, 0, font, lp, label, lfs, col, full: tl);
+				if (chance.Length > 0) UiKit.DrawText(this, 1, font, lp + new Vector2(lw, 0f), chance, 14, ChanceColor(t.Band));
 			}
+			Hud.TargetArrowText = label; Hud.TargetArrowChance = t.Chance; Hud.TargetArrowBand = t.Band;
 			Hud.TargetArrowShown = true;
 			Hud.TargetArrowAt = tip;
+		}
+
+		/// <summary>Fernkampf (AP 2): Pfeilgruppe — weitere Gegner außerhalb des Bildes als kleine rote Pfeile mit Entfernung (höchstens 3, nächste zuerst).</summary>
+		void DrawThreatEdges()
+		{
+			Hud.ThreatArrowMarkers.Clear();
+			if (Hud.Start.Visible || Hud.ThreatEdges?.Invoke() is not { } list || list.Count == 0 || Hud.Screens.Current != null && Hud.Screens.Current != Hud.Flight) return;
+			var font = ThemeDB.FallbackFont;
+			var field = Field();
+			var c = field.GetCenter();
+			var occupied = Occupied();
+			if (_arrowBox is { } ab) occupied.Add(ab.Grow(12f));
+			var col = new Color(1f, 0.45f, 0.35f, 0.9f);
+			foreach (var (screen, label1) in list)
+			{
+				if (Hud.ThreatArrowMarkers.Count >= 3) break;
+				string label0 = System.Text.RegularExpressions.Regex.Replace(label1, @"\s*\((\[[A-Z]{2,4}\])[^)]*\)", " $1");   // wie am Zielpfeil: „Korsar #22 ([RSC] Rostige Schakale)“ → „Korsar #22 [RSC]“
+
+				if (field.HasPoint(screen)) continue;
+				var dir = (screen - c).Normalized();
+				if (dir == Vector2.Zero) continue;
+				float k = Mathf.Min(Mathf.Abs(field.Size.X / 2f / (dir.X == 0 ? 0.0001f : dir.X)), Mathf.Abs(field.Size.Y / 2f / (dir.Y == 0 ? 0.0001f : dir.Y)));
+				var tip = c + dir * k;
+				if (occupied.Exists(r => r.HasPoint(tip))) continue;
+				bool near = false;
+				foreach (var m in Hud.ThreatArrowMarkers) if (m.DistanceTo(tip) < 60f) { near = true; break; }
+				if (near) continue;
+				var side = new Vector2(-dir.Y, dir.X) * 8f;
+				DrawColoredPolygon(new[] { tip, tip - dir * 16f + side, tip - dir * 16f - side }, col);
+				var (label, lfs) = UiKit.FitText(this, font, label0, 12, 150f);
+				float w = font.GetStringSize(label, HorizontalAlignment.Left, -1, lfs).X;
+				var lp = tip - dir * 26f - new Vector2(w / 2f, -4f);
+				var box = new Rect2(lp - new Vector2(3f, 12f), new Vector2(w + 6f, 16f));
+				if (!_labelBoxes.Exists(b => b.Intersects(box)) && !occupied.Exists(r => r.Intersects(box)))
+				{
+					_labelBoxes.Add(box);
+					DrawRect(box, new Color(0.1f, 0.02f, 0.02f, 0.75f));
+					UiKit.DrawText(this, 300 + Hud.ThreatArrowMarkers.Count, font, lp, label, lfs, col, full: label0);
+				}
+				Hud.ThreatArrowMarkers.Add(tip);
+			}
+		}
+
+		/// <summary>Fernkampf (AP 2): Reichweitenmarken — Ringbögen um das Schiff (wirksam grün, maximal gelb) bis zum Bildrand mit Entfernungsbeschriftung.</summary>
+		void DrawRangeArcs()
+		{
+			Hud.RangeArcsDrawn = 0;
+			if (Hud.Start.Visible || Hud.RangeArcs?.Invoke() is not { } arcs || Hud.Screens.Current != null && Hud.Screens.Current != Hud.Flight) return;
+			var font = ThemeDB.FallbackFont;
+			var occupied = Occupied();
+			int slot = 310;
+			foreach (var a in arcs)
+			{
+				if (a.Points.Count < 2) continue;
+				DrawPolyline(a.Points.ToArray(), new Color(a.Color, 0.75f), 2f, true);
+				Hud.RangeArcsDrawn++;
+				var lp = a.Points[a.Points.Count / 2] + new Vector2(6f, -4f);
+				var (label, lfs) = UiKit.FitText(this, font, a.Label, 12, 130f);
+				float w = font.GetStringSize(label, HorizontalAlignment.Left, -1, lfs).X;
+				var box = new Rect2(lp - new Vector2(2f, 12f), new Vector2(w + 4f, 16f));
+				if (!occupied.Exists(r => r.Intersects(box)) && new Rect2(Vector2.Zero, Size).Grow(-4f).Encloses(box))
+					UiKit.DrawText(this, slot++, font, lp, label, lfs, new Color(a.Color, 0.95f), full: a.Label);
+			}
+		}
+
+		/// <summary>Fernkampf (AP 2): Randimpuls — kurzer Lichtring am Rand des freien Felds in Richtung eines Treffers außerhalb des Bildes.</summary>
+		void DrawEdgePulses()
+		{
+			double now = Time.GetTicksMsec() / 1000.0;
+			Hud.EdgePulsesDrawn = 0;
+			Hud._pulses.RemoveAll(p => now - p.At > 0.5);
+			if (Hud._pulses.Count == 0 || Hud.Start.Visible || Hud.Screens.Current != null && Hud.Screens.Current != Hud.Flight) return;
+			var field = Field();
+			var c = field.GetCenter();
+			foreach (var (screen, color, at) in Hud._pulses)
+			{
+				if (field.HasPoint(screen)) continue;   // im Bild: dort zeigt der Treffer selbst
+				var dir = (screen - c).Normalized();
+				if (dir == Vector2.Zero) continue;
+				float k = Mathf.Min(Mathf.Abs(field.Size.X / 2f / (dir.X == 0 ? 0.0001f : dir.X)), Mathf.Abs(field.Size.Y / 2f / (dir.Y == 0 ? 0.0001f : dir.Y)));
+				var tip = c + dir * k;
+				float t = (float)((now - at) / 0.5);
+				DrawArc(tip, 10f + 26f * t, 0f, Mathf.Tau, 24, new Color(color, 0.9f * (1f - t)), 3f);
+				Hud.EdgePulsesDrawn++;
+			}
 		}
 
 		void DrawEdgeStations()
@@ -1046,7 +1162,10 @@ public partial class Hud : CanvasLayer
 			DrawnText.Clear(this);   // Runde 35c: Randbeschriftungen werden je Bild neu gemeldet
 			_arrowBox = null;
 			DrawTargetArrow();   // Runde 16 (Runde 17: zuerst — die Stationspfeile weichen ihm aus)
+			DrawRangeArcs();     // Fernkampf (AP 2): Reichweitenmarken
+			DrawEdgePulses();    // Fernkampf (AP 2): Randimpuls bei Treffern außerhalb des Bildes
 			DrawEdgeStations();
+			DrawThreatEdges();   // Fernkampf (AP 2): Pfeilgruppe weiterer Gegner außerhalb
 			DrawMissionEdges();   // Runde 41: Gold-Randpfeile der Missionsziele (höchstens 3)
 			DrawSunEdge();   // Sonnen: Randpfeil zur Sonne, wenn sie nicht im Bild ist
 			DrawWormholeEdges();   // Wurmlöcher: violette Randpfeile
@@ -1065,3 +1184,6 @@ public partial class Hud : CanvasLayer
 		}
 	}
 }
+
+/// <summary>Fernkampf (AP 2): ein Reichweitenbogen in Bildpunkten (Punktfolge, Farbe, Beschriftung).</summary>
+public sealed record RangeArcView(List<Vector2> Points, Color Color, string Label);
