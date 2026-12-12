@@ -288,7 +288,7 @@ public partial class SelfTest
 			{
 				Check(_r43CamMaxDev <= 0.5f, $"{keyNow}: Kamera behält beim Lösen Yaw/Neigung (größte Abweichung {_r43CamMaxDev:0.00}°, Target-Lock auf den Fels)");
 				Check(!_r43ZoomDown && _r43ZoomMaxStep <= (1f - Main.AnchorZoom) / Main.AnchorZoomSeconds / 60f * 1.5f + 1e-4f && _m.TestAnchorZoomNow > 0.95f,
-					$"{keyNow}: Anker-Zoom gleitet weich zurück (größter Schritt je Bild {_r43ZoomMaxStep:0.0000}, jetzt {_m.TestAnchorZoomNow:0.000})");
+					$"{keyNow}: Kein automatischer Anker-Zoom — Abstand bleibt (größter Schritt je Bild {_r43ZoomMaxStep:0.0000}, jetzt {_m.TestAnchorZoomNow:0.000})");
 				_m.TestCameraAction("cam_free");
 				_m.Player.Position = _r43Pos;   // Abdriften zurücknehmen (Folgeprüfungen am selben Punkt)
 			}

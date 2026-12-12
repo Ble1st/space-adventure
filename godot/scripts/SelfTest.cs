@@ -551,10 +551,13 @@ public partial class SelfTest : Node
 			{
 				_m.TestResetCam();
 				float d0 = _m.TestCamAngles.Dist;
+				// Fernkampf (AP 2): Stufe (450 − 18) ÷ 8 = 54 — vom Standardabstand 45 aus erst heraus (99), dann wieder hinein; hinein zuerst würde am Mindestabstand 18 klemmen
+				_m.TestCameraAction("zoom_out");
+				Check(_m.TestCamAngles.Dist > d0 + 1f, "Menü: Zoom − geht weiter weg");
+				_m.TestCameraAction("zoom_in");
+				Check(System.Math.Abs(_m.TestCamAngles.Dist - d0) < 0.5f, "Menü: Zoom + geht zurück");
 				_m.TestCameraAction("zoom_in");
 				Check(_m.TestCamAngles.Dist < d0 - 1f, "Menü: Zoom + geht näher heran");
-				_m.TestCameraAction("zoom_out");
-				Check(System.Math.Abs(_m.TestCamAngles.Dist - d0) < 0.5f, "Menü: Zoom − geht zurück");
 				// Runde 12: gleichmäßige Stufen, über das Menü bis zur Höchstdistanz
 				for (int i = 0; i < SpaceSim.Core.Flight.OrbitCamera.ZoomSteps + 1; i++) _m.TestCameraAction("zoom_out");
 				Check(System.Math.Abs(_m.TestCamAngles.Dist - SpaceSim.Core.Flight.OrbitCamera.MaxDistance) < 0.5f, $"Menü: Zoom − erreicht {SpaceSim.Core.Flight.OrbitCamera.MaxDistance} ({_m.TestCamAngles.Dist:0})");
@@ -2893,6 +2896,7 @@ public partial class SelfTest : Node
 			case 160: if (UniverseEventStage(_frame - _stageStart)) Next(); break;   // Universumsereignisse: Frachtfund erzwungen, Toast/Marker, Behälter per Traktor-Tipp (SelfTest.UniverseEvents.cs)
 			case 156: if (HailStage(_frame - _stageStart)) Next(); break;   // Funk Stufe 1: Scanliste → 📡 Funk → Gespräch mit Kaperer und Station (SelfTest.Hail.cs)   // Nutzerwünsche: Aussteigen mit einem Tipp, Befehl angedockt, Debug-Spawn, Schiffsmenü (SelfTest.DockFlow.cs)
 			case 216: if (WendenStage(_frame - _stageStart)) Next(); break;   // Wenden und Steuerdüsen (SelfTest.Wenden.cs)
+			case 219: if (FernkampfStage(_frame - _stageStart)) Next(); break;   // Fernkampf-Ansicht (AP 2): Kamera 450, Nahzoom an Stationen, Zielpfeil mit Entfernung und Trefferchance, Taktikzoom, Strahl wächst (SelfTest.Fernkampf.cs)
 			case 218: if (LadenAngedocktStage(_frame - _stageStart)) Next(); break;   // Laden angedockt/zu Fuß: Dock-Menü sichtbar, Abdocken → Flug-HUD (SelfTest.LadenAngedockt.cs)
 			case 217: if (TowCarryStage(_frame - _stageStart)) Next(); break;   // Abschleppen Ausbau: Torsprung mit Schleppgut, Andocken an der Werft (Wrack verkauft), Flottenbefehl „Schleppen“ per Tipps (SelfTest.TowCarry.cs)
 			case 215: if (TurretStage(_frame - _stageStart)) Next(); break;   // Türme richten aus: „richtet aus“ auf der Waffentaste, gezeigter Winkel = Spielzustand (SelfTest.Turrets.cs)
@@ -2933,7 +2937,7 @@ public partial class SelfTest : Node
 
 	void Next() { _stage++; _stageStart = _frame; Ui.Screens.CommandScreen.TestHoldRebuild = false; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
-	const int LastStage = 218;
+	const int LastStage = 219;
 	string _p25RaiderEnd = "";
 	int _p25RaiderFight;
 	List<SectorId> _p8Sectors = new(); readonly HashSet<string> _p8Types = new(); int _p8Over;

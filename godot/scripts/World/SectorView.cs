@@ -465,11 +465,28 @@ public partial class SectorView : Node3D
 		}
 		if (m.Simple is not null && ship is not null && m.Simple.Visible && ShipModels.AccentOf(u, ship.Owner) is var la && la != m.LodAccent) { m.LodAccent = la; ShipModels.SetLodAccent(m.Simple, la); }
 		if (m.Visual is not null && ship is not null) m.Visual.SetAccent(ShipModels.AccentOf(u, ship.Owner));
-		float dist = camera is { } c ? (m.Pivot.Position - c).Length() : 0f;
-		m.Far = m.Far ? dist > ShipModels.LodDistance * 0.9f : dist > ShipModels.LodDistance;
+		// Fernkampf (AP 2): Modell-LOD nach Schiffsgröße (S 220 · M 400 · L 700 · XL 1000 m) und vom Kamera-Standort aus gemessen (Reichweiten bis 1000 m, Kamera bis 450 m
+		// entfernt — vom Spielerschiff aus gemessen blieb ein Gegner auf dem Bildschirm schon bei kleiner Größe ein Prisma)
+		var cam3 = GetViewport()?.GetCamera3D();
+		Vector3? from = cam3 is not null && cam3.IsInsideTree() ? cam3.GlobalPosition : camera;
+		float dist = from is { } c ? (m.Pivot.Position - c).Length() : 0f;
+		var size = ship is not null ? SpaceSim.Core.Simulation.Docking.SizeOf(u, ship) ?? SlotSize.S : SlotSize.S;
+		float lodDist = SpaceSim.Core.Flight.LongRangeView.ModelLodDistance(size);
+		m.Far = m.Far ? dist > lodDist * 0.9f : dist > lodDist;
 		bool model = m.Visual is not null && !m.Far;
 		if (m.Visual is not null) m.Visual.Root.Visible = model;
-		if (m.Simple is not null) m.Simple.Visible = !model;
+		if (m.Simple is not null)
+		{
+			m.Simple.Visible = !model;
+			// Marker-Mindestgröße ≈ 14 px: der ferne Körper wächst, bis er so viele Bildpunkte misst (höchstens ×8 der Modellgröße)
+			if (!model && cam3 is not null && from is not null)
+			{
+				float baseScale = ShipModels.ScaleOf(ShipModels.ShownKey(key));
+				float minWorld = SpaceSim.Core.Flight.LongRangeView.MinWorldSize(SpaceSim.Core.Flight.LongRangeView.MarkerMinPixels, dist, cam3.Fov, GetViewport()!.GetVisibleRect().Size.Y);
+				float f = Mathf.Clamp(minWorld / Mathf.Max(0.1f, 2f * baseScale), 1f, 8f);
+				m.Simple.Scale = Vector3.One * (baseScale * f);
+			}
+		}
 		// Tarnfeld: getarnte Schiffe (heute nur Spielerschiffe — die KI tarnt nicht) halb durchsichtig; nur bei Änderung neu setzen
 		bool cloaked = ship?.Cloaked == true;
 		if (cloaked != m.Cloaked) { m.Cloaked = cloaked; CloakLook.Apply(m.Pivot, cloaked); }

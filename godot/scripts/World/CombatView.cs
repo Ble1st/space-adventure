@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 using SpaceSim.Core.Model;
@@ -11,11 +12,22 @@ namespace SpaceAdventure.World;
 public partial class CombatView : Node3D
 {
 	const double FlashSeconds = 0.18;
+	/// <summary>Obergrenze der Anzeigeflugzeit eines Strahls (1000 m ÷ 450 m/s ≈ 2,2 s Leuchtspur); der echte Wert folgt beim ersten Zeichnen.</summary>
+	const double MaxFlight = 2.5;
 	static readonly Color EnergyColor = new(1f, 0.25f, 0.2f);
 	static readonly Color KineticColor = new(1f, 0.85f, 0.35f);
 
-	sealed class Beam { public Node3D Pivot = null!; public MeshInstance3D? Flash, Impact; public ShipId Shooter, Target; public Vector3? FromFixed, ToFixed; public Vector3 Miss; public double Until; public bool Hit; public int Slot = -1; public StationId FromStation; }
+	sealed class Beam { public Node3D Pivot = null!; public MeshInstance3D? Flash, Impact; public ShipId Shooter, Target; public Vector3? FromFixed, ToFixed; public Vector3 Miss; public double Until, Start; public bool Hit, Sized, Tracer; public int Slot = -1; public StationId FromStation; }
 	readonly List<Beam> _beams = new();
+	/// <summary>Fernkampf (AP 2): Abstand der Kamera zum Schiff (Main setzt ihn je Bild) — Strahlbreite, Treffereffekte und Raketen wachsen mit ihm mit (höchstens ×6).</summary>
+	public float CameraDistance { get; set; } = SpaceSim.Core.Flight.OrbitCamera.DefaultDistance;
+	float EffectScale => SpaceSim.Core.Flight.LongRangeView.EffectScale(CameraDistance);
+	/// <summary>Selbsttest: Strahlen im Wachsen (Spitze noch nicht am Ziel) beim letzten Zeichnen.</summary>
+	public int GrowingBeams { get; private set; }
+	/// <summary>Selbsttest: Einschläge, die gerade gezeigt werden.</summary>
+	public int ImpactsShown { get; private set; }
+	/// <summary>Selbsttest: kleinster Anteil der Spitze unter den gezeigten Strahlen (1 = alle angekommen).</summary>
+	public float MinTipFraction { get; private set; } = 1f;
 	// Grafik-Varianten (docs/GRAFIK.md): Leuchtstärke der Strahlen je Variante (A: 3 wie bisher)
 	readonly Material _energy = Gfx.Mat(EnergyColor, GfxVariant.P.BeamEnergy), _kinetic = Gfx.Mat(KineticColor, GfxVariant.P.BeamEnergy), _missile = Gfx.Mat(MissileColor, 4f);
 	readonly Material _flash = GlowMat(new Color(1f, 0.9f, 0.7f), 6f);
@@ -57,7 +69,7 @@ public partial class CombatView : Node3D
 			if (GfxVariant.P.MuzzleFlash > 0f) { beam.Flash = Blob(_flash); beam.Impact = Blob(_flash); }
 			_beams.Add(beam);
 		}
-		beam.Shooter = shooter; beam.Target = target; beam.FromFixed = fromFixed; beam.ToFixed = toFixed; beam.Hit = hit; beam.Until = now + FlashSeconds;
+		beam.Shooter = shooter; beam.Target = target; beam.FromFixed = fromFixed; beam.ToFixed = toFixed; beam.Hit = hit; beam.Start = now; beam.Sized = false; beam.Tracer = type == DamageType.Kinetic; beam.Until = now + FlashSeconds + MaxFlight;
 		beam.Slot = fromStation.Value != 0 ? gun : slot; beam.FromStation = fromStation;
 		float a = (seed % 360) * Mathf.Pi / 180f;
 		beam.Miss = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 4f;   // Fehlschuss: knapp am Ziel vorbei (nur Darstellung)
@@ -131,6 +143,7 @@ public partial class CombatView : Node3D
 	/// <summary>Strahlen nachführen (Schiffspositionen kommen aus der Sektoransicht).</summary>
 	public void UpdateBeams(System.Func<ShipId, Vector3?> shipPosition, double now)
 	{
+		GrowingBeams = 0; ImpactsShown = 0; MinTipFraction = 1f;
 		foreach (var b in _beams)
 		{
 			Vector3? start = b.FromStation.Value != 0 ? StationMuzzleOf?.Invoke(b.FromStation, b.Slot) ?? b.FromFixed
@@ -147,15 +160,46 @@ public partial class CombatView : Node3D
 			var d = end - from;
 			float len = d.Length();
 			if (len < 0.5f) { b.Pivot.Visible = false; continue; }
-			b.Pivot.Visible = true;
-			b.Pivot.Position = (from + end) / 2f;
-			b.Pivot.LookAt(end, Vector3.Up);
-			float fade = (float)((b.Until - now) / FlashSeconds);
-			b.Pivot.Scale = new Vector3(0.6f + fade, 0.6f + fade, len);
-			// Grafik-Varianten B/C: Mündungsblitz am Start (erste Hälfte des Strahls), heller Einschlag am Ziel bei Treffern
+			// Fernkampf (AP 2, nur Anzeige): der Strahl wächst mit 1200 m/s von der Mündung zum Ziel, das Geschoss fliegt als Leuchtspur mit 450 m/s; der Einschlag
+			// erscheint erst, wenn die Spitze ankommt (die Simulation hat längst entschieden). Danach hält/verblasst der Strahl FlashSeconds lang.
+			float speed = b.Tracer ? SpaceSim.Core.Flight.LongRangeView.TracerSpeed : SpaceSim.Core.Flight.LongRangeView.BeamSpeed;
+			float travel = SpaceSim.Core.Flight.LongRangeView.TravelSeconds(len, speed);
+			if (!b.Sized) { b.Sized = true; b.Until = b.Start + travel + FlashSeconds; }
+			float elapsed = (float)(now - b.Start);
+			float tip = SpaceSim.Core.Flight.LongRangeView.TipFraction(elapsed, len, speed);
+			float fade = (float)Math.Clamp((b.Until - now) / FlashSeconds, 0.0, 1.0);
+			if (tip < 1f) { GrowingBeams++; MinTipFraction = Mathf.Min(MinTipFraction, tip); fade = 1f; }
+			float es = EffectScale;
+			Vector3 a0, a1;
+			bool show = true;
+			if (b.Tracer)
+			{
+				// Leuchtspur: kurzes Stück (≈ 9 m × Maßstab) mit der Spitze vorn; nach der Ankunft nur noch der Einschlagsblitz
+				float seg = Mathf.Min(len, 9f * es);
+				float head = tip * len;
+				a1 = from + d / len * head; a0 = from + d / len * Mathf.Max(0f, head - seg);
+				show = tip < 1f;
+			}
+			else { a0 = from; a1 = from + d * tip; }
+			float sl = (a1 - a0).Length();
+			if (show && sl > 0.05f)
+			{
+				b.Pivot.Visible = true;
+				b.Pivot.Position = (a0 + a1) / 2f;
+				b.Pivot.LookAt(a1, Vector3.Up);
+				float wd = (0.6f + fade) * es;
+				b.Pivot.Scale = new Vector3(wd, wd, sl);
+			}
+			else b.Pivot.Visible = false;
+			// Grafik-Varianten B/C: Mündungsblitz am Start (erste Hälfte des Strahls), heller Einschlag am Ziel bei Treffern (erst bei Ankunft der Spitze)
 			float mf = GfxVariant.P.MuzzleFlash;
-			if (b.Flash is { } fl) { fl.Visible = fade > 0.45f; fl.Position = from; fl.Scale = Vector3.One * (mf * (0.6f + 1.4f * fade)); }
-			if (b.Impact is { } im) { im.Visible = b.Hit; im.Position = end; im.Scale = Vector3.One * (mf * (0.8f + 2.2f * fade)); }
+			if (b.Flash is { } fl) { fl.Visible = elapsed < 0.12f; fl.Position = from; fl.Scale = Vector3.One * (mf * es * 1.4f); }
+			if (b.Impact is { } im)
+			{
+				bool arrived = tip >= 1f && b.Hit;
+				im.Visible = arrived; if (arrived) ImpactsShown++;
+				im.Position = end; im.Scale = Vector3.One * (mf * es * (0.8f + 2.2f * fade));
+			}
 		}
 		foreach (var f in _shields)
 		{
@@ -225,6 +269,7 @@ public partial class CombatView : Node3D
 				var prev = _missiles[n].Position;
 				_missiles[n].Position = np;
 				if ((np - prev).LengthSquared() > 0.01f && (np - prev).LengthSquared() < 400f) _missiles[n].LookAt(np + (np - prev), Vector3.Up);   // Schweif zeigt nach hinten
+				_missiles[n].Scale = Vector3.One * EffectScale;   // Fernkampf (AP 2): Rakete und Schweif wachsen mit dem Kameraabstand (höchstens ×6)
 				_missiles[n].Visible = true;
 				n++;
 			}

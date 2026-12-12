@@ -66,10 +66,13 @@ public partial class SelfTest
 			var zout = Buttons(_m.HudRef.Command).FirstOrDefault(b => b.Text == "Weiter weg");
 			Check(zin is not null && zout is not null && zin.Overflow().Length == 0 && zout.Overflow().Length == 0, "R44: Zoomtasten „Näher“/„Weiter weg“ passen");
 			float back0 = _m.TestCamChase.Back;
+			// Fernkampf (AP 2): Menüstufe = (450 − 18) ÷ 8 = 54 — vom Standard aus erst heraus, dann wieder hinein (hinein zuerst klemmt am Mindestabstand)
+			_m.TestCameraAction("zoom_out");
+			Check(_m.TestCamChase.Back > back0, $"R44: „Weiter weg“ vergrößert den Abstand ({back0:0} → {_m.TestCamChase.Back:0})");
+			_m.TestCameraAction("zoom_in");
+			Check(Mathf.Abs(_m.TestCamChase.Back - back0) < 0.5f, $"R44: „Näher“ stellt den Abstand wieder her ({_m.TestCamChase.Back:0})");
 			_m.TestCameraAction("zoom_in");
 			Check(_m.TestCamChase.Back < back0, $"R44: „Näher“ verringert den Abstand ({back0:0} → {_m.TestCamChase.Back:0})");
-			_m.TestCameraAction("zoom_out");
-			Check(_m.TestCamChase.Back > _m.TestCamChase.Back - 1f && Mathf.Abs(_m.TestCamChase.Back - back0) < 0.5f, $"R44: „Weiter weg“ stellt den Abstand wieder her ({_m.TestCamChase.Back:0})");
 			_m.TestCloseCommand();
 			_r44Tap = root.GetFinalTransform() * fl.TestTurnLeftRect.GetCenter();
 			PushWindow(_r44Tap, true);   // ◀ halten

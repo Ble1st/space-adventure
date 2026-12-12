@@ -139,6 +139,8 @@ public partial class Main : Node3D
 		_hud.WormholeEdges = WormholeScreenPositions;   // Wurmlöcher: violette Randpfeile
 		_hud.FreeField = () => _session != null ? FreeFieldPixels() : new Rect2();   // Runde 16
 		_hud.TargetEdge = TargetEdge;
+		_hud.ThreatEdges = ThreatEdges;   // Fernkampf (AP 2): Pfeilgruppe, Reichweitenmarken
+		_hud.RangeArcs = RangeArcMarks;
 		_hud.Flight.MapPressed += () => { _sfx.Play(SfxId.Click); OpenMapWindow(); };   // Nutzerwunsch: große Karte als eigenes Fenster (Universum/Sektor), die kleine Sternenkarte entfällt
 		_hud.Flight.HamburgerPressed += () => { _sfx.Play(SfxId.Click); ToggleCommand(); };
 		WireScanAndBar();   // UI-Umbau: Kopfleiste, Scanliste, Frachtzeile
@@ -701,7 +703,7 @@ public partial class Main : Node3D
 	/// <summary>Selbsttest: Kamera sofort auf ihren Ruhestand (Abstand nach Schiffsgröße, Stationszoom, Anker-Zoom) setzen — danach darf sie sich nicht mehr bewegen.</summary>
 	internal void TestSettleCam()
 	{
-		_stationZoomNow = NearLargeStationZoom();
+		_stationZoomNow = StationZoomWanted();
 		float k = ShipSizeZoom() * _stationZoomNow * _anchorZoomNow;
 		var o = _orbit.Offset();
 		_camOffset = new CamVec3(o.X * k, o.Y * k, o.Z * k);
@@ -762,6 +764,35 @@ public partial class Main : Node3D
 		}
 		return best;
 	}
+
+	/// <summary>
+	/// Fernkampf (AP 2): „Taktikzoom“ — einmalig auf Tipp (keine Automatik, die Kamera bewegt sich im Gefecht weiter nicht von selbst): stellt den Abstand so ein,
+	/// dass Schiff und gewähltes Ziel (Schiff, Station, Tor) ins Bild passen (Core <see cref="SpaceSim.Core.Flight.LongRangeView.TacticalDistance"/>). Liefert
+	/// den neuen Orbit-Abstand, bei fehlendem Ziel -1 (Meldung).
+	/// </summary>
+	internal float TacticalZoom()
+	{
+		if (_session is null || _docked != null) return -1f;
+		if (CombatTarget() is not { } t) { _hud.Toast("Taktikzoom: erst ein Ziel wählen"); return -1f; }
+		var me = _player.Position;
+		float d = new Vector2(t.Pos.X - me.X, t.Pos.Z - me.Z).Length();
+		var vs = GetViewport().GetVisibleRect().Size;
+		float actual = SpaceSim.Core.Flight.LongRangeView.TacticalDistance(t.Pos.X - me.X, t.Pos.Z - me.Z, _orbit.YawDeg, _orbit.PitchDeg, _cam.Fov, vs.X / Mathf.Max(1f, vs.Y), t.Radius);
+		float k = Mathf.Max(0.01f, ShipSizeZoom() * _stationZoomNow * _anchorZoomNow);
+		float want = actual / k;
+		_orbit.Zoom(want / Mathf.Max(1f, _orbit.Distance));
+		_hud.Toast($"Taktikzoom: Ziel {d:0} m");
+		return _orbit.Distance;
+	}
+
+	/// <summary>
+	/// Fernkampf (AP 2, Nutzerwunsch „keine Kamerasperre an nahen/großen Stationen“): der Stationszoom wirkt nur auf den Standardabstand und darüber; wer bewusst
+	/// näher ans Schiff zoomt, wird nicht wieder weggedrückt (Core <see cref="SpaceSim.Core.Flight.LongRangeView.StationZoomEffective"/>). Ursache der alten Sperre:
+	/// der Faktor (bis 2,5) multiplizierte den Kameraabstand unabhängig vom gewählten Zoom, der Mindestabstand 18 wurde so zu 45 m und mehr.
+	/// </summary>
+	float StationZoomWanted() => 1f;   // Nutzerregel (AP 2): die Kamera zoomt nie von selbst — auch nicht nahe Stationen; nur Tasten/Pinch ändern den Abstand
+	/// <summary>Selbsttest: was der frühere automatische Stationszoom an dieser Stelle verlangt hätte (nur Messung, wirkt nicht).</summary>
+	internal float TestWouldZoom => SpaceSim.Core.Flight.LongRangeView.StationZoomEffective(NearLargeStationZoom(), _orbit.Distance);
 
 	string _camReason = "";
 	/// <summary>
@@ -824,7 +855,7 @@ public partial class Main : Node3D
 		if (_orbit.Mode == CameraMode.Chase) { _orbit.SnapHeading(_player.Heading); _camOffset = _orbit.Offset(); }   // Runde 44: Rückansicht ohne Schwenk
 		var o = _camOffset;
 		_camFocus = Vector3.Zero;
-		if (_session is not null) _stationZoomNow = NearLargeStationZoom();   // Kamera/Hitbox-Runde: harter Schnitt — der Stationszoom gleitet nicht vom alten Ort nach
+		if (_session is not null) _stationZoomNow = StationZoomWanted();   // Kamera/Hitbox-Runde: harter Schnitt — der Stationszoom gleitet nicht vom alten Ort nach
 		if (PlayerData.AnchorRock == 0) _anchorZoomNow = 1f;   // Runde 43b: harter Schnitt (Teleport, Sitzung) ohne Nachgleiten des Anker-Zooms
 		_cam.Position = _player.Position + new Vector3(o.X, o.Y, o.Z);
 		_cam.LookAt(_player.Position);
@@ -957,6 +988,7 @@ public partial class Main : Node3D
 			// Kamera-Einstellungen: Menü bleibt offen, damit man die Wirkung sieht
 			case "zoom_in": _sfx.Play(SfxId.Click); _orbit.ZoomStep(-1); PersistCamera(); RefreshCameraMenu(); break;   // Runde 12: gleichmäßige Stufen
 			case "zoom_out": _sfx.Play(SfxId.Click); _orbit.ZoomStep(+1); PersistCamera(); RefreshCameraMenu(); break;
+			case "cam_tactic": _sfx.Play(SfxId.Click); TacticalZoom(); PersistCamera(); RefreshCameraMenu(); break;   // Fernkampf (AP 2): einmalig auf Tipp, keine Automatik
 			case "cam_free": _sfx.Play(SfxId.Click); _orbit.Mode = CameraMode.Free; PersistCamera(); RefreshCameraMenu(); break;
 			case "cam_chase": _sfx.Play(SfxId.Click); _orbit.Mode = CameraMode.Chase; _orbit.SnapHeading(_player.Heading); PersistCamera(); RefreshCameraMenu(); break;   // Runde 44
 			case "chase_up": _sfx.Play(SfxId.Click); _orbit.ChaseRaise(+OrbitCamera.ChaseHeightStep); PersistCamera(); RefreshCameraMenu(); break;
@@ -1693,8 +1725,18 @@ public partial class Main : Node3D
 				if (sf.Target == _session.U.PlayerShip && sf.Hit) { _hud.Flash(new Color(1f, 0.25f, 0.15f), 0.25f); _sfx.Play(SfxId.Hit); _sinceHit = 0f; }
 				if (sf.Target == _session.U.PlayerShip) Danger("du wirst beschossen");
 				_combat.Shot(sf.Shooter, sf.Slot, default, -1, sf.Target, null, null, sf.Type, sf.Hit, Time.GetTicksMsec() / 1000.0, sf.Shooter.Value * 37 + _combat.ShotsSeen * 53);
-				if (sf.Hit && _view.ShipPosition(sf.Target) is { } hp) _fx.Burst(hp, sf.Type == DamageType.Energy ? new Color(1f, 0.4f, 0.3f) : new Color(1f, 0.85f, 0.4f), World.GfxVariant.P.ImpactSparks, 5f * (World.GfxVariant.Enhanced ? 1.6f : 1f), 0.3f);   // A: 4 Funken
-				if (sf.Hit && sf.ShieldDamage > 0f) _combat.ShieldHit(sf.Shooter, sf.Target, Time.GetTicksMsec() / 1000.0);   // Grafik-Varianten B/C: Schildsektor leuchtet
+				// Fernkampf (AP 2): Funken, Schildschale und Randimpuls erst, wenn die Spitze des Strahls/der Leuchtspur das Ziel erreicht (die Simulation hat sofort entschieden)
+				if (sf.Hit)
+				{
+					var sfe = sf;
+					AtArrival(sf.Shooter, sf.Target, sf.Type, () =>
+					{
+						if (_session is null) return;
+						if (_view.ShipPosition(sfe.Target) is { } hp) _fx.Burst(hp, sfe.Type == DamageType.Energy ? new Color(1f, 0.4f, 0.3f) : new Color(1f, 0.85f, 0.4f), World.GfxVariant.P.ImpactSparks, 5f * (World.GfxVariant.Enhanced ? 1.6f : 1f), 0.3f);   // A: 4 Funken
+						if (sfe.ShieldDamage > 0f) _combat.ShieldHit(sfe.Shooter, sfe.Target, Time.GetTicksMsec() / 1000.0);   // Grafik-Varianten B/C: Schildsektor leuchtet
+						if (ShipWorld(sfe.Target) is { } hw && sfe.Target != _session.U.PlayerShip) HitPulse(hw, sfe.ShieldDamage > 0f ? new Color(0.4f, 0.75f, 1f) : new Color(1f, 0.6f, 0.3f));
+					});
+				}
 				break;
 			// Phase 28: Stationsgeschütze, Schüsse auf Stationen, Raketen, Fall einer Station, Krieg und Frieden
 			case StationShot sts when sts.Sector == _session.U.PlayerSector && _session.U.Stations.TryGetValue(sts.Station, out var sst):
@@ -1732,7 +1774,7 @@ public partial class Main : Node3D
 				break;
 			case MissileLaunched ml when ml.Sector == _session.U.PlayerSector:
 				_sfx.Play(SfxId.Zap);
-				if (ml.Target == _session.U.PlayerShip) Danger("Rakete im Anflug");
+				if (ml.Target == _session.U.PlayerShip) Danger(SpaceSim.Core.Flight.LongRangeView.MissileWarning(ml.FlightTicks * SpaceSim.Core.Simulation.SimClock.TickInterval));   // Fernkampf (AP 2): „Rakete in n s“
 				break;
 			case MissileResolved mr when mr.Sector == _session.U.PlayerSector && mr.Outcome == "hit":
 				if (mr.TargetStation.Value != 0 && _session.U.Stations.TryGetValue(mr.TargetStation, out var mst)) _fx.Burst(new Vector3(mst.Position.X, 0, mst.Position.Y), new Color(1f, 0.5f, 0.6f), 10, 8f, 0.4f);
@@ -2120,11 +2162,11 @@ public partial class Main : Node3D
 		}
 		// Runde 14/Maßstab: große Stationen — Herauszoomen gleitet (eigener weicher Faktor, ≈ 1,5 s Zeitkonstante), damit es auch beim Ein- und
 		// Ausfliegen, Abdocken und Sektorwechsel ohne Sprung läuft (der Abstand folgt zusätzlich weich über Follow)
-		_stationZoomNow = Mathf.Lerp(_stationZoomNow, NearLargeStationZoom(), 1f - Mathf.Exp(-StationZoomRate * delta));
+		_stationZoomNow = Mathf.Lerp(_stationZoomNow, StationZoomWanted(), 1f - Mathf.Exp(-StationZoomRate * delta));
 		if (_stationZoomNow > 1.0005f) want = new CamVec3(want.X * _stationZoomNow, want.Y * _stationZoomNow, want.Z * _stationZoomNow);
 		// Runde 18 (Handy-Test: Bohrerdrehung kaum zu sehen): verankert rückt die Kamera näher an Bug, Trossen und Werkzeug (manueller Zoom bleibt die Grundlage)
 		// Runde 43b: der Anker-Zoom gleitet weich hinein und wieder heraus (nur der Abstand ändert sich, Yaw/Neigung bleiben)
-		float zoomWant = _docked == null && PlayerData.AnchorRock != 0 ? AnchorZoom : 1f;
+		float zoomWant = 1f;   // Nutzerregel (AP 2): kein automatischer Anker-Zoom — die Kamera bewegt nur der Spieler (Menü, Pinch, Mausrad, Tasten)
 		_anchorZoomNow = _docked != null ? 1f : Mathf.MoveToward(_anchorZoomNow, zoomWant, delta * (1f - AnchorZoom) / AnchorZoomSeconds);
 		if (_anchorZoomNow < 1f) want = new CamVec3(want.X * _anchorZoomNow, want.Y * _anchorZoomNow, want.Z * _anchorZoomNow);
 		if (PlacementCamera(Mathf.Sqrt(want.X * want.X + want.Y * want.Y + want.Z * want.Z)) is { } pc)
@@ -2896,7 +2938,7 @@ public partial class Main : Node3D
 	}
 
 	/// <summary>Runde 16: gewähltes Ziel (Schiff, angegriffene Station/Tor, angekündigter Kaperer) als Bildposition für den Zielpfeil am Rand des freien Felds.</summary>
-	(Vector2 Screen, string Label, bool Hostile)? TargetEdge()
+	(Vector2 Screen, string Label, bool Hostile, string Chance, SpaceSim.Core.Combat.ChanceBand Band)? TargetEdge()
 	{
 		if (_session == null || _docked != null || CombatTarget() is not { } t) return null;
 		var u = _session.U;
@@ -2908,7 +2950,9 @@ public partial class Main : Node3D
 			: u.PendingEncounters.FirstOrDefault(x => x.Target == u.PlayerShip && x.Kind == EncounterKind.Raid) is { } pe && u.Ships.TryGetValue(pe.Source, out var ps)
 				? $"{SpaceSim.Core.Combat.PlayerCombat.Describe(u, ps)} · {Vec2.Distance(new Vec2(_player.Position.X, _player.Position.Z), new Vec2(w.X, w.Z)):0} m"
 			: "Ziel";
-		return (p, label, true);
+		// Fernkampf (AP 2): Trefferchance der besten Waffe bei diesem Abstand (Core FireForecast → Hit.Chance), Farbstufe grün/gelb/grau
+		var fc = TargetForecast();
+		return (p, label, true, fc is { } f ? f.PercentText : "", fc?.Band ?? SpaceSim.Core.Combat.ChanceBand.None);
 	}
 
 	/// <summary>Gerätetest Phase 28: Stationen des Spielersektors als Bildschirmpositionen (für die Randmarker außerhalb des Bildes); im Dock/Vollbild leer.</summary>
@@ -3297,6 +3341,8 @@ public partial class Main : Node3D
 	BayState[] _bayStates = Array.Empty<BayState>();
 	/// <summary>Schächte des aktiven Schiffs (Phase 8: mit Spaltlaser kommt der Schacht „Spalter“ dazu).</summary>
 	IReadOnlyList<WeaponBay> _bays = WeaponBays.PlayerDefault;
+	/// <summary>Fernkampf (AP 2): Trefferchance je Schacht (−1 = keine Vorschau), gesetzt in <c>UpdateBays</c>.</summary>
+	float[] _bayChance = System.Array.Empty<float>();
 	/// <summary>Nachladeuhr des Spaltlasers in Sekunden (0 = bereit).</summary>
 	float _splitReload;
 	string _lastSplitIssue = "";
@@ -3439,6 +3485,7 @@ public partial class Main : Node3D
 			targetWorld = agt.Position;
 			d.TargetDistance = Vec2.Distance(pos, agt.Position);
 			d.TargetInfo = $"Entfernung {d.TargetDistance:0} m · Tor";
+			if (TargetForecast() is { } gfc) { d.TargetInfo = $"Entfernung {d.TargetDistance:0} m · Treffer {gfc.PercentText}"; d.TargetChanceBand = gfc.Band; }
 			d.TargetCombat = SpaceSim.Core.Combat.GateInfo.Short(u, agt);
 		}
 		else if (_fight.Target.Value != 0 && u.Ships.TryGetValue(_fight.Target, out var ts) && SpaceSim.Core.Combat.PlayerCombat.PositionOf(u, _fight.Target) is { } tsp)
@@ -3453,6 +3500,8 @@ public partial class Main : Node3D
 			targetWorld = shown;
 			d.TargetDistance = Vec2.Distance(pos, shown);
 			d.TargetInfo = $"Entfernung {d.TargetDistance:0} m" + (hostile ? " · feindlich" : "");
+			// Fernkampf (AP 2): Trefferchance der besten Waffe in Farbstufe (ersetzt „feindlich“ — die Zeile ist nur 246 px breit; die rote Zielfarbe sagt es ohnehin)
+			if (TargetForecast() is { } tfc) { d.TargetInfo = $"Entfernung {d.TargetDistance:0} m · Treffer {tfc.PercentText}"; d.TargetChanceBand = tfc.Band; }
 			d.TargetCombat = CombatController.TargetLine(u, ts);
 			d.TargetCaptain = SpaceSim.Core.Pilots.PilotBook.CaptainLineOptions(u, ts);   // Piloten: Kapitän mit Rang
 		}
@@ -3583,7 +3632,7 @@ public partial class Main : Node3D
 			BayState st = rdy > 0 ? BayState.Ready : g.Members.Any(m => _bayStates[m] == BayState.Aligning) ? BayState.Aligning : g.Members.Any(m => _bayStates[m] == BayState.OutsideArc) ? BayState.OutsideArc
 				: g.Members.Any(m => _bayStates[m] == BayState.Reloading) ? BayState.Reloading : g.Members.All(m => _bayStates[m] == BayState.NoAmmo) ? BayState.NoAmmo : BayState.NoTarget;
 			float rel = g.Members.Max(m => _bayViews[m].Reload);
-			gv.Add(new GroupView { Key = g.Key, Label = g.Label, Sub = st == BayState.Aligning ? "richtet aus" : $"{rdy}/{g.Members.Count} bereit", State = st, Reload = rel, Combat = true });
+			gv.Add(new GroupView { Key = g.Key, Label = g.Label, Sub = st == BayState.Aligning ? "richtet aus" : g.Members.Where(m => _bayChance[m] >= 0f).Select(m => _bayChance[m]).DefaultIfEmpty(-1f).Max() is var gch and >= 0f ? $"{rdy}/{g.Members.Count} · {gch * 100f:0} %" : $"{rdy}/{g.Members.Count} bereit", State = st, Reload = rel, Combat = true });
 		}
 		d.Groups = gv;
 		FillCargoAndScan(d);   // UI-Umbau: Fracht im Status, Zähler in Kopfleiste und an „☰ Sektor“, Scanliste
@@ -3599,6 +3648,7 @@ public partial class Main : Node3D
 		var bays = _bays;
 		_bayViews = new BayView[bays.Count];
 		_bayStates = new BayState[bays.Count];
+		_bayChance = Enumerable.Repeat(-1f, bays.Count).ToArray();
 		for (int i = 0; i < bays.Count; i++)
 		{
 			var bay = bays[i];
@@ -3636,7 +3686,10 @@ public partial class Main : Node3D
 				// Gerätetest Phase 28: Raketenvorrat auf der Bucht („Raketen 6/6“)
 				if (wslot < PlayerData.Fit.Count && PlayerData.Fit[wslot] is { } wkey && _session.U.Modules.TryGetValue(wkey, out var wmod) && SpaceSim.Core.Combat.Missiles.IsMissile(wmod))
 					wplace = $"{SpaceSim.Core.Combat.Missiles.Loaded(_session.U, PlayerData):0}/{PlayerData.Stats.MissileCapacity:0} Rak. · {bay.Range:0} m";   // Runde 18: kurz (vorher „Vorrat 12/12 · 11…“)
-				_bayViews[i] = new BayView { Name = wname, Place = wplace, Detail = wdetail, State = wst,
+				// Fernkampf (AP 2): Trefferchance der Waffe auf das gewählte Ziel bei seinem Abstand (Core FireForecast → Hit.Chance), Farbstufe grün/gelb/grau
+				Color? wcol = null;
+				if (wst == BayState.Ready && SlotForecast(wslot) is { } wfc) { wdetail = $"FEUER · {wfc.PercentText}"; wcol = Ui.Hud.ChanceColor(wfc.Band); _bayChance[i] = wfc.Chance; }
+				_bayViews[i] = new BayView { Name = wname, Place = wplace, Detail = wdetail, State = wst, DetailColor = wcol,
 					Reload = SpaceSim.Core.Combat.PlayerGunnery.ReloadProgress(_session.U, PlayerData, wslot), Facing = bay.Facing, ArcDegrees = bay.ArcDegrees };
 				continue;
 			}
@@ -4223,6 +4276,8 @@ public partial class Main : Node3D
 		_mining.UpdatePlayer(_player.Position, _mineTractor, _chunks.Chunks, time);
 		ShowTow();   // Abschleppen: Seil
 		_mining.UpdateNpc(_view.ShipPosition, time);
+		RunDelayed();   // Fernkampf (AP 2): Einschläge nach Flugzeit
+		_combat.CameraDistance = _camOffset.Length;
 		_combat.UpdateBeams(ShipWorld, time);   // Runde 11: auch Schüsse des Spielers (vorher ohne Strahl: der Spieler ist kein Marker)
 		_combat.UpdateMissiles(u, (float)(_session.FractionalTick - u.Tick));   // Phase 28: Raketen im Flug
 	}

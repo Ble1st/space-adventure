@@ -207,3 +207,46 @@ aber schon das Dock-Menü (angedockt oder zu Fuß in der Station) und blendet da
 wieder – übrig blieb die nackte 3D-Szene. Fix: am Ende steht `ShowBase()`, der eine Rückweg (angedockt Dock-Menü, sonst Flug-HUD).
 Selbsttest-Stufe 218 (`SelfTest.LadenAngedockt.cs`): angedockt speichern, über „Fortsetzen“ und über den Speicherplatz laden, Dock-Menü sichtbar und
 Flug-HUD aus; Abdocken → Flug-HUD; dasselbe zu Fuß in der Station.
+
+## Fernkampf-Ansicht (AP 2 der Kampfwerte, nur Anzeige)
+
+Hintergrund: Paket 1 hebt die Reichweiten auf bis 1000 m (Laser S 250, Massebeschleuniger 200, Laser M 600, Laser L 1000, Raketen 450–800), Gefechtsabstände
+nach Rolle ≈ 50–400 m. Ohne dieses Paket sind Gefechte über 200 m nicht zu sehen. Es ändert keine Simulationsregel (Referenzhash unverändert); alle
+Zahlen kommen aus reinen Core-Lesefunktionen (`Flight/LongRangeView.cs`, `Combat/FireForecast.cs`, Tests `FernkampfTests`), Selbsttest-Stufe 219
+(`SelfTest.Fernkampf.cs`).
+
+- **Kamera.** `OrbitCamera.MaxDistance` 140 → 450, Rückansicht `MaxChaseHeight` 120 → 250 und `MaxChaseBack` 140 → 300 (das Menü-Zoomen geht in
+  8 gleichen Stufen weiter bis 450). Die Standardansicht bleibt (0, 38, 24), im Gefecht bewegt sich die Kamera weiterhin nicht von selbst.
+  Menüeintrag **„Taktikzoom“** (Kamera-Fach im Flug-HUD und Pause-Menü, Aktion `cam_tactic`): einmalig auf Tipp, keine Automatik. Core
+  `LongRangeView.TacticalDistance(dx, dz, yaw, pitch, fov, aspect, radius)` sucht den kleinsten Abstand ab dem Standardabstand, bei dem das Ziel (Schiff,
+  Station, Tor) mit der wirklichen Kameralage innerhalb von 72 % des halben Bildes liegt (die Neigung verkürzt die Bodentiefe: ein Ziel in Blickrichtung
+  braucht mehr Abstand als eines seitlich; die einfache Faustregel 1,15 × Abstand + 12 m bleibt als `TacticalDistance(distance, radius)` für
+  Tests). Ohne gewähltes Ziel erscheint die Meldung „erst ein Ziel wählen“.
+- **Keine Kamerasperre an Stationen, nie Kamerabewegung von selbst (Nutzerregel).** Ursache der Sperre: `Main.NearLargeStationZoom` multiplizierte den
+  Kameraabstand nahe einer großen Station mit einem Faktor bis ≈ 2,5, unabhängig vom gewählten Zoom — der Mindestabstand 18 m wurde dort zu 45 m und
+  mehr. Nach der Regel „die Kamera zoomt, dreht und bewegt sich nie automatisch; nur Tasten oder Pinch“ ist der automatische Stationszoom ganz
+  abgeschaltet (`Main.StationZoomWanted` = 1); die Core-Funktion `LongRangeView.StationZoomEffective` bleibt als Messung (`TestWouldZoom`). Die Kamera
+  darf in der Station stehen: Stationsmodelle werden rückseitig nicht gezeichnet, von innen also unsichtbar. Taktikzoom, Zielwahl, Gefecht oder Nähe
+  zu Stationen bewegen die Kamera nie. Selbsttest: Werft Delta, Stationszoom 1,00, Nahzoom Abstand 18,0.
+- **Modell-LOD und Marker.** Vollmodell bis zum Kameraabstand S 220 · M 400 · L 700 · XL 1000 m (`LongRangeView.ModelLodDistance`, vorher fest 220 vom
+  Spielerschiff aus gemessen; jetzt vom Kamerastandort aus). Der ferne LOD-Körper wird mindestens 14 Bildpunkte groß (`MinWorldSize`, höchstens ×8).
+  Strahlbreite, Treffereffekte und Raketen wachsen mit dem Kameraabstand (`EffectScale` = Abstand ÷ 45, 1 … 6).
+- **Zielpfeil.** Am Pfeilrand steht „Korsar #22 · 412 m“ plus die Trefferchance der besten Waffe in Farbstufen (grün ≥ 60 %, gelb 30–59 %, grau
+  darunter). Dieselbe Zahl steht auf der Zielkarte („Entfernung 412 m · Treffer 62 %“, ersetzt „feindlich“ wegen der Breite) und auf den Waffentasten
+  („FEUER · 62 %“, in der Farbstufe; die Gruppentasten zeigen „2/2 · 62 %“). Rechnung: `FireForecast.ForShip/ForSiege` ruft genau `Hit.Chance` mit den
+  Eingängen des Schusses (`Gunnery.Shoot`: Waffenprofil des Moduls, Panzerung/Tempo/Signatur des Ziels, Stationen und Tore über ihr `Profile`) — ersetzt
+  Paket 1 die Kurve dahinter, stimmt die Anzeige ohne Änderung (Test gegen den direkten Aufruf).
+- **Reichweitenmarken.** Mit gewähltem feindlichem Ziel (Schiff, Station, Tor) zeichnet das HUD für die Waffe mit der größten Reichweite zwei Ringbögen um
+  das Schiff in Richtung des Ziels (±40°): wirksam (Chance ≥ 60 %, grün, `FireForecast.EffectiveRange` per Bisektion über `Hit.Chance`) und maximal (gelb),
+  nur soweit sie im Bild liegen, mit Beschriftung „250 m wirksam“ / „600 m max“.
+- **Mehrere Gegner.** Weitere Gegner außerhalb des freien Felds (aus `PlayerCombat.Enemies`) bekommen kleine rote Pfeile mit Entfernung (höchstens 3,
+  nächste zuerst; das gewählte Ziel behält seinen großen Pfeil). Ein Treffer außerhalb des Bildes löst einen **Randimpuls** aus (Lichtring am Pfeil, 0,5 s;
+  orange Hülle, blau Schild).
+- **Strahl und Geschoss.** Der Strahl wächst mit 1200 m/s von der Mündung zum Ziel (Laser S 0,25 s, M 0,6 s, L 1,25 s), die Leuchtspur kinetischer
+  Geschosse fliegt mit 450 m/s; Funken, Schildschale und Randimpuls erscheinen erst, wenn die Spitze ankommt (die Simulation entscheidet sofort, nur
+  die Anzeige verzögert). Ein Fehlschuss fliegt am Ziel vorbei wie bisher. Raketen-Warnung: „Rakete in n s“ aus der Flugzeit von `MissileLaunched`.
+
+**Nachtrag (Nutzerregel AP 2): nur der Spieler bewegt die Kamera.** Beide automatischen Zooms sind entfernt: der Stationszoom nahe großer Stationen
+(`NearLargeStationZoom`, wirkt nicht mehr) und der Anker-Zoom (Runde 18/43b, ×0,7 beim Verankern; `zoomWant` bleibt 1). Modus, Abstand und Winkel
+ändern nur Menü, Pinch, Mausrad und Tasten (Taktikzoom nur auf Tipp); die vom Spieler gewählten Modi Rückansicht/Zielfolge bleiben. Die Selbsttests
+Runde 43b („Abstand bleibt“) und 219 prüfen das. Ältere Beschreibungen der beiden Zooms (Runde 14, 18, 43b, „Ruhige Kamera“ in docs/KAMPF.md) sind damit überholt.
