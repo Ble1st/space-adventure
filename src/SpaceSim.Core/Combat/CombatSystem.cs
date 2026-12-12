@@ -285,9 +285,10 @@ public sealed class CombatSystem : ISimSystem
                 factor = Hit.ArcFactor(r, slot < ship.Slots.Count ? ship.Slots[slot] : new ClassSlot());
                 if (p.Move == CombatMove.Flee && (slot < ship.Slots.Count ? ship.Slots[slot].Arc ?? 360f : 360f) < 180f) factor *= r.CombatFleeFireFactor;
             }
-            var tProfile = new TargetProfile(target.ShieldNow, target.Stats.Armor, tp.Speed, Gunnery.Signature(u, target));
+            var tProfile = new TargetProfile(target.ShieldNow, target.Stats.Armor, tp.Speed, Gunnery.Signature(u, target), Gunnery.Radius(u, target));
             // Munition sparen: Waffen mit Munition schießen erst ab einer Mindest-Trefferchance (Regel, rein — kein Zufallszug)
             if ((w.AmmoPerShot > 0f || missile) && r.AmmoActive && Hit.Chance(w, tProfile, dist, factor, r) < r.AmmoMinHitChance) continue;
+            if (r.RoleDistances && !missile && w.AmmoPerShot <= 0f && w.Type == DamageType.Energy && Hit.Chance(w, tProfile, dist, factor, r) < r.EnergyMinHitChance) continue;   // Energie: erst ab sinnvoller Chance
             if (SparesLoot(u, e, p, target, w)) continue;   // Phase 29: Kaperer vernichten ihre Beute nicht
             if (missile && Guidance.LaunchIssue(u, e, p, m, target, tp.Pos) is not null) continue;   // Raketenlenkung: optisch ohne Sichtkontakt nicht
             if (Heat.NpcHolds(u, ship, w)) continue;   // Hitze: NPC hält das Feuer zurück, wenn es zu heiß würde (Schalter aus: nie)

@@ -118,6 +118,13 @@ public static class Gunnery
     public static float Signature(Universe u, Ship s) =>
         u.ShipModels.TryGetValue(s.ModelKey, out var mdl) && u.ShipClasses.TryGetValue(mdl.ClassKey, out var cls) ? Hit.Signature(u.Rules, cls.Size) : 1f;
 
+    /// <summary>Zielradius für die Trefferkurve V2: halbe Schiffslänge der Klasse (0 = ohne Modell, die Kurve nimmt dann die Signatur).</summary>
+    public static float Radius(Universe u, Ship s) => Docking.SizeOf(u, s) is { } sz ? ShipSizes.HalfLength(u.Rules, sz) : 0f;
+
+    /// <summary>Trefferprofil eines Schiffs (Schild, Panzerung, Tempo, Signatur, Radius) — die eine Quelle für Schuss und Anzeige.</summary>
+    public static TargetProfile ProfileOf(Universe u, Ship target, float speed, float shieldNow) =>
+        new(shieldNow, target.Stats.Armor, speed, Signature(u, target), Radius(u, target));
+
     /// <summary>
     /// Bucht einen Schuss: Munition, Würfel (<see cref="Hit.Roll"/>), Treffer anwenden, Uhr setzen, Zähler, Ereignis <see cref="ShotFired"/>; Hülle 0 → Zerstörung
     /// (<see cref="Engage.Destroy"/>). Leistung hat der Aufrufer schon entnommen (<see cref="DrawPower"/>).
@@ -128,7 +135,7 @@ public static class Gunnery
         var r = u.Rules;
         if (w.AmmoPerShot > 0f && r.AmmoActive) shooter.Systems.AmmoMissing = MathF.Min(shooter.Stats.AmmoCapacity, shooter.Systems.AmmoMissing + w.AmmoPerShot);
         int sector = ShieldSectors.Incoming(u, e, targetP, shooterP.InSpace ? shooterP.Pos : null);   // Richtungsschilde (−1 = aus)
-        var tProfile = new TargetProfile(ShieldSectors.Facing(u, target, sector), target.Stats.Armor, targetP.Speed, Signature(u, target));
+        var tProfile = new TargetProfile(ShieldSectors.Facing(u, target, sector), target.Stats.Armor, targetP.Speed, Signature(u, target), Radius(u, target));
         var hit = Hit.ScaleForShip(Hit.Roll(u.Rng, w, tProfile, distance, factor, r), target, r);
         while (shooterP.Timers.Count <= slot) shooterP.Timers.Add(0f);
         shooterP.Timers[slot] = reload;

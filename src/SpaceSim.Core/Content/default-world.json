@@ -395,6 +395,9 @@
   "coalitionSparesFriends": true,
   "banditNoTaxWithoutSeat": true,
   "shipHeat": true,
+  "rangeScaleV2": true,
+  "hitCurveV2": true,
+  "roleDistances": true,
   "heavyModules": true,
   "shieldSectors": true,
   "suns": true,
@@ -1279,7 +1282,7 @@
    "shipDealer": {
     "assembly": 0.05
    },
-   "defense": { "hull": 2000, "shield": 200, "shieldRegen": 2, "armor": 60, "pointDefense": 0.2, "guns": ["weapon_laser_s", "weapon_laser_s"] }
+   "defense": { "hull": 2000, "shield": 200, "shieldRegen": 2, "armor": 60, "pointDefense": 0.2, "guns": ["weapon_laser_s", "weapon_laser_s", "weapon_laser_l"] }
   },
   {
    "key": "colony",
@@ -1630,7 +1633,7 @@
    "stocks": { "hull_plates": [8, 8], "electronics": [4, 4] },
    "recipes": [],
    "capturable": false,
-   "defense": { "hull": 3000, "shield": 400, "shieldRegen": 4, "armor": 80, "pointDefense": 0.3, "guns": ["weapon_laser_s", "weapon_laser_s", "missile_launcher_s", "weapon_laser_s", "weapon_laser_m", "missile_launcher_s"] }
+   "defense": { "hull": 3000, "shield": 400, "shieldRegen": 4, "armor": 80, "pointDefense": 0.3, "guns": ["weapon_laser_l", "weapon_laser_s", "missile_launcher_s", "weapon_laser_s", "weapon_laser_m", "missile_launcher_s"] }
   },
   {
    "key": "company_seat",
@@ -1693,7 +1696,7 @@
     "missile": [2, 6],
     "flare": [2, 4]
    },
-   "defense": { "hull": 1800, "shield": 300, "shieldRegen": 3, "armor": 60, "pointDefense": 0.25, "guns": ["weapon_laser_s", "weapon_laser_s", "weapon_massdriver_s"] }
+   "defense": { "hull": 1800, "shield": 300, "shieldRegen": 3, "armor": 60, "pointDefense": 0.25, "guns": ["weapon_laser_l", "weapon_laser_s", "weapon_massdriver_s"] }
   },
   {
    "key": "pirate_hideout",
@@ -1840,7 +1843,7 @@
    "services": [],
    "recipes": [],
    "capturable": false,
-   "defense": { "hull": 2400, "shield": 400, "shieldRegen": 4, "armor": 90, "pointDefense": 0.45, "guns": ["weapon_laser_m", "weapon_laser_m", "weapon_massdriver_s", "missile_launcher_s", "missile_launcher_s"] }
+   "defense": { "hull": 2400, "shield": 400, "shieldRegen": 4, "armor": 90, "pointDefense": 0.45, "guns": ["weapon_laser_m", "weapon_laser_m", "weapon_massdriver_s", "missile_launcher_s", "missile_launcher_s", "weapon_laser_m"] }
   },
   {
    "key": "bandit_seat",
@@ -4122,7 +4125,7 @@
    "stats": {
     "damage": 7,
     "reload": 2,
-    "range": 60,
+    "range": 250, "effectiveRange": 125, "resolution": 0.012, "aimLag": 0.15,
     "accuracy": 0.85,
     "tracking": 0.8,
     "ammoPerShot": 0
@@ -4164,7 +4167,7 @@
    "stats": {
     "damage": 10,
     "reload": 3,
-    "range": 45,
+    "range": 200, "effectiveRange": 100, "resolution": 0.014, "aimLag": 0.3, "muzzleSpeed": 450,
     "accuracy": 0.75,
     "tracking": 0.4,
     "ammoPerShot": 1,
@@ -4329,7 +4332,7 @@
    "stats": {
     "damage": 30,
     "reload": 8,
-    "range": 110,
+    "range": 600, "effectiveRange": 420,
     "accuracy": 0.85,
     "tracking": 0.75,
     "ammoPerShot": 0,
@@ -4356,7 +4359,7 @@
    "tier": 1,
    "grants": [],
    "stats": {
-    "pointDefense": 0.35
+    "pointDefense": 0.35, "pointDefenseRadius": 200
    },
    "powerDraw": 2,
    "mass": 2,
@@ -4373,13 +4376,13 @@
   {"key": "armor_plating_s_mk2", "name": "Panzerplattierung S Mk2", "slot": "armor", "size": "S", "tier": 2, "stats": {"armor": 60}, "mass": 5, "cost": {"hull_plates": 3, "titanium": 2}},
   {"key": "armor_plating_m", "name": "Panzerplattierung M", "slot": "armor", "size": "M", "tier": 2, "stats": {"armor": 90}, "mass": 8, "cost": {"hull_plates": 4, "titanium": 2}},
   {"key": "armor_plating_l", "name": "Panzerplattierung L", "slot": "armor", "size": "L", "tier": 2, "stats": {"armor": 160}, "mass": 14, "cost": {"hull_plates": 7, "titanium": 4}},
-  {"key": "weapon_laser_s_mk2", "name": "Laserkanone Mk2", "slot": "weapon", "size": "S", "tier": 2, "grants": ["Combat"], "stats": {"damage": 9, "reload": 2, "range": 65, "accuracy": 0.87, "tracking": 0.8, "ammoPerShot": 0}, "damageType": "energy", "powerDraw": 4, "peakDraw": 1.5, "mass": 2, "cost": {"electronics": 3, "copper": 2, "titanium": 2}},
-  {"key": "weapon_laser_m", "name": "Laserkanone M", "slot": "weapon", "size": "M", "tier": 2, "grants": ["Combat"], "stats": {"damage": 14, "reload": 2.5, "range": 70, "accuracy": 0.85, "tracking": 0.65, "ammoPerShot": 0}, "damageType": "energy", "powerDraw": 6, "peakDraw": 2, "mass": 4, "cost": {"electronics": 4, "copper": 3, "titanium": 3}},
-  {"key": "weapon_laser_l", "name": "Schwere Laserkanone", "slot": "weapon", "size": "L", "tier": 2, "grants": ["Combat"], "stats": {"damage": 30, "reload": 3, "range": 85, "accuracy": 0.8, "tracking": 0.5, "ammoPerShot": 0}, "damageType": "energy", "powerDraw": 12, "peakDraw": 4, "mass": 8, "cost": {"electronics": 6, "copper": 4, "titanium": 5, "platinum": 2}},
-  {"key": "weapon_massdriver_s_mk2", "name": "Kinetisches Geschütz Mk2", "slot": "weapon", "size": "S", "tier": 2, "grants": ["Combat"], "stats": {"damage": 13, "reload": 3, "range": 50, "accuracy": 0.78, "tracking": 0.45, "ammoPerShot": 1, "ammoCapacity": 40}, "damageType": "kinetic", "powerDraw": 1.5, "peakDraw": 0.5, "mass": 3, "cost": {"steel": 3, "electronics": 2, "titanium": 2}},
-  {"key": "missile_launcher_s_mk2", "name": "Raketenwerfer Mk2", "slot": "weapon", "size": "S", "tier": 2, "grants": ["Combat"], "stats": {"damage": 38, "reload": 8, "range": 120, "accuracy": 0.87, "tracking": 0.78, "ammoPerShot": 0, "missileSpeed": 38, "missileCapacity": 8}, "damageType": "explosive", "guidance": "radar_active", "powerDraw": 2, "peakDraw": 1, "mass": 3, "cost": {"steel": 3, "electronics": 3, "fuel_cells": 1}},
+  {"key": "weapon_laser_s_mk2", "name": "Laserkanone Mk2", "slot": "weapon", "size": "S", "tier": 2, "grants": ["Combat"], "stats": {"damage": 9, "reload": 2, "range": 275, "effectiveRange": 137.5, "resolution": 0.012, "aimLag": 0.15, "accuracy": 0.87, "tracking": 0.8, "ammoPerShot": 0}, "damageType": "energy", "powerDraw": 4, "peakDraw": 1.5, "mass": 2, "cost": {"electronics": 3, "copper": 2, "titanium": 2}},
+  {"key": "weapon_laser_m", "name": "Laserkanone M", "slot": "weapon", "size": "M", "tier": 2, "grants": ["Combat"], "stats": {"damage": 14, "reload": 2.5, "range": 600, "effectiveRange": 300, "resolution": 0.008, "aimLag": 0.25, "accuracy": 0.85, "tracking": 0.65, "ammoPerShot": 0}, "damageType": "energy", "powerDraw": 6, "peakDraw": 2, "mass": 4, "cost": {"electronics": 4, "copper": 3, "titanium": 3}},
+  {"key": "weapon_laser_l", "name": "Schwere Laserkanone", "slot": "weapon", "size": "L", "tier": 2, "grants": ["Combat"], "stats": {"damage": 30, "reload": 3, "range": 1000, "effectiveRange": 500, "resolution": 0.005, "aimLag": 0.4, "accuracy": 0.8, "tracking": 0.5, "ammoPerShot": 0}, "damageType": "energy", "powerDraw": 12, "peakDraw": 4, "mass": 8, "cost": {"electronics": 6, "copper": 4, "titanium": 5, "platinum": 2}},
+  {"key": "weapon_massdriver_s_mk2", "name": "Kinetisches Geschütz Mk2", "slot": "weapon", "size": "S", "tier": 2, "grants": ["Combat"], "stats": {"damage": 13, "reload": 3, "range": 225, "effectiveRange": 112.5, "resolution": 0.014, "aimLag": 0.3, "muzzleSpeed": 450, "accuracy": 0.78, "tracking": 0.45, "ammoPerShot": 1, "ammoCapacity": 40}, "damageType": "kinetic", "powerDraw": 1.5, "peakDraw": 0.5, "mass": 3, "cost": {"steel": 3, "electronics": 2, "titanium": 2}},
+  {"key": "missile_launcher_s_mk2", "name": "Raketenwerfer Mk2", "slot": "weapon", "size": "S", "tier": 2, "grants": ["Combat"], "stats": {"damage": 38, "reload": 8, "range": 650, "effectiveRange": 455, "accuracy": 0.87, "tracking": 0.78, "ammoPerShot": 0, "missileSpeed": 38, "missileCapacity": 8}, "damageType": "explosive", "guidance": "radar_active", "powerDraw": 2, "peakDraw": 1, "mass": 3, "cost": {"steel": 3, "electronics": 3, "fuel_cells": 1}},
   {"key": "power_bank_s_mk2", "name": "Energiespeicher S Mk2", "slot": "storage", "size": "S", "tier": 2, "stats": {"powerStorage": 35}, "mass": 2, "cost": {"steel": 2, "copper": 3, "fuel_cells": 2}},
-  {"key": "point_defense_s_mk2", "name": "Punktabwehr Mk2", "slot": "utility", "size": "S", "tier": 2, "grants": [], "stats": {"pointDefense": 0.5}, "powerDraw": 3, "mass": 2, "cost": {"electronics": 3, "copper": 1, "titanium": 2}},
+  {"key": "point_defense_s_mk2", "name": "Punktabwehr Mk2", "slot": "utility", "size": "S", "tier": 2, "grants": [], "stats": {"pointDefense": 0.5, "pointDefenseRadius": 250}, "powerDraw": 3, "mass": 2, "cost": {"electronics": 3, "copper": 1, "titanium": 2}},
   {"key": "reactor_m", "name": "Fusionsreaktor M", "slot": "reactor", "size": "M", "tier": 2, "stats": {"powerOutput": 24}, "mass": 7, "cost": {"steel": 6, "electronics": 4, "titanium": 3}},
   {"key": "reactor_l", "name": "Fusionsreaktor L", "slot": "reactor", "size": "L", "tier": 2, "stats": {"powerOutput": 40}, "mass": 12, "cost": {"steel": 10, "electronics": 6, "titanium": 5}},
   {"key": "drill_head_s", "name": "Bohrkopf S", "slot": "tool", "size": "S", "tier": 1, "grants": ["Mining"], "stats": {"contactMining": 3.4}, "powerDraw": 2, "mass": 1, "cost": {"steel": 2, "titanium": 1, "electronics": 1}, "upgrade": {"to": "cutting_wheel_s", "cost": {"titanium": 1, "electronics": 1}}},
@@ -4390,8 +4393,8 @@
   {"key": "ion_engine_s", "name": "Ionentriebwerk S", "slot": "engine", "size": "S", "tier": 2, "stats": {"thrust": 128, "fuelUse": 0.001}, "fuel": [{"good": "ion_gas", "efficiency": 2.5}], "powerDraw": 4, "mass": 3, "cost": {"steel": 3, "electronics": 2, "wafers": 1}},
   {"key": "fusion_drive_l", "name": "Fusionstriebwerk L", "slot": "engine", "size": "L", "tier": 2, "stats": {"thrust": 300, "fuelUse": 0.0015}, "fuel": [{"good": "fusion_fuel", "efficiency": 5}], "powerDraw": 4, "mass": 7, "cost": {"steel": 8, "electronics": 4, "titanium": 3, "platinum": 2}},
   {"key": "ion_engine_m", "name": "Ionentriebwerk M", "slot": "engine", "size": "M", "tier": 2, "stats": {"thrust": 192, "fuelUse": 0.0015}, "fuel": [{"good": "ion_gas", "efficiency": 2.5}], "powerDraw": 5, "mass": 5, "cost": {"steel": 5, "electronics": 3, "wafers": 1, "titanium": 1}},
-  {"key": "missile_launcher_optical_s", "name": "Optischer Raketenwerfer", "slot": "weapon", "size": "S", "tier": 1, "grants": ["Combat"], "stats": {"damage": 26, "reload": 7, "range": 90, "accuracy": 0.88, "tracking": 0.7, "ammoPerShot": 0, "missileSpeed": 40, "missileCapacity": 6}, "damageType": "explosive", "guidance": "optical", "powerDraw": 1, "peakDraw": 1, "mass": 2, "cost": {"steel": 2, "electronics": 1}},
-  {"key": "missile_launcher_radar_s", "name": "Radarwerfer (halbaktiv)", "slot": "weapon", "size": "S", "tier": 2, "grants": ["Combat"], "stats": {"damage": 36, "reload": 8, "range": 130, "accuracy": 0.92, "tracking": 0.85, "ammoPerShot": 0, "missileSpeed": 45, "missileCapacity": 6}, "damageType": "explosive", "guidance": "radar_semi", "powerDraw": 3, "peakDraw": 1, "mass": 3, "cost": {"steel": 3, "electronics": 3, "wafers": 1}},
+  {"key": "missile_launcher_optical_s", "name": "Optischer Raketenwerfer", "slot": "weapon", "size": "S", "tier": 1, "grants": ["Combat"], "stats": {"damage": 26, "reload": 7, "range": 450, "effectiveRange": 315, "accuracy": 0.88, "tracking": 0.7, "ammoPerShot": 0, "missileSpeed": 40, "missileCapacity": 6}, "damageType": "explosive", "guidance": "optical", "powerDraw": 1, "peakDraw": 1, "mass": 2, "cost": {"steel": 2, "electronics": 1}},
+  {"key": "missile_launcher_radar_s", "name": "Radarwerfer (halbaktiv)", "slot": "weapon", "size": "S", "tier": 2, "grants": ["Combat"], "stats": {"damage": 36, "reload": 8, "range": 800, "effectiveRange": 560, "accuracy": 0.92, "tracking": 0.85, "ammoPerShot": 0, "missileSpeed": 45, "missileCapacity": 6}, "damageType": "explosive", "guidance": "radar_semi", "powerDraw": 3, "peakDraw": 1, "mass": 3, "cost": {"steel": 3, "electronics": 3, "wafers": 1}},
   {"key": "flare_launcher_s", "name": "Täuschkörperwerfer", "slot": "utility", "size": "S", "tier": 1, "stats": {"flareCapacity": 6}, "mass": 1, "cost": {"steel": 1, "electronics": 1}},
   {"key": "jammer_s", "name": "Störsender", "slot": "utility", "size": "S", "tier": 2, "stats": {"jamming": 1, "jamDraw": 3}, "mass": 1, "cost": {"electronics": 3, "wafers": 1}},
   {"key": "heat_sink_s", "name": "Kühler S", "slot": "utility", "size": "S", "tier": 1, "stats": {"heatDissipation": 1.5}, "mass": 1, "cost": {"copper": 2}},

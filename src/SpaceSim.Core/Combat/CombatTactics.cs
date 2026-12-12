@@ -120,7 +120,8 @@ public static class CombatSense
         float own = r.Warfare && p.Ship == u.PlayerShip && u.Ships.TryGetValue(p.Ship, out var pShip) && StillShooting(u, e, p) ? MaxRange(u, pShip) : 0f;
         foreach (var q in Enemies(u, e, p))
         {
-            float theirs = MathF.Max(r.CombatMinEscapeDistance, MaxRange(u, u.Ships[q.Ship]));
+            var qShip = u.Ships[q.Ship];
+            float theirs = MathF.Max(r.CombatMinEscapeDistance, r.RoleDistances ? SafeDistance(u, qShip, u.Ships.GetValueOrDefault(p.Ship)) : MaxRange(u, qShip));   // Rolle: gelungen, sobald die Gegnerchance unter RetreatChance fällt
             float d = Distance(p, q);
             if (d <= MathF.Max(theirs, own))
                 return d <= theirs ? $"{Who(u, u.Ships[q.Ship])} in Reichweite ({d:0} von {theirs:0} m)" : $"eigene Waffen feuern noch ({d:0} m)";
@@ -161,9 +162,60 @@ public static class CombatSense
         return r;
     }
 
+    /// <summary>Wirksame Reichweite einer Waffe (Modulwert <c>effectiveRange</c>, sonst die halbe Reichweite).</summary>
+    public static float EffectiveRange(Module m) => m.Stat("effectiveRange") > 0f ? MathF.Min(m.Stat("effectiveRange"), m.Stat("range")) : 0.5f * m.Stat("range");
+
+    /// <summary>
+    /// Rollenabstand (Schalter <see cref="EconomyRules.RoleDistances"/>, rein): Anteil der Rolle (Klassenschlüssel, sonst Größe) × nach Schadensleistung (Schaden ÷ Nachladezeit)
+    /// gewichtete wirksame Reichweite, mindestens <see cref="EconomyRules.RoleDistanceMinLengths"/> Schiffslängen, höchstens <see cref="EconomyRules.RoleDistanceMaxShare"/> × größte
+    /// wirksame Reichweite; 0 = unbewaffnet.
+    /// </summary>
+    public static float RolePreferred(Universe u, Ship ship)
+    {
+        var r = u.Rules;
+        float sumW = 0f, sumE = 0f, maxE = 0f;
+        foreach (var key in ship.Fit)
+        {
+            if (key is null || !u.Modules.TryGetValue(key, out var m) || !m.IsWeapon || m.Stat("range") <= 0f) continue;
+            float w = m.Stat("damage") / MathF.Max(0.05f, m.Stat("reload")), e = EffectiveRange(m);
+            sumW += w; sumE += w * e; maxE = MathF.Max(maxE, e);
+        }
+        if (sumW <= 0f) return 0f;
+        var size = Docking.SizeOf(u, ship) ?? SlotSize.S;
+        float share = r.RoleDistanceShares.Count > (int)size ? r.RoleDistanceShares[(int)size] : 0.5f;
+        if (u.ShipModels.TryGetValue(ship.ModelKey, out var mdl) && r.RoleDistanceByClass.TryGetValue(mdl.ClassKey, out var byClass)) share = byClass;
+        float v = share * sumE / sumW;
+        v = MathF.Max(v, r.RoleDistanceMinLengths * 2f * ShipSizes.HalfLength(r, size));
+        return MathF.Min(v, r.RoleDistanceMaxShare * maxE);
+    }
+
+    /// <summary>
+    /// Sicherer Abstand vor einem Schützen (rein, Bisektion): der kleinste Abstand, ab dem die beste Trefferchance seiner Waffen auf das Ziel unter
+    /// <see cref="EconomyRules.RetreatChance"/> liegt (Ziel mit seinem Höchsttempo); Raketen zählen bis zu ihrer Reichweite. Höchstens die größte Waffenreichweite.
+    /// </summary>
+    public static float SafeDistance(Universe u, Ship shooter, Ship? target)
+    {
+        var r = u.Rules;
+        float safe = 0f;
+        var profile = target is null ? new TargetProfile(0f, 0f, 0f, 1f) : Gunnery.ProfileOf(u, target, target.Stats.Speed, target.ShieldNow);
+        foreach (var key in shooter.Fit)
+        {
+            if (key is null || !u.Modules.TryGetValue(key, out var m) || !m.IsWeapon || m.Stat("range") <= 0f) continue;
+            var w = WeaponProfile.Of(m);
+            if (Missiles.IsMissile(m)) { safe = MathF.Max(safe, w.Range); continue; }
+            if (Hit.Chance(w, profile, 0f, 1f, r) < r.RetreatChance) continue;
+            if (Hit.Chance(w, profile, w.Range, 1f, r) >= r.RetreatChance) { safe = MathF.Max(safe, w.Range); continue; }
+            float lo = 0f, hi = w.Range;
+            for (int i = 0; i < 24; i++) { float mid = 0.5f * (lo + hi); if (Hit.Chance(w, profile, mid, 1f, r) >= r.RetreatChance) lo = mid; else hi = mid; }
+            safe = MathF.Max(safe, hi);
+        }
+        return safe;
+    }
+
     /// <summary>Gewünschter Abstand: Anteil der kleinsten eigenen Reichweite, damit alle Waffen tragen (unbewaffnet: Fluchtabstand).</summary>
     public static float Preferred(Universe u, Ship ship)
     {
+        if (u.Rules.RoleDistances && RolePreferred(u, ship) is var rp && rp > 0f) return rp;
         float r = MinRange(u, ship);
         return r > 0f ? r * u.Rules.CombatPreferredRange : u.Rules.CombatMinEscapeDistance;
     }
