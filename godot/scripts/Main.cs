@@ -921,7 +921,9 @@ public partial class Main : Node3D
 				break;
 			}
 		}
-		if (action != "save") _hud.Screens.Hide();
+		// Laden/Neues Spiel hängt die Sitzung an und öffnet angedockt/zu Fuß schon das Dock-Menü (AttachSession → EnterActiveShip): ein blindes Hide()
+		// schloss es wieder, das Flug-HUD war ebenfalls aus → gar keine Oberfläche. ShowBase() ist der eine Rückweg (angedockt Dock-Menü, sonst Flug-HUD).
+		if (action != "save") ShowBase();
 	}
 
 	/// <summary>Aktionen des Hamburger-Menüs: Bereiche der Kommandozentrale öffnen Vollbild-Bildschirme, dazu Karte/Wirtschaft/Spielstand plus Schließen.</summary>
@@ -4549,6 +4551,7 @@ public partial class Main : Node3D
 	/// <summary>UI-Umbau, Prüfläufe: Startbildschirm zeigen (Welt ruht) bzw. wieder ins laufende Spiel.</summary>
 	internal void TestShowStart() { EnterStartMenu(); _hud.Start.TestRebuild(); }
 	internal void TestLeaveStart() { LeaveStartMenu(); ShowBase(); }
+	internal void TestLeaveShip() => LeaveShip();   // Selbsttest Stufe 218
 	internal bool TestInStartMenu => _startMenu;
 	/// <summary>„← Flug“: schließt die Kommandozentrale (Selbsttest).</summary>
 	internal void TestCloseCommand() => CloseCommand();

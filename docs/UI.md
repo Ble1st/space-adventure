@@ -198,3 +198,12 @@ Schlüssel `stock:<Id>`); ausverkauft = graue Karte mit dem Zustand aus dem Core
 Montage 1:20 | fertig, Restzahlung offen)“, „– unterwegs von Werft X“, „– Händler wartet auf Geld“, „– Werften ausgelastet“, „– keine Werft erreichbar“.
 An der Handelsstation folgt darunter „Werft: auf Bestellung bauen“ mit den bisherigen Modellzeilen und Bauaufträgen. Regeln: docs/SCHIFFE.md
 „Schiffshändler“. Selbsttest-Stufe 212.
+
+## Laden angedockt: Oberfläche bleibt sichtbar (Handy-Fehler)
+
+Fehlerbericht: „Beim Laden aus dem Speicher und in Station drin keine UI sichtbar.“ Ursache: `Main.OnMenu` rief nach jeder Aktion außer „save“
+blind `_hud.Screens.Hide()` auf. Beim Laden (`load`, `loadslot:`, auch „Fortsetzen“ im Startbildschirm) öffnet `AttachSession` → `EnterActiveShip`
+aber schon das Dock-Menü (angedockt oder zu Fuß in der Station) und blendet das Flug-HUD aus; das abschließende `Hide()` schloss das Dock-Menü
+wieder – übrig blieb die nackte 3D-Szene. Fix: am Ende steht `ShowBase()`, der eine Rückweg (angedockt Dock-Menü, sonst Flug-HUD).
+Selbsttest-Stufe 218 (`SelfTest.LadenAngedockt.cs`): angedockt speichern, über „Fortsetzen“ und über den Speicherplatz laden, Dock-Menü sichtbar und
+Flug-HUD aus; Abdocken → Flug-HUD; dasselbe zu Fuß in der Station.
