@@ -562,3 +562,78 @@ Designer-Rückmeldung: „Schiffe drehen zu schnell“, dazu „Schub an die Tri
   und `engines` in ships.json. Silhouetten, Größen, Materialanzahl unverändert; `verify_engine_symmetry.py`: 0 auffällig. Alle Schiffe neu gebaut.
 - **Autopilot:** ein träges Schiff baut vor engen Kurven Tempo ab (Wendekreis v/ω gegen Wegpunktabstand), sonst kreiste es um den Wegpunkt.
 - Tests `WendenTests` (Drehrate je Größe, Schalter aus = alte Zahlen, Schub nach Schub/Masse, Gefechtseingabe), Selbsttest-Stufe 216 (`SelfTest.Wenden.cs`).
+
+
+## Schwenkbereiche und Turmachsen
+
+Anlass: die Turm-Klipp-Prüfung (Bericht `kampfwerte/bericht.md` Abschnitt C, Blender-Messung `clip2.py`, 72 Winkel je Turm) fand versenkte Drehachsen
+(Turm ragt nur zum Teil oder gar nicht aus dem Rumpf) und Bögen, in denen das Rohr in den eigenen Rumpf schießt. Der Nutzer hat die Empfehlung genehmigt.
+
+**1. Geometrie (`tools/blender/ship_models.py`, `hp_turret`).** Neuer Parameter `lift` hebt die Drehachse entlang der Montageachse an (Blender-Einheiten);
+die Mündung wandert mit. Angehoben wurden: Albatros (`carrier`) 5/6 (Seitentürme: Achse 1,8 nach außen und z 1,4 → 1,7, damit der Sockel über Zierleisten und
+Flanke sitzt) und 9/10 (PD, +0,36), Leviathan 8/9 (statt Anheben nach außen versetzt: x 2,4 → 3,04, denn neben der Achse steigt eine Rumpfwand an; Anheben allein
+verschlechterte die Körpertiefe 0,38 → 0,47), Mauersegler 4 (+0,17), Lastkahn 3 (+0,09), Behemoth 8 (+0,07), Lanze 5/7 (+0,30/+0,13), Bollwerk 5/6 (+0,56/+0,51),
+Schatten 6 (+0,29). Alle acht Modelle neu gebaut (`build_ships.py --only …`), `ships.json` behält alle Einträge (nur Mündungs-/Positionswerte der Türme ändern
+sich), `verify_engine_symmetry.py`: 0 auffällig, `godot-mono --headless --path godot --import` gelaufen.
+
+**Messfehler im Bericht (korrigiert).** `clip2.py` drehte alle Türme um die Rumpf-Hochachse. Die Seitentürme des Albatros (Slot 5/6, Achse nach außen)
+drehen im Spiel aber um ihre eigene Montageachse; die Kopie `kampfwerte/nachher/clip2.py` rechnet Seitentürme (Achse waagerecht) so. Die Vorher-Werte der Tabelle
+sind mit derselben korrigierten Messung am alten Stand neu erhoben (`kampfwerte/vorher/`), daher stimmen die Albatros-Zeilen nicht mit dem Bericht überein
+(dort „Sockel versenkt, 0° frei“; neu gemessen: Sockel 2,6 Turmgrößen tief im Rumpf, 0° frei – gleiche Aussage, andere Zahl).
+
+Vorher → nachher (nur geänderte Türme; Achse = Deckversatz in Turmgrößen s, Körper = Tiefe des Sockels im Rumpf in s, Klipp/Strahl/frei in Grad von 360):
+
+| Modell | Slot | Achse (s) | Körper (s) | Rohr klippt (°) | Strahl < 0,35 ME (°) | frei (°) |
+|---|---|---|---|---|---|---|
+| swift | 4 | +0.65 → -0.01 | 0.15 → 0.00 | 80 → 0 | 100 → 30 | 240 → 330 |
+| hauler | 3 | +0.21 → -0.01 | 0.16 → 0.00 | 305 → 75 | 50 → 70 | 35 → 230 |
+| behemoth | 8 | -0.23 → -0.37 | 0.14 → 0.09 | 180 → 0 | 0 → 0 | 180 → 360 |
+| shadow | 6 | +0.90 → -0.01 | 0.23 → 0.00 | 15 → 0 | 15 → 0 | 340 → 360 |
+| missile_boat | 5 | +0.74 → -0.01 | 0.13 → 0.00 | 0 → 0 | 260 → 5 | 100 → 355 |
+| missile_boat | 7 | +0.35 → -0.01 | 0.00 → 0.00 | 0 → 0 | 265 → 0 | 95 → 360 |
+| bastion | 5 | +0.56 → +0.00 | 0.13 → 0.00 | 205 → 0 | 30 → 5 | 140 → 355 |
+| bastion | 6 | +0.49 → +0.00 | 0.13 → 0.00 | 0 → 0 | 10 → 10 | 350 → 350 |
+| battlecruiser | 8 | +0.11 → -0.10 | 0.38 → 0.00 | 175 → 125 | 140 → 140 | 185 → 200 |
+| battlecruiser | 9 | +0.09 → -0.12 | 0.38 → 0.00 | 175 → 120 | 145 → 140 | 185 → 200 |
+| carrier | 5 | +3.48 → -0.09 | 2.62 → 0.00 | 360 → 0 | 235 → 0 | 0 → 360 |
+| carrier | 6 | +3.48 → -0.09 | 2.62 → 0.00 | 360 → 0 | 235 → 0 | 0 → 360 |
+| carrier | 9 | +0.66 → +0.01 | 0.37 → 0.00 | 255 → 115 | 320 → 130 | 15 → 205 |
+| carrier | 10 | +0.66 → +0.01 | 0.37 → 0.00 | 255 → 115 | 320 → 125 | 15 → 205 |
+
+Rest-Einschränkungen nach der Geometrie (Bögen unten): Lastkahn 3 (230° frei), Leviathan 8/9 (200°), Albatros 9/10 (205°), Leviathan 18/19 und 20, Zisterne 9,
+Minizisterne 6, Bergeschiff 5.
+
+**2. Schwenkbereich je Modell (Daten, Regel `rules.modelSlotArcs`).** `ClassSlot.Facing/Arc` hängt an der Schiffsklasse und gilt für alle Modelle der Klasse
+(Lastkahn, Maultier, Kesselflicker teilen `light_freighter`). Neu: optionales Feld `shipModels[].slotArcs` (Slotindex → `{ "facing": bow|port|starboard|stern, "arc": Grad }`,
+beide Teile optional, mindestens eines), das beim Anlegen von `Ship.Slots` die Klassenwerte überschreibt – in `ShipModel.ApplySlotArcs` (idempotent), aufgerufen
+von `Ship.RecomputeStats` (Slotliste leer), dem Laden alter Schiffe ohne Slotliste, `ShipPurchase.Create` (alle Käufe und Nachbauten), Wracks (`Derelicts`), Bordjägern
+und `DebugSpawn`. Bereits gespeicherte Schiffe behalten ihre Slotliste (alte Spielstände sind unwichtig). `WorldBuilder` prüft Slotindex (< Slotanzahl der Klasse),
+bekannte Ausrichtung, Bogen in (0, 360] und „nicht leer“ (`WorldFormatException`). Das Feld steht im Save wie die übrige Slot-Registry (`ShipModelSave.SlotArcs`,
+additiv, Save bleibt v17). Regel aus (Code-Vorgabe): `WorldBuilder` lässt die Einträge fallen, die Welt ist bitgleich (`SchwenkbereichTests`, Revert-Helfer
+`SchwenkbereichTests.RevertSlotArcs` zuerst in `SchutzKonvoiTests.RevertSchutz`; die Migrationsbasis entfernt den Regelschlüssel).
+
+Die Regel für den Bogen braucht keine Änderung: `TurretTracking.Advance` dreht nur innerhalb des Bogens um die Ausrichtung, `CanReach` liefert außerhalb
+„außerhalb des Winkels“ (Waffentaste), `Gunnery.BayOf` liest dieselben Slotdaten.
+
+Gesetzte Werte (nach der Achskorrektur neu gemessen, kleinerer der Werte von eingebauter und längster passender Optik, auf 5° abgerundet):
+
+| Modell | Slot | Ausrichtung | Halbbogen | Messung (frei, °) | Klassenwert vorher |
+|---|---|---|---|---|---|
+| Zisterne `cistern` | 9 | Bug | ±100° | 205 | 360 |
+| Minizisterne `mini_cistern` | 6 | Bug | ±130° | 265 | 360 |
+| Bergeschiff `salvager` | 5 | Bug | ±120° | 270 | 360 |
+| Einheitsfrachter 60 | 4 | Bug | ±150° | 315 | 360 |
+| Lastkahn `hauler` | 3 | Bug | ±95° | 230 (neu nach Anheben) | 360 |
+| Sturmvogel `destroyer` | 5 | Bug | ±150° | 315 | 360 |
+| Leviathan `battlecruiser` | 8 / 9 | Backbord / Steuerbord | ±95° | 200 (neu nach Versatz) | Bug 360 |
+| Leviathan | 18 / 19 | Backbord / Steuerbord | ±105° | 220 | 360 |
+| Leviathan | 20 | Heck | ±110° | 305 | 360 |
+| Albatros `carrier` | 3 | Bug | ±145° | 295 | 360 |
+| Albatros | 9 / 10 | Steuerbord / Backbord | ±85° | 205 (neu nach Anheben) | 360 |
+| Bollwerk `bastion` | 12 (PD) | Steuerbord | ±95° | 225 | 360 |
+| Korsar, Wächter | 2 / 3 (starre Rohre `gun`) | Bug | ±45° | – | ±60° |
+
+Leviathan 4/5 behalten den Klassenwert ±120° (gemessen ±125°; nicht aufgeweitet), Falke hat ±45° schon in der Klasse. Ohne Einschränkung bleiben Maultier,
+Wächter-Turm, Hornisse, Keiler, Einheitsfrachter 100, Nomade, Kiebitz, Schatten, Kesselflicker, Mauersegler, Lanze, Bollwerk 5/6, Behemoth (Messung 330–360° frei).
+Der Goldsucher (Slot 6 leer) hat keine Waffe. Prüfung im Spiel (Sichtprüfung) steht aus; das Messskript liegt unter `kampfwerte/nachher/clip2.py`
+(`blender -b --python clip2.py`, 6 s) – Core liest keine GLBs, ein Test kann die Messung nicht halten.

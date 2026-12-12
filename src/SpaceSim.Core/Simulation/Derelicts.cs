@@ -70,6 +70,7 @@ public static class Derelicts
             Slots = cls.Slots.Select(s => new ClassSlot { Type = s.Type, Size = s.Size, Facing = s.Facing, Arc = s.Arc }).ToList(),
             Fit = new List<string?>(m.Fit), DerelictUntil = until,
         };
+        m.ApplySlotArcs(ship.Slots, u.Rules);
         if (ship.RecomputeStats(u)) ship.CargoCapacity = ship.Stats.Cargo;
         ship.Hull = MathF.Max(1f, ship.MaxHull * Math.Clamp(hullShare, 0.01f, 1f));
         if (cargo is not null)

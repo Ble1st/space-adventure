@@ -35,6 +35,7 @@ public static class TestWorlds
         def.RandomNames = false;   // Phase 29: Tests behalten die festen Fraktionsnamen der Weltdatei (gewürfelte Namen: Phase29NamesTests)
         def.Rules.ShipDamageFactor = 1f; def.Rules.HeavyShipDamageFactor = 1f; def.Rules.MissileSpeedFactor = 1f;   // Flug-Feuerfrei: ältere Kampftests sind auf die alten Werte kalibriert (KampfTests: neue Regeln eigens)
         ApplyTurretEnv(def.Rules, false);   // Türme richten aus: ältere Tests sind auf Türme ohne Ausrichtzeit kalibriert (TurmTests: eigens an)
+        def.Rules.ModelSlotArcs = false;   // Schwenkbereich je Modell: ältere Kampftests (Phase 28/31: Belagerungszeiten, Kriegsverlauf) sind auf die Klassenwerte der Slots kalibriert (SchwenkbereichTests: eigens an)
         def.Rules.PlayerIntel = false;   // Ausbau Punkt 16: ältere Tests setzen volles Wissen voraus (Erkundung: ErkundungTests mit Regel an)
         return def;
     }

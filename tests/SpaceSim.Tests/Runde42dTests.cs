@@ -173,6 +173,7 @@ public class Runde42dTests
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         def.Rules ??= new EconomyRules();
+        SchwenkbereichTests.RevertSlotArcs(def);   // Schwenkbereich je Modell: die Angebotsanteile sind auf die Klassenwerte kalibriert (gemessen mit Bögen: 37 Kopfgeldangebote, Anteil 2,4 % Kopfgeld und 3,98 % Patrouille, knapp unter den Schwellen)
         def.Rules.MissionBountyChance = bountyChance;
         def.Rules.MissionPatrolChance = patrolChance;
         return WorldBuilder.Build(def, null, null);

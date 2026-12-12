@@ -418,7 +418,7 @@ def _hp(b, slot, kind, pos, d, ax, node=None, empty=False, size=None):
 
 
 def hp_turret(b, slot, base, s=0.5, twin=False, up=True, side=0, length=1.6, kind="turret", empty=False,
-              node=None, heavy=False):
+              node=None, heavy=False, lift=0.0):
     """Drehturm-SOCKEL als eigener Node Turret_<slot>: Ursprung auf der Drehachse (Sockelmitte), Drehachse nach
     Export = lokales +Y, Rohr in Ruhe nach lokal -Z (Bugrichtung). up=False: Bauchturm, side=+-1: Flanke.
     Seit "Geschuetze je Modul" traegt der Rumpf nur den Sockel (Ring bzw. PD-Sockel); die Waffe selbst ist ein
@@ -431,6 +431,7 @@ def hp_turret(b, slot, base, s=0.5, twin=False, up=True, side=0, length=1.6, kin
         q = Quaternion()
     else:
         q = Euler((0, math.pi, 0)).to_quaternion()
+    base = Vector(base) + (q @ Vector((0, 0, 1))) * lift   # lift: Drehachse entlang der Achse auf Deckhoehe anheben (Turm-Klipp-Pruefung)
     name = node or ("Turret_%d" % slot)
     rb = Builder(name)
     rb.kind, rb.q, rb.center, rb.axis, rb.spin = kind, q, Vector(base), q @ Vector((0, 0, 1)), ""
@@ -967,7 +968,7 @@ def swift(b):
     b.loft(P, M("Armor"))
     cargo_bay(b, P, y0, 2, sides=(), bottom=True)
     visor(b, S, 2.4, width=0.5, length=1.4)
-    hp_turret(b, 4, (0, 0.6, 0.5), s=0.26)
+    hp_turret(b, 4, (0, 0.6, 0.5), s=0.26, lift=0.17)
     fin(b, [(0.0, 0), (-1.4, 0), (-1.8, 0.9), (-1.0, 0.9)], 0.08, (0, -2.6, 0.5))
     engine(b, (0, -4.9, 0.0), 0.35, housing=False)
     navl(b, 2.45, -2.0, 0.0)
@@ -1109,7 +1110,7 @@ def hauler(b):
     for s in (1, -1):
         vents(b, (s * 1.4, -5.6, 1.0), n=5, length=1.4)
         b.box(0.12, 1.6, 0.3, M("Hazard"), loc=(s * 2.65, -6.2, 0.0))
-    hp_turret(b, 3, (1.6, 5.4, 0.85), s=0.4)
+    hp_turret(b, 3, (1.6, 5.4, 0.85), s=0.4, lift=0.09)
     sensor(b, (-1.4, 5.0, 0.9), r=0.28)
     for x in (-1.3, 1.3):
         engine(b, (x, -7.8, 0.0), 0.7)
@@ -1212,7 +1213,7 @@ def behemoth(b):
     band(b, S, y0 - total - 0.1, mat="HullDark", g=1.12, t=0.35, c=0.25)
     visor(b, S, 11.6, width=2.6, length=0.8)
     b.box(0.6, total, 0.06, M("Accent"), loc=(0, y0 - total / 2, 1.86))
-    hp_turret(b, 8, (0, 11.0, 1.75), s=0.5)
+    hp_turret(b, 8, (0, 11.0, 1.75), s=0.5, lift=0.07)
     b.mast((1.0, -10.8, 1.6), 1.4, light="Light")
     b.mast((-1.0, -10.8, 1.6), 1.4, light="LightRed")
     vents(b, (0, -11.0, 1.6), n=5, length=2.2)
@@ -1443,7 +1444,7 @@ def shadow(b):
         cargo_bay(b, P, y0, 3, x=s * 1.0, sides=(), bottom=True)
     # versenkter Laserturm auf dem Ruecken (Waffenslot 6)
     b.box(1.2, 1.4, 0.1, M("HullDark"), loc=(0, 1.2, 0.62))
-    hp_turret(b, 6, (0, 1.2, 0.6), s=0.32)
+    hp_turret(b, 6, (0, 1.2, 0.6), s=0.32, lift=0.29)
     visor(b, S, 4.0, width=0.7, length=1.2)
     # versenkte Triebwerke in Heckschachten
     for x in (-0.75, 0.75):
@@ -1521,8 +1522,8 @@ def missile_boat(b):
     navl(b, 2.85, -2.0, 0.0)
     for s in (1, -1):
         _hp(b, 3 if s < 0 else 4, "missile", (s * 1.85, 2.42, 0.0), (0, 1, 0), s * 1.85, size=(1.95, 1.75))   # Austritt nach vorn
-    hp_turret(b, 5, (0, -2.4, 0.5), s=0.4)
-    hp_turret(b, 7, (0, 0.9, 0.62), s=0.36, kind="pd")
+    hp_turret(b, 5, (0, -2.4, 0.5), s=0.4, lift=0.3)
+    hp_turret(b, 7, (0, 0.9, 0.62), s=0.36, kind="pd", lift=0.13)
 
 @ship("bastion", "L", "Fregatte Bollwerk (schwerer Stufenkeil): massiger zweistufiger Panzerkeil mit Kragen und Seitenschuerzen, eingelassene Bruecke, zwei Raketenbatterien, Zwillings- und Massetreiberturm, Punktverteidigung, Schildwölbungen, Hangarschlitze, drei beringte Duesen", cargo=0)
 def bastion(b):
@@ -1543,8 +1544,8 @@ def bastion(b):
     sensor(b, (0, -1.6, 3.4), r=0.45)
     hp_shafts(b, 3, (-1.0, 8.4, 1.72), rows=2, cols=3)
     hp_shafts(b, 4, (1.0, 8.4, 1.72), rows=2, cols=3)
-    hp_turret(b, 5, (0, 3.8, 2.9), s=1.0, twin=True)   # hinter dem Bruecken-Fenster (y 7.6)
-    hp_turret(b, 6, (0, 0.0, 2.95), s=1.05, length=2.0)
+    hp_turret(b, 5, (0, 3.8, 2.9), s=1.0, twin=True, lift=0.56)   # hinter dem Bruecken-Fenster (y 7.6)
+    hp_turret(b, 6, (0, 0.0, 2.95), s=1.05, length=2.0, lift=0.51)
     hp_turret(b, 12, (4.0, 3.8, 2.0), s=0.6, kind="pd")
     for s in (1, -1):
         b.sphere(1.0, M("Light"), seg=8, rings=4, loc=(s * 5.5, -1.8, 1.0), scale=(0.6, 1.3, 0.6))
@@ -1649,7 +1650,7 @@ def battlecruiser(b):
         engine(b, (s * 6.6, -18.6, 0.0), 1.0, housing=False)
         for y in (-2.0, -9.0):
             b.hangar_slit(V(s * 5.5, y, -0.6), (s, 0, 0), w=3.6, h=1.1)
-        hp_turret(b, 8 if s < 0 else 9, (s * 2.4, -6.0, 3.7), s=0.85, twin=True, length=2.0)
+        hp_turret(b, 8 if s < 0 else 9, (s * 3.04, -6.0, 3.7), s=0.85, twin=True, length=2.0)
         # Slots 4/5: schwere Laserkanonen L am Bug (Hammer-Querbalken), Slots 6/7: Raketenschaechte auf der Terrasse
         hp_turret(b, 4 if s < 0 else 5, (s * 2.3, 13.2, 1.9), s=1.4, twin=True, length=2.2, heavy=True)
         hp_shafts(b, 6 if s < 0 else 7, (s * 1.4, 7.6, 3.6), rows=3, cols=2, cell=0.4)
@@ -1701,10 +1702,10 @@ def carrier(b):
     # sechs Geschuetzstellungen: Slots 3,4 (Laser M), 5,6 (Laser S), 9,10 (Punktverteidigung)
     hp_turret(b, 3, (0, 5.2, 3.15), s=0.85, twin=True, length=2.1)
     hp_turret(b, 4, (0, -7.6, 4.4), s=0.85, twin=True, length=2.1)   # auf der Spange (bei z 2.9 steckte er darin)
-    hp_turret(b, 5, (4.3, 0.6, 1.4), s=0.58, side=1)
-    hp_turret(b, 6, (-4.3, 0.6, 1.4), s=0.58, side=-1)
-    hp_turret(b, 9, (2.6, -8.4, 2.5), s=0.55, kind="pd")
-    hp_turret(b, 10, (-2.6, -8.4, 2.5), s=0.55, kind="pd")
+    hp_turret(b, 5, (4.3, 0.6, 1.7), s=0.58, side=1, lift=1.8)
+    hp_turret(b, 6, (-4.3, 0.6, 1.7), s=0.58, side=-1, lift=1.8)
+    hp_turret(b, 9, (2.6, -8.4, 2.5), s=0.55, kind="pd", lift=0.36)
+    hp_turret(b, 10, (-2.6, -8.4, 2.5), s=0.55, kind="pd", lift=0.36)
     vents(b, (0, 9.5, 2.6), n=5, length=1.8)
     for x, z in ((-2.6, 1.1), (2.6, 1.1), (-2.6, -1.1), (2.6, -1.1)):
         engine(b, (x, -17.0, z), 1.05)

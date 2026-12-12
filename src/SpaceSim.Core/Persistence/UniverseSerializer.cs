@@ -14,7 +14,8 @@ public static class UniverseSerializer
         s.Modules = u.Modules.Values.OrderBy(m => m.Key).Select(m => ToSave(m, u)).ToList();
         s.ShipClasses = u.ShipClasses.Values.OrderBy(c => c.Key).Select(ToSave).ToList();
         s.ShipModels = u.ShipModels.Values.OrderBy(m => m.Key)
-            .Select(m => new ShipModelSave { Key = m.Key, Class = m.ClassKey, Name = m.Name, Fit = new List<string?>(m.Fit), Jobs = m.Jobs.Count > 0 ? new List<string>(m.Jobs) : null }).ToList();
+            .Select(m => new ShipModelSave { Key = m.Key, Class = m.ClassKey, Name = m.Name, Fit = new List<string?>(m.Fit), Jobs = m.Jobs.Count > 0 ? new List<string>(m.Jobs) : null,
+                SlotArcs = m.SlotArcs is { Count: > 0 } ? m.SlotArcs.OrderBy(k => k.Key).ToDictionary(k => k.Key, k => new SlotArcSave { Facing = k.Value.Facing, Arc = k.Value.Arc }) : null }).ToList();
     }
 
     /// <summary>Stellt die Slot-/Modul-Content-Sektionen aus dem Save im Universum wieder her.</summary>
@@ -30,7 +31,8 @@ public static class UniverseSerializer
         foreach (var c in s.ShipClasses)
             u.ShipClasses[c.Key] = FromSave(c);
         foreach (var m in s.ShipModels)
-            u.ShipModels[m.Key] = new ShipModel { Key = m.Key, ClassKey = m.Class, Name = m.Name, Fit = new List<string?>(m.Fit), Jobs = m.Jobs is null ? new List<string>() : new List<string>(m.Jobs) };
+            u.ShipModels[m.Key] = new ShipModel { Key = m.Key, ClassKey = m.Class, Name = m.Name, Fit = new List<string?>(m.Fit), Jobs = m.Jobs is null ? new List<string>() : new List<string>(m.Jobs),
+                SlotArcs = m.SlotArcs is { Count: > 0 } ? m.SlotArcs.ToDictionary(k => k.Key, k => new SlotArcOverride(k.Value.Facing, k.Value.Arc)) : null };
     }
 
     /// <summary>Phase 22: Rentabilitätsmessung speichern (null = noch nicht gemessen).</summary>
@@ -513,8 +515,11 @@ public static class UniverseSerializer
         {
             modelOk = true;
             if (ship.Slots.Count == 0)
+            {
                 foreach (var sl in cls.Slots)
                     ship.Slots.Add(new ClassSlot { Type = sl.Type, Size = sl.Size, Facing = sl.Facing, Arc = sl.Arc });
+                model.ApplySlotArcs(ship.Slots, u.Rules);
+            }
             if (ship.Fit.Count == 0) ship.Fit = new List<string?>(model.Fit);
         }
         ship.RecomputeStats(u);

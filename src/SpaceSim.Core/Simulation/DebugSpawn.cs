@@ -51,6 +51,7 @@ public static class DebugSpawn
         {
             ship = new Ship { Id = id, Role = ShipRole.Player, Controller = Controller.Player, Owner = u.PlayerActor, Sector = sector, ModelKey = modelKey,
                 Slots = cls.Slots.Select(s => new ClassSlot { Type = s.Type, Size = s.Size, Facing = s.Facing, Arc = s.Arc }).ToList(), Fit = new List<string?>(m.Fit) };
+            m.ApplySlotArcs(ship.Slots, u.Rules);
             if (ship.RecomputeStats(u)) { ship.CargoCapacity = ship.Stats.Cargo; ship.Hull = ship.MaxHull; ship.FillFuel(); }
         }
         if (at is null)
