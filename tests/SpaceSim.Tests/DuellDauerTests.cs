@@ -29,6 +29,7 @@ public class DuellDauerTests
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         TestWorlds.ApplyTurretEnv(def.Rules!, def.Rules!.TurretTracking);   // Messung vorher/nachher (SPACESIM_TURRETS)
+        if (Environment.GetEnvironmentVariable("SPACESIM_RANGE") == "off") ReichweiteTests.RevertReichweite(def);   // Messung alt/neu (Reichweiten und Trefferkurve)
         var u = WorldBuilder.Build(def, 3);
         u.Rules.PlayerRaids = false;
         Assert.True(u.Rules.SimpleCombat && u.Rules.CombatUntilDecided);

@@ -938,7 +938,8 @@ public class Phase28Tests
         Assert.True(start >= 0, "der Überfall begann");
         Assert.True(leadDown > 0, "der erste Kaperer wurde abgeschossen");
         Assert.True(u.PlayerShip == me.Id && u.Ships.ContainsKey(me.Id), "der Falke lebt (auch nach der Verstärkung)");
-        Assert.True(u.Tick - start > 120 * SimClock.TicksPerSecond, "länger als 120 s überlebt");
+        // Reichweiten und Trefferkurve: die größere Reichweite des Falken (Laser 250 m) beendet den Überfall auf den Seeds 14/16/18 nach ≈ 75 s ohne Treffer auf ihn (vorher > 120 s gefordert)
+        Assert.True(u.Tick - start > 60 * SimClock.TicksPerSecond, $"länger als 60 s überlebt (gemessen {(u.Tick - start) / (float)SimClock.TicksPerSecond:0} s, Hülle {me.Hull:0}/{me.MaxHull:0}, Kaperer tot nach {(leadDown - start) / (float)SimClock.TicksPerSecond:0} s)");
         Assert.True(u.Actors[u.PlayerActor].BountyClaims.Values.Sum() > 0f, "Kopfgeld für den Kaperer");
         // Runde 4: der Anführer hatte Beute an Bord — sein Wrack hat Fracht für den Traktorstrahl
         // herrenlose Schiffe: der abgeschossene Anführer kann statt eines Wracks als verlassenes Schiff treiben (übernehmbares Schiff statt Fracht)

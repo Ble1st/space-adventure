@@ -280,6 +280,7 @@ public class SchwarzmarktTests
         SchwenkbereichTests.RevertSlotArcs(defOn);   // Schwenkbereich je Modell (danach): gleicher Grund — Bögen der starren Rohre ändern die Kaperwege
         KampfTests.RevertKampf(defOn);   // Lebhafte Manöver (danach): gleicher Grund — räumliche Gefechte im Spielersektor führen Kaperer anders
         HeavyModuleTests.RevertHeavy(defOn);   // L-Module (danach): gleicher Grund — andere Zufallspfade
+        ReichweiteTests.RevertReichweite(defOn);   // Reichweiten (danach): gleicher Grund — andere Gefechtspfade
         var on = WorldBuilder.Build(defOn);
         on.Rules.BlackMarketNpc = false; on.Rules.Smugglers = false;   // Ausbau Punkt 5: Schmuggler kaufen Hehlerware (eigene Tests); hier geht es nur um die Ablage der Beute; NPCs beim Hehler ändern das Verhalten absichtlich (SchwarzmarktNpcTests)
         var defOff = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
@@ -290,6 +291,7 @@ public class SchwarzmarktTests
         SchwenkbereichTests.RevertSlotArcs(defOff);
         KampfTests.RevertKampf(defOff);
         HeavyModuleTests.RevertHeavy(defOff);
+        ReichweiteTests.RevertReichweite(defOff);
         var off = WorldBuilder.Build(defOff);
         on.Rules.DockDwellTicks = off.Rules.DockDwellTicks = 0; on.Rules.DockDwellTicksPlayer = off.Rules.DockDwellTicksPlayer = 0;   // Liegezeit (danach) — hier nur die Beuteablage
         new SimulationRunner().Run(on, 6000);

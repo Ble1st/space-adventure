@@ -33,6 +33,26 @@ public partial class Main : Node3D
 	GameSession _session = null!;
 	/// <summary>Ausbau Punkt 16: neue Spiele der Prüfläufe mit vollem Wissen.</summary>
 	internal bool TestKnowAll;
+
+	/// <summary>
+	/// Reichweiten und Trefferkurve: die Prüfläufe (Selbsttest usw.) sind auf die alten Waffenreichweiten kalibriert (Zielkarten, Annäherung, Raketenreichweite) und
+	/// bauen ihre Welt mit den drei Schaltern aus — wie die Kerntests (<c>TestWorlds.Def</c>). Wirkung der neuen Regeln: <c>ReichweiteTests</c>.
+	/// </summary>
+	void RevertRangesForChecks(SpaceSim.Core.Content.WorldDef def)
+	{
+		if (!TestKnowAll) return;
+		def.Rules ??= new EconomyRules();
+		def.Rules.RangeScaleV2 = false; def.Rules.HitCurveV2 = false; def.Rules.RoleDistances = false;
+	}
+
+	/// <summary>Neue Standardwelt (Neues Spiel, Startpaket); in Prüfläufen mit den alten Reichweiten.</summary>
+	SpaceSim.Core.Model.Universe NewDefaultWorld(string? startOption)
+	{
+		if (!TestKnowAll) return SpaceSim.Core.Content.WorldBuilder.BuildDefault(startOption: startOption);
+		var def = SpaceSim.Core.Content.WorldBuilder.Parse(SpaceSim.Core.Content.WorldBuilder.DefaultWorldJson());
+		RevertRangesForChecks(def);
+		return SpaceSim.Core.Content.WorldBuilder.Build(def, null, startOption);
+	}
 	/// <summary>Ausbau Punkt 16: Erkundungs-Stufe — neue Spiele mit beschränktem Wissen wie im echten Spiel.</summary>
 	internal bool TestIntelOn;
 	bool _allSystems;   // Phase 14: Weltaufbau mit eingeschaltetem Treibstoff und Forschung (Selbsttest, Bildschirmfotos)
@@ -435,7 +455,7 @@ public partial class Main : Node3D
 		{
 			if (SaveService.Exists && !menu) GD.PushWarning("Spielstand nicht ladbar, starte neu: " + error);
 			SaveService.BeginNewGame("", "");   // Mehrere Spielstände: eigener Autosave-Stand
-			_session = GameSession.New(_allSystems ? def => { def.Rules ??= new EconomyRules(); def.Rules.FuelActive = true; def.Rules.ResearchActive = true; } : null);
+			_session = GameSession.New(_allSystems ? def => { def.Rules ??= new EconomyRules(); def.Rules.FuelActive = true; def.Rules.ResearchActive = true; RevertRangesForChecks(def); } : null);
 			AttachSession();
 			if (!menu && SaveService.Exists) _hud.Toast("Spielstand beschädigt – neues Spiel gestartet", 4f);
 		}
@@ -898,7 +918,7 @@ public partial class Main : Node3D
 				else { _hud.Saves.ShowMessage("Laden fehlgeschlagen: " + lerr, false); return; }
 				break;
 			}
-			case "new": SaveService.BeginNewGame("", ""); LeaveStartMenu(); _session.Use(SpaceSim.Core.Content.WorldBuilder.BuildDefault()); _orbit.Reset(); AttachSession(); _hud.Toast("Neues Spiel"); break;   // Runde 19: neue Sitzung = Standardkamera
+			case "new": SaveService.BeginNewGame("", ""); LeaveStartMenu(); _session.Use(NewDefaultWorld(null)); _orbit.Reset(); AttachSession(); _hud.Toast("Neues Spiel"); break;   // Runde 19: neue Sitzung = Standardkamera
 			case var rc when rc.StartsWith("newcode:", StringComparison.Ordinal):   // Ausbau Punkt 18 (Oberfläche): Zufallsuniversum aus Weltcode "newcode:<Code>:<Paket>"
 			{
 				int cut = rc.LastIndexOf(':');
@@ -941,7 +961,7 @@ public partial class Main : Node3D
 			{
 				string key = a[4..];
 				var name = SpaceSim.Core.Content.WorldBuilder.DefaultStartOptions().FirstOrDefault(o => o.Key == key)?.Name ?? key;
-				var nu = SpaceSim.Core.Content.WorldBuilder.BuildDefault(startOption: key);
+				var nu = NewDefaultWorld(key);
 				SaveService.BeginNewGame(key, name);   // Mehrere Spielstände: neues Spiel = eigener Autosave-Stand
 				if (TestKnowAll && !TestIntelOn) nu.Player.Intel = null;   // Ausbau Punkt 16: Prüfläufe mit vollem Wissen (außer der Erkundungs-Stufe)
 				LeaveStartMenu();

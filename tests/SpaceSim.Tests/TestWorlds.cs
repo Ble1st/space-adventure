@@ -25,6 +25,16 @@ public static class TestWorlds
     internal static void ApplyTurretEnv(EconomyRules rules, bool fallback) =>
         rules.TurretTracking = Environment.GetEnvironmentVariable("SPACESIM_TURRETS") switch { "on" => true, "off" => false, _ => fallback };
 
+    /// <summary>
+    /// Reichweiten und Trefferkurve: ältere Tests laufen mit den alten Reichweiten, alter Kurve und alten Abständen; die Umgebungsvariable <c>SPACESIM_RANGE=on</c>
+    /// lässt sie mit den neuen Regeln laufen (Messhilfe für den Bericht „alt/neu“).
+    /// </summary>
+    internal static void ApplyRangeEnv(EconomyRules rules)
+    {
+        if (Environment.GetEnvironmentVariable("SPACESIM_RANGE") == "on") return;
+        rules.RangeScaleV2 = false; rules.HitCurveV2 = false; rules.RoleDistances = false;
+    }
+
     /// <summary>Weltbeschreibung der Standardwelt mit den angegebenen Schaltern.</summary>
     public static WorldDef Def(bool fuel = true, bool research = true)
     {
@@ -36,6 +46,7 @@ public static class TestWorlds
         def.Rules.ShipDamageFactor = 1f; def.Rules.HeavyShipDamageFactor = 1f; def.Rules.MissileSpeedFactor = 1f;   // Flug-Feuerfrei: ältere Kampftests sind auf die alten Werte kalibriert (KampfTests: neue Regeln eigens)
         ApplyTurretEnv(def.Rules, false);   // Türme richten aus: ältere Tests sind auf Türme ohne Ausrichtzeit kalibriert (TurmTests: eigens an)
         def.Rules.ModelSlotArcs = false;   // Schwenkbereich je Modell: ältere Kampftests (Phase 28/31: Belagerungszeiten, Kriegsverlauf) sind auf die Klassenwerte der Slots kalibriert (SchwenkbereichTests: eigens an)
+        ApplyRangeEnv(def.Rules);   // Reichweiten und Trefferkurve: ältere Kampftests sind auf die alten Reichweiten kalibriert (ReichweiteTests: eigens an)
         def.Rules.PlayerIntel = false;   // Ausbau Punkt 16: ältere Tests setzen volles Wissen voraus (Erkundung: ErkundungTests mit Regel an)
         return def;
     }

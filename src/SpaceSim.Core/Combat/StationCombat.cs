@@ -56,7 +56,7 @@ public static class StationCombat
     /// <summary>Signatur einer Station (groß, steht still).</summary>
     public const float Signature = 4f;
 
-    public static TargetProfile Profile(Universe u, Station st) => new(Shield(u, st), DefenseOf(u, st)?.Armor ?? 0f, 0f, Signature);
+    public static TargetProfile Profile(Universe u, Station st) => new(Shield(u, st), DefenseOf(u, st)?.Armor ?? 0f, 0f, Signature, st.Radius);
 
     /// <summary>
     /// Abstand eines Teilnehmers zu einer Station: im räumlichen Gefecht echt; die belagerte Station steht auf der Gefechtslinie bei <see cref="Encounter.StationX"/>;
@@ -153,7 +153,7 @@ public static class StationCombat
                 var tShip = u.Ships[target.Ship];
                 if (Missiles.IsMissile(m)) { Missiles.Launch(u, e, default, st, target.Side == 0 ? 1 : 0, m, w, target.Ship, default(SiegeRef), MathF.Max(0f, best - ReachOffset(st)), e.Spatial ? st.Position : default, g); continue; }
                 int shSec = ShieldSectors.Incoming(u, e, target, st.Position);   // Richtungsschilde: aus Richtung der Station
-                var tProfile = new TargetProfile(ShieldSectors.Facing(u, tShip, shSec), tShip.Stats.Armor, target.Speed, Gunnery.Signature(u, tShip));
+                var tProfile = new TargetProfile(ShieldSectors.Facing(u, tShip, shSec), tShip.Stats.Armor, target.Speed, Gunnery.Signature(u, tShip), Gunnery.Radius(u, tShip));
                 var hit = Hit.ScaleForShip(Hit.Roll(u.Rng, w, tProfile, MathF.Max(0f, best - ReachOffset(st)), 1f, r), tShip, r);   // Phase 30: ab der Außenhaut
                 e.Shots++;
                 float hull = Hit.Apply(u, tShip, hit, 0f, shSec);

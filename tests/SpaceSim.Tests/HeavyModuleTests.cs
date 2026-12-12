@@ -27,7 +27,7 @@ public class HeavyModuleTests
         }
         var l = u.Modules["weapon_laser_l"];
         Assert.Equal(30f, l.Stats["damage"]);
-        Assert.Equal(85f, l.Stats["range"]);
+        Assert.Equal(1000f, l.Stats["range"]);   // Reichweiten und Trefferkurve: vorher 85
         Assert.Equal(DamageType.Energy, l.DamageType);
     }
 

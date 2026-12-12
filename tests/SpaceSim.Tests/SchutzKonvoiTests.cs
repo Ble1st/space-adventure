@@ -22,6 +22,7 @@ public class SchutzKonvoiTests
     internal static void RevertSchutz(WorldDef def)
     {
         SchwenkbereichTests.RevertSlotArcs(def);   // Schwenkbereich je Modell (zuerst): nur die Klassenwerte der Slots
+        ReichweiteTests.RevertReichweite(def);   // Reichweiten und Trefferkurve (zuerst): alte Reichweiten, Kurve und Abstände
         WendenTests.RevertWenden(def);   // Wenden und Steuerdüsen (zuerst): alte Drehraten und Festschub
         HeavyModuleTests.RevertHeavy(def);   // L-Module (zuerst): Laser/Reaktor/Schild/Panzerung L fehlen, alte Fits von Leviathan und Albatros
         AbschleppenTests.RevertTowing(def);   // Abschleppen: Schalter aus
