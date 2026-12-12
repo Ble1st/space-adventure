@@ -2038,7 +2038,7 @@ public partial class SelfTest : Node
 					Check(_m.HudRef.Flight.TestStationAttackVisible, "Taste „Station angreifen“ sichtbar bei gewählter Station");
 					var r1 = _m.HudRef.Flight.TestNextEnemyRect;
 					Check(r1.Size.Y >= 56f, "Kampftasten mindestens 56 px");
-					_m.TestArmStation();
+					_m.TestArmStation(); _m.TestPlayerOpensFire();
 					// Runde 44: der Autopilot zur gewählten Station dockte im vergrößerten Sektor (freie Anflugbahn) schon nach ~1 s an — Andocken beendet die
 					// Belagerung (Flucht, Regel seit Phase 28); die Stufe prüft den Angriff, nicht das Andocken
 					_m.TestStopAutomation();
@@ -2546,7 +2546,9 @@ public partial class SelfTest : Node
 					Check(_m.HudRef.Flight.TestStationOdds.Contains("Überlegen"), $"Zielkarte: Kräfteverhältnis mit Verband ({_m.HudRef.Flight.TestStationOdds})");   // Welle R (R4): vor dem Angriff steht Besitzer/Urteil vorn, das Kräfteverhältnis dahinter
 					_m.TestArmStation();
 					_m.TestUpdateHud();   // UI-Entscheidung: die Kampftasten erscheinen mit dem scharfen Angriff
-					Check(_m.TestFight.AutoFire && _m.TestAimAssist, "Angriff schaltet Dauerfeuer und „Ziel folgen“ ein");
+					Check(!_m.TestFight.AutoFire && !_m.TestAimAssist, "Spielerkontrolle: Angriff schaltet weder Dauerfeuer noch „Ziel folgen“ ein");
+					_m.HudRef.Flight.TestPressAimAssist(); _m.HudRef.Flight.TestPressAutoFire();   // der Spieler schaltet beides selbst ein
+					Check(_m.TestFight.AutoFire && _m.TestAimAssist, "Tasten „Ziel folgen“ und „Dauerfeuer“ schalten auf Tipp ein");
 					// Runde 7: Layout mit dem Bollwerk — keine Kampftaste/-zeile überlappt eine andere, auch mit sechs Schächten
 					var lay = _m.HudRef.Flight.TestCombatLayout(6);
 					var clash = new List<string>();
@@ -2700,7 +2702,7 @@ public partial class SelfTest : Node
 					_m.TestSetStationTarget(hq.Id);
 					_m.TestStopAutomation();
 					_m.TestFace(hq.Position);
-					_m.TestArmStation();
+					_m.TestArmStation(); _m.TestPlayerOpensFire();
 					_m.TestSetSlider(0.5f);
 					_p6Hp = SpaceSim.Core.Combat.StationCombat.Hull(uni, hq) + SpaceSim.Core.Combat.StationCombat.Shield(uni, hq);
 					_p6Tick = uni.Tick;

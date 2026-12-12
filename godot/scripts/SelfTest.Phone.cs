@@ -179,7 +179,7 @@ public partial class SelfTest
 				// Stationsangriff: HQ wählen und angreifen — Station mit im Bild, Annäherungsautomatik, vollständige Zielkarte
 				var hq = u.Stations.Values.First(x => x.Name == "Sektor-HQ Beta");
 				_m.TestSelectStation(hq.Id);
-				_m.TestArmStation();
+				_m.TestArmStation(); _m.TestPlayerOpensFire();
 				Check(_m.TestFight.AtStation, "Stationsangriff scharf");
 				Check(_m.TestAttackApproach is { } at && at > 0f, $"Annäherungsautomatik fliegt heran ({_m.TestAttackApproach})");
 				return false;

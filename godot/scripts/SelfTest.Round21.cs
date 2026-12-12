@@ -56,7 +56,7 @@ public partial class SelfTest
 				_m.TestTeleportTo(gate.Position + new Vec2(0f, 40f));
 				_m.TestFace(gate.Position);
 				_m.TestSelectGate(gate.Id);
-				_m.TestArmGate(gate.Id);
+				_m.TestArmGate(gate.Id); _m.TestPlayerOpensFire();
 				Check(_m.TestAtGate, "Torangriff scharf");
 				var raider = u.ShipsById().First(s => ThreatMap.IsRaider(s) && !u.Fights.IsEngaged(s.Id));
 				if (raider.Transit is not null) u.FinishTransit(raider);

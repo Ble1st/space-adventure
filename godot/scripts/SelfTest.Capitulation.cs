@@ -48,6 +48,7 @@ public partial class SelfTest
 			case 11: Tap(_capAt, false); return false;
 			case 44:
 				Check(!hud.Flight.TestStationAttackVisible && _m.TestFight.AtStation, "Kapitulation: Angriff scharf (ein Tipp, Feuer sofort)");
+				_m.TestPlayerOpensFire();   // Spielerkontrolle: der Angriff wählt nur das Ziel — der Spieler schaltet Dauerfeuer und „Ziel folgen“ selbst ein
 				_capWaitFrom = f;
 				return false;
 			default:

@@ -37,7 +37,7 @@ public partial class SelfTest
 				_m.TestFace(gate.Position);
 				_gcEv = new();
 				u.Events.Raised += _gcEv.Add;
-				_m.TestArmGate(gate.Id);
+				_m.TestArmGate(gate.Id); _m.TestPlayerOpensFire();
 				Check(_m.TestAtGate, "„Tor angreifen“ macht das Tor zum Angriffsziel");
 				return false;
 			}
@@ -81,7 +81,7 @@ public partial class SelfTest
 				Check(_gcEv!.OfType<GateRestored>().Any(), "Wiederanlauf gemeldet");
 				// Runde 14b: Schonfrist — „Tor angreifen“ gesperrt mit Grund, Zielkarte nennt den Notbetrieb
 				Check(GateCombat.InGrace(u, gate), "Schonfrist nach dem Wiederanlauf");
-				_m.TestArmGate(gate.Id);
+				_m.TestArmGate(gate.Id); _m.TestPlayerOpensFire();
 				Check(!_m.TestAtGate, "in der Schonfrist kein Angriff");
 				_m.SyncHudForTest();
 				Check(_m.HudRef.Flight.TestGateAttackVisible && _m.HudRef.Flight.TestGateAttackDisabled && _m.HudRef.Flight.TestGateAttackInfo.Contains("Notbetrieb"),

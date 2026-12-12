@@ -155,9 +155,9 @@ public partial class Main : Node3D
 		{
 			if (SpectateBlocks()) return;
 			_fight.AutoFire = !_fight.AutoFire;
-			if (_fight.AutoFire) EnableAimAssist();   // Gerätetest Phase 28: Dauerfeuer schaltet die Zielhilfe mit ein (nicht nach bewusstem Aus)
+			// Spielerkontrolle (2026-12-12): Dauerfeuer dreht das Schiff nicht mehr mit — Ausrichtung entscheidet der Spieler
 			_sfx.Play(SfxId.Click);
-			_hud.Toast(_fight.AutoFire ? "Dauerfeuer an · Ziel folgen an" : "Dauerfeuer aus");
+			_hud.Toast(_fight.AutoFire ? "Dauerfeuer an" : "Dauerfeuer aus");
 		};
 		_hud.Flight.NextEnemyPressed += SelectNextEnemy;
 		_hud.Flight.AimAssistPressed += () =>
@@ -532,7 +532,7 @@ public partial class Main : Node3D
 		_hud.Screens.Hide();
 		_hud.HideAlert();   // zweiter Gerätetest Phase 28: keine Meldung der alten Sitzung (Verlustmeldung blieb nach „Neues Spiel“ stehen)
 		_fast = false;      // Runde 4: neue Sitzung beginnt mit Zeit ×1 (der Zeitraffer blieb über „Neues Spiel“ erhalten)
-		_aimAssist = true; _aimOffFor = null; _fight.AutoFire = false; _lastDepleted = "";
+		_aimAssist = false; _aimOffFor = null; _fight.AutoFire = false; _lastDepleted = "";
 		_gasOn = false;   // Gasernte: Sammler aus in der neuen Sitzung
 		foreach (var sc in _hud.Screens.All.OfType<ISessionScreen>()) sc.ResetSession();
 		ResetHelpSession();   // Hilfe und Tutorial   // Gerätetest Phase 27: kein Zustand der alten Sitzung
@@ -1786,7 +1786,7 @@ public partial class Main : Node3D
 			// Gerätetest Phase 28: Überfall auf dich — das angreifende Schiff wird Ziel, Hinweis auf Dauerfeuer/Zielhilfe
 			case EncounterStarted raid when raid.Cause == EncounterCause.Raid && raid.Defender == _session.U.PlayerShip:
 				TakeShipTarget(raid.Attacker);   // Runde 21: räumt Tor-/Stationswahl samt Angriff ab
-				LastCombatMessage = MaskUnknownFactions($"Überfall! Ziel gewählt: {(_session.U.Ships.TryGetValue(raid.Attacker, out var ra) ? SpaceSim.Core.Combat.PlayerCombat.Describe(_session.U, ra) : "Kaperschiff")} — " + (_session.U.Rules.SimpleCombat ? "Feuern oder per Funk verhandeln." : (_fight.AutoFire ? "Dauerfeuer läuft." : "„Dauerfeuer“ an?") + " „Ziel folgen“ hält es im Bugwinkel."));   // Runde 22: je nach Zustand; Punkt 16b: Fraktion ggf. maskiert
+				LastCombatMessage = MaskUnknownFactions($"Überfall! Ziel gewählt: {(_session.U.Ships.TryGetValue(raid.Attacker, out var ra) ? SpaceSim.Core.Combat.PlayerCombat.Describe(_session.U, ra) : "Kaperschiff")} — " + (_session.U.Rules.SimpleCombat ? "Feuern oder per Funk verhandeln." : (_fight.AutoFire ? "Dauerfeuer läuft." : "„Dauerfeuer“ an?") + " Ausrichten mit ◀ ▶."));   // Runde 22: je nach Zustand; Punkt 16b: Fraktion ggf. maskiert
 				Danger("Überfall", LastCombatMessage, 8f);
 				break;
 			// Ausbau Punkt 6: Fehden, Vermittlung, Regierungskrise — mit dir als Hinweis, sonst Info; unbekannte Fraktionen maskiert (Punkt 16b)
@@ -3911,9 +3911,7 @@ public partial class Main : Node3D
 		if (SpaceSim.Core.Combat.PlayerGunnery.StationIssue(_session.U, PlayerData, st) is { } issue) { _hud.Toast(issue, 3f); return; }
 		_fight.ClearTarget();
 		_fight.ArmStation(sid);
-		// Gerätetest Phase 28 (Runde 4): der Angriff schaltet Dauerfeuer und „Ziel folgen“ ein (vorher feuerte nichts, bis Dauerfeuer an war)
-		_fight.AutoFire = true;
-		EnableAimAssist();
+		// Spielerkontrolle (2026-12-12): der Angriff wählt nur das Ziel — Feuern (FEUER/Dauerfeuer) und Ausrichtung entscheidet der Spieler
 		AttackCrimeHint(st);
 	}
 
@@ -3949,12 +3947,12 @@ public partial class Main : Node3D
 		if (_targetGate is not { } gid || !u.Gates.TryGetValue(gid, out var g)) return;
 		if (SpaceSim.Core.Combat.PlayerGunnery.GateIssue(u, PlayerData, g) is { } issue) { _hud.Toast(issue, 3f); return; }
 		_fight.ClearTarget();
-		_fight.ArmGate(gid);
-		_fight.AutoFire = true;
-		EnableAimAssist();
+		_fight.ArmGate(gid);   // Spielerkontrolle: kein automatisches Dauerfeuer, keine automatische Ausrichtung
 		GateCrimeHint(g);
 	}
 	internal void TestArmGate(GateId id) { _targetGate = id; ArmGateAttack(); }
+	/// <summary>Spielerkontrolle: Selbsttests, die nach dem Angriff schießen wollen, drücken wie der Spieler „Dauerfeuer“ und „Ziel folgen“.</summary>
+	internal void TestPlayerOpensFire() { _fight.AutoFire = true; _aimAssist = true; }
 	/// <summary>Kampf „Feuer sofort“: ein Torangriff ist bei jeder Endfraktion ein schweres Verbrechen — ein kurzer Hinweis (herrenlos: keiner).</summary>
 	void GateCrimeHint(Gate g)
 	{
@@ -3996,11 +3994,10 @@ public partial class Main : Node3D
 	}
 
 	/// <summary>Gerätetest Phase 28: Zielhilfe an (Standard; „Dauerfeuer“ schaltet sie mit ein).</summary>
-	bool _aimAssist = true;
+	bool _aimAssist;   // Spielerkontrolle (2026-12-12): „Ziel folgen“ nur auf ausdrücklichen Tastendruck
 	/// <summary>Runde 4: Ziel, für das der Spieler „Ziel folgen“ bewusst ausgeschaltet hat (null = keins) — Dauerfeuer/Angriff schalten es dann nicht wieder ein.</summary>
 	string? _aimOffFor;
 	string AimKey() => _fight.AtStation ? $"st{_fight.StationTarget.Value}" : _fight.AtGate ? $"gt{_fight.GateTarget.Value}" : $"sh{_fight.Target.Value}";
-	void EnableAimAssist() { if (_aimOffFor != AimKey()) { _aimAssist = true; _aimOffFor = null; } }
 	internal bool TestAimAssist { get => _aimAssist; set => _aimAssist = value; }
 	internal float TestHeadingRad => _player.Heading;
 

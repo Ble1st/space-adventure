@@ -77,14 +77,17 @@ public sealed partial class TradeScreen : DockAreaScreen, ISessionScreen
 		if (_ensureFrames <= 0) return;
 		if (KitScroll.Dragging) { _ensureFrames = 0; return; }   // Runde 34b (Prüfung B7): der Nutzer rollt selbst — nicht zurückholen
 		_ensureFrames--;
+		// Rolle der Nutzer (Rad, Rollbalken, Selbsttest) selbst woandershin, als dieses Nachrollen gesetzt hat, gilt seine Position — nicht zurückholen
+		if (_scroll is KitScroll uk && _ensureSet >= 0 && uk.WantedScroll != _ensureSet) { _ensureFrames = 0; _ensureSet = -1; return; }
 		if (_scroll is not KitScroll ks || _openRow is not { } row || !IsInstanceValid(row) || !row.IsInsideTree() || KitScroll.Dragging) return;
 		float top = row.Position.Y, bottom = top + row.Size.Y + 10f, view = ks.Size.Y, cur = ks.ScrollVertical;
 		if (view <= 1f) return;
 		int want = (int)cur;
 		if (top < cur) want = (int)top;
 		else if (bottom > cur + view) want = (int)MathF.Min(top, bottom - view);
-		if (want != (int)cur) ks.ScrollTo(want);
+		if (want != (int)cur) { ks.ScrollTo(want); _ensureSet = ks.WantedScroll; }
 	}
+	int _ensureSet = -1;   // zuletzt vom Nachrollen gesetzte Rollposition (−1 = noch keine)
 
 	/// <summary>Runde 34, Selbsttest: liegt die aufgeklappte Zeile ganz im sichtbaren Teil der Liste (Oberkante und, wenn sie passt, Unterkante)?</summary>
 	public bool TestOpenRowVisible(out string why)
@@ -175,7 +178,7 @@ public sealed partial class TradeScreen : DockAreaScreen, ISessionScreen
 					float before = RowTop(row.Good);
 					_expanded = open ? null : row.Good; if (!open) _qty = KeepQty(); _hint.Release();   // Runde 27: Zeile zu/auf = Abnehmer neu wählen
 					if (_scroll is KitScroll sk) { float delta = RowTop(row.Good) - before; if (MathF.Abs(delta) > 0.5f) sk.ScrollTo((int)MathF.Max(0f, sk.ScrollVertical + delta)); }
-					Invalidate(); if (!open) { EnsureExpandedVisible(); _ensureFrames = 30; }
+					Invalidate(); if (!open) { EnsureExpandedVisible(); _ensureFrames = 30; _ensureSet = (_scroll as KitScroll)?.WantedScroll ?? -1; }
 				};
 				r.EditorBuy += q => Buy(row, q);
 				r.EditorSell += q => Sell(row, q);

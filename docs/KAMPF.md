@@ -511,8 +511,8 @@ Rückmeldung vom Handy-Test, die der Nutzer gewählt hat: (1) „Feuer sofort“
 Station gegen den Spieler. Regeln in `Model/EconomyRules.Kampf.cs` (Code aus, Standardwelt an); `KampfTests.RevertKampf` steht als erstes in
 `SchutzKonvoiTests.RevertSchutz`, die Migrationsbasis streicht `combatManeuvers`/`factionDefendsStations`.
 
-**1. Feuer sofort (nur Ansicht).** Keine Zweitippbestätigung mehr beim Angriff: „Station angreifen“/„Tor angreifen“ wirken mit einem Tipp (Dauerfeuer und
-„Ziel folgen“ an). Vor allem schießt **FEUER** (auch eine Waffengruppe oder ein einzelner Waffenschacht) ohne Scharfschalten auf die gewählte Station bzw. das
+**1. Feuer sofort (nur Ansicht).** Keine Zweitippbestätigung mehr beim Angriff: „Station angreifen“/„Tor angreifen“ wirken mit einem Tipp (seit „Spielerkontrolle“, 2026-12-12:
+nur Zielwahl — Dauerfeuer und „Ziel folgen“ bleiben aus, siehe unten). Vor allem schießt **FEUER** (auch eine Waffengruppe oder ein einzelner Waffenschacht) ohne Scharfschalten auf die gewählte Station bzw. das
 gewählte Tor, wenn kein Schiff Ziel ist (`Main.FireNow.cs`: `ArmSelectionForFire`). Wird dabei nichts abgefeuert (außer Reichweite, falscher Winkel), bleibt die
 Auswahl nur Auswahl — der Autopilot zum Andocken wird nicht zu einem Anflug auf Waffenreichweite. Höchstens ein kurzer Hinweis, und nur wenn der Angriff ein
 Verbrechen ist (Besitzer und fahndende Fraktionen aus `AttackVerdict.Sentence`; beim Tor „schweres Verbrechen bei …“); Gegenwehr, Kräfte und Kapitulationsschwelle
@@ -793,3 +793,15 @@ kalibriert. Der Falke stirbt gegen den Leviathan auch ohne Regel in 2–3 s. Der
 Tests `TurmTests` (12: Drehgeschwindigkeit je Größe/Modulwert, Drehen und Halten, Schuss nur bei zeigendem Turm, Schalter aus, Werferbogen 270°, fester Slot,
 Linien-Ausrichtzeit, Hash/Speichern/Laden bitgleich, Gefechtsende, Standardwelt, Messung Falke/Leviathan). Selbsttest-Stufe **214** (`SelfTest.Turrets.cs`: „richtet aus“ auf
 der Taste, gezeigter Winkel = Spielzustand für Spieler und NPC; `LastStage` 214).
+
+
+## Spielerkontrolle (2026-12-12)
+
+Nutzerentscheidung: „Das eigene Schiff bleibt unter meiner Kontrolle, nicht auf Ziel ausrichten — ich entscheide selbst über Feuern, Ausrichtung und Kamera.“
+Nur Ansicht (`Main.cs`, `Main.FireNow.cs`), keine Regeländerung im Core.
+- „Ziel folgen“ (die Nase dreht zum Ziel, dazu die Annäherung beim Stationsangriff) ist **standardmäßig aus** und wird nur durch den Tipp auf die Taste
+  eingeschaltet. Nichts schaltet es mehr von selbst ein: weder Dauerfeuer noch „Station/Tor angreifen“, kein Treffer und kein neues Spiel.
+- „Station/Tor angreifen“ und ein Treffer auf eine Auswahl wählen nur das Ziel. Geschossen wird mit FEUER, Gruppen, Schächten oder dem Dauerfeuer-Schalter.
+- Die Kamera bewegt sich nur durch den Spieler: Menü, Zoom, Wischen oder Pinch. Die gewählten Modi Rückansicht/Zielsperre folgen wie eingestellt.
+- Unverändert bleibt: Geschütztürme (Turm-Slots) richten sich innerhalb ihres Schwenkbereichs zum gewählten Ziel aus. Das ist die Waffe selbst, nicht das Schiff.
+- Selbsttest Stufe 85 prüft, dass der Angriff beides aus lässt und die Tasten auf Tipp einschalten.

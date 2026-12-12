@@ -32,7 +32,7 @@ public partial class Main
 		return true;
 	}
 
-	/// <summary>Nach dem Feuern: getroffen → Ziel bleibt scharf und „Ziel folgen“ hält es (ein Verbrechenshinweis); nichts abgefeuert → wieder nur Auswahl.</summary>
+	/// <summary>Nach dem Feuern: getroffen → Ziel bleibt scharf (ein Verbrechenshinweis; ausgerichtet wird nur vom Spieler); nichts abgefeuert → wieder nur Auswahl.</summary>
 	void FinishSelectionFire(bool fired)
 	{
 		var u = _session.U;
@@ -44,7 +44,6 @@ public partial class Main
 			UpdateBays(sector, new Vec2(_player.Position.X, _player.Position.Z), Mathf.RadToDeg(_player.Heading));
 			return;
 		}
-		EnableAimAssist();
 		if (_fight.AtStation && u.Stations.TryGetValue(_fight.StationTarget, out var st)) AttackCrimeHint(st);
 		else if (_fight.AtGate && u.Gates.TryGetValue(_fight.GateTarget, out var g)) GateCrimeHint(g);
 	}
