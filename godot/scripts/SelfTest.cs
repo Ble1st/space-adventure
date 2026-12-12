@@ -2893,6 +2893,7 @@ public partial class SelfTest : Node
 			case 160: if (UniverseEventStage(_frame - _stageStart)) Next(); break;   // Universumsereignisse: Frachtfund erzwungen, Toast/Marker, Behälter per Traktor-Tipp (SelfTest.UniverseEvents.cs)
 			case 156: if (HailStage(_frame - _stageStart)) Next(); break;   // Funk Stufe 1: Scanliste → 📡 Funk → Gespräch mit Kaperer und Station (SelfTest.Hail.cs)   // Nutzerwünsche: Aussteigen mit einem Tipp, Befehl angedockt, Debug-Spawn, Schiffsmenü (SelfTest.DockFlow.cs)
 			case 216: if (WendenStage(_frame - _stageStart)) Next(); break;   // Wenden und Steuerdüsen (SelfTest.Wenden.cs)
+			case 218: if (LadenAngedocktStage(_frame - _stageStart)) Next(); break;   // Laden angedockt/zu Fuß: Dock-Menü sichtbar, Abdocken → Flug-HUD (SelfTest.LadenAngedockt.cs)
 			case 217: if (TowCarryStage(_frame - _stageStart)) Next(); break;   // Abschleppen Ausbau: Torsprung mit Schleppgut, Andocken an der Werft (Wrack verkauft), Flottenbefehl „Schleppen“ per Tipps (SelfTest.TowCarry.cs)
 			case 215: if (TurretStage(_frame - _stageStart)) Next(); break;   // Türme richten aus: „richtet aus“ auf der Waffentaste, gezeigter Winkel = Spielzustand (SelfTest.Turrets.cs)
 			case 214: if (RescueStage(_frame - _stageStart)) Next(); break;   // Tankerrettung: Notruf ruft die Minizisterne, Tanken nur im Stillstand, Routenzeile (SelfTest.Rescue.cs)
@@ -2932,7 +2933,7 @@ public partial class SelfTest : Node
 
 	void Next() { _stage++; _stageStart = _frame; Ui.Screens.CommandScreen.TestHoldRebuild = false; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
-	const int LastStage = 217;
+	const int LastStage = 218;
 	string _p25RaiderEnd = "";
 	int _p25RaiderFight;
 	List<SectorId> _p8Sectors = new(); readonly HashSet<string> _p8Types = new(); int _p8Over;
