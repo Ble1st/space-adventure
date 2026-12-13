@@ -92,6 +92,38 @@ public partial class UiCheck : Node
 		Make("hauler");
 		return f.Id;
 	}
+	/// <summary>Fahrgastsystem: ein Linienschiff der KI (Pelikan auf einer echten Linie, 14 Fahrgäste) neben dem Spieler — für die Zielkarte „Linie … · 14/20 Fahrgäste“.</summary>
+	ShipId? LinerCheckShip()
+	{
+		var u = _m.Session.U;
+		var me = u.Ships[u.PlayerShip];
+		if (u.Ships.Values.FirstOrDefault(s => s.Role == ShipRole.Liner && s.Controller == Controller.Ai && s.Sector == me.Sector && s.DockedAt.Value == 0 && s.Transit is null) is { } have) return have.Id;
+		new SpaceSim.Core.Simulation.SimulationRunner().Run(u, 300);   // die Linien einrichten (alle 100 Ticks)
+		var line = u.Lines.FirstOrDefault();
+		if (line is null) return null;
+		var at = u.Stations[line.Stops[0]];
+		var m = u.ShipModels["pelikan"];
+		var s = SpaceSim.Core.Simulation.ShipPurchase.Create(u, u.NewShipId(), m.Key, u.ShipClasses[m.ClassKey].Slots, m.Fit, ShipRole.Liner, Controller.Ai, new ActorId(line.Faction.Value), at, 500f);
+		u.AddShip(s);
+		s.LineId = line.Id; s.Pax = 14;
+		u.MoveShip(s, me.Sector);
+		s.Position = me.Position + new SpaceSim.Core.Model.Vec2(45f, 20f);
+		return s.Id;
+	}
+	/// <summary>Fahrgastsystem: eigener Pelikan in der Flotte — „Fahrgäste“ steht in den Hauptbefehlen.</summary>
+	ShipId? OwnLinerCheckShip()
+	{
+		var u = _m.Session.U;
+		var own = u.ShipsById().FirstOrDefault(s => s.IsPlayer && s.Id != u.PlayerShip && s.ModelKey == "pelikan");
+		if (own is not null) return own.Id;
+		var me = u.Ships[u.PlayerShip];
+		var at = u.StationsById().Where(s => !s.IsBuildSite && s.Sector == me.Sector).OrderBy(s => SpaceSim.Core.Model.Vec2.Distance(s.Position, me.Position)).FirstOrDefault() ?? u.StationsById().First(s => !s.IsBuildSite);
+		var m = u.ShipModels["pelikan"];
+		var s = SpaceSim.Core.Simulation.ShipPurchase.Create(u, u.NewShipId(), m.Key, u.ShipClasses[m.ClassKey].Slots, m.Fit, ShipRole.Player, Controller.Player, u.PlayerActor, at, 0f);
+		s.HomeBase = at.Id;
+		u.AddShip(s);
+		return s.Id;
+	}
 	bool _shot;
 	bool Headless => DisplayServer.GetName() == "headless";
 
@@ -133,6 +165,8 @@ public partial class UiCheck : Node
 		Func<Universe> u = () => _m.Session.U;
 		void Add(string n, Action a, int wait = 12) => _plan.Add((n, a, wait));
 		Add("flug-normal", () => { _m.TestMenu("new:trader"); }, 60);
+		if (!NoFlight) Add("flug-linienschiff-ziel", () => { if (LinerCheckShip() is { } lid) { _m.TestRefreshScan(); _m.TestSetShipTarget(lid); } }, 20);   // Fahrgastsystem: Zielkarte mit Linie und Auslastung
+		if (!NoFlight) Add("flug-linienschiff-ziel-aus", () => { _m.TestSetShipTarget(default); }, 10);
 		if (!NoFlight) Add("hamburger-menue", () => _m.TestOpenCommand(), 10);
 		// Runde 44: Menü mit Rückansicht (Modus-Taste aktiv, Zeile „Höhe − / +“)
 		if (!NoFlight) Add("menue-kamera-rueck", () => _m.TestCameraAction("cam_chase"), 10);
@@ -350,6 +384,7 @@ public partial class UiCheck : Node
 				sv.TestChoose(SpaceSim.Core.Model.CommandKinds.GoTo);
 			}, 12);
 			Add("kz-flotte-angriff", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Fleet); var fl = _m.HudRef.CcFleet; if (FleetCheckShip() is { } fid) { fl.Select(fid); fl.TestChoose(SpaceSim.Core.Model.CommandKinds.Attack); } }, 12);
+			Add("kz-flotte-fahrgaeste", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Fleet); var fl = _m.HudRef.CcFleet; if (OwnLinerCheckShip() is { } pid) fl.Select(pid); }, 12);   // Fahrgastsystem: „Fahrgäste“ in den Hauptbefehlen
 			Add("kz-flotte-konvoi", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Fleet); var fl = _m.HudRef.CcFleet; if (FleetCheckShip() is { } fid) { fl.Select(fid); fl.TestChoose(SpaceSim.Core.Model.CommandKinds.Convoy); } }, 12);
 			foreach (var tab in System.Enum.GetValues<SpaceAdventure.Ui.Screens.ShipMenuScreen.Tab>())
 			{

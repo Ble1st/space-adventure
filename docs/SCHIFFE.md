@@ -302,6 +302,27 @@ Nutzer: „Schiffspreise wie im decomp“. Schalter `playerShipPricing` (Code au
 - **Flottenunterhalt nach Größe** (`playerFleetUpkeepBySize` [1, 1,5, 2,5, 4] für S/M/L/XL): statt flach 144 Cr/h je Schiff mit Befehl kostet ein Schlachtkreuzer 576 Cr/h. (IP2 hat keinen Unterhalt; ganz streichen hätte die letzte laufende Flottenkost genommen.)
 - **Falke schneller als der Korsar** (Botbefund: Kopfgeldjagd unmöglich, Korsaren waren so schnell wie der Falke und schneller als jedes andere Kampfschiff): Grundmasse des Jägers 5 → 2, Tempo 8,64 → 10,0 (Korsar 8,64, mit Antriebsmodus +10 % 9,5). Datenänderung in der Weltdatei; Polizei und Piraten wählen den Falken kaum (Stärke je Preis wie der Korsar). Hinweis zum Bot: Seine Jagd bewegt das aktive Schiff im Kopflos-Gefecht nicht (der Spieler fliegt sonst in der Ansicht), dort flieht ein Korsar auch vor einem schnelleren Schiff.
 
+## Pelikan (Linienschiff) und Pendler (Taxi) – Fahrgastsystem der KI
+
+Plan „Fahrgastsystem mit sichtbaren Schiffen“ (Regeln: docs/FLOTTEN.md Abschnitt 13, „Linienverkehr der KI“). Schalter `rules.npcPassengers`; aus: Klasse und Modelle fehlen
+(`Content/PassengerContent.Strip`), die Werftregale der Kabine M stehen wieder auf [1, 1] — Welt bitgleich.
+
+- **Klasse `liner` „Linienschiff“** (Größe M, mittlerer Bausatz, Hülle 140, Masse 14, Tank 260): Slots Reaktor S, Antrieb M, Waffe S (Turm), 3 × Fracht M, Utility S, Speicher S.
+  Wenig Panzerung (keiner), kein Frachtraum: die drei Fracht-Slots tragen **Passagierkabinen M** (je 6 Plätze).
+- **Modell `pelikan` „Pelikan“:** Fit `reactor_mk2`, `chem_engine_m`, `weapon_laser_s`, 3 × `passenger_cabin_m`, `passenger_cabin_s` (+2), `power_bank_s` = **20 Plätze**
+  (3 × 6 + 2), Leistung 14/14 (der Laser braucht Spitzenlast 1 — die Leistungsbank deckt sie; `reactor_mk3` ist erforscht-pflichtig und fiel weg), Masse 36, **Tempo 6,7** (Einheitsschiffe 8,
+  Mauersegler > 10), Hülle 140. Aufgabe „liner“. An jeder Werft kaufbar (Bausatz mittel + die acht Module aus dem Regal; kein `classes`-Filter), auch für den Spieler
+  (Händler-Dienst `shipdealer`). Werftregal Kabine M [3, 3] (drei je Schiff), die Kabine S bleibt [1, 1].
+- **Modell `shuttle` „Pendler“** (Klasse `courier`, Fit wie der Mauersegler: `reactor_mk1`, `chem_engine_s`, `cargo_solid_s`, Kabine S, Laser S = 2 Plätze, Aufgabe „taxi“) mit dem
+  Rumpf des Mauerseglers (`ship_models.shuttle` ruft `swift`; eigene GLB und Fern-LOD, damit Aufgabe und Name getrennt bleiben).
+- **Blender-Modell** (`tools/blender/ship_models.py`, `pelikan`; Blender 5.2): langer, schlanker Rumpf (Länge etwa 20 Baueinheiten, Schnabelbug), **drei gegliederte Kabinensektionen**
+  mit Spanten und je zwei Fensterreihen (Material `Window`, leuchtend) je Seite, Accent-Zierstreifen (Rücken und unter den Fenstern — die Fraktionsfarbe), **Andockschleuse am Bug**
+  (Accent-Kragen, dunkler Tunnel, vier Leuchtpunkte), Brückenfensterband, Kabinenkuppel S auf dem Rücken hinten, Laserturm vorn (Slot 2, 360°, `verify_turret_sweep.py`: 0 Durchdringungen),
+  Sensor, Heckfinne, zwei beringte Düsen (`engines`), vier Steuerdüsen (`rcs`), Navigationslichter. 2320 Dreiecke (M-Grenze 2400), 10 Materialien. Im Spiel trägt der Pelikan zusätzlich die
+  beleuchteten Fensterreihen des gemeinsamen Detailsatzes (`hull_lights.png` auf den Rumpfmaterialien, `ShipModels.LitModels`, wie bewohnte Stationen). `verify_ships.py` und
+  `verify_engine_symmetry.py` ohne Befund für `pelikan`/`shuttle` (der Mauersegler-Rumpf liegt mit 1620 Dreiecken schon vorher über der S-Grenze 1600).
+  Dateien: `godot/assets/ships/pelikan.glb`, `shuttle.glb`, `ships.json` (Hardpoint Slot 2), Fern-LODs `godot/assets/ships_lod/pelikan.glb` (480 Dreiecke), `shuttle.glb` (360).
+
 ## Bergeschiff (Bergeschlepper) und Schatten – eigene Modelle
 
 **Bergeschiff `salvager`, Klasse `salvage_tug` „Bergeschlepper“ (neu).** Das Bergeschiff stand bisher auf der Klasse des leichten
