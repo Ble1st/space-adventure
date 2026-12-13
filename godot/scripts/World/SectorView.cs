@@ -16,7 +16,7 @@ public readonly record struct PickTarget(string Kind, int Id, Vector3 Position, 
 public partial class SectorView : Node3D
 {
 	/// <summary>NPC-Schiff in der Szene. Runde 11: <see cref="Visual"/> = Schiffsmodell (ShipModels), <see cref="Simple"/> = Grundkörper (ohne Modell oder weit weg).</summary>
-	sealed class Marker { public Node3D Pivot = null!; public float Yaw; public Vector3 Offset; public Vector3 Recoil; public ShipVisual? Visual; public Node3D? Simple; public string ModelKey = ""; public Color Color; public bool Far; public Vector3? Base; public bool Cloaked; public Color LodAccent; public bool Derelict; public SpaceSim.Core.Flight.Handling Hand; public string HandKey = "\u0000"; public Vector3 LastShown; public bool HaveLast; public float V; }
+	sealed class Marker { public Node3D Pivot = null!; public float Yaw; public Vector3 Offset; public Vector3 Recoil; public ShipVisual? Visual; public Node3D? Simple; public string ModelKey = ""; public Color Color; public bool Far; public Vector3? Base; public bool Cloaked; public Color LodAccent; public bool Derelict; public SpaceSim.Core.Flight.Handling Hand; public string HandKey = "\u0000"; public Vector3 LastShown; public bool HaveLast; public float V; public int Missing; }
 
 	Universe? _u;
 	SectorId _sector;
@@ -34,6 +34,10 @@ public partial class SectorView : Node3D
 	/// <summary>Selbsttest: Zahl der gerade zerbrechenden Felsen.</summary>
 	public int TestBreakupCount => _breakups.Count;
 	readonly Dictionary<ShipId, Marker> _markers = new();
+	/// <summary>Bilder, die ein vorhandenes Schiff in der Momentaufnahme fehlen darf, ohne dass sein Marker abgebaut wird.</summary>
+	public const int MarkerGraceFrames = 8;
+	/// <summary>Selbsttest: Marker eines Schiffs (Modell sichtbar?): null = kein Marker.</summary>
+	public bool? TestModelVisible(ShipId id) => _markers.TryGetValue(id, out var m) ? m.Pivot.IsVisibleInTree() && ((m.Visual?.Root.Visible ?? false) || (m.Simple?.Visible ?? false)) : null;
 	/// <summary>Phase 26: angezeigte Wracks und Frachtbehälter (Id → Knoten), abgeglichen mit <see cref="Universe.Wrecks"/>.</summary>
 	readonly Dictionary<int, Node3D> _wrecks = new();
 	/// <summary>Runde 8: Stationsmodell je Station (null = Grundkörper) und der zuletzt angewandte Look (Farbe, Zustand) für <see cref="SyncStations"/>.</summary>
@@ -437,9 +441,14 @@ public partial class SectorView : Node3D
 			}
 		}
 		ForgetFollowers(seen);
+		foreach (var m in _markers) if (seen.Contains(m.Key)) m.Value.Missing = 0;
 		foreach (var id in _markers.Keys.Where(id => !seen.Contains(id)).ToList())
 		{
-			_markers[id].Pivot.QueueFree();
+			// Schonfrist: fehlt ein noch vorhandenes Schiff einzelne Bilder in der Momentaufnahme (Übergang zwischen Reise und Liegen), bleibt sein Marker an der
+			// letzten Stelle stehen, statt abgebaut und neu instanziert zu werden („Bei Folgen verschwindet das Modell ab und an“)
+			var mk = _markers[id];
+			if (u.Ships.ContainsKey(id) && ++mk.Missing <= MarkerGraceFrames) continue;
+			mk.Pivot.QueueFree();
 			_markers.Remove(id);
 		}
 	}

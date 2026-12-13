@@ -257,3 +257,7 @@ kaum: der Lebenszyklus erkennt die Elektronik-Knappheit im weltweiten Mittel nic
 **Tests** (`UniverseGeneratorTests`): `ExportKette_ErzAmOrt_LieferantenNahe_MassstabDerVorlage` (16/32/48/64 Sektoren: jede Erzhütte mit Erz am Ort oder
 zwei Gürteln, nächste Zutat der End-Fabriken im Mittel ≤ 1,15 Sprünge, Elektronik-Verhältnis ≥ Standardwelt, Ø Maßstab der Wirtschaftssektoren ≤ 5,3),
 `Schuerferzuschlag_WaechstMitDerKarte`.
+
+## Stationsabstand im Zufallsuniversum (Handytest)
+
+`UniverseGenerator.FindSpot` platziert Stationen mit der Start-Lücke der Basisregeln (`startStationGap` 200, Versteck `hideoutGap` 300, jeweils ÷ Sektormaßstab, innerhalb der Platzierungsfläche), erst danach mit der alten Lücke 26; `WorldBuilder` ruft danach `StationSpread.Apply` (gleiche Regel wie die Standardwelt). Messung 24 Sektoren Seed 7: kleinste Lücke 85–366, nur sechs dichte Sektoren unter 150 (Varuna 85, Kappa 91, Vela 108, Cygnus 117, Triton 126, Pegasus 130); Verstecke ≥ 331 von der nächsten Station. Details: docs/STATIONEN.md „Stationsabstand 2“.

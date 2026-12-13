@@ -59,7 +59,7 @@ public sealed class CarrierSystem : ISimSystem
             else { Departures.RemoveShip(u, f, DepartureReason.Destroyed, "carrier_lost"); return; }
         }
         // nie allein zwischen Sektoren: Träger reist, liegt woanders, legt an — oder der Jäger will weg → sofort landen (verlässt dabei ein Gefecht)
-        bool carrierAway = c.Transit is not null || c.Sector != f.Sector || c.DockedAt.Value != 0;
+        bool carrierAway = (u.Rules.EscortClearance ? c.Transit is { } ct && ct.ToSector != c.Sector : c.Transit is not null) || c.Sector != f.Sector || c.DockedAt.Value != 0;   // Begleiter-Abstand: Fahrt im selben Sektor schleust nicht ein
         bool fighterAway = f.Transit is { } t && t.ToSector != c.Sector;
         if (carrierAway || fighterAway) { Carriers.Stow(u, c, f, c.DockedAt.Value != 0 ? "docked" : "left"); return; }
         if (engaged) { f.CarrierFought = true; return; }

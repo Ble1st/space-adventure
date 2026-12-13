@@ -341,6 +341,14 @@ public class FollowExecutor : IOrderExecutor
         // Runde 20 (Handy-Test: eigene Begleiter neben dem Spieler galten als „angedockt“): folgt ein Spielerschiff einem Schiff, das nicht angedockt ist und
         // keine Station ansteuert, liegt es nicht am Liegeplatz — auch wenn seine Folgereise zufällig am Andockpunkt endete (nur Spielerschiffe: NPC unverändert)
         if (station.Value == 0 && ship.IsPlayer && ship.DockedAt.Value != 0 && ship.Transit is null) ship.DockedAt = default;
+        // Begleiter-Abstand: nur bis an die Rumpfkante des Ziels fliegen (nie in die Mitte großer Schiffe)
+        if (station.Value == 0 && u.Rules.EscortClearance)
+        {
+            float keepR = Combat.ShipStandoff.KeepRange(u, ship, target, KeepRange);
+            if (OrderMove.Near(ship, sector, pos, keepR)) return CommandStatus.Running;
+            pos = Combat.ShipStandoff.GoalNear(u, ship, target, sector, pos);
+        }
+        else
         if (station.Value != 0 ? ship.DockedAt == station : OrderMove.Near(ship, sector, pos, KeepRange)) return CommandStatus.Running;
         if (station.Value != 0 && u.Stations.TryGetValue(station, out var dst)) pos = dst.DockPoint(ship.Id);
         bool giveUp = u.Rules.FollowGiveUp && ship.Owner == u.PlayerActor;   // Welle J (6): nur Spielerschiffe (NPC-Takt unverändert)

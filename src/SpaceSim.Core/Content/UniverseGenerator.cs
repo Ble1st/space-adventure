@@ -1242,12 +1242,24 @@ public static class UniverseGenerator
         /// <summary>Freier Platz mit den Abständen der Standardwelt: Gürtelmitte ≥ Radius + 86, Tor ≥ Radius + 35, Station ≥ Summe der Radien + 20 (je mit Rand).</summary>
         Vec2 FindSpot(Cell c, float r, bool far)
         {
+            // Stationsabstand (Regel stationSpread): erst mit der großen Startlücke (Verstecke: Versteck-Lücke), in Weltmaß ÷ Sektormaßstab, innerhalb der
+            // Platzierungsfläche; gibt es dort keinen Platz, die alte Lücke (die Weltaufbau-Regel schiebt danach noch auseinander, wo Platz ist)
+            var rules = _d.Rules;
+            if (rules is { StationSpread: true })
+            {
+                float need = (far ? MathF.Max(rules.StartStationGap, rules.HideoutGap) : rules.StartStationGap) / MathF.Max(1f, c.Def.Scale);
+                for (int tries = 0; tries < 1500; tries++)
+                {
+                    Vec2 p = far ? Vec2.FromAngle(GRange(0f, MathF.Tau)) * GRange(190f, 230f) : new Vec2(GRange(-150f, 150f), GRange(-150f, 150f));
+                    if (Fits(c, p, r, need, rules.HideoutGap / MathF.Max(1f, c.Def.Scale))) return p;
+                }
+            }
             float lim = far ? 230f : 165f;
             for (int ring = 0; ring < 40; ring++, lim += 12f)
                 for (int tries = 0; tries < 300; tries++)
                 {
                     Vec2 p = far ? Vec2.FromAngle(GRange(0f, MathF.Tau)) * GRange(lim - 40f, lim) : new Vec2(GRange(-lim, lim), GRange(-lim, lim));
-                    if (Fits(c, p, r)) return p;
+                    if (Fits(c, p, r, 26f, 0f)) return p;
                 }
             throw new WorldFormatException($"Zufallsuniversum: kein Platz für eine Station in Sektor {c.Name}");
         }
@@ -1261,7 +1273,7 @@ public static class UniverseGenerator
             return r * MathF.Max(1f, k / MathF.Max(1f, c.Def.Scale));
         }
 
-        bool Fits(Cell c, Vec2 p, float r)
+        bool Fits(Cell c, Vec2 p, float r, float gap, float hideGap)
         {
             foreach (var f in c.Def.Fields) if (Vec2.Distance(p, V(f.Pos)) <= r + 86f + 8f) return false;
             foreach (var g in c.Def.GasFields) if (Vec2.Distance(p, V(g.Pos)) <= r + g.Radius + 5f) return false;
@@ -1269,7 +1281,7 @@ public static class UniverseGenerator
             {
                 var t = _types[st.Type];
                 float rr = BaseRadius(c, t);
-                if (Vec2.Distance(p, V(st.Pos)) <= r + rr + 20f + 6f) return false;
+                if (Vec2.Distance(p, V(st.Pos)) <= r + rr + MathF.Max(gap, (t.Hideout ? hideGap : 0f))) return false;
             }
             foreach (var e in GateEnds(c)) if (Vec2.Distance(p, e) <= r + 35f + 8f) return false;
             return true;

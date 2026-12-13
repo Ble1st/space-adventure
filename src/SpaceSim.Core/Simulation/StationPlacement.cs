@@ -23,6 +23,13 @@ public static class StationPlacement
     /// <summary>Halbe Kantenlänge der Platzierungsfläche eines Sektors (Runde 44: wächst mit dem Maßstab).</summary>
     public static float HalfArea(Sector sector) => 150f * MathF.Max(1f, sector.Scale);
 
+    /// <summary>Lücke (Rand zu Rand) zu einer vorhandenen Station: 20 × Faktor, zu einem Piratenversteck mindestens <see cref="EconomyRules.HideoutGap"/>.</summary>
+    public static float GapTo(Universe u, Station other)
+    {
+        float g = 20f * u.Rules.EffectiveGapFactor;
+        return u.Rules.StationSpread && u.Rules.HideoutGap > g && StationSpread.IsHideout(u, other) ? u.Rules.HideoutGap : g;
+    }
+
     /// <summary>Ist der Platz frei (gleiche Vergleiche in gleicher Reihenfolge wie bis zu dieser Regel im Lebenszyklus)?</summary>
     public static bool Fits(Universe u, Sector sector, Vec2 p, float radius) => Check(u, sector, p, radius).Ok;
 
@@ -34,7 +41,7 @@ public static class StationPlacement
         foreach (var g in sector.Gates)
             if (!(Vec2.Distance(p, u.Gates[g].Position) > radius + 35f)) return new(PlacementBlock.Gate, "zu nah am Sprungtor");
         foreach (var s in sector.Stations)
-            if (!(skip?.Invoke(s) ?? false) && !(Vec2.Distance(p, u.Stations[s].Position) > radius + u.Stations[s].Radius + 20f * u.Rules.EffectiveGapFactor)) return new(PlacementBlock.Station, $"zu nah an {u.Stations[s].Name}");
+            if (!(skip?.Invoke(s) ?? false) && !(Vec2.Distance(p, u.Stations[s].Position) > radius + u.Stations[s].Radius + GapTo(u, u.Stations[s]))) return new(PlacementBlock.Station, $"zu nah an {u.Stations[s].Name}");
         foreach (var f in sector.Fields)
             if (!(Vec2.Distance(p, f.Position) > radius + 30f)) return new(PlacementBlock.Belt, "zu nah am Asteroidengürtel");
         foreach (var a in sector.Asteroids)

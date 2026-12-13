@@ -210,7 +210,8 @@ public static class Carriers
         {
             var f = list[i];
             float a = MathF.PI / 2f + i * MathF.Tau / list.Count;
-            var pos = carrier.Position + new Vec2(MathF.Cos(a), MathF.Sin(a)) * u.Rules.CarrierLaunchRadius;
+            float ring = u.Rules.EscortClearance ? MathF.Max(u.Rules.CarrierLaunchRadius, ShipStandoff.Clear(u, carrier, f) + 2f) : u.Rules.CarrierLaunchRadius;   // außerhalb des Trägerrumpfes
+            var pos = carrier.Position + new Vec2(MathF.Cos(a), MathF.Sin(a)) * ring;
             f.Sector = carrier.Sector;
             f.Position = CombatSpace.Clear(u, carrier.Sector, pos);
             f.Transit = null; f.DockedAt = default; f.DockedSince = -1;

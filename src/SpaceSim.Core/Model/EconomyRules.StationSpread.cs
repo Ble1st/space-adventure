@@ -23,6 +23,12 @@ public sealed partial class EconomyRules
     /// </summary>
     public float StartStationGap = 80f;
 
+    /// <summary>
+    /// Mindestlücke (Rand zu Rand) zwischen einem Piratenversteck und jeder anderen Station (Nutzerwunsch „Verstecke weit weg“); neue Stationen halten sie zu
+    /// Verstecken ebenfalls. 0 = keine eigene Grenze. Nur mit <see cref="StationSpread"/> wirksam.
+    /// </summary>
+    public float HideoutGap;
+
     /// <summary>Wirksamer Lückenfaktor (1 bei ausgeschaltetem Schalter).</summary>
     public float EffectiveGapFactor => StationSpread ? MathF.Max(1f, StationGapFactor) : 1f;
 }

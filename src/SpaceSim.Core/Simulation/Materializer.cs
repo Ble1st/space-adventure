@@ -47,6 +47,7 @@ public static class Materializer
                 if (first.Sector == sector) result.Add(new ShipSnapshot(ship.Id, ship.Role, first.From, (first.To - first.From).Normalized(), false));
                 continue;
             }
+            bool shown = false;
             foreach (var leg in ship.Transit.Legs)
             {
                 if (leg.Sector != sector || tick < leg.StartTick || tick >= leg.EndTick) continue;
@@ -54,8 +55,14 @@ public static class Materializer
                 var pos = Vec2.Lerp(leg.From, leg.To, f);
                 var dir = (leg.To - leg.From).Normalized();
                 result.Add(new ShipSnapshot(ship.Id, ship.Role, pos, dir, true));
+                shown = true;
                 break;
             }
+            // Lücke zwischen letztem Teilstück und Abschluss der Reise: die Ansicht-Zeit (Bruchtick) kann die Ankunft schon erreicht haben, bevor der nächste
+            // Simulationsschritt die Reise abschließt — das Schiff stand dann in keiner Momentaufnahme, die Ansicht baute den Marker ab und neu auf
+            // („Bei Folgen verschwindet das Modell ab und an“). Es bleibt am Endpunkt seines letzten Teilstücks in diesem Sektor stehen.
+            if (!shown && ship.Transit.Legs.Count > 0 && ship.Transit.Legs[^1] is { } last && last.Sector == sector && tick >= last.EndTick)
+                result.Add(new ShipSnapshot(ship.Id, ship.Role, last.To, (last.To - last.From).Normalized(), false));
         }
         if (u.Squadrons.Count > 0) ApplyFormations(u, result, playerHeading);
         return result;

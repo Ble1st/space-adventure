@@ -389,3 +389,27 @@ Regelschalter `rules.stationSpread` (Code aus = alte Positionen und alte Abstän
   einer Zwischenfassung mit schwächerer Felsregel, die den Pfadplaner-Test `AllKeyPointPairs_HaveCollisionFreeLegs` brach) · übrige Sektoren ≥ 146 unverändert; Verstecke Delta/Abgrund 1,94/1,89/0,92 unverändert. Balance 20 000 Takte (`--spread off|on`): beide Exit 0, „Preise im Zielbereich“,
   Karte zusammenhängend.
 - Tests `StationsabstandTests`, Selbsttest-Stufe 231 (`SelfTest.StationSpread.cs`).
+
+## Stationsabstand 2 (Handytest: „Stationen zu nah aneinander — weiter auseinander, auch in Zufallswelten“; Banditenverstecke)
+
+Die erste Stufe (Lücke 40 neu / 80 Start) reichte nicht. Werte der Standardwelt (`default-world.json`, Regel `stationSpread` bleibt der Schalter):
+
+| Wert | vorher | jetzt | Wirkung |
+|---|---|---|---|
+| `stationGapFactor` | 2 | **8** | Lücke Rumpfkante-zu-Rumpfkante für neue Stationen (Lebenszyklus, Panikbau, Spielerbau) 40 → **160** (`StationPlacement.Check`) |
+| `startStationGap` | 80 | **200** | Startlücke, die `StationSpread.Apply` beim Weltaufbau herstellt |
+| `hideoutGap` (neu) | – | **300** | Mindestlücke Versteck ↔ jede andere Station (Weltaufbau, Zufallsgenerator, **und** neue Stationen halten sie zu Verstecken: `StationPlacement.GapTo`) |
+
+- **Verschieben (`StationSpread.Relocate`)** arbeitet jetzt mit einem Erfüllungsgrad (kleinste Lücke ÷ Soll-Lücke des Paares, Versteck-Paare 300): der nächste Platz, der
+  alle Soll-Lücken erfüllt, gewinnt; sonst der beste erreichbare, nie unter 40 und nur wenn besser als jetzt. Verstecke prüfen gegen alle anderen Stationen, die übrigen
+  gegen die mit kleinerer Id.
+- **Neue Verstecke/Banditensitze** (`StationSpread.OuterAnchor`): aus 24 Richtungen die mit dem größten Abstand zur nächsten Station und zum nächsten Tor (statt einer festen Richtung nach Sektor-Id).
+- **Kleinstationen** (`Outposts.Fits`) behalten die alte Lücke 30 (Faktor höchstens 2): Satelliten/Stellungen sollen an ihrer Station stehen.
+- **Zufallsuniversum** (`UniverseGenerator.FindSpot`): erst mit Start-/Versteck-Lücke in Weltmaß ÷ Sektormaßstab innerhalb der Platzierungsfläche (1500 Versuche), gibt es dort keinen Platz die alte Lücke 26; danach greift wie in der Standardwelt `StationSpread.Apply` (der Generator übernimmt die Regelwerte der Basisdatei).
+- **Grenzen:** dichte Sektoren (Delta 12 Stationen, Vesta) haben keinen Platz für 200 — ein 1170 × 1170-Sektor fasst bei Lücke 200 etwa sechs Stationen neben Gürteln und Felsen; dort die größte erreichbare Lücke.
+- **Banditenversteck „Sol“/Startpaket Jäger:** in der Standardwelt liegen die Verstecke (Delta 1,94, Abgrund 1,89/0,92 × Platzierungsradius) schon außerhalb der Fläche, in Delta 474 von der nächsten Station, 1111 vom Startpunkt des Jägers; ein Sektor „Sol“ gibt es weder in der Weltdatei noch im Namensvorrat — gemeint sind vermutlich nachträglich gebaute Banditen-Werke/Sitze (Mitte) und Zufallswelten; dort gilt jetzt die 300er Versteck-Lücke (Test `CheckHideouts` in Standard- und Zufallswelt).
+- **Gemessen (kleinste Lücke je Sektor, Rand zu Rand; vorher = Regel aus, nachher = 160/200/300):**
+  Standardwelt Alpha 150 → 197 · Beta 162 → 202 · Gamma 216 → 216 · Delta 49 → 82 · Borealis 159 → 201 · Vesta 51 → 84 · Hephaistos 146 → 198 · Aurelia 55 → 191 · Kalypso 256 · Abgrund 435.
+  Zufallswelt (24 Sektoren, Seed 7): kleinste Lücke vor Apply (Regel aus, Generator mit Lücke) 83–366, nach Apply Varuna 85 · Kappa 91 · Vela 108 · Cygnus 117 · Triton 126 · Pegasus 130 · alle übrigen ≥ 186; Verstecke ≥ 331 von der nächsten Station.
+  Balance 40 000 Takte (`--spread off|on`): beide „Preise im Zielbereich“, Karte zusammenhängend; Stationen 137 → 133, Händler 66/62, Schürfer 59/57, Kassenanteil 27 % beide, Munitionspreis letzte 25 % 1,45× → 2,28× (längere Wege, ohne Hinweis).
+- Tests `Stationsabstand2Tests`, Selbsttest-Stufe 231 (alte Grenzwerte 65/40 bleiben gültig).
