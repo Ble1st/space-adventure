@@ -47,7 +47,15 @@ public static class Departures
     /// Länger nicht rentabel (Grund c) für ein wirtschaftliches KI-Schiff: Händler oder Schürfer, gerade ohne Reise, Auftrag und Fracht (zwischen zwei Runden),
     /// Messung nach <see cref="Profitability.Unprofitable"/>. Rein.
     /// </summary>
-    public static bool ShipUnprofitable(Universe u, Ship ship) =>
+    public static bool ShipUnprofitable(Universe u, Ship ship)
+    {
+        // Fahrgastsystem: Linienschiffe und Taxis haben nie „keinen Auftrag“ (an der Haltestelle liegt ein Parkauftrag) — ihre Messung zählt allein, nur nicht mit Fahrgästen an Bord
+        if (ship.IsEconomyAi && ship.Role is ShipRole.Liner or ShipRole.Taxi)
+            return ship.Pax == 0 && !u.Fights.IsEngaged(ship.Id) && Profitability.Unprofitable(u, ship.Profit);
+        return ShipUnprofitableTrade(u, ship);
+    }
+
+    static bool ShipUnprofitableTrade(Universe u, Ship ship) =>
         ship.IsEconomyAi && ship.Role is ShipRole.Trader or ShipRole.Miner or ShipRole.Collector or ShipRole.Salvager && !FactionBuilderSystem.IsFactionBuilder(u, ship) && !u.Fights.IsEngaged(ship.Id)
         && ship.Transit is null && ship.Order is null && !ship.Cargo.Values.Any(v => v > 0.001f)
         && Profitability.Unprofitable(u, ship.Profit);

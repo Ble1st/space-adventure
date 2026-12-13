@@ -177,7 +177,7 @@ public sealed class GasJob : IShipJob
 public static class ShipJobs
 {
     /// <summary>Alle Aufgaben in fester Reihenfolge (Reihenfolge = Reihenfolge der Flottenerweiterung, wie vor Phase 6 erst Händler, dann Miner; Phase 8: dann Bauschiffe; Gasernte; Ausbau Punkt 4: dann Bergeschiffe).</summary>
-    public static readonly IReadOnlyList<IShipJob> Default = new IShipJob[] { new TradeJob(), new MineJob(), new BuildJob(), new GasJob(), new SalvageJob() };
+    public static readonly IReadOnlyList<IShipJob> Default = new IShipJob[] { new TradeJob(), new MineJob(), new BuildJob(), new GasJob(), new SalvageJob(), new LinerJob(), new TaxiJob() };
 
     /// <summary>Aufgabe zum Content-Schlüssel (null = unbekannt).</summary>
     public static IShipJob? ByKey(string key) => Default.FirstOrDefault(j => j.Key == key);

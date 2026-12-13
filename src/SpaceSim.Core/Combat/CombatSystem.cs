@@ -408,6 +408,7 @@ public sealed class CombatSystem : ISimSystem
             else if (e.Cause == EncounterCause.Feud && r.FeudSeizeAsGoods) SeizeGoods(u, raider, g, take * MathF.Max(0f, r.FeudSeizeShare));   // Nachtrag 6b: echte Ware statt neuem Geld
         }
         if (byPlayer && dropped.Count > 0) Wrecks.Drop(u, e.Sector, pos, dropped, ship.Id, "Frachtbehälter");
+        if (!byPlayer && ship.Pax > 0) value += Passengers.TakeRansom(u, ship, raider.Owner);   // Fahrgastsystem: Lösegeld für die Fahrgäste aus der Betriebskasse des Linienschiffs
         if (value <= 0f) return false;
         if (byPlayer)
         {
