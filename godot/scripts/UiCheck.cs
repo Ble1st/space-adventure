@@ -576,7 +576,7 @@ public partial class UiCheck : Node
 		var texts = new List<(Control Owner, Rect2 R, Rect2 Full, string Text, float Eff)>();
 		foreach (var c in scope)
 		{
-			if (c is not Godot.Label l || l.Text.Length == 0 || Clipped(c).Size.X <= 1f || Alpha(c) < 0.05f) continue;   // ausgeblendet (Modulate) zählt nicht
+			if (c is not Godot.Label l || l.Tr(l.Text).Length == 0 || Clipped(c).Size.X <= 1f || Alpha(c) < 0.05f) continue;   // ausgeblendet (Modulate) zählt nicht
 			var g = l.GetGlobalRect(); float k = l.GetGlobalTransform().Scale.Y;
 			int fs = l.GetThemeFontSize("font_size");
 			var lf = l.GetThemeFont("font") ?? font;
@@ -586,9 +586,9 @@ public partial class UiCheck : Node
 			if (l.AutowrapMode != TextServer.AutowrapMode.Off) { tw = l.Size.X; nl = Math.Max(1, l.GetVisibleLineCount()); }
 			else
 			{
-				tw = lf.GetStringSize(l.Text, HorizontalAlignment.Left, -1, fs).X;
+				tw = lf.GetStringSize(l.Tr(l.Text), HorizontalAlignment.Left, -1, fs).X;
 				if (l.ClipText) tw = MathF.Min(tw, l.Size.X);
-				nl = Math.Max(1, l.Text.Split('\n').Length);
+				nl = Math.Max(1, l.Tr(l.Text).Split('\n').Length);
 			}
 			th = nl * lh - l.GetThemeConstant("line_spacing");   // Zeilenblock ohne den Abstand nach der letzten Zeile
 			float x = l.HorizontalAlignment == HorizontalAlignment.Center ? (l.Size.X - tw) / 2f : l.HorizontalAlignment == HorizontalAlignment.Right ? l.Size.X - tw : 0f;
@@ -599,7 +599,7 @@ public partial class UiCheck : Node
 			var full = new Rect2(g.Position + new Vector2(x, y) * k, new Vector2(tw, th) * k);
 			var r = full.Intersection(ClipOf(l));   // was ein rollender/beschneidender Vorfahr wegschneidet, ist nicht sichtbar
 			if (r.Size.X <= 1f || r.Size.Y <= 1f) continue;
-			texts.Add((l, r, full, l.Text, fs * k));
+			texts.Add((l, r, full, l.Tr(l.Text), fs * k));
 		}
 		var drawnOwners = new Dictionary<ulong, CanvasItem>();
 		foreach (var c in scope) drawnOwners[c.GetInstanceId()] = c;
@@ -805,13 +805,13 @@ public partial class UiCheck : Node
 		{ outside++; notes.Add($"außerhalb: Rahmen des Mittelteils {chk.Actual.Size.X:0}×{chk.Actual.Size.Y:0} statt {chk.ExpectedSize.X:0}×{chk.ExpectedSize.Y:0}"); }
 		foreach (var c in all.Where(c => (modal is null || modal == c || modal.IsAncestorOf(c)) && Clipped(c).Size.X > 1f))
 		{
-			if (c is Label l && l.Text.Length > 0)
+			if (c is Label l && l.Tr(l.Text).Length > 0)
 			{
 				// Runde 35b: umbrechende Labels sind gekürzt, wenn nicht alle Zeilen sichtbar sind (nicht, wenn der Text breiter ist als eine Zeile)
-				bool cut = l.Text.Contains('…') || (l.AutowrapMode != TextServer.AutowrapMode.Off
+				bool cut = l.Tr(l.Text).Contains('…') || (l.AutowrapMode != TextServer.AutowrapMode.Off
 					? l.GetVisibleLineCount() < l.GetLineCount()
-					: l.ClipText && font.GetStringSize(l.Text, HorizontalAlignment.Left, -1, l.GetThemeFontSize("font_size")).X > l.Size.X + 1f);
-				if (cut) { trunc++; if (notes.Count < 36) notes.Add($"gekürzt „{Short(l.Text)}“"); }
+					: l.ClipText && font.GetStringSize(l.Tr(l.Text), HorizontalAlignment.Left, -1, l.GetThemeFontSize("font_size")).X > l.Size.X + 1f);
+				if (cut) { trunc++; if (notes.Count < 36) notes.Add($"gekürzt „{Short(l.Tr(l.Text))}“"); }
 			}
 			else if (c is KitButton kb && kb.Text.Length > 0)
 			{

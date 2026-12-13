@@ -126,6 +126,10 @@ public class LokalisierungTests
     {
         var path = Environment.GetEnvironmentVariable("SPACESIM_LOC_DUMP");
         if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
+        // Der Godot-Übersetzer reicht schon übersetzte Texte gelegentlich erneut durch: Zeilen, deren Wörter alle englische Tabellenwörter (oder Zahlen/Einheiten/Kürzel) sind, gelten als „schon englisch“.
+        var english = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (_, en) in Loc.AllEntries()) foreach (Match m in Regex.Matches(en, "\\p{L}[\\p{L}'\\-]*")) english.Add(m.Value);
+        bool AlreadyEnglish(string t) => Regex.Matches(t, "\\p{L}[\\p{L}'\\-]*").Cast<Match>().All(m => english.Contains(m.Value) || m.Value.Length <= 3);
         int total = 0, known = 0; long totalW = 0, knownW = 0; var left = new List<(int, string)>();
         foreach (var line in File.ReadLines(path))
         {
@@ -134,6 +138,7 @@ public class LokalisierungTests
             int n = int.Parse(p[1]);
             var text = p[2].Replace("\\n", "\n");
             Loc.Probe(text.Replace("{#}", "7"), out bool ok);
+            ok |= AlreadyEnglish(text);
             total++; totalW += n; if (ok) { known++; knownW += n; } else left.Add((n, text));
         }
         _out.WriteLine($"Laufzeitdump: {known}/{total} verschiedene Texte ({100.0 * known / Math.Max(1, total):0.0} %), gewichtet nach Häufigkeit {100.0 * knownW / Math.Max(1, totalW):0.0} %");

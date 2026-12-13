@@ -27,6 +27,7 @@ public static class Loc
 	static readonly Dictionary<string, string> _exact = new(StringComparer.Ordinal);
 	static readonly Dictionary<char, List<Template>> _byFirst = new();
 	static readonly List<Template> _leading = new();
+	static readonly HashSet<string> _produced = new(StringComparer.Ordinal);
 	static readonly Dictionary<string, string> _cache = new(StringComparer.Ordinal);
 	static readonly HashSet<string> _misses = new(StringComparer.Ordinal);
 	static readonly HashSet<string> _hits = new(StringComparer.Ordinal);
@@ -82,6 +83,7 @@ public static class Loc
 	static string Translate(string s)
 	{
 		EnsureLoaded();
+		if (_produced.Contains(s)) return s;   // schon übersetzt (Aufrufer reicht Ergebnisse von FitText/Wrap erneut durch)
 		if (_cache.TryGetValue(s, out var c))
 		{
 			if (Record && HasLetters(s)) { if (ReferenceEquals(c, s) || c == s) _misses.Add(s); else _hits.Add(s); }
@@ -90,6 +92,7 @@ public static class Loc
 		string r = Lookup(s, out bool found);
 		if (_cache.Count > 30000) _cache.Clear();
 		_cache[s] = r;
+		if (!ReferenceEquals(r, s) && r != s && !_exact.ContainsKey(r)) { if (_produced.Count > 60000) _produced.Clear(); _produced.Add(r); }
 		if (Record && HasLetters(s)) { if (found) _hits.Add(s); else _misses.Add(s); }
 		return r;
 	}
