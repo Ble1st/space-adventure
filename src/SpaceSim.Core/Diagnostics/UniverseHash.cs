@@ -35,6 +35,7 @@ public static class UniverseHash
             foreach (var rr in st.Production) if (rr.Research is { } rk) { Mix(0x0701UL); MixString(rk); }   // Ausbau Punkt 7: Forschungsrezepte (nur wenn vorhanden)
             if (st.Rotation != 0f) { Mix(0x2074UL); MixF(st.Rotation); }   // eigene Stationen: Drehung (nur wenn gesetzt)
             if (st.CapitulationLockUntil != 0) { Mix(0x2076UL); Mix((ulong)st.CapitulationLockUntil); }   // Ausgleich: Kapitulationssperre
+            if (st.Waiting > 0f) { Mix(0x0A03UL); MixF(st.Waiting); }   // Fahrgastsystem: wartende Fahrgäste (nur wenn > 0)
             if (st.TankerRespawnAt != 0) { Mix(0x2079UL); Mix((ulong)st.TankerRespawnAt); }   // Tankerrettung: Minizisterne (nur wenn gesetzt)
             if (st.Unpaid) Mix(0x2077UL);   // Ausgleich: Regierungsunterhalt unbezahlt
             if (st.Dormant) Mix(0x2078UL);   // Welle C: ruhende eigene Behörde
@@ -94,6 +95,7 @@ public static class UniverseHash
             foreach (var f in s.Fit) { if (f is null) Mix(0UL); else MixString(f); }
             foreach (var (g, a) in s.Cargo.OrderBy(k => k.Key.Value)) { Mix((ulong)g.Value); MixF(a); }
             if (s.MissionCargo > 0f) { Mix(0x4101u); MixF(s.MissionCargo); }
+            if (s.Pax != 0 || s.LineId != 0) { Mix(0x0A04u); Mix((ulong)s.Pax); Mix((ulong)s.LineId); Mix((ulong)s.LineStop); }   // Fahrgastsystem (nur wenn gesetzt)
             if (s.DerelictUntil != 0) { Mix(0xDE1Eu); Mix((ulong)s.DerelictUntil); }   // herrenloses Schiff verfällt (nur wenn gesetzt)
             if (s.DockedSince >= 0) { Mix(0xD0C5u); Mix((ulong)s.DockedSince); }   // Liegezeit (nur wenn gesetzt)   // Runde 41: versiegelte Fracht (nur wenn gesetzt)
             foreach (var (g, a) in s.Fuel.OrderBy(k => k.Key.Value)) { Mix((ulong)g.Value); MixF(a); }   // Phase 4: Tank gehört zum Spielstand
@@ -282,6 +284,12 @@ public static class UniverseHash
             foreach (var e in c.Escorts) Mix((ulong)e.Value);
         }
         if (u.NextConvoyId != 1) Mix((ulong)u.NextConvoyId + 0x0304u);
+        foreach (var l in u.Lines)   // Fahrgastsystem (nur wenn Linien bestehen)
+        {
+            Mix(0x0A01u); Mix((ulong)l.Id); Mix((ulong)l.Operator.Value); Mix((ulong)l.Faction.Value); Mix((ulong)l.CreatedTick); Mix((ulong)l.Carried); Mix((ulong)l.LastBuyTick);
+            foreach (var x in l.Stops) Mix((ulong)x.Value);
+        }
+        if (u.NextLineId != 1) Mix((ulong)u.NextLineId + 0x0A02u);
         // Runde 30: Rückkauf-Posten (ohne Spielerhandel leer — mischt nichts)
         foreach (var (k, l) in u.Ledger.OrderBy(kv => kv.Key.Actor).ThenBy(kv => kv.Key.Station).ThenBy(kv => kv.Key.Good))
         { Mix(0x3001u); Mix((ulong)k.Actor); Mix((ulong)k.Station); Mix((ulong)k.Good); MixF(l.BoughtQty); MixF(l.BoughtPrice); MixF(l.BoughtStockBefore); MixF(l.SoldQty); MixF(l.SoldPrice); MixF(l.SoldStockBefore); Mix(l.BoughtOpen ? 1u : 0u); Mix(l.SoldOpen ? 1u : 0u); Mix((ulong)l.LastTick);

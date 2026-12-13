@@ -274,6 +274,8 @@ public sealed class Station
     public long CapitulationLockUntil;
     /// <summary>Tankerrettung: Minizisterne dieser Raffinerie — 0 = noch nie gebaut (sofort bauen), −1 = steht oder wird gerade gebraucht, sonst Tick, ab dem eine verlorene ersetzt wird. Gespeichert, gehasht nur wenn ≠ 0.</summary>
     public long TankerRespawnAt;
+    /// <summary>Fahrgastsystem (<c>npcPassengers</c>): wartende Fahrgäste an dieser (bewohnten) Station; wächst nach Größe, Linienschiffe und Taxis holen sie ab. Gespeichert, gehasht nur wenn &gt; 0.</summary>
+    public float Waiting;
     /// <summary>Ausgleich (Regel <see cref="EconomyRules.PlayerUpkeepFloorActive"/>): Regierungsstation des Spielers, deren Unterhalt nicht bezahlt ist — außer Betrieb.</summary>
     public bool Unpaid;
     /// <summary>Welle C (Regel <see cref="EconomyRules.PlayerUpkeepPriority"/>): vom Spieler ruhen gelassene eigene Behörde — kein Unterhalt, kein Einfluss, kein Gericht.</summary>
