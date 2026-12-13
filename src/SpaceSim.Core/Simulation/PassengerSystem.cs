@@ -289,6 +289,7 @@ public sealed class PassengerSystem : ISimSystem
         {
             if (ship.IdleSince < 0) ship.IdleSince = u.Tick;   // ohne Linie: warten, bis eine frei wird
             ship.Order = null; ship.MinePhase = MinePhase.Idle;
+            ship.Pax = 0;   // die Linie ist weg: die Fahrgäste steigen am nächsten Halt aus (abstrakt), sonst bliebe das Schiff mit Fracht aus Luft hängen
             if (line is null) ship.LineId = 0;
             return;
         }
@@ -361,7 +362,7 @@ public sealed class PassengerSystem : ISimSystem
 
     static void ResetTaxi(Universe u, Ship ship)
     {
-        ship.HomeBase = default; ship.LineStop = 0; ship.Order = null; ship.MinePhase = MinePhase.Idle;
+        ship.HomeBase = default; ship.LineStop = 0; ship.Order = null; ship.MinePhase = MinePhase.Idle; ship.Pax = 0;
         ship.IdleSince = u.Tick; ship.NextThinkTick = u.Tick + 20 + ship.Id.Value % 7;
     }
 

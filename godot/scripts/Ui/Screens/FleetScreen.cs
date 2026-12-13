@@ -61,6 +61,8 @@ public sealed partial class FleetScreen : CommandScreen, ISessionScreen
 	/// <summary>Wählt ein Schiff vor (Hangar „Befehle“, Besitz „Befehle“).</summary>
 	/// <summary>Selbsttest: gewähltes Schiff.</summary>
 	public ShipId TestSelected => _sel ?? default;
+	/// <summary>Prüfläufe (ui-check): Schiff wählen und sofort neu aufbauen (ohne Aktion wartet der Bereich auf den nächsten Tick-Neuaufbau).</summary>
+	public void TestShow(ShipId id) { Select(id); Invalidate(); }
 	public void Select(ShipId id) { _sel = id; _pending = null; _message = ""; _group.Clear(); }
 
 	// Ausbau Punkt 1b: Gruppenwahl (Sammelpunkt, Konvoi) und Menge je Fahrt (Liefern)

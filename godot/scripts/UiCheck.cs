@@ -384,7 +384,7 @@ public partial class UiCheck : Node
 				sv.TestChoose(SpaceSim.Core.Model.CommandKinds.GoTo);
 			}, 12);
 			Add("kz-flotte-angriff", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Fleet); var fl = _m.HudRef.CcFleet; if (FleetCheckShip() is { } fid) { fl.Select(fid); fl.TestChoose(SpaceSim.Core.Model.CommandKinds.Attack); } }, 12);
-			Add("kz-flotte-fahrgaeste", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Fleet); var fl = _m.HudRef.CcFleet; if (OwnLinerCheckShip() is { } pid) fl.Select(pid); }, 12);   // Fahrgastsystem: „Fahrgäste“ in den Hauptbefehlen
+			Add("kz-flotte-fahrgaeste", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Fleet); var fl = _m.HudRef.CcFleet; if (OwnLinerCheckShip() is { } pid) fl.TestShow(pid); }, 12);   // Fahrgastsystem: „Fahrgäste“ in den Hauptbefehlen
 			Add("kz-flotte-konvoi", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Fleet); var fl = _m.HudRef.CcFleet; if (FleetCheckShip() is { } fid) { fl.Select(fid); fl.TestChoose(SpaceSim.Core.Model.CommandKinds.Convoy); } }, 12);
 			foreach (var tab in System.Enum.GetValues<SpaceAdventure.Ui.Screens.ShipMenuScreen.Tab>())
 			{
