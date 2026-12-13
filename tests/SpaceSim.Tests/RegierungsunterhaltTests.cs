@@ -92,7 +92,8 @@ public class RegierungsunterhaltTests
         float tax = 0, gov = 0, maint = 0, lck = 0;
         u.Events.Raised += e =>
         {
-            if (e is PlayerSectorTaxCollected t) tax += t.Amount;
+            if (e is StationCashMoved m && u.Stations.TryGetValue(m.Station, out var ms) && ms.Owner == u.PlayerActor) Purposes["Umbuchung_in_Stationen"] = Purposes.GetValueOrDefault("Umbuchung_in_Stationen") + m.Amount;
+            else if (e is PlayerSectorTaxCollected t) tax += t.Amount;
             else if (e is TreasuryUpkeep k && k.Actor == u.PlayerActor)
             {
                 Purposes[k.Purpose] = Purposes.GetValueOrDefault(k.Purpose) + k.Amount;
@@ -107,6 +108,15 @@ public class RegierungsunterhaltTests
         LastPurposes = string.Join(", ", Purposes.Select(kv => $"{kv.Key} {kv.Value:0}"));
         float h = 14400f / ticks;   // auf Cr je Spielstunde
         return (tax * h, gov * h, maint * h, lck * h, (u.PlayerWallet.Credits - before) * h);
+    }
+
+    /// <summary>Kontrolle: Kassenänderung der Messwelt ohne jedes Reich (Hintergrundabfluss der Testwelt, z. B. Liegegebühr/Schiffsunterhalt des Startschiffs).</summary>
+    [Fact]
+    public void Messung_Hintergrund_OhneReich()
+    {
+        var u = World(true);
+        var r = Run(u, 14400);
+        _out.WriteLine($"Hintergrund ohne Reich: Kasse {r.Delta:+0;-0} Cr/h (Steuern {r.Tax:0}, Unterhalt {r.Gov:0}); Zwecke: {LastPurposes}");
     }
 
     [Fact]
@@ -127,6 +137,11 @@ public class RegierungsunterhaltTests
         _out.WriteLine("Messung über 1 Spielstunde (14400 Ticks), Cr/h, Reich: HQ + Sektorbehörde + Polizei (Nebelmark), Sektorbehörde + Polizei + Büro (Leere)");
         foreach (var (n, r) in rows)
             _out.WriteLine($"{n,-8} Steuern {r.Tax,8:0}  Unterhalt {r.Gov,8:0}  Instandh. {r.Maint,8:0}  Sperren {r.Lock,6:0}  -> Kasse {r.Delta,+9:0;-0}");
+        _out.WriteLine("Hinweis: „Kasse“ enthält auch Umbuchungen der Welle D in Versorgungsstationen (Munitions-/Raketenregale der Wachen); sie sind keine Reichskosten.");
+        float Net((string, (float Tax, float Gov, float Maint, float Lock, float Delta)) x) => x.Item2.Tax - x.Item2.Gov - x.Item2.Maint - x.Item2.Lock;
+        Assert.True(rows[1].Item2.Gov + rows[1].Item2.Maint < 0.85f * (rows[0].Item2.Gov + rows[0].Item2.Maint), "Regeln senken die Reichskosten");
+        Assert.True(rows[3].Item2.Gov + rows[3].Item2.Maint < 0.4f * (rows[0].Item2.Gov + rows[0].Item2.Maint), "mit Effizienz 3 unter 40 % der alten Kosten");
+        Assert.True(Net(rows[3]) > 0f, "gut geführtes Reich (Effizienz 3) liegt im Plus");
     }
 
     // ───────── Schalter, Hash ─────────
