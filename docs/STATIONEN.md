@@ -383,7 +383,9 @@ Regelschalter `rules.stationSpread` (Code aus = alte Positionen und alte Abstän
   nach außen/zur nächsten freien Stelle (Verstecke dürfen wie bisher hinter der Platzierungsfläche liegen, aber nicht weiter als bisher + 20).
   Neue Verstecke/Banditensitze: `Bandits.Spot` (Ausbau, Expansion) und `BanditSeatLoss.TryReseat` nehmen ohne eigenen Anker `StationSpread.OuterAnchor`
   (Rand, Richtung nach Sektor-Id gestreut) statt der Sektormitte.
-- **Gemessen** (kleinste Lücke je Sektor, vorher → nachher): Delta 49,4 → 81,2 · Vesta 50,5 → 80,4 · Aurelia 55,4 → 81,4 · Kalypso 255,7 · übrige Sektoren
-  ≥ 146 unverändert; Verstecke Delta/Abgrund 1,94/1,89/0,92 unverändert. Balance 20 000 Takte (`--spread off|on`): beide Exit 0, „Preise im Zielbereich“,
+- **Dichte Sektoren:** Gürtel (Radius 86), Felsen (+45) und Tore lassen nicht überall 80 zu; dann nimmt `Relocate` die größte erreichbare Lücke (nie unter 40).
+  Der Selbsttest und `StationsabstandTests` verlangen ≥ 65.
+- **Gemessen** (kleinste Lücke je Sektor, vorher → nachher): Delta 49,4 → 82,8 · Vesta 50,5 → 75,5 · Aurelia 55,4 → 74,3 (dichte Gürtel; vorher erreichten 80,3 in
+  einer Zwischenfassung mit schwächerer Felsregel, die den Pfadplaner-Test `AllKeyPointPairs_HaveCollisionFreeLegs` brach) · übrige Sektoren ≥ 146 unverändert; Verstecke Delta/Abgrund 1,94/1,89/0,92 unverändert. Balance 20 000 Takte (`--spread off|on`): beide Exit 0, „Preise im Zielbereich“,
   Karte zusammenhängend.
 - Tests `StationsabstandTests`, Selbsttest-Stufe 231 (`SelfTest.StationSpread.cs`).
