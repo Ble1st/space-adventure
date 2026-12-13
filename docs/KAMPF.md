@@ -820,3 +820,44 @@ Drei Schalter (Code aus = alte Regel, Standardwelt an; `Model/EconomyRules.Range
 Tests `ReichweiteTests` (Kurvenpunkte, Größe, Querbewegung, Schalter aus, neue Werte, Rollenabstände, Rückzug, Anzeige).
 
 **Prüfläufe und alte Erwartungen.** `TestWorlds.Def` und die Prüfläufe der Ansicht (`Main.RevertRangesForChecks`: Selbsttest, ui-shots) bauen mit den drei Schaltern aus, weil ihre Geometrie auf die alten Reichweiten kalibriert ist (Umgebungsvariable `SPACESIM_RANGE=on` lässt die Kerntests mit den neuen Regeln laufen). Geändert wurden: `HeavyModuleTests` Laser-L-Reichweite 85 → 1000; `Phase28Tests.Startpaket_Gefechtstest_BestehbarMitDauerfeuer` Überlebenszeit > 120 s → > 60 s (Seeds 14/16/18 enden nach ≈ 75 s ohne Treffer auf den Falken); `Runde42dTests` Patrouille-Anteil 4 % → 3,5 % (gemessen 3,74 %), Kopfgeld + Patrouille 6,5 % → 6,0 % (6,4 %), Angebotsstationen 70 % → 60 % (65,6 %). Duelle (`DuellDauerTests`, SPACESIM_RANGE off/on): Bastion Linie 239 s → 113 s, Bastion räumlich 530 s → 337 s, Schlachtkreuzer Linie 357 s → 271 s, räumlich 314 s → 377 s (vorher oft „fled“, jetzt Entscheidung). Balance 20 000 Ticks: Exit 0, Urteil „Preise im Zielbereich“, Hash B96923B014F01263.
+
+## NPC-Bewegung bei Begegnungen (Paket 3 der Kampfwerte)
+
+Auftrag: die Bewegung der NPC-Schiffe im räumlichen Gefecht wirkte trotz der neuen Rollenabstände statisch (Zahlen aus `kampfwerte/bericht2.md`, Teil 4.2). Schalter `rules.encounterMotion` (Code aus = bisherige Bewegung, Welt bitgleich; Standardwelt an; Werte in `Model/EconomyRules.EncounterMotion.cs`, Logik `Combat/EncounterMotion.cs`). Gilt nur im räumlichen Gefecht (Spielersektor); die Gefechtslinie anderer Sektoren rechnet unverändert. **Das aktive Spielerschiff wird nie gesteuert, ausgerichtet oder ausgelöst**; eigene Flottenschiffe unter einem Befehl fliegen wie NPCs. Kein neuer Spielstandzustand, kein Zufall — alle Phasen kommen aus Schiffs-Id und Tick.
+
+1. **Ausweichen nach Trefferchance.** S- und M-Schiffe schlagen quer zur Linie zum gefährlichsten Gegner Haken (Sinusschwingung; Querschub S 0,6 / M 0,4 × Höchsttempo, Periode 24 / 40 Ticks), sobald dessen beste Trefferchance auf sie mindestens `encounterWeaveChance` 0,35 ist (`Hit.PreviewChance` aller Waffen in Reichweite, das eigene Schiff stehend gerechnet, damit das Ausweichen seine Ursache nicht wegrechnet). Das Quertempo geht als Zieltempo in die Querbewegung der Trefferkurve: Massentreiber S auf einen Falken bei 60 m stehend 64 %, mit Haken (6 m/s quer) 51 %; Laser kaum (Strahl, kurzer Zielverzug). L/XL weichen nicht aus. Die Gesamtstrecke bleibt im Höchsttempo.
+2. **Atmender Abstand.** Der Wunschabstand im Anflug schwingt zwischen 0,85 und 1,15 × Rollenabstand (`encounterBreathShare` 0,15). Periode: Grundwert je Größe 80/120/180/240 Ticks (20/30/45/60 s), länger, wenn der Hub sonst mehr als `encounterBreathSpeedShare` 0,5 des Tempos verlangt (gemessen: Falke 20 s, Korvette 31 s, Zerstörer 89 s, Schlachtkreuzer 190 s; größtes Radialtempo ≤ halbes Tempo). Damit der Abstand auch wachsen kann, weicht der Folge-Flug (`CombatPursuit`) mit dem Bug zum Ziel bis zu `encounterBackShare` 0,5 × Tempo zurück (vorher blieb ein Schiff, das zu nah stand, einfach stehen).
+3. **Vorbeiflug der S-Schiffe** (`CombatManeuvers.Strafe`, skaliert): Annäherung bis `encounterStrafePassShare` 0,5 × Haltabstand (mindestens 2,5 × Mindestabstand), seitlich rechts am Schiffsziel vorbei (fester Drehsinn für alle — zwei Jäger, die einander anfliegen, weichen zu verschiedenen Seiten aus), Auslauf bis 1,3 ×, dann Wende. Im Folge-Flug (Stufe A, `simpleCombat`) fliegen S-Schiffe gegen Schiffsziele im ersten Teil (`encounterStrafeRunShare` 0,4) ihres Zyklus von `encounterStrafeCycleTicks` 160 Ticks (40 s, je Schiff versetzt) Vorbeiflüge, danach halten sie den atmenden Abstand und weichen aus. Mindestabstand und Gefechtsfläche werden hart gehalten.
+4. **Startabstand nach Ausrüstung.** Gefechte im Spielersektor beginnen bei min(`encounterStartFactor` 1,5 × Haltabstand, `encounterStartRangeShare` 0,9 × größte wirksame Reichweite), mindestens dem alten festen Wert (`combatStartDistance` 30): Falke 68 m, Korvette 113 m, Zerstörer 228 m, Schlachtkreuzer 450 m. Gilt für Überfall (Kaperer und helfende Streife), Abfangen, Festnahme, Krieg und Fehde (`Engage`, `Feuds`); der Kaperer der Vorwarnung hält beim Heranfliegen denselben Abstand (`PirateSystem.ApproachPlayer`), springt also nicht näher. Die Gefechtslinie (Zahl X) bleibt beim alten Wert.
+5. **Versetzte Auslösung.** Die erste Auslösung jedes Waffenslots eines NPC-Schiffs ist um 0–2 Ticks versetzt (fest aus Schiffs-Id und Slot, `encounterSlotStaggerTicks` 2); danach laufen die Nachladeuhren getrennt, so feuern nicht alle Module im selben Takt.
+
+**Gefundener Fehler im Folge-Flug.** Mit größerem Startabstand flogen zwei gleich starke Schiffe frontal aufeinander zu und klebten danach Bug an Bug im Mindestabstand (Zerstörer 17 m statt 152 m): beide hielten den anderen für ein „bewegtes Ziel“ und rechneten dessen Tempo zum eigenen dazu. Mit dem Schalter folgt ein Schiff nur einem Ziel, das sich von ihm entfernt; kommt es entgegen, hält es seinen Platz im Haltabstand.
+
+**Speichern/Laden.** Das Zieltempo des Folge-Flugs kommt aus `CombatParticipant.PrevPos`, das bisher nicht gespeichert wurde — mitten in einem Gefecht mit bewegtem Ziel war Speichern → Laden → Weiterrechnen nicht bitgleich (auch ohne den neuen Schalter, Test `Speichern_Laden_mitten_im_Gefecht_bitgleich(False, 60)`). Das Vorbild wird jetzt additiv als 5./6. Wert des `Pos`-Feldes gespeichert, wenn es von der Position abweicht (Spielstand bleibt v17).
+
+**Messung** (`BegegnungsbewegungTests.Bahn_vorher_nachher`, Standardwelt Seed 3, gleiche Modelle im Spielersektor, Abstand nur solange keiner flieht):
+
+| Paar | Rollenabstand | Start aus → an | Abstand aus | Abstand an | Querflug an | Dauer aus → an |
+|---|---|---|---|---|---|---|
+| Falke gegen Falke | 45 m | 30 → 68 m | (vor Tick 60 entschieden) | 27–48 m | 74 % | 23 → 35 s |
+| Korvette gegen Korvette | 77 m | 30 → 113 m | 30 m fest | 66–89 m | 51 % | 98 → 97 s |
+| Zerstörer gegen Zerstörer | 152 m | 30 → 228 m | 30 m fest | 130–163 m | 0 % | 262 → 289 s |
+
+Ohne den Schalter standen die Schiffe nach dem Start im festen Abstand 30 m, weit unter ihrem Rollenabstand (sie wichen nie zurück).
+
+**Duelldauer** (`DuellDauerTests`, `SPACESIM_MOTION=off` / an; Linie unverändert):
+
+| Duell | aus | an |
+|---|---|---|
+| Falke räumlich | 23 s, zerstört | 35 s, zerstört |
+| Korvette räumlich | 98 s, geflohen | 97 s, geflohen |
+| Bollwerk räumlich | 414 s, geflohen | 301 s, geflohen |
+| Bollwerk Linie | 113 s | 113 s |
+| Schlachtkreuzer räumlich | 427 s, geflohen | 426 s, geflohen |
+| Schlachtkreuzer Linie | 270 s | 270 s |
+
+**Prüfläufe.** `TestWorlds.Def` baut mit dem Schalter aus (`SPACESIM_MOTION=on` lässt die Kerntests mit ihm laufen), `SchutzKonvoiTests.RevertSchutz` ruft zuerst `BegegnungsbewegungTests.RevertEncounterMotion`, die Migrationsbasis streift die Schlüssel ab. `Main.RevertRangesForChecks` schaltet ihn für die Prüfläufe der Ansicht aus; Selbsttest-Stufe 220 (`SelfTest.Begegnung.cs`) startet ein neues Spiel mit den Regeln der Standardwelt (`Main.TestNewRules`) und prüft Startabstand, Anflug, Querbewegung und dass das Spielerschiff unberührt bleibt. Balance-Werkzeug: `--motion on|off`.
+
+**Balance.** 20 000 Ticks: Exit 0, „Preise im Zielbereich“, Karte zusammenhängend, Hash B91C5D3BF98AF015; mit `--motion off` AE6152A14F15DB4F = Hash von main vor der Änderung (Schalter aus = bitgleich). Kriegslauf (`--treasury 1:2000000@3980,2:2000000@3980 --aiwar 2:1@4000 --ticks 30000`): Exit 0, „Preise im Zielbereich“, Hash EBFC999FFB511526. Die Abweichung mit Schalter an entsteht nur aus Gefechten im Spielersektor des Laufs.
+
+**Nebenbefund Kassentests.** `ActorTests.Geldmenge_…` und `OpenPointsTests.Kassen_…` zählten einen Schiffskauf aus einer Firmenkasse über die gewichtete Ziehung (`FleetSystem.Expand`, nur `InvestorChosen` „ship“ ohne `TreasuryUpkeep` „fleet“) nicht mit; mit dem neuen Verlauf trat er in der Standardwelt auf (−2528 Cr unerklärt). Die Tests buchen die Ziehung jetzt, wenn kein `TreasuryUpkeep` „fleet“ desselben Akteurs unmittelbar vorausgeht.

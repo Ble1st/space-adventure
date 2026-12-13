@@ -44,6 +44,9 @@ public static class CombatPursuit
         // Folge-Platz: bewegtes Schiff = hinter/seitlich vom Ziel (fester Flankenwinkel je Teilnehmer), sonst auf der eigenen Seite im Haltabstand
         Vec2 slot;
         bool moving = i.TargetRadius <= 0f && i.TargetSpeed > 0.5f && i.TargetDir.Length > 0.5f;
+        // NPC-Bewegung bei Begegnungen: nur einem Ziel folgen, das sich entfernt — fliegt es auf mich zu (beide im Anflug), halte ich meinen Platz im Haltabstand
+        // (sonst rechneten beide das Tempo des anderen dazu und trafen sich Bug an Bug im Mindestabstand)
+        if (moving && r.EncounterMotion && i.TargetDir.X * toward.X + i.TargetDir.Y * toward.Y <= 0f) moving = false;
         if (moving)
         {
             float ang = (i.OrbitSign >= 0f ? 1f : -1f) * 35f;
@@ -80,8 +83,13 @@ public static class CombatPursuit
         if (near)
         {
             float along = dir.X * toSlot.X + dir.Y * toSlot.Y;
-            travel = Math.Clamp(along + (moving ? tStep : 0f), 0f, maxStep);
-            if (dist < minGap * 2f && along <= 0f) travel = 0f;
+            if (r.EncounterMotion)   // NPC-Bewegung bei Begegnungen: wächst der (atmende) Abstand, weicht das Schiff mit dem Bug zum Ziel zurück
+                travel = Math.Clamp(along + (moving ? tStep : 0f), -maxStep * Math.Clamp(r.EncounterBackShare, 0f, 1f), maxStep);
+            else
+            {
+                travel = Math.Clamp(along + (moving ? tStep : 0f), 0f, maxStep);
+                if (dist < minGap * 2f && along <= 0f) travel = 0f;
+            }
         }
         else
         {

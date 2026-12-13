@@ -283,7 +283,8 @@ public static class UniverseSerializer
                     Ship = p.Ship.Value, Side = p.Side, Tactic = p.Tactic, X = p.X, Target = p.Target.Value, Move = p.Move.ToString(), Speed = p.Speed,
                     Timers = p.Timers.Count == 0 ? null : new List<float>(p.Timers), Courage = p.Courage, DropShare = p.DropShare,
                     PrevMode = p.PrevMode.ToString(), Exit = p.Exit.ToString(),
-                    Pos = e.Spatial ? new[] { p.Pos.X, p.Pos.Y, p.Dir.X, p.Dir.Y } : null, WasDockedAt = p.WasDockedAt.Value, Owner = p.Owner.Value,
+                    Pos = !e.Spatial ? null : p.PrevPos == p.Pos ? new[] { p.Pos.X, p.Pos.Y, p.Dir.X, p.Dir.Y } : new[] { p.Pos.X, p.Pos.Y, p.Dir.X, p.Dir.Y, p.PrevPos.X, p.PrevPos.Y },   // NPC-Bewegung bei Begegnungen: Vorbild (Zieltempo im Folge-Flug) additiv
+                    WasDockedAt = p.WasDockedAt.Value, Owner = p.Owner.Value,
                     Refuge = p.RefugeId != 0 ? new[] { p.Refuge, p.RefugeId, p.RefugePos.X, p.RefugePos.Y } : null,   // Phase 27
                     LastShotTick = p.LastShotTick != 0 ? p.LastShotTick : null,   // Runde 6
                     CastOffUntil = p.CastOffUntil != 0 ? p.CastOffUntil : null,   // Phase 32
@@ -739,6 +740,7 @@ public static class UniverseSerializer
                         Speed = p.Speed, Timers = p.Timers is null ? new List<float>() : new List<float>(p.Timers), Courage = p.Courage, DropShare = p.DropShare,
                         PrevMode = Enum.Parse<PowerMode>(p.PrevMode), Exit = Enum.Parse<CombatExit>(p.Exit),
                         Pos = p.Pos is { Length: >= 4 } ps ? new Vec2(ps[0], ps[1]) : default, Dir = p.Pos is { Length: >= 4 } pd ? new Vec2(pd[2], pd[3]) : new Vec2(0f, -1f),
+                        PrevPos = p.Pos is { Length: >= 6 } pp ? new Vec2(pp[4], pp[5]) : new Vec2(float.NaN, float.NaN),
                         WasDockedAt = new StationId(p.WasDockedAt), Owner = new ActorId(p.Owner),
                         Refuge = p.Refuge is { Length: >= 4 } rf ? rf[0] : 0f, RefugeId = p.Refuge is { Length: >= 4 } ri ? (int)ri[1] : 0,
                         RefugePos = p.Refuge is { Length: >= 4 } rp ? new Vec2(rp[2], rp[3]) : default,
@@ -747,7 +749,9 @@ public static class UniverseSerializer
                         AimTarget = new ShipId(p.AimTarget),
                     }).ToList(),
                 });
-        foreach (var e in u.Fights.Encounters) Combat.CombatSpace.Derive(e);   // Phase 25: abgeleitete Raumkennung, Zwischenbild = Position
+        // Phase 25: abgeleitete Raumkennung, Zwischenbild = Position — außer das Vorbild war gespeichert (Zieltempo des Folge-Flugs, sonst nach dem Laden nicht bitgleich)
+        foreach (var e in u.Fights.Encounters)
+            foreach (var p in e.Participants) { p.InSpace = e.Spatial; if (float.IsNaN(p.PrevPos.X)) p.PrevPos = p.Pos; }
         u.Fights.Rebuild();
         u.NextActorId = s.NextActorId;
         u.EnsureCoreActors();

@@ -193,7 +193,7 @@ public static class Feuds
         e.Police = attacker.Id;
         e.RaiderOwner = attacker.Owner;
         var vPos = ThreatMap.Where(u, victim).Position;
-        Engage.Join(u, e, attacker, 0, CombatTactics.Raider, 0f, e.Spatial ? CombatSpace.Around(vPos, ThreatMap.Where(u, attacker).Position, r.CombatStartDistance) : null);
+        Engage.Join(u, e, attacker, 0, CombatTactics.Raider, 0f, e.Spatial ? CombatSpace.Around(vPos, ThreatMap.Where(u, attacker).Position, EncounterMotion.StartDistance(u, attacker, r.CombatStartDistance)) : null);
         Engage.Join(u, e, victim, 1, CombatTactics.Trader, r.CombatStartDistance, e.Spatial ? vPos : null);
         foreach (var esc in FleetGuards.Escorts(u, victim, sector.Id))
             if (!u.Fights.IsEngaged(esc.Id)) Engage.Join(u, e, esc, 1, CombatTactics.Escort, r.CombatStartDistance, e.Spatial ? CombatSpace.Around(vPos, esc.Position, 8f) : null);

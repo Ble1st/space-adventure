@@ -47,6 +47,7 @@ public static class TestWorlds
         ApplyTurretEnv(def.Rules, false);   // Türme richten aus: ältere Tests sind auf Türme ohne Ausrichtzeit kalibriert (TurmTests: eigens an)
         def.Rules.ModelSlotArcs = false;   // Schwenkbereich je Modell: ältere Kampftests (Phase 28/31: Belagerungszeiten, Kriegsverlauf) sind auf die Klassenwerte der Slots kalibriert (SchwenkbereichTests: eigens an)
         ApplyRangeEnv(def.Rules);   // Reichweiten und Trefferkurve: ältere Kampftests sind auf die alten Reichweiten kalibriert (ReichweiteTests: eigens an)
+        def.Rules.EncounterMotion = Environment.GetEnvironmentVariable("SPACESIM_MOTION") == "on";   // NPC-Bewegung bei Begegnungen: ältere Kampftests sind auf die feste Bewegung kalibriert (BegegnungsbewegungTests: eigens an)
         def.Rules.PlayerIntel = false;   // Ausbau Punkt 16: ältere Tests setzen volles Wissen voraus (Erkundung: ErkundungTests mit Regel an)
         return def;
     }

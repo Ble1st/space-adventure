@@ -109,8 +109,19 @@ public static class CombatManeuvers
             float al = aim.Length;
             if (al > 1e-4f) toward = aim * (1f / al);
         }
+        // NPC-Bewegung bei Begegnungen: Vorbeiflug auf die Rollenabstände skaliert (½ Haltabstand, mindestens 2,5 × Mindestabstand), seitlich am Schiffsziel vorbei
+        float passShare = r.EncounterMotion ? r.EncounterStrafePassShare : r.StrafePassShare;
+        float passMin = r.EncounterMotion ? r.EncounterStrafeMinLengths * MathF.Max(0f, i.MinGap) : 0f;
+        if (r.EncounterMotion && i.TargetRadius <= 0f && dist > 1e-4f)
+        {
+            float side = 0.5f * MathF.Max(i.Wanted * Math.Clamp(passShare, 0.05f, 1f), passMin);
+            var off = new Vec2(-toward.Y, toward.X) * ((i.OrbitSign >= 0f ? 1f : -1f) * side);
+            var aim = i.Target + off - i.Pos;
+            float al = aim.Length;
+            if (al > 1e-4f) toward = aim * (1f / al);
+        }
         float facing = i.Dir.X * toward.X + i.Dir.Y * toward.Y;   // > 0: Bug zeigt zum Ziel
-        float pass = MathF.Max(i.Wanted * Math.Clamp(r.StrafePassShare, 0.05f, 1f), i.TargetRadius + 6f), ext = MathF.Max(i.Wanted * MathF.Max(1f, r.StrafeExtendShare), pass * 2f);   // Vorbeiflug dreht ab Körperradius+6, Reichweite beachtet unten
+        float pass = MathF.Max(MathF.Max(i.Wanted * Math.Clamp(passShare, 0.05f, 1f), passMin), i.TargetRadius + 6f), ext = MathF.Max(i.Wanted * MathF.Max(1f, r.StrafeExtendShare), pass * 2f);   // Vorbeiflug dreht ab Körperradius+6, Reichweite beachtet unten
         if (i.Reach > 0f) { pass = MathF.Min(pass, MathF.Max(i.Reach * 0.6f, i.TargetRadius + 6f)); ext = MathF.Min(ext, MathF.Max(i.Reach * 1.2f, pass * 1.5f)); }
         Vec2 dir; float speed = full;
         if (facing > 0f && dist > pass) dir = CombatAutopilot.Turn(i.Dir, toward, turn);          // Anflug

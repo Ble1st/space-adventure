@@ -40,10 +40,14 @@ public partial class Main : Node3D
 	/// </summary>
 	void RevertRangesForChecks(SpaceSim.Core.Content.WorldDef def)
 	{
-		if (!TestKnowAll) return;
+		if (!TestKnowAll || TestNewRules) return;
 		def.Rules ??= new EconomyRules();
 		def.Rules.RangeScaleV2 = false; def.Rules.HitCurveV2 = false; def.Rules.RoleDistances = false;
+		def.Rules.EncounterMotion = false;   // NPC-Bewegung bei Begegnungen: Startabstand und Bahnen der Prüfstufen sind auf die feste Bewegung kalibriert (Stufe 220 schaltet eigens ein)
 	}
+
+	/// <summary>Selbsttest-Stufe 220: das nächste neue Spiel behält die Regeln der Standardwelt (neue Reichweiten, NPC-Bewegung bei Begegnungen).</summary>
+	internal bool TestNewRules;
 
 	/// <summary>Neue Standardwelt (Neues Spiel, Startpaket); in Prüfläufen mit den alten Reichweiten.</summary>
 	SpaceSim.Core.Model.Universe NewDefaultWorld(string? startOption)

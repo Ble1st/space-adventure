@@ -25,11 +25,14 @@ public class DuellDauerTests
     [InlineData("bastion", false)]
     [InlineData("battlecruiser", true)]
     [InlineData("battlecruiser", false)]
+    [InlineData("corvette", true)]
+    [InlineData("falcon", true)]
     public void Duell_GleicherGrosskampfschiffe_WirdEntschieden(string model, bool playerHere)
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         TestWorlds.ApplyTurretEnv(def.Rules!, def.Rules!.TurretTracking);   // Messung vorher/nachher (SPACESIM_TURRETS)
         if (Environment.GetEnvironmentVariable("SPACESIM_RANGE") == "off") ReichweiteTests.RevertReichweite(def);   // Messung alt/neu (Reichweiten und Trefferkurve)
+        if (Environment.GetEnvironmentVariable("SPACESIM_MOTION") == "off") BegegnungsbewegungTests.RevertEncounterMotion(def);   // Messung vorher/nachher (NPC-Bewegung bei Begegnungen)
         var u = WorldBuilder.Build(def, 3);
         u.Rules.PlayerRaids = false;
         Assert.True(u.Rules.SimpleCombat && u.Rules.CombatUntilDecided);
