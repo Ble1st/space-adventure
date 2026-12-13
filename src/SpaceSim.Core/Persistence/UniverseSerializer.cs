@@ -203,6 +203,7 @@ public static class UniverseSerializer
         Simulation.WelleMCodec.Save(u, s);   // Welle M
         Simulation.WelleNCodec.Save(u, s);   // Welle N
         Simulation.WelleOCodec.Save(u, s);   // Welle O
+        Simulation.WelleSCodec.Save(u, s);   // Welle S
         Simulation.WellePCodec.Save(u, s);   // Welle P
         if (u.Tows.Count > 0) s.Tows = u.Tows.Select(t => t.Fleet ? new long[] { t.Tower.Value, t.Towed.Value, t.Since, 1 } : new long[] { t.Tower.Value, t.Towed.Value, t.Since }).ToList();   // Abschleppen
         Simulation.WelleQCodec.Save(u, s);   // Welle Q
@@ -713,6 +714,7 @@ public static class UniverseSerializer
         Simulation.WelleMCodec.Load(s, u);   // Welle M
         Simulation.WelleNCodec.Load(s, u);   // Welle N
         Simulation.WelleOCodec.Load(s, u);   // Welle O
+        Simulation.WelleSCodec.Load(s, u);   // Welle S
         Simulation.WellePCodec.Load(s, u);   // Welle P
         Simulation.WelleQCodec.Load(s, u);   // Welle Q
         Simulation.WelleBCodec.Load(s, u);   // Welle B

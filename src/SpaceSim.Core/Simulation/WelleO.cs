@@ -520,6 +520,7 @@ public sealed class WelleOSystem : ISimSystem
         EndgameEconomy.Grants(u);
         EndgameEconomy.Yards(u);
         StationUpgrades.Prune(u);
+        GovernmentCosts.Prune(u);   // Welle S
     }
 }
 

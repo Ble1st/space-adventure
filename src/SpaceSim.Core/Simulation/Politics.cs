@@ -77,6 +77,7 @@ public static class SectorControl
             if (st.Condition is { Disabled: true } && Bandits.IsEstablished(u, st.Owner)) continue;
             float w = u.StationTypes.TryGetValue(st.TypeKey, out var t) ? MathF.Max(0f, t.Influence) : 1f;
             if (w <= 0f) continue;
+            if (u.WelleS is { Saving.Count: > 0 }) w *= GovernmentSaving.Influence(u, st);   // Welle S (S4): Sparbetrieb
             if (eco > 1f && EconomyInfluence.Applies(u, st)) w *= eco;
             if (seen is not null)
             {
@@ -186,6 +187,7 @@ public static class SectorControl
         int max = list.Count > (int)sector.Control ? list[(int)sector.Control] : 0;
         if (sector.Contested) max = Math.Min(max, u.Rules.ContestedMaxLevel);
         if (u.Crises.Count > 0 && GovernmentCrisis.Active(u, sector.Owner)) max = Math.Min(max, u.Rules.CrisisMaxLockLevel);   // Ausbau Punkt 6: Regierungskrise
+        if (u.WelleS is { Saving.Count: > 0 } && GovernmentSaving.CustomsRest(u, sector)) max = 0;   // Welle S (S4): Zoll ruht im Sparbetrieb
         return Math.Clamp(max, 0, 5);
     }
 }

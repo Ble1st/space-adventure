@@ -263,6 +263,7 @@ public sealed class Universe
     public Simulation.WelleOState? WelleO { get; set; }   // Welle O
     public Simulation.WellePState? WelleP { get; set; }   // Welle P
     public Simulation.WelleQState? WelleQ { get; set; }   // Welle Q
+    public Simulation.WelleSState? WelleS { get; set; }   // Welle S: Sparbetrieb, Effizienzstufen, Steuertöpfe
     /// <summary>Abschleppen per Traktorstrahl (<see cref="Flight.Towing"/>): höchstens ein Schlepp je ziehendem Schiff; leer = nie benutzt. Gespeichert (additiv) und gehasht nur, wenn welche bestehen.</summary>
     public List<Flight.Tow> Tows { get; } = new();
     public int NextWormholeId { get; set; } = 1;

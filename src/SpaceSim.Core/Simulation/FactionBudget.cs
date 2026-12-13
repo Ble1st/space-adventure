@@ -54,9 +54,12 @@ public static class Maintenance
     /// Welle F (1): Anteil des Tagesbedarfs dieser Station — Regierungsstationen des Spielers mit <see cref="EconomyRules.PlayerGovernmentMaintenanceShare"/>
     /// (wie ihr Unterhalt mit <see cref="EconomyRules.PlayerGovernmentUpkeepShare"/>), sonst 1.
     /// </summary>
+    /// <summary>Anteil der Instandhaltung einer Spieler-Regierungsstation: Welle S (S1) = derselbe Anteil wie der Unterhalt, sonst Welle F.</summary>
+    public static float GovernmentShare(Universe u) =>
+        u.Rules.GovernmentMaintenanceLinked && u.Rules.PlayerGovernmentUpkeepShare is > 0f and < 1f ? u.Rules.PlayerGovernmentUpkeepShare : u.Rules.PlayerGovernmentMaintenanceShare;
+
     public static float StationFactor(Universe u, Station st, StationType type) =>
-        (u.Rules.PlayerGovernmentMaintenanceShare > 0f && u.Rules.PlayerGovernmentMaintenanceShare < 1f && PlayerUpkeep.IsPlayerGovernment(u, st, type)
-            ? u.Rules.PlayerGovernmentMaintenanceShare : 1f)
+        (GovernmentShare(u) is var gs && gs > 0f && gs < 1f && PlayerUpkeep.IsPlayerGovernment(u, st, type) ? gs : 1f)
         * StationUpgradeR.MaintenanceFactor(u, st)   // Welle R (R1b): ausgebaute eigene Wirtschaftsstationen brauchen weniger Instandhaltung
         * (1f - ResearchEffects.OfStation(u, st, ResearchEffects.Maintenance));   // Forschungsboni: Wartung der Fraktion
 

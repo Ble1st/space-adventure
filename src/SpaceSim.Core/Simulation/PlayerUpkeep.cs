@@ -21,7 +21,7 @@ public static class PlayerUpkeep
 
     /// <summary>Unterhalt je Tick einer Regierungsstation (Spieler: × <see cref="EconomyRules.PlayerGovernmentUpkeepShare"/>).</summary>
     public static float GovernmentPerTick(Universe u, Station st, StationType t) =>
-        IsPlayerGovernment(u, st, t) ? PlayerPerTick(u, t) : t.UpkeepPerTick;
+        IsPlayerGovernment(u, st, t) ? PlayerPerTick(u, t) * GovernmentCosts.Factor(u, st, t) : t.UpkeepPerTick;   // Welle S: Mengenrabatt, Sparbetrieb, Effizienz
 
     /// <summary>Unterhalt je Tick, den der Spieler für eine Regierungsstation dieses Typs zahlen würde (Vorschau).</summary>
     public static float PlayerPerTick(Universe u, StationType t) => t.UpkeepPerTick * MathF.Max(0f, u.Rules.PlayerGovernmentUpkeepShare);
@@ -38,8 +38,10 @@ public static class PlayerUpkeep
         var r = u.Rules;
         // Welle C: reserve = Vorrat für die wichtigeren Stationen (PlayerUpkeepOrder), 0 = alte Regel
         float need = r.PlayerUpkeepFloor + reserve + (st.Unpaid ? MathF.Max(0f, r.PlayerUpkeepResumeBuffer) : 0f);
-        bool pay = owner.Treasury.Credits - cost >= need;
-        if (pay) owner.Treasury.Credits -= cost;
+        // Welle S (S2): der Steuertopf des Sektors zahlt den Unterhalt seiner Behörden zuerst (zählt nicht gegen Untergrenze und Vorrat)
+        float cover = r.SectorTaxPaysAuthorities ? SectorTaxPool.Cover(u, st, cost, owner.Treasury.Credits) : 0f;
+        bool pay = owner.Treasury.Credits - (cost - cover) >= need;
+        if (pay) { owner.Treasury.Credits -= cost; if (cover > 0f) SectorTaxPool.Take(u, st.Sector, cover); }
         if (st.Unpaid == pay)
         {
             st.Unpaid = !pay;
