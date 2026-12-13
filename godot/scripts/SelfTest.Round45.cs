@@ -155,6 +155,7 @@ public partial class SelfTest
 			{
 				var neb = u.Sectors.Values.First(s => s.Name.Contains("Nebelmark")).Id;
 				var ship = u.Ships[u.PlayerShip];
+				u.Rules.FoundingSites = false;   // Baustellen-Paket: dieser Strang prüft die Wirkung der fertigen Behörde/des Sitzes (Baustellen: Stufe 280)
 				foreach (var cand in new[] { new SpaceSim.Core.Model.Vec2(0, 0), new(200, 200), new(-200, 200), new(200, -200), new(-200, -200), new(400, 0), new(-400, 0) })
 				{
 					_m.TestTeleportTo(cand);

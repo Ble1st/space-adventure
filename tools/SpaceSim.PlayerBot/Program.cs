@@ -84,7 +84,7 @@ for (int i = 0; i < args.Length; i++)
         "--supply", "--needbig", "--noflood", "--refinery", "--haulerfb", "--flagswaps", "--stripcap", "--cleanup", "--cleanupauto", "--hqpolicy", "--cleanupat",
         "--warcap", "--seccap", "--persector", "--peaceextras", "--diverse", "--nofund", "--focus", "--defense", "--nostop", "--ziel", "--nowellei", "--nomuster", "--capfleet", "--hunter", "--mix", "--wellec", "--welled", "--wellef", "--welleg",
         "--welleh2", "--wellej", "--nowellej", "--noh12", "--probe3", "--sites", "--run", "--fuelreport", "--fightreport", "--shelfreport", "--sectorreport",
-        "--wellem", "--expel", "--wlreport", "--opexp", "--noop", "--wellen", "--welleo", "--wellep", "--welleq", "--nowellep", "--nowelleq", "--sinks", "--sinkreserve", "--upall", "--upto", "--noup", "--atkprobe", "--yardprobe", "--flowprobe", "--mineprobe", "--treasuryprobe", "--weller", "--noweller", "--rcut", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport" };
+        "--wellem", "--expel", "--wlreport", "--opexp", "--noop", "--wellen", "--welleo", "--wellep", "--welleq", "--nowellep", "--nowelleq", "--sinks", "--sinkreserve", "--upall", "--upto", "--noup", "--atkprobe", "--yardprobe", "--flowprobe", "--mineprobe", "--treasuryprobe", "--weller", "--noweller", "--rcut", "--warprobe", "--probe", "--catalog", "--shiptable", "--evlog", "--pricereport", "--founding" };
     var bad = args.Where(a => a.StartsWith("--", StringComparison.Ordinal) && !known.Contains(a)).ToList();
     if (bad.Count > 0) { Console.Error.WriteLine($"Unbekannte Schalter: {string.Join(", ", bad)}"); Environment.Exit(64); }
 }
@@ -93,6 +93,8 @@ var genOptions = UniverseGeneratorOptions.FromArgs(genArgs);
 if (genOptions is not null) Console.WriteLine($"Zufallsuniversum: {genOptions.Normalized().Describe()}");
 var def = genOptions is not null ? UniverseGenerator.Generate(genOptions, File.ReadAllText(world)) : WorldBuilder.Parse(File.ReadAllText(world));
 var u = loadFile is null ? WorldBuilder.Build(def, seed, start) : SaveGameJson.Read(File.ReadAllText(loadFile)).Universe;
+// Baustellen-Paket: der Bot gründet Behörde/Sitz/HQ/Büro noch sofort fertig (kein Baustellenweg) — Gründungs-Baustellen nur mit --founding (dann ohne Gewähr)
+if (!args.Contains("--founding")) u.Rules.FoundingSites = false;
 // Welle C: ein älterer Spielstand trägt seine gespeicherten Regeln (ohne Welle C) — mit --wellec gelten die Welle-C-Regeln der Welt-Datei
 if (args.Contains("--wellec") && def.Rules is { } wr)
 {

@@ -35,6 +35,7 @@ public partial class SelfTest
 				return false;
 			case 12:
 			{
+				u.Rules.FoundingSites = false;   // Baustellen-Paket: dieser Strang prüft die Wirkung der fertigen Behörde/des Sitzes (Baustellen: Stufe 280)
 				foreach (var c in new[] { new Vec2(0, 0), new(200, 200), new(-200, 200), new(200, -200), new(-200, -200), new(400, 0), new(-400, 0), new(0, 400), new(0, -400) })
 				{
 					_m.TestTeleportTo(c);

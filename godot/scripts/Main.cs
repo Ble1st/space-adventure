@@ -298,6 +298,9 @@ public partial class Main : Node3D
 		_hud.CcFleet.AreaSelected += OpenCcArea;
 		_hud.CcAssets.AreaSelected += OpenCcArea;
 		_hud.CcBuild.AreaSelected += OpenCcArea;
+		_hud.CcSites.AreaSelected += OpenCcArea;
+		_hud.CcSites.BackToFlight += CloseCommand;
+		_hud.CcSites.AutopilotRequested += (nav, st) => { SetTarget(nav, st); CloseCommand(); };   // Baustellen-Paket: „Hingehen“
 		_hud.CcBuild.PlaceRequested += BeginPlacement;   // eigene Stationen: Bauplatz im Flug wählen
 		WirePlacement();
 		_hud.CcComms.AreaSelected += OpenCcArea;
@@ -378,6 +381,7 @@ public partial class Main : Node3D
 		};
 		_hud.CcSystem.SystemAction += a => OnMenu(a);
 		_player.Hit += OnPlayerHit;
+		_view.WeldSpark += pos => _fx.Burst(pos, new Color(1f, 0.85f, 0.45f), 5, 4f, 0.35f);   // Baustellen-Paket: Funken beim Montieren
 		_view.AsteroidGone += (pos, r) => { _fx.Burst(pos, new Color(1f, 0.7f, 0.3f), 22, 10f); _sfx.Play(SfxId.Crack); };
 		_chunks.Shot += OnShot;
 		_chunks.Contacted += OnContact;   // Phase 29: Kontaktabbau
@@ -1124,6 +1128,7 @@ public partial class Main : Node3D
 			CommandAreas.Fleet => _hud.CcFleet,
 			CommandAreas.Assets => _hud.CcAssets,
 			CommandAreas.Build => _hud.CcBuild,
+			CommandAreas.Sites => _hud.CcSites,
 			CommandAreas.Comms => _hud.CcComms,
 			CommandAreas.System => _hud.CcSystem,
 			CommandAreas.Debug => _hud.CcDebug,
@@ -3635,6 +3640,26 @@ public partial class Main : Node3D
 			&& rst.Sector == u.PlayerSector && _fight.Target.Value == 0 && SpaceSim.Core.Combat.WarInfo.RangeShort(u, rst, PlayerData, pos) is { Length: > 0 } rs
 			&& d.TargetArc.Length == 0)
 			d.TargetArc = rs;
+		// Baustellen-Paket: eine gewählte Baustelle zeigt auf der Zielkarte Baustand-Balken, Bauschiff/Montage und die fehlenden Waren (Core: ConstructionInfo)
+		if (_fight.Target.Value == 0 && !_fight.AtStation && _targetStation is { } ssid && u.Stations.TryGetValue(ssid, out var sst) && sst.Sector == u.PlayerSector
+			&& ConstructionInfo.Of(u, sst) is { Abandoned: false } sinfo)
+		{
+			d.TargetName = ActorNames.Tagged(u, sst.Owner, ConstructionInfo.Tag(u, sst) ?? sst.Name);
+			d.TargetNameOptions = new[] { d.TargetName, ConstructionInfo.Tag(u, sst) ?? sst.Name };
+			d.TargetSite = sinfo.Overall;
+			d.TargetArc = sinfo.BuilderShip.Value == 0 ? "Kein Bauschiff"
+				: sinfo.Assembling ? $"Bauschiff #{sinfo.BuilderShip.Value} · Montage noch {sinfo.AssemblyLeftSeconds} s"
+				: $"Bauschiff #{sinfo.BuilderShip.Value} · " + (sinfo.Missing.Any() ? "wartet auf Material" : "fliegt an");
+			var miss = sinfo.Missing.ToList();
+			var opts = new List<string>();
+			if (miss.Count > 0)
+			{
+				opts.Add("Fehlt: " + string.Join(", ", miss.Take(3).Select(l => $"{l.Required - l.Delivered:0} {l.Name}")) + (miss.Count > 3 ? " …" : ""));
+				opts.Add($"Fehlt: {miss.Count} Waren");
+			}
+			else opts.Add("Material komplett");
+			d.TargetCaptain = opts;
+		}
 
 		// Runde 16: Munition/Raketen leer im Gefecht — sichtbar auf der Zielkarte und einmal als Hinweis (vorher schwieg der Massetreiber ohne Erklärung)
 		{

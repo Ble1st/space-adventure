@@ -86,6 +86,8 @@ public sealed class FlightHudData
 	public string TargetPrefix = "";
 	public string TargetInfo = "Station, Tor, Fels antippen";   // Runde 20: passt in die Zielkarte (vorher „… Asteroid antipp…“)
 	public string TargetArc = "";
+	/// <summary>Baustellen-Paket: Gesamtstand 0..1 einer gewählten Baustelle (Balken auf der Zielkarte); −1 = keine Baustelle.</summary>
+	public float TargetSite = -1f;
 	public bool TargetHasInfo;
 	public float TargetRelBearing;      // Peilung des Ziels relativ zur Schiffsnase, Grad (für Radar)
 	public float TargetDistance = -1f;
@@ -340,6 +342,9 @@ public partial class FlightHud : Control, IScreen
 	public Rect2 TestSurrenderRect => new(_surrender.Position, _surrender.Size);
 	public void TestPressSurrender() => SurrenderPressed?.Invoke();
 	Label _tCombat = null!, _hitWarning = null!, _tOdds = null!, _escape = null!;
+	KitBar _tSite = null!;
+	/// <summary>Selbsttest: Balken der Baustellen-Zielkarte sichtbar und sein Wert (0..100).</summary>
+	public (bool Visible, double Value) TestSiteBar => (_tSite.Visible, _tSite.Value);
 	/// <summary>Selbsttest Runde 5: Kräftezeile der Zielkarte, Fluchtzeile.</summary>
 	public string TestStationOdds => _tOdds.Visible ? _tOdds.Text : "";
 	string FitEscape(string t)
@@ -794,7 +799,8 @@ public partial class FlightHud : Control, IScreen
 		foreach (var l in new[] { _tInfo, _tArc, _tCombat }) l.AddThemeFontSizeOverride("font_size", 14);
 		_tOdds.AddThemeFontSizeOverride("font_size", 13);
 		_tOdds.ClipText = true; _tOdds.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _tOdds.CustomMinimumSize = new Vector2(306, 0);
-		tv.AddChild(_tName); tv.AddChild(_tInfo); tv.AddChild(_tArc); tv.AddChild(_tCombat); tv.AddChild(_tOdds);
+		_tSite = new KitBar(246, 8, UiKit.Orange) { Visible = false };   // Baustellen-Paket: Baustand-Balken
+		tv.AddChild(_tName); tv.AddChild(_tInfo); tv.AddChild(_tSite); tv.AddChild(_tArc); tv.AddChild(_tCombat); tv.AddChild(_tOdds);
 		_tOdds.Visible = false;
 		_radar = At(card, new Radar(), 258, 6, 64, 64);
 
@@ -1581,6 +1587,8 @@ public partial class FlightHud : Control, IScreen
 		TestSurrenderReason = d.CanSurrender ? "" : d.SurrenderReason;
 		_tCombat.Text = d.TargetCombat;
 		_tCombat.Visible = d.TargetCombat.Length > 0;
+		_tSite.Visible = d.TargetSite >= 0f && _cardFull;
+		if (d.TargetSite >= 0f) _tSite.Set(d.TargetSite * 100f, d.TargetSite >= 1f ? UiKit.Green : UiKit.Orange, 100f);
 		if (d.TargetCombat.Length > 0) _tName.AddThemeColorOverride("font_color", d.TargetHostile ? UiKit.Red : UiKit.Orange);
 		// ui-check (A15 mit Rändern, Faktor 1,3): die Zeile ist schmaler als der volle Text — Schütze in Klammern fällt weg, dann kleinere Schrift
 		SetFitted(_hitWarning, 17, d.HitWarning, System.Text.RegularExpressions.Regex.Replace(d.HitWarning, @" \([^)]*\)", ""));

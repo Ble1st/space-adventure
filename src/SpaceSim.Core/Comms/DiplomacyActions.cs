@@ -168,7 +168,7 @@ public sealed class SeatAction : ICommsAction
             float cost = t is null ? 0f : PlayerSeats.Cost(u, t);
             float upkeep = t is null ? 0f : PlayerHq.UpkeepPerMinute(u, t);   // Ausgleich: Anteil des Spielers
             return new(offer, $"Sektorbehörde gründen – {name}",
-                issue ?? $"{cost:0} Cr einmalig, Unterhalt {upkeep:0} Cr/min aus deiner Kasse — der Sektor wird deiner (Dominanz): Zoll und Sperrstufe 1–2.",
+                issue ?? $"{cost:0} Cr einmalig, Unterhalt {upkeep:0} Cr/min aus deiner Kasse — der Sektor wird deiner (Dominanz): Zoll und Sperrstufe 1–2." + (PlayerFounding.Active(u, t) ? " " + PlayerFounding.SiteHint(u, t!) : ""),
                 -cost, issue is null, issue);
         }
         if (CommsActions.TryId(offer, $"{KeyId}:close", out var stid))
@@ -188,7 +188,7 @@ public sealed class SeatAction : ICommsAction
             if (PlayerSeats.FoundIssue(u, sector) is { } issue) return new ServiceResult(false, 0f, 0f, issue);
             float cost = PlayerSeats.Cost(u, PlayerSeats.SeatType(u)!);
             var st = PlayerSeats.Found(u, sector);
-            string msg = $"{st.Name} gegründet ({cost:0} Cr) — {u.Sectors[sector].Name} gehört jetzt deiner Fraktion.";
+            string msg = st.IsBuildSite ? PlayerFounding.SiteMessage(u, st, cost) : $"{st.Name} gegründet ({cost:0} Cr) — {u.Sectors[sector].Name} gehört jetzt deiner Fraktion.";
             u.Events.Publish(new CommsActionPerformed(KeyId, sid, -cost, msg));
             return new ServiceResult(true, 1f, -cost, msg);
         }
@@ -292,7 +292,7 @@ public sealed class HqAction : ICommsAction
             float cost = t is null ? 0f : PlayerHq.Cost(u, t);
             float upkeep = t is null ? 0f : PlayerHq.UpkeepPerMinute(u, t);   // Ausgleich: Anteil des Spielers
             return new(offer, $"Hauptquartier gründen – {name}",
-                issue ?? $"{cost:0} Cr einmalig, Unterhalt {upkeep:0} Cr/min aus deiner Kasse ({(u.Rules.PlayerUpkeepFloorActive ? "reicht sie nicht, ruht das Hauptquartier" : "notfalls Schulden")}) — Einfluss 6, Gericht, Reparatur, Geschütze; der Sektor erreicht Kontrolle: Sperrstufe bis 5.",
+                issue ?? $"{cost:0} Cr einmalig, Unterhalt {upkeep:0} Cr/min aus deiner Kasse ({(u.Rules.PlayerUpkeepFloorActive ? "reicht sie nicht, ruht das Hauptquartier" : "notfalls Schulden")}) — Einfluss 6, Gericht, Reparatur, Geschütze; der Sektor erreicht Kontrolle: Sperrstufe bis 5." + (PlayerFounding.Active(u, t) ? " " + PlayerFounding.SiteHint(u, t!) : ""),
                 -cost, issue is null, issue);
         }
         if (CommsActions.TryId(offer, $"{KeyId}:close", out var stid))
@@ -312,7 +312,7 @@ public sealed class HqAction : ICommsAction
             if (PlayerHq.FoundIssue(u, sector) is { } issue) return new ServiceResult(false, 0f, 0f, issue);
             float cost = PlayerHq.Cost(u, PlayerHq.HqType(u)!);
             var st = PlayerHq.Found(u, sector);
-            string msg = $"{st.Name} gegründet ({cost:0} Cr) — Sitz deiner Fraktion in {u.Sectors[sector].Name}.";
+            string msg = st.IsBuildSite ? PlayerFounding.SiteMessage(u, st, cost) : $"{st.Name} gegründet ({cost:0} Cr) — Sitz deiner Fraktion in {u.Sectors[sector].Name}.";
             u.Events.Publish(new CommsActionPerformed(KeyId, sid, -cost, msg));
             return new ServiceResult(true, 1f, -cost, msg);
         }

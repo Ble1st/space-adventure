@@ -445,6 +445,7 @@ public static class PlayerSeatsOffices
         if (u.PlayerFaction is null) return "Du bist keine eigene Fraktion.";
         if (FirmSeats.SeatType(u) is not { } t) return "Kein Firmensitz-Typ in dieser Welt.";
         if (Seat(u) is { } have) return $"Du hast schon einen Firmensitz ({have.Name}).";
+        if (PlayerFounding.Pending(u, t.Key).Count > 0) return "Du baust schon einen Firmensitz.";
         if (!u.Sectors.TryGetValue(sector, out var sec)) return "Unbekannter Sektor.";
         if (ActiveShipIn(u, sector) is not { } ship) return "Dein aktives Schiff muss im Sektor sein.";
         if (u.IsNpcFaction(sec.Owner) && !PlayerSeatContest.Allows(u, sec))   // Welle C (4): auch im vom Spieler umkämpften Fremdsektor
@@ -463,6 +464,7 @@ public static class PlayerSeatsOffices
         var sec = u.Sectors[sector];
         var spot = NearShip(u, sec, u.Ships[u.PlayerShip], t)!.Value;
         float cost = FirmSeats.Cost(u, t);
+        if (PlayerFounding.Active(u, t)) return PlayerFounding.Start(u, t, sector, spot, cost);   // Baustellen-Paket
         u.Player.Treasury.Credits -= cost;
         return FirmSeats.Build(u, u.PlayerActor, t, sec, spot, cost);
     }
@@ -496,7 +498,7 @@ public static class PlayerSeatsOffices
         if (!u.Sectors.TryGetValue(sector, out var sec)) return "Unbekannter Sektor.";
         if (ActiveShipIn(u, sector) is not { } ship) return "Dein aktives Schiff muss im Sektor sein.";
         if (Offices.HostIssue(u, sec, u.PlayerActor) is { } hi) return hi;
-        if (Offices.Of(u, u.PlayerActor).Any(s => s.Sector == sector)) return "Hier hast du schon ein Büro.";
+        if (Offices.Of(u, u.PlayerActor).Any(s => s.Sector == sector) || PlayerFounding.Pending(u, t.Key, sector).Count > 0) return "Hier hast du schon ein Büro (oder baust eins).";
         if (ClassIssue(u, r.PlayerOfficeMinClass) is { } ci) return ci;
         float cost = Offices.Cost(u, t);
         if (u.Player.Treasury.Credits < cost) return $"Kasse reicht nicht ({cost:0} Cr nötig).";
@@ -510,6 +512,7 @@ public static class PlayerSeatsOffices
         var sec = u.Sectors[sector];
         var spot = NearShip(u, sec, u.Ships[u.PlayerShip], t)!.Value;
         float cost = Offices.Cost(u, t);
+        if (PlayerFounding.Active(u, t)) return PlayerFounding.Start(u, t, sector, spot, cost);   // Baustellen-Paket
         u.Player.Treasury.Credits -= cost;
         return Offices.Build(u, u.PlayerActor, t, sec, spot, cost);
     }

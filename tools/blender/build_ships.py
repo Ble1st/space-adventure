@@ -114,6 +114,8 @@ def write_meta(ships):
             entry["contactRadius"] = info["contactRadius"]
         if info.get("jaws"):
             entry["jaws"] = info["jaws"]
+        if info.get("arms"):
+            entry["arms"] = info["arms"]
         if info.get("anchors"):
             entry["anchors"] = info["anchors"]
         hps = []

@@ -22,6 +22,7 @@ public class SchutzKonvoiTests
     internal static void RevertSchutz(WorldDef def)
     {
         FesteStellungenTests.RevertMounts(def);   // Feste Stellungen, Schusslinie, riesige Stationstürme (zuerst)
+        GruendungsBaustellenTests.RevertFounding(def);   // Baustellen-Paket (zuerst): Gründungen sofort fertig, keine Spieler-Polizeiwache
         StationsabstandTests.RevertStationSpread(def);   // Stationsabstand (zuerst): alte Positionen und Lücken
         TuermeRaketenPolizeiTests.RevertTuermeRaketenPolizei(def);   // Raketen erst geradeaus, gesetzlose Ziele (zuerst): alte Flugbahn, altes Urteil
         BegegnungsbewegungTests.RevertEncounterMotion(def);   // NPC-Bewegung bei Begegnungen (zuerst): feste Bewegung, alter Startabstand

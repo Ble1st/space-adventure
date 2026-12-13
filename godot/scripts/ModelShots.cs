@@ -147,6 +147,8 @@ public partial class ModelShots : Node
 		}
 		if (model is null) { GD.Print($"[model-shots] {kind} {key}: kein Modell"); Next(); return; }
 		_stage.AddChild(model);
+		if (_visual is not null && _visual.Arms.Count > 0 && System.Environment.GetEnvironmentVariable("MODELSHOT_ARM") == "open")   // Baustellen-Paket: Polier mit ausgeklapptem Arm
+			for (int i = 0; i < 40; i++) _visual.AnimateArm(0.1f, true);
 		var box = Bounds(model);
 		_center = box.GetCenter();
 		_r = box.Size.Length() * 0.5f;

@@ -13,7 +13,7 @@ namespace SpaceAdventure.World;
 public sealed record HardpointDef(int Index, string Kind, Vector3 Pos, Vector3 Dir, string? Node, bool Empty, Vector3 Size = default, string? Module = null);
 
 /// <summary>Daten eines Schiffsmodells aus <c>ships.json</c> (nur die Felder, die das Spiel braucht).</summary>
-public sealed record ShipModelInfo(string Key, string Size, float Scale, List<HardpointDef> Hardpoints, List<string> Rotors, List<string> Jaws, string Mining = "", float ContactRadius = 0f);
+public sealed record ShipModelInfo(string Key, string Size, float Scale, List<HardpointDef> Hardpoints, List<string> Rotors, List<string> Jaws, string Mining = "", float ContactRadius = 0f, List<string>? Arms = null, Vector3? ArmTip = null);
 
 /// <summary>
 /// Gebundene Stellungen einer Modell-Instanz: löst die Turm-Nodes auf, rechnet die Mündung in das Koordinatensystem des Turms um (dreht der Turm, wandert sie
@@ -423,6 +423,98 @@ public sealed class ShipVisual
 		if (t >= 1f) { _jawTime = -1f; JawOpen = 0f; }
 	}
 
+	// ───────── Baustellen-Paket: Manipulator des Poliers (Arm_1 Oberarm, Arm_2 Unterarm, Arm_3 Greifer) ─────────
+	/// <summary>Gelenkknoten des Manipulators in Reihenfolge Schulter → Greifer (leer = Modell ohne Arm) und ihre Ruhelagen (gefaltet).</summary>
+	public readonly List<Node3D> Arms = new();
+	internal readonly List<Transform3D> ArmRest = new();
+	/// <summary>Ausklapp-Fortschritt 0 (gefaltet) … 1 (ausgeklappt) — Selbsttest.</summary>
+	public float ArmOpen { get; private set; }
+	/// <summary>Nickwinkel der Gelenke im ausgeklappten Zustand (Grad: Schulter, Ellbogen, Handgelenk); positiv hebt die Bugrichtung.</summary>
+	public static readonly float[] ArmOpenDeg = { 26f, 132f, -38f };
+	/// <summary>Sekunden von gefaltet bis ausgeklappt.</summary>
+	public const float ArmSeconds = 1.8f;
+	float _armTime;
+	/// <summary>Letzte Gelenkwinkel (Grad) — Selbsttest.</summary>
+	public readonly float[] ArmAngles = new float[3];
+
+	/// <summary>
+	/// Manipulator je Bild: <paramref name="working"/> klappt ihn aus (Vorwärtskinematik: jedes Gelenk dreht um seinen Ursprung in der Modell-Nickachse +X, die
+	/// Ruhelagen sind gefaltet), sonst ein. Beim Arbeiten leichtes Zittern von Ellbogen und Greifer. Rein Darstellung.
+	/// </summary>
+	public void AnimateArm(float delta, bool working)
+	{
+		if (Arms.Count == 0 || ArmRest.Count != Arms.Count) return;
+		float target = working ? 1f : 0f;
+		ArmOpen = Mathf.MoveToward(ArmOpen, target, delta / ArmSeconds);
+		_armTime += delta;
+		if (ArmOpen <= 0f && ArmAngles[0] == 0f && ArmAngles[1] == 0f && ArmAngles[2] == 0f) return;   // gefaltet und schon in Ruhelage
+		float e = ArmOpen * ArmOpen * (3f - 2f * ArmOpen);   // sanft anfahren und abbremsen
+		float shake = ArmOpen >= 0.999f ? 1f : 0f;
+		float[] deg = new float[3];
+		for (int i = 0; i < 3 && i < Arms.Count; i++) deg[i] = ArmOpenDeg[i] * e;
+		if (Arms.Count >= 3)
+		{
+			deg[1] += shake * 2.5f * Mathf.Sin(_armTime * 2.3f);
+			deg[2] += shake * (4f * Mathf.Sin(_armTime * 5.1f) + 2f * Mathf.Sin(_armTime * 11f));
+		}
+		var chain = Transform3D.Identity;
+		for (int i = 0; i < Arms.Count; i++)
+		{
+			float a = i < 3 ? deg[i] : 0f;
+			if (i < 3) ArmAngles[i] = a;
+			var pivot = ArmRest[i].Origin;
+			var rot = new Transform3D(new Basis(Vector3.Right, Mathf.DegToRad(a)), Vector3.Zero);
+			chain = chain * new Transform3D(Basis.Identity, pivot) * rot * new Transform3D(Basis.Identity, -pivot);
+			Arms[i].Transform = chain * ArmRest[i];
+		}
+		_armChain = chain;
+	}
+
+	Transform3D _armChain = Transform3D.Identity;
+
+	/// <summary>Greiferspitze im Raum der Modellwurzel (nach der letzten <see cref="AnimateArm"/>); null ohne Arm.</summary>
+	public Vector3? ArmTipLocal => Arms.Count > 0 && Info.ArmTip is { } t ? _armChain * t : null;
+	/// <summary>Greiferspitze in Weltkoordinaten (Wurzel im Baum); null ohne Arm.</summary>
+	public Vector3? ArmTipWorld => ArmTipLocal is { } l && Root.IsInsideTree() ? Root.ToGlobal(l) : null;
+
+	// Schweißlicht und Strahl der Montage (Darstellung): hängen am Elternknoten der Wurzel (unskaliert)
+	OmniLight3D? _weldLight;
+	MeshInstance3D? _weldBeam;
+	/// <summary>Montage-Effekte: Schweißlicht an der Greiferspitze und ein dünner Strahl zum <paramref name="site"/>-Punkt; aus = verbergen.</summary>
+	public void WeldFx(bool on, Vector3? site, float time)
+	{
+		var parent = Root.GetParentOrNull<Node3D>();
+		if (parent is null || ArmTipWorld is not { } tip) { if (_weldLight is not null) { _weldLight.Visible = false; if (_weldBeam is not null) _weldBeam.Visible = false; } return; }
+		if (on && _weldLight is null)
+		{
+			_weldLight = new OmniLight3D { LightColor = new Color(0.75f, 0.88f, 1f), OmniRange = 7f, ShadowEnabled = false, TopLevel = true };
+			parent.AddChild(_weldLight);
+			var mat = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.8f, 0.92f, 1f, 0.9f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add };
+			_weldBeam = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.05f, Height = 1f, RadialSegments = 6 }, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, TopLevel = true };
+			parent.AddChild(_weldBeam);
+		}
+		if (_weldLight is null) return;
+		bool show = on && ArmOpen >= 0.98f;
+		_weldLight.Visible = show;
+		if (_weldBeam is not null) _weldBeam.Visible = show && site is not null;
+		if (!show) return;
+		_weldLight.GlobalPosition = tip;
+		_weldLight.LightEnergy = 1.2f + 1.6f * Mathf.Abs(Mathf.Sin(time * 31f)) * (0.5f + 0.5f * Mathf.Sin(time * 7.3f));
+		if (_weldBeam is not null && site is { } sp)
+		{
+			var d = sp - tip;
+			float len = d.Length();
+			if (len > 0.05f)
+			{
+				var basis = Basis.LookingAt(d / len, Vector3.Up) * new Basis(Vector3.Right, Mathf.Pi / 2f);   // Zylinder liegt in Y; auf die Blickrichtung drehen
+				_weldBeam.GlobalTransform = new Transform3D(basis.Scaled(new Vector3(1f, len, 1f)), tip + d * 0.5f);
+			}
+		}
+	}
+
+	/// <summary>Montage-Effekte wegräumen (Modellwechsel).</summary>
+	public void ClearFx() { _weldLight?.QueueFree(); _weldBeam?.QueueFree(); _weldLight = null; _weldBeam = null; }
+
 	/// <summary>Werkzeuge drehen (<paramref name="spin"/> 0..1 wie <c>ContactMining.Spin</c>; Drehachse lokal Z).</summary>
 	public void Spin(float spin, float delta)
 	{
@@ -634,7 +726,12 @@ public static class ShipModels
 				float scale = v.TryGetProperty("scale", out var sc) && sc.ValueKind == JsonValueKind.Number ? sc.GetSingle() : _sizeScale.GetValueOrDefault(size, 1f);
 				string mining = v.TryGetProperty("mining", out var mi) ? mi.GetString() ?? "" : "";
 				float contactRadius = v.TryGetProperty("contactRadius", out var cr) && cr.ValueKind == JsonValueKind.Number ? cr.GetSingle() : 0f;
-				_info[m.Name] = new ShipModelInfo(m.Name, size, scale, HardpointSet.Parse(v, "slot"), Names(v, "rotors"), Names(v, "jaws"), mining, contactRadius);
+				var armNames = Names(v, "arms");
+				Vector3? armTip = null;
+				if (v.TryGetProperty("arms", out var armsEl) && armsEl.ValueKind == JsonValueKind.Array)
+					foreach (var ae in armsEl.EnumerateArray())
+						if (ae.TryGetProperty("tip", out var tp) && tp.ValueKind == JsonValueKind.Array && tp.GetArrayLength() >= 3) armTip = new Vector3(tp[0].GetSingle(), tp[1].GetSingle(), tp[2].GetSingle());
+				_info[m.Name] = new ShipModelInfo(m.Name, size, scale, HardpointSet.Parse(v, "slot"), Names(v, "rotors"), Names(v, "jaws"), mining, contactRadius, armNames.Count > 0 ? armNames : null, armTip);
 			}
 		}
 		catch (Exception ex) { GD.PushWarning($"ships.json nicht lesbar: {ex.Message}"); }
@@ -809,6 +906,7 @@ public static class ShipModels
 					if (name.StartsWith("Rotor_")) v.Rotors.Add(c3);
 					else if (name.StartsWith("Jaw_")) v.Jaws.Add(c3);
 					else if (name.StartsWith("Harpoon_")) v.Harpoons.Add(c3);
+					else if (name.StartsWith("Arm_")) v.Arms.Add(c3);
 				}
 				if (c is MeshInstance3D mi && mi.Mesh is { } mesh)
 				{
@@ -824,6 +922,8 @@ public static class ShipModels
 			}
 		}
 		Walk(node);
+		v.Arms.Sort((a, b) => string.CompareOrdinal(a.Name.ToString(), b.Name.ToString()));   // Arm_1 (Schulter) … Arm_n (Greifer)
+		foreach (var a in v.Arms) v.ArmRest.Add(a.Transform);
 		// Handytest 2026-12-10: die leuchtenden Marker drehten als „Lampen“ mit dem Rad mit — die Modelle tragen ihre Warnstreifen selbst, keine Zusatzlampen mehr
 		// foreach (var r in v.Rotors) AddRotorMarker(r);   // Runde 18
 		ComputeToolTip(v, info);   // Runde 43: Bohrerspitze und Bohrerachsen messen

@@ -71,6 +71,7 @@ public partial class SelfTest
 			}
 			case 12:
 			{
+				u.Rules.FoundingSites = false;   // Baustellen-Paket: dieser Strang prüft die Wirkung der fertigen Behörde/des Sitzes (Baustellen: Stufe 280)
 				var neb = u.Sectors.Values.First(s => s.Name.Contains("Nebelmark")).Id;
 				var cands = new[] { new Vec2(0, 0), new(200, 200), new(-200, 200), new(200, -200), new(-200, -200), new(400, 0), new(-400, 0) };
 				foreach (var c in cands) { _m.TestTeleportTo(c); if (PlayerSeats.FoundIssue(u, neb) is null) break; }

@@ -421,6 +421,14 @@ def build(key):
                                     "dir": [round(dv.x, 4), round(dv.z, 4), round(-dv.y, 4)]})
             continue
         entry = {"node": rb.name, "axis": "z", "spin": rb.spin}  # lokale Godot-Z-Achse
+        if rb.kind == "arm":
+            # Manipulatorgelenk: Reihenfolge Schulter -> Greifer; pivot/tip in Godot-Modellkoordinaten (Hull-Kindraum)
+            entry["pivot"] = [round(cen.x, 4), round(cen.z, 4), round(-cen.y, 4)]
+            if getattr(rb, "tip", None) is not None:
+                tn = (rb.tip - c0) * k
+                entry["tip"] = [round(tn.x, 4), round(tn.z, 4), round(-tn.y, 4)]
+            info.setdefault("arms", []).append(entry)
+            continue
         if rb.kind == "jaw":
             info["jaws"].append(entry)
         else:
@@ -824,6 +832,23 @@ def mill(b, name, center, r, length, teeth=6):
             rb.box(r * 0.5, length * 0.25, r * 0.2, M("Steel" if k % 3 else "Hazard"), loc=p,
                    rot=(0, 90 - math.degrees(a), 0))
     rb.lathe([(r * 0.7, 0), (0, r * 0.9)], M("Steel"), seg=8, loc=c + V(0, length / 2, 0), rot=(-90, 0, 0))
+    return rb
+
+
+def arm(b, name, pivot, parts, tip=None):
+    """Gelenk eines Manipulators als eigener Node: Drehachse quer (+X, Nick), Ursprung im Gelenk. parts: ("beam", a, b, r, mat) | ("cyl", c, r, length, mat)
+    | ("sphere", c, r, mat) | ("claw", p, d, s, mat). tip = Spitze des letzten Glieds (Ruhelage), fuer ships.json ("arms")."""
+    rb = rotor(b, name, pivot, (1, 0, 0), kind="arm", spin="Gelenk quer (Nick)")
+    rb.tip = Vector(tip) if tip is not None else None
+    for p in parts:
+        if p[0] == "beam":
+            rb.beam(p[1], p[2], p[3], M(p[4]))
+        elif p[0] == "cyl":
+            rb.cyl(p[2], p[3], M(p[4]), seg=8, loc=p[1], rot=(0, 90, 0))
+        elif p[0] == "sphere":
+            rb.sphere(p[2], M(p[3]), seg=6, rings=4, loc=p[1])
+        elif p[0] == "claw":
+            rb.claw(p[1], p[2], s=p[3], mat=p[4])
     return rb
 
 
@@ -1321,13 +1346,13 @@ def foreman(b):
         side_hatch(b, -w, yc, z, SEG * 0.72, h * 0.65 * 1.5)
     for y in (4.2, -5.0):
         band(b, S, y, mat="Accent", g=1.05, t=0.35)
-    j0, j1, j2 = V(0.8, -4.6, 1.35), V(0.8, 3.0, 1.55), V(-0.8, -2.0, 1.75)
-    b.box(1.0, 1.0, 0.6, M("HullDark"), loc=j0)
-    b.beam(j0, j1, 0.45, M("Hazard"))
-    b.sphere(0.42, M("HullDark"), seg=6, rings=4, loc=j1)
-    b.beam(j1, j2, 0.36, M("Hazard"))
-    b.sphere(0.34, M("HullDark"), seg=6, rings=4, loc=j2)
-    b.claw(j2, (0, -1, 0.15), s=0.5, mat="Steel")
+    # Manipulator mit drei Gelenken als eigene Nodes (Arm_1 Oberarm, Arm_2 Unterarm, Arm_3 Greifer; Drehachse quer = +X, Nick). Gefaltet wie bisher auf dem
+    # Ruecken (Oberarm nach vorn, Unterarm zurueck, Greifer nach hinten); die Ansicht klappt ihn beim Arbeiten aus (Vorwaertskinematik, ShipVisual.AnimateArm)
+    j0, j1, j2 = V(0.8, -4.6, 1.35), V(0.8, 3.0, 1.55), V(-0.8, -4.2, 1.75)
+    b.box(1.0, 1.0, 0.6, M("HullDark"), loc=j0 + V(0, 0, -0.1))
+    arm(b, "Arm_1", j0, [("beam", j0, j1, 0.45, "Hazard"), ("cyl", j0, 0.6, 1.3, "HullDark"), ("sphere", j1, 0.42, "HullDark")])
+    arm(b, "Arm_2", j1, [("beam", j1, j2, 0.36, "Hazard"), ("sphere", j2, 0.34, "HullDark")])
+    arm(b, "Arm_3", j2, [("claw", j2, (0, -1, 0.15), 0.5, "Steel")], tip=j2 + V(0, -1, 0.15).normalized() * 2.6 * 0.5)
     visor(b, S, 5.6, width=2.2)
     b.claw(V(0, 7.3, -0.2), (0, 1, 0), s=0.55, mat="Hazard")
     sensor(b, (-1.2, 5.0, 1.0), r=0.26)

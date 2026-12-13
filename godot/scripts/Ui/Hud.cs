@@ -55,6 +55,7 @@ public partial class Hud : CanvasLayer
 	public FleetScreen CcFleet { get; } = new();
 	public AssetsScreen CcAssets { get; } = new();
 	public BuildScreen CcBuild { get; } = new();
+	public SitesScreen CcSites { get; } = new();
 	public DebugScreen CcDebug { get; } = new();
 	/// <summary>Lücken gegenüber IP2: Spielerstatistik („Politik → Statistik“).</summary>
 	public StatsScreen CcStats { get; } = new();
@@ -180,6 +181,7 @@ public partial class Hud : CanvasLayer
 		Screens.Register(CcFleet);
 		Screens.Register(CcAssets);
 		Screens.Register(CcBuild);
+		Screens.Register(CcSites);
 		Screens.Register(CcDebug);
 		Screens.Register(CcStats);
 		Screens.Register(CcSquadrons);
@@ -195,6 +197,7 @@ public partial class Hud : CanvasLayer
 		CcFleet.Ctx = CcCtx;
 		CcAssets.Ctx = CcCtx;
 		CcBuild.Ctx = CcCtx;
+		CcSites.Ctx = CcCtx;
 		CcDebug.Ctx = CcCtx;
 		CcStats.Ctx = CcCtx;
 		CcSquadrons.Ctx = CcCtx;
@@ -316,7 +319,7 @@ public partial class Hud : CanvasLayer
 		// Runde 35 (E4): Kommandozentrale in eigener, ganzflächiger Schicht mit eigenem Faktor (CommandLayout.FitFactor)
 		_ccLayer.MouseFilter = Control.MouseFilterEnum.Ignore;
 		root.AddChild(_ccLayer);
-		foreach (var sc in new Control[] { CcUniverse, CcSector, CcFactions, CcMyFaction, CcFleet, CcAssets, CcBuild, CcComms, CcSystem, CcDebug, CcStats, CcSquadrons, CcPilots, CcHelp, ShipMenu }) _ccLayer.AddChild(sc);
+		foreach (var sc in new Control[] { CcUniverse, CcSector, CcFactions, CcMyFaction, CcFleet, CcAssets, CcBuild, CcSites, CcComms, CcSystem, CcDebug, CcStats, CcSquadrons, CcPilots, CcHelp, ShipMenu }) _ccLayer.AddChild(sc);
 
 		_flash.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 		root.AddChild(_flash);

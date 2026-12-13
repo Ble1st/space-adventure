@@ -413,3 +413,14 @@ Die erste Stufe (Lücke 40 neu / 80 Start) reichte nicht. Werte der Standardwelt
   Zufallswelt (24 Sektoren, Seed 7): kleinste Lücke vor Apply (Regel aus, Generator mit Lücke) 83–366, nach Apply Varuna 85 · Kappa 91 · Vela 108 · Cygnus 117 · Triton 126 · Pegasus 130 · alle übrigen ≥ 186; Verstecke ≥ 331 von der nächsten Station.
   Balance 40 000 Takte (`--spread off|on`): beide „Preise im Zielbereich“, Karte zusammenhängend; Stationen 137 → 133, Händler 66/62, Schürfer 59/57, Kassenanteil 27 % beide, Munitionspreis letzte 25 % 1,45× → 2,28× (längere Wege, ohne Hinweis).
 - Tests `Stationsabstand2Tests`, Selbsttest-Stufe 231 (alte Grenzwerte 65/40 bleiben gültig).
+
+## Baustellen-Paket: Gründungen als Baustelle, Baustand sichtbar
+Regeln und Zusammenhang: docs/POLITIK.md „Gründungen als Baustelle“ (Regeln `foundingSites`, `playerPolice`). Für die Baustellen selbst ändert sich nichts: Treuhandgeld, Stückliste,
+Bauschiff mit Befehl „Bauen“, Montage (`constructionAssemblyTicks`), Fertigstellung in `ConstructionRules.Complete`. Neu ist die **Anzeigeableitung** `ConstructionInfo` (Core, rein):
+`SiteStatus.Overall` = Gesamtstand 0..1 (Material zählt 80 %, die Montage 20 %, `ConstructionInfo.MaterialShare`), `Missing` (fehlende Waren), `Assembling`, `AssemblyShare`,
+`AssemblyLeftTicks`/`AssemblyLeftSeconds`, `BuilderShip`, `Percent`; `ConstructionInfo.Tag` = „Baustelle Stahlwerk · 45 %“; `ConstructionInfo.OwnSites` = alle eigenen laufenden Bauten.
+`PlayerFounding.FreeBuilders` liefert die freien eigenen Bauschiffe (Bauausleger, ohne Baustelle, erreichbar; nächstes zuerst).
+**Bauschiff schwebt** (Handytest „Im Moment dockt Polier nur an“): die Simulation parkt ein Bauschiff am Liegeplatz der Baustelle (`Station.DockPoint`, `Universe.FinishTransit` setzt
+`DockedAt`; dort wird abgeladen) — nichts davon ändert sich, **es ist nur die Ansicht**. `Simulation/BuilderWork.Of` (rein, kein Zustand, keine Zufallszahl, keine Wirkung auf den
+Hash) liefert für ein zugeteiltes Bauschiff in Reichweite einen Arbeitspunkt am Rand der Baustelle (Radius + `BuilderWork.Hover` 7, langsames Pendeln und Schweben), den Rumpf zugewandt, und
+`Working` (Material komplett, Montage läuft). `Materializer.Snapshot` setzt das Bauschiff dorthin (`ShipSnapshot.Working`). Weder Regelschalter noch Spielstandänderung nötig.

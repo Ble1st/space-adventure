@@ -649,3 +649,14 @@ Je Stellung im Standard-Fit wird die Waffe wie in `ShipModels.Bind` platziert (T
 | Raketenwerfer auf starrer Bugstellung, **vorher** (Sitz 1 sz hinter der Mündung) | Falke 0,126 · Korvette 0,084/0,079 · Keiler 0,265 schweben; Wächter 0,080/0,066 versenkt; Korsar ok | 5 von 10 Stellungen auffällig |
 | dasselbe, **nachher** (Sitz 2 sz = Rohrwurzel) | Falke, Korsar, Korvette, Keiler ok; Wächter Slot 3 Tiefe 0,071 (Toleranz 0,08) | 0 auffällig |
 | PD/Turm auf starrer Bugstellung, Sitz 2,4 sz | Wächter 0,031/0,026, Korsar 0,014/0,017, Falke 0,019 schweben knapp (kleiner Sockel); Keiler Tiefe 0,063 | bekannte Randfälle, nicht im Standard-Fit |
+
+## Polier: beweglicher Arm, schwebt an der Baustelle (Baustellen-Paket)
+**Arm als Gelenkkette** (`tools/blender/ship_models.py` `foreman` mit Hilfsfunktion `arm`): drei eigene Nodes `Arm_1` (Oberarm, Gelenk auf dem Heck des Rückens), `Arm_2` (Unterarm, Ellbogen),
+`Arm_3` (Greifer, Handgelenk); jedes dreht um seinen Ursprung um die Modell-Querachse (Nicken). Gefaltet wie bisher (Oberarm nach vorn, Unterarm zurück, Greifer nach hinten; Unterarm jetzt
+7,2 statt 5,3 Modelleinheiten lang, damit der Greifer im Arbeitszustand vor den Bug reicht). `ships.json` trägt je Modell `arms` (Reihenfolge Schulter → Greifer, `pivot`, beim Greifer
+`tip`); neu gebaut mit Blender 5.2 (`--only foreman`), danach `godot-mono --headless --path godot --import`.
+**Ansicht** (`World/ShipModels.cs` `ShipVisual.AnimateArm`): Vorwärtskinematik — jedes Gelenk dreht um seinen Ursprung, die Kette trägt die folgenden Glieder mit. Ausgeklappt Schulter +26°,
+Ellbogen +132°, Handgelenk −38° (positiv hebt die Bugrichtung), `ArmSeconds` 1,8 s sanft zwischen den Lagen, beim Arbeiten leichtes Zittern von Ellbogen und Greifer; Schweißlicht (OmniLight,
+flackernd) und ein dünner Strahl von der Greiferspitze zum Baustellenrand, Funken über `Fx` (`SectorView.WeldSpark`); im Flug gefaltet, nach der Arbeit wieder eingeklappt.
+`--model-shots` mit `MODELSHOT_ARM=open` zeigt den ausgeklappten Arm. **Schweben:** siehe docs/STATIONEN.md „Bauschiff schwebt“ (nur Ansicht, `BuilderWork`). Selbsttest-Stufe 280 prüft
+Gelenkwinkel, Greiferspitze und Abstand zur Baustelle.
