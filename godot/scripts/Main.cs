@@ -831,15 +831,21 @@ public partial class Main : Node3D
 	}
 	bool _camDebug;
 	/// <summary>Runde 15: liegt das eigene Schiff im freien Feld (Normalkoordinaten mit kleiner Toleranz)?</summary>
-	bool ShipInFreeField()
+	bool ShipInFreeField(float tol = 0.05f)
 	{
 		if (_cam.IsPositionBehind(_player.Position)) return false;
 		var size = GetViewport().GetVisibleRect().Size;
 		var sp = _cam.UnprojectPosition(_player.Position);
 		var f = FramingField();
 		float nx = sp.X / size.X * 2f - 1f, ny = 1f - sp.Y / size.Y * 2f;
-		return nx >= f.X0 - 0.05f && nx <= f.X1 + 0.05f && ny >= f.Y0 - 0.05f && ny <= f.Y1 + 0.05f;
+		return nx >= f.X0 - tol && nx <= f.X1 + tol && ny >= f.Y0 - tol && ny <= f.Y1 + tol;
 	}
+	/// <summary>Rückansicht: Anteil des Vorausblicks (1 = voll), gekürzt solange das Schiff sonst aus dem freien Feld fiele.</summary>
+	float _chaseLookK = 1f;
+	/// <summary>Selbsttest 221: alte Regel (Rückzug nur am Ist-Blickpunkt) zum Nachstellen des Ruckelns.</summary>
+	internal bool TestNoChaseFix;
+	/// <summary>Selbsttest: Blickpunkt relativ zum Schiff und Vorausblick-Anteil.</summary>
+	internal (Vector3 Focus, float K) TestChaseFocus => (_camFocus, _chaseLookK);
 
 	internal float TestCamDistance => _camOffset.Length;
 	/// <summary>Kamera/Hitbox-Runde, Selbsttest: Yaw, Neigung, Abstand (Ist) und Modus der Kamera.</summary>
@@ -2182,7 +2188,7 @@ public partial class Main : Node3D
 		if (_docked == null && _orbit.Mode == CameraMode.Chase)
 		{
 			var la = _orbit.LookAhead(_player.Heading, sz);
-			focus = new Vector3(la.X, 0f, la.Z);
+			focus = new Vector3(la.X, 0f, la.Z) * _chaseLookK;   // Handytest „Rückansicht ruckelt nahe Objekten“: gekürzter Vorausblick, siehe unten
 		}
 		// Runde 14/Maßstab: große Stationen — Herauszoomen gleitet (eigener weicher Faktor, ≈ 1,5 s Zeitkonstante), damit es auch beim Ein- und
 		// Ausfliegen, Abdocken und Sektorwechsel ohne Sprung läuft (der Abstand folgt zusätzlich weich über Follow)
@@ -2221,12 +2227,21 @@ public partial class Main : Node3D
 		// links neben der Dock-Karte bewusst außerhalb; der Rückzug zog den Blickpunkt jedes zweite Bild zurück, die Dock-Rahmung schob ihn wieder hinaus
 		var gf = FramingField();
 		bool centerFree = gf.X0 < -0.02f && gf.X1 > 0.02f && gf.Y0 < -0.02f && gf.Y1 > 0.02f;
+		// Handytest „Rückansicht ruckelt nahe Objekten nach vorne und hinten“: nahe Stationen/Toren/Zielen erscheinen Kontexttaste und Zielkarte, das freie Feld
+		// wird kleiner und das Schiff (in der Rückansicht unten im Bild) lag am Rand. Der Rückzug kürzte nur den Ist-Blickpunkt, der weiche Nachlauf zog ihn
+		// jedes Bild wieder zum vollen Vorausblick — Wechsel raus/rein mehrmals pro Sekunde. Jetzt kürzt der Rückzug auch das Soll (_chaseLookK) und das wächst
+		// nur zurück, solange das Schiff deutlich innen liegt (Hysterese zwischen 0,05 außen und 0,15 innen).
+		bool chaseFly = _docked == null && _orbit.Mode == CameraMode.Chase;
 		for (int guard = 0; guard < 6 && _docked == null && centerFree && !ShipInFreeField(); guard++)
 		{
 			_camFocus *= 0.6f;
+			if (chaseFly) _chaseLookK *= 0.6f;
 			_cam.Position = _player.Position + _camFocus + new Vector3(co.X, co.Y, co.Z);
 			_cam.LookAt(_player.Position + _camFocus);
 		}
+		if (TestNoChaseFix) _chaseLookK = 1f;
+		else if (!chaseFly || !centerFree) _chaseLookK = 1f;
+		else if (_chaseLookK < 1f && ShipInFreeField(-0.15f)) _chaseLookK = Mathf.MoveToward(_chaseLookK, 1f, delta * 0.4f);
 
 		UpdateHud();
 		_hud.Economy.Refresh(_session);

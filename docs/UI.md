@@ -250,3 +250,12 @@ Zahlen kommen aus reinen Core-Lesefunktionen (`Flight/LongRangeView.cs`, `Combat
 (`NearLargeStationZoom`, wirkt nicht mehr) und der Anker-Zoom (Runde 18/43b, ×0,7 beim Verankern; `zoomWant` bleibt 1). Modus, Abstand und Winkel
 ändern nur Menü, Pinch, Mausrad und Tasten (Taktikzoom nur auf Tipp); die vom Spieler gewählten Modi Rückansicht/Zielfolge bleiben. Die Selbsttests
 Runde 43b („Abstand bleibt“) und 219 prüfen das. Ältere Beschreibungen der beiden Zooms (Runde 14, 18, 43b, „Ruhige Kamera“ in docs/KAMPF.md) sind damit überholt.
+
+## Rückansicht ruckelte nahe Objekten (Handy-Fehler)
+
+Nahe Stationen, Toren und gewählten Zielen blendet das HUD Kontexttaste und Zielkarte ein; das freie Feld wird kleiner. In der Rückansicht liegt das Schiff
+wegen des Vorausblicks unten im Bild und fiel dabei aus dem freien Feld. Der Schutz „Schiff bleibt im freien Feld“ zog nur den Ist-Blickpunkt zurück, der weiche
+Nachlauf schob ihn jedes Bild wieder zum vollen Vorausblick — die Kamera sprang vor und zurück (Selbsttest: 110 Richtungswechsel in 2 s). Jetzt kürzt der
+Schutz auch das Soll (Anteil des Vorausblicks, `Main._chaseLookK`), und der Anteil wächst nur zurück, solange das Schiff deutlich innen liegt (Hysterese
+0,05 außen / 0,15 innen, 0,4 pro Sekunde). Nur Ansicht, keine automatische Kamerabewegung neu. Selbsttest-Stufe 221 (`SelfTest.RueckRuckeln.cs`): alte Regel
+ruckelt nachweislich, neue 0 Richtungswechsel; `LastStage` 221.

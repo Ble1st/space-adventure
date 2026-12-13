@@ -473,6 +473,7 @@ public partial class FlightHud : Control, IScreen
 	{
 		var list = Extra?.Invoke(false) ?? new List<Rect2>();   // eigene Stationen: Platzierungsmodus ersetzt das HUD — seine Tasten und Karte sind belegt
 		if (!Visible) return list;
+		if (TestBlock is { } tb) list.Add(tb);
 		var screen = GetViewportRect().Size;
 		foreach (var c in GetChildren())
 		{
@@ -486,6 +487,8 @@ public partial class FlightHud : Control, IScreen
 	/// <summary>Runde 33: <see cref="OccupiedRects"/> in Einheiten der Schicht (für Meldung/Hinweis, die im Flug mit derselben Skalierung liegen).</summary>
 	/// <summary>Eigene Stationen: weitere belegte Flächen in Bildpunkten (Platzierungs-HUD); Argument = nur Tasten.</summary>
 	public Func<bool, List<Rect2>>? Extra { get; set; }
+	/// <summary>Selbsttest 221: zusätzliche belegte Fläche in Bildpunkten (wie eine eingeblendete Taste nahe einem Objekt).</summary>
+	public Rect2? TestBlock { get; set; }
 
 	public List<Rect2> OccupiedLocal(bool interactiveOnly = false, bool importantOnly = false)
 	{
