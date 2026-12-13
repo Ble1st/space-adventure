@@ -86,6 +86,7 @@ public partial class SelfTest
 					.OrderBy(s => SpaceSim.Core.Model.Vec2.Distance(s.Position, me.Position)).First();
 				var bf = u.NpcFactionIds().First(x => Bandits.IsEstablished(u, x));
 				var trader = u.ShipsById().First(s => s.IsEconomyAi && s.Role == ShipRole.Trader && s.Owner == u.FreeActor);
+				u.Rules.LawfulTargets = false;   // diese Stufe prüft das Urteil „Firma der Bande = Verbrechen“ der Welle R (gesetzlose Ziele: eigene Stufe 224)
 				var firm = ActorRules.Promote(u, trader);
 				u.Actors[firm].Membership = bf;
 				StationOwnership.Transfer(u, st, firm, "selftest");

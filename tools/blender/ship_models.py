@@ -318,12 +318,47 @@ def build_harpoons(b, f):
         hb.bm.free()
 
 
+# Nachmessung "Turm schwenkt in den Rumpf" (tools/blender/verify_turret_sweep.py, docs/KAMPF.md "Tuerme drehen sichtbar"): zusaetzliche Anhebung der Drehachse
+# je Modell und Slot in NORMIERTEN Einheiten (Halblaenge 1) entlang der Turmachse; der Sockel bekommt einen Fuss (Zylinder) bis zur Deckhoehe.
+TURRET_LIFT_EXTRA = {
+    "pip": {6: 0.03},
+    "battlecruiser": {8: 0.03, 9: 0.03},
+    "carrier": {9: 0.05, 10: 0.05},
+}
+
+
+def raise_turrets(b, key, parts):
+    extra = TURRET_LIFT_EXTRA.get(key)
+    if not extra:
+        return
+    co = [v.co.copy() for v in b.bm.verts] + [v.co.copy() for rb in parts for v in rb.bm.verts]
+    k0 = 2.0 / (max(c.y for c in co) - min(c.y for c in co))
+    for rb in parts:
+        if rb.kind not in ("turret", "pd") or not rb.name.startswith("Turret_"):
+            continue
+        slot = int(rb.name.split("_")[1])
+        if slot not in extra:
+            continue
+        lift = extra[slot] / k0
+        ax = Vector(rb.axis).normalized()
+        base = Vector(rb.center)
+        for v in rb.bm.verts:
+            v.co = v.co + ax * lift
+        rb.center = base + ax * lift
+        for hp in b.hardpoints:
+            if hp["slot"] == slot:
+                hp["pos"] = Vector(hp["pos"]) + ax * lift
+        # Fuss vom alten Sockelboden bis zum neuen (HullDark wie der Sockel), damit nichts schwebt
+        b.cyl(0.55 * getattr(rb, "tsize", 0.4), lift, M("HullDark"), seg=8, loc=base + ax * (lift / 2), rot=qdir(ax))
+
+
 def build(key):
     fn = SHIPS[key][0]
     b = Builder(key)
     b.hardpoints = []
     fn(b)
     parts = getattr(b, "parts", [])
+    raise_turrets(b, key, parts)
     f = WIDEN.get(key, WIDEN_DEFAULT)
     widen(b, f, parts)
     for hp in b.hardpoints:
@@ -435,6 +470,7 @@ def hp_turret(b, slot, base, s=0.5, twin=False, up=True, side=0, length=1.6, kin
     name = node or ("Turret_%d" % slot)
     rb = Builder(name)
     rb.kind, rb.q, rb.center, rb.axis, rb.spin = kind, q, Vector(base), q @ Vector((0, 0, 1)), ""
+    rb.tsize = s
     if kind == "pd":
         rb.cyl(0.45 * s, 0.3 * s, M("HullDark"), seg=6, loc=(0, 0, 0.15 * s))
         tip = V(0, 0.2 * s + length * s, 0.55 * s)

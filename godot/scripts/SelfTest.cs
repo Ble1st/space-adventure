@@ -2900,6 +2900,7 @@ public partial class SelfTest : Node
 			case 216: if (WendenStage(_frame - _stageStart)) Next(); break;   // Wenden und Steuerdüsen (SelfTest.Wenden.cs)
 			case 220: if (BegegnungStage(_frame - _stageStart)) Next(); break;
 			case 222: if (HimmelWeltfestStage(_frame - _stageStart)) Next(); break;   // Himmel weltfest: Planet bleibt in der Weltrichtung, wandert bei Kurven durchs Bild (SelfTest.HimmelWeltfest.cs)
+			case 224: if (TuermeRaketenPolizeiStage(_frame - _stageStart)) Next(); break;   // Türme drehen sichtbar, Raketen erst geradeaus, Piratenangriff ohne Polizei (SelfTest.TuermeRaketenPolizei.cs)
 			case 230: if (RearCamStage(_frame - _stageStart)) Next(); break;   // Freie Kamera bleibt hinter dem Schiff, bis der Spieler sie wegdreht (SelfTest.RearCam.cs)
 			case 231: if (StationSpreadStage(_frame - _stageStart)) Next(); break;   // Stationsabstand: Startluecke 80, Verstecke am Rand, neue Station 40 (SelfTest.StationSpread.cs)
 			case 223: if (BefehlXStage(_frame - _stageStart)) Next(); break;   // Befehlsstand: X beendet den Befehl, kein Wiedereintritt, Schiff nach Befehl aus dem Dock in voller Größe, ×10 ohne Kameraänderung (SelfTest.BefehlX.cs)

@@ -36,6 +36,7 @@ public class WelleOTests
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         def.Rules!.InfluenceFullStations = 0;
+        TuermeRaketenPolizeiTests.RevertTuermeRaketenPolizei(def);   // gesetzlose Ziele: ältere Wellen prüfen die alte Fahndungsregel
         WelleQTests.RevertWelleQ(def);
         WellePTests.RevertWelleP(def);   // Welle O für sich prüfen (Welle P ändert Vertragsschwelle/-stärke, Zuschuss, Ausbau)
         tweak?.Invoke(def.Rules!);

@@ -34,7 +34,10 @@ public static class FleetAttack
     };
 
     /// <summary>Wäre ein Angriff auf dieses Ziel ein Verbrechen (kein Gesetzloser, kein Kriegsgegner)?</summary>
-    public static bool IsCrime(Universe u, ActorId targetOwner) => !PlayerCombat.IsOutlaw(u, targetOwner) && !Wars.AtWar(u, u.PlayerActor, targetOwner);
+    public static bool IsCrime(Universe u, ActorId targetOwner) => !PlayerCombat.IsOutlaw(u, targetOwner) && !Wars.AtWar(u, u.PlayerActor, targetOwner) && !LawfulTarget.Lawless(u, targetOwner);
+
+    /// <summary>Wie <see cref="IsCrime(Universe, ActorId)"/>, aber mit dem Sektor: gesuchte oder mit der Behörde verfeindete Ziele sind auch straflos (<see cref="LawfulTarget.IsCrime"/>).</summary>
+    public static bool IsCrime(Universe u, SectorId sector, ActorId targetOwner) => LawfulTarget.IsCrime(u, sector, targetOwner);
 
     /// <summary>Ziel eines Angriffsbefehls auf eine Station oder ein Tor (null = Schiffsziel oder weg).</summary>
     public static ISiegeTarget? SiegeTargetOf(Universe u, AttackCommand a)
@@ -98,7 +101,7 @@ public static class FleetAttack
         var (tsid, tpos) = ThreatMap.Where(u, target);
         if (sid != tsid || !u.Sectors.TryGetValue(sid, out var sector)) return null;
         var r = u.Rules;
-        bool crime = IsCrime(u, target.Owner);
+        bool crime = IsCrime(u, sid, target.Owner);
         Encounter e;
         if (u.Fights.Of(target.Id) is { } theirs && theirs.Of(target.Id) is { Active: true } them)
         {
@@ -278,7 +281,7 @@ public static class FleetAttack
         if (refused > 0) mustered = mustered.Replace(" " + refusedText, "").Replace(refusedText, "");
         string name = target.Ship.Value != 0 && u.Ships.TryGetValue(target.Ship, out var ts) ? PlayerCombat.Describe(u, ts)
             : SiegeTargetOf(u, target)?.Name ?? "das Ziel";
-        bool crime = target.Ship.Value != 0 ? u.Ships.TryGetValue(target.Ship, out var t2) && IsCrime(u, t2.Owner)
+        bool crime = target.Ship.Value != 0 ? u.Ships.TryGetValue(target.Ship, out var t2) && IsCrime(u, t2.Sector, t2.Owner)
             : SiegeTargetOf(u, target) is { } st && !SiegeIsWar(u, st);
         string crimeText = crime ? " — außerhalb eines Kriegs ein Verbrechen." : ".";
         message = n == 0 ? "Verband greift nicht an: " + (refused > 0 ? refusedText : why ?? "kein bewaffnetes Schiff frei.")

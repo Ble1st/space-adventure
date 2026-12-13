@@ -239,6 +239,7 @@ public static class UniverseHash
                 if (m.Gate.Value != 0) Mix((ulong)m.Gate.Value + 0x3103u);
                 MixF(m.Left); MixF(m.Total); MixF(m.Speed);
                 if (e.Spatial) { MixF(m.From.X); MixF(m.From.Y); }
+                if (m.Dir.X != 0f || m.Dir.Y != 0f) { Mix(0x2807u); MixF(m.Dir.X); MixF(m.Dir.Y); }
             }
         }
         // Phase 28: Kriege und Friedensschlüsse (ohne Krieg mischt nichts). Runde 40: Waffenstillstand/Angebots-Tick/Tribut nur, wenn gesetzt.

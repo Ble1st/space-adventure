@@ -276,7 +276,7 @@ public static class UniverseSerializer
                 Missiles = e.Missiles.Count == 0 ? null : e.Missiles.Select(m => new MissileSave
                 {
                     Shooter = m.Shooter.Value, Owner = m.Owner.Value, Side = m.Side, Module = m.Module, Target = m.Target.Value, Station = m.Station.Value,
-                    Left = m.Left, Total = m.Total, Speed = m.Speed, FromX = m.From.X, FromY = m.From.Y, FromStation = m.FromStation.Value, Gate = m.Gate.Value,
+                    Left = m.Left, Total = m.Total, Speed = m.Speed, FromX = m.From.X, FromY = m.From.Y, FromStation = m.FromStation.Value, Gate = m.Gate.Value, DirX = m.Dir.X, DirY = m.Dir.Y,
                 }).ToList(),
                 Participants = e.Participants.Select(p => new CombatParticipantSave
                 {
@@ -732,7 +732,7 @@ public static class UniverseSerializer
                     {
                         Shooter = new ShipId(m.Shooter), Owner = new ActorId(m.Owner), Side = m.Side, Module = m.Module, Target = new ShipId(m.Target),
                         Station = new StationId(m.Station), Left = m.Left, Total = m.Total, Speed = m.Speed, From = new Vec2(m.FromX, m.FromY),
-                        FromStation = new StationId(m.FromStation), Gate = new GateId(m.Gate),
+                        FromStation = new StationId(m.FromStation), Gate = new GateId(m.Gate), Dir = new Vec2(m.DirX, m.DirY),
                     }).ToList(),
                     Participants = e.Participants.Select(p => new CombatParticipant
                     {

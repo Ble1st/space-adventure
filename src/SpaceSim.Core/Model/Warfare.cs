@@ -64,6 +64,11 @@ public sealed class MissileFlight
     public Vec2 From;
     /// <summary>Runde 11, nur Darstellung (nicht gespeichert, nicht gehasht): Werferslot bzw. Geschützindex, aus dem die Rakete startete (−1 = unbekannt).</summary>
     public int Slot = -1;
+    /// <summary>
+    /// Regel <see cref="EconomyRules.MissileLaunchStraight"/>: Startrichtung (Einheitsvektor, Werferrichtung bzw. Bug) im räumlichen Gefecht; die Rakete fliegt zuerst
+    /// <see cref="EconomyRules.MissileStraightMeters"/> geradeaus und dreht dann zum Ziel. Nullvektor = alte Flugbahn (Gerade zum Ziel). Gespeichert, gehasht nur wenn gesetzt.
+    /// </summary>
+    public Vec2 Dir;
 }
 
 /// <summary>

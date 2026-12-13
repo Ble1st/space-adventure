@@ -41,7 +41,7 @@ public static class StationDefense
 
     /// <summary>Gilt der erweiterte Alarm für diese Station einer Fraktion? (NPC-Fraktion, kein Versteck, keine Baustelle)</summary>
     public static bool Covers(Universe u, Station st, FactionId f) =>
-        u.Rules.FactionDefendsStations && u.IsNpcFaction(f) && !st.IsBuildSite && u.StationTypes.TryGetValue(st.TypeKey, out var t) && !t.Hideout;
+        u.Rules.FactionDefendsStations && u.IsNpcFaction(f) && !LawfulTarget.Lawless(u, st.Owner) && !st.IsBuildSite && u.StationTypes.TryGetValue(st.TypeKey, out var t) && !t.Hideout;
 
     /// <summary>Verteidiger dieser Station: zugeteilte Alarmschiffe plus Polizei/Kriegsschiffe der Besitzerfraktion im Sektor.</summary>
     public static int Defenders(Universe u, Station st, FactionId f)
@@ -62,7 +62,7 @@ public static class StationDefense
         bool declared = false;
         foreach (var st in u.StationsById())
         {
-            if (u.FactionOf(st) is not { } f || !u.IsNpcFaction(f) || StationCombat.IsDown(u, st) || PlayerSiege(u, st) is not { } e) continue;
+            if (u.FactionOf(st) is not { } f || !u.IsNpcFaction(f) || LawfulTarget.Lawless(u, st.Owner) || StationCombat.IsDown(u, st) || PlayerSiege(u, st) is not { } e) continue;
             Reinforce(u, st, f);
             if (!declared && WarIssue(u, st, f, e) is null) { DeclareWar(u, st, f); declared = true; }
         }

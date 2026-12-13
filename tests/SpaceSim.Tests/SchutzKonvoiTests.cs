@@ -22,6 +22,7 @@ public class SchutzKonvoiTests
     internal static void RevertSchutz(WorldDef def)
     {
         StationsabstandTests.RevertStationSpread(def);   // Stationsabstand (zuerst): alte Positionen und Lücken
+        TuermeRaketenPolizeiTests.RevertTuermeRaketenPolizei(def);   // Raketen erst geradeaus, gesetzlose Ziele (zuerst): alte Flugbahn, altes Urteil
         BegegnungsbewegungTests.RevertEncounterMotion(def);   // NPC-Bewegung bei Begegnungen (zuerst): feste Bewegung, alter Startabstand
         SchwenkbereichTests.RevertSlotArcs(def);   // Schwenkbereich je Modell (zuerst): nur die Klassenwerte der Slots
         ReichweiteTests.RevertReichweite(def);   // Reichweiten und Trefferkurve (zuerst): alte Reichweiten, Kurve und Abstände

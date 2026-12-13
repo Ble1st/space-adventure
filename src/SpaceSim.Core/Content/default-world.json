@@ -225,6 +225,8 @@
   "thrustByMass": true,
   "shipDealers": true,
   "turretTracking": true,
+  "missileLaunchStraight": true,
+  "lawfulTargets": true,
   "dealerMarkup": 0.15,
   "dealerDepositShare": 0.25,
   "dealerCashReserveShare": 1,
