@@ -197,6 +197,18 @@ public sealed partial class StartScreen : Control
 		}
 		y += 70;
 		y = WrappedText(panel, UiScale.Describe(), 20, y, pw - 60, 15, Dim, 20) + 12;
+		// Sprache: Deutsch / English (gespeichert in den Einstellungen, wirkt sofort)
+		At(panel, Text("Sprache", 19, White), 20, y, 300, 28); y += 34;
+		bx = 20;
+		foreach (var lang in new[] { SpaceSim.Core.Localization.Language.De, SpaceSim.Core.Localization.Language.En })
+		{
+			var lb = At(panel, new KitButton(SpaceSim.Core.Localization.Loc.NativeName(lang), new Vector2(150, 60)) { FontSize = 18, State = SpaceSim.Core.Localization.Loc.Current == lang ? KitButtonState.On : KitButtonState.Normal }, bx, y);
+			var lg = lang;
+			lb.Pressed += () => Game.LanguageSettings.Set(lg);
+			if (lang == SpaceSim.Core.Localization.Language.En) TestLanguageEnglish = lb; else TestLanguageGerman = lb;
+			bx += 158;
+		}
+		y += 70;
 		// Mehrere Spielstände: Autosave-Intervall (gespeichert in den Einstellungen)
 		At(panel, Text("Autosave", 19, White), 20, y, 300, 28); y += 34;
 		bx = 20;
@@ -275,6 +287,8 @@ public sealed partial class StartScreen : Control
 	// ── Selbsttest ──
 	public KitButton? TestContinue { get; private set; }
 	public KitButton? TestSettings { get; private set; }
+	public KitButton? TestLanguageGerman { get; private set; }
+	public KitButton? TestLanguageEnglish { get; private set; }
 	public KitButton? TestScenarioToggle { get; private set; }
 	public KitButton? TestHintsToggle { get; private set; }
 	public KitButton? TestHintsReset { get; private set; }

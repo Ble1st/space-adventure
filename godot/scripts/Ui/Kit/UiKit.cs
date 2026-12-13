@@ -89,9 +89,9 @@ public static class UiKit
 		// Runde 35b: nie unter die Schrift-Untergrenze der Ebene (Core: UiLayout.FontFloor) — die UI-Vergrößerung wird nicht wieder weggekürzt;
 		// passt der Text dann nicht und ist Platz für zwei Zeilen, bricht er um
 		int floor = SpaceSim.Core.Ui.UiLayout.FontFloor(size, LayerFactor(l));
-		int fit = SpaceSim.Core.Ui.UiLayout.FitFontSize(fs => font.GetStringSize(l.Text, HorizontalAlignment.Left, -1, fs).X, w, size, floor);
+		int fit = SpaceSim.Core.Ui.UiLayout.FitFontSize(fs => font.GetStringSize(l.Tr(l.Text), HorizontalAlignment.Left, -1, fs).X, w, size, floor);
 		if (fit != size) l.AddThemeFontSizeOverride("font_size", fit);
-		if (font.GetStringSize(l.Text, HorizontalAlignment.Left, -1, fit).X > w + 0.5f && l.Size.Y >= 2f * font.GetHeight(fit) - 2f)
+		if (font.GetStringSize(l.Tr(l.Text), HorizontalAlignment.Left, -1, fit).X > w + 0.5f && l.Size.Y >= 2f * font.GetHeight(fit) - 2f)
 		{ l.ClipText = false; l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.MaxLinesVisible = (int)(l.Size.Y / font.GetHeight(fit)); }
 	}
 
@@ -126,8 +126,16 @@ public static class UiKit
 	public static float DrawFit(CanvasItem ci, int slot, Font font, Vector2 pos, string full, int size, float maxW, Color col,
 		HorizontalAlignment align = HorizontalAlignment.Left, bool middle = false, int minSize = 11)
 	{
+		full = SpaceSim.Core.Localization.Loc.T(full);
+		return DrawFitT(ci, slot, font, pos, full, size, maxW, col, align, middle, minSize);
+	}
+
+	/// <summary>Wie <see cref="DrawFit"/> mit schon übersetztem Text.</summary>
+	static float DrawFitT(CanvasItem ci, int slot, Font font, Vector2 pos, string full, int size, float maxW, Color col,
+		HorizontalAlignment align = HorizontalAlignment.Left, bool middle = false, int minSize = 11)
+	{
 		if (full.Length == 0) return 0f;
-		var (shown, fs) = FitText(ci, font, full, size, maxW, middle, minSize);
+		var (shown, fs) = FitTextT(ci, font, full, size, maxW, middle, minSize);
 		ci.DrawString(font, pos, shown, align, align == HorizontalAlignment.Left ? -1 : maxW + 1f, fs, col);
 		DrawnText.Report(ci, slot, pos, shown, full, fs, font, align == HorizontalAlignment.Left ? -1 : maxW, align);
 		return font.GetStringSize(shown, HorizontalAlignment.Left, -1, fs).X;
@@ -139,6 +147,12 @@ public static class UiKit
 	/// </summary>
 	public static void DrawText(CanvasItem ci, int slot, Font font, Vector2 pos, string text, int size, Color col, HorizontalAlignment align = HorizontalAlignment.Left, float width = -1f, string? full = null)
 	{
+		DrawTextT(ci, slot, font, pos, SpaceSim.Core.Localization.Loc.T(text), size, col, align, width, full is null ? null : SpaceSim.Core.Localization.Loc.T(full));
+	}
+
+	/// <summary>Wie <see cref="DrawText"/> mit schon übersetztem Text (Sprache: <c>Loc.T</c> geschah beim Aufrufer).</summary>
+	public static void DrawTextT(CanvasItem ci, int slot, Font font, Vector2 pos, string text, int size, Color col, HorizontalAlignment align = HorizontalAlignment.Left, float width = -1f, string? full = null)
+	{
 		if (text.Length == 0) return;
 		ci.DrawString(font, pos, text, align, width, size, col);
 		DrawnText.Report(ci, slot, pos, text, full ?? text, size, font, width, align);
@@ -146,6 +160,9 @@ public static class UiKit
 
 	/// <summary>Runde 35c: Einpassen ohne Zeichnen (dieselbe Regel wie <see cref="DrawFit"/>) — gezeigte Fassung und Schriftgröße.</summary>
 	public static (string Shown, int Size) FitText(CanvasItem ci, Font font, string full, int size, float maxW, bool middle = false, int minSize = 11)
+		=> FitTextT(ci, font, SpaceSim.Core.Localization.Loc.T(full), size, maxW, middle, minSize);
+
+	static (string Shown, int Size) FitTextT(CanvasItem ci, Font font, string full, int size, float maxW, bool middle, int minSize)
 	{
 		minSize = Math.Max(minSize, SpaceSim.Core.Ui.UiLayout.FontFloor(size, LayerFactor(ci)));   // Runde 35b: Untergrenze der Ebene
 		int fs = maxW > 0f ? SpaceSim.Core.Ui.UiLayout.FitFontSize(s => font.GetStringSize(full, HorizontalAlignment.Left, -1, s).X, maxW, size, minSize) : size;
@@ -162,9 +179,10 @@ public static class UiKit
 	/// </summary>
 	public static void DrawFit2(CanvasItem ci, int slot, Font font, Vector2 pos, Vector2 oneLine, string full, int size, float maxW, Color col, int minSize = 11)
 	{
+		full = SpaceSim.Core.Localization.Loc.T(full);
 		int floor = Math.Max(minSize, SpaceSim.Core.Ui.UiLayout.FontFloor(size, LayerFactor(ci)));
 		if (font.GetStringSize(full, HorizontalAlignment.Left, -1, floor).X <= maxW + 0.5f || !full.Contains(' '))
-		{ DrawFit(ci, slot, font, oneLine, full, size, maxW, col, minSize: floor); return; }
+		{ DrawFitT(ci, slot, font, oneLine, full, size, maxW, col, minSize: floor); return; }
 		for (int fs = size; fs >= floor; fs--)
 		{
 			var words = full.Split(' ');
@@ -191,8 +209,8 @@ public static class UiKit
 			}
 			if (font.GetStringSize(rest, HorizontalAlignment.Left, -1, fs).X <= maxW + 0.5f || fs == floor)
 			{
-				DrawFit(ci, slot, font, pos, a, fs, maxW, col, minSize: fs);
-				DrawFit(ci, slot + 100, font, pos + new Vector2(0, fs + 3), rest, fs, maxW, col, middle: true, minSize: fs);
+				DrawFitT(ci, slot, font, pos, a, fs, maxW, col, minSize: fs);
+				DrawFitT(ci, slot + 100, font, pos + new Vector2(0, fs + 3), rest, fs, maxW, col, middle: true, minSize: fs);
 				return;
 			}
 		}
@@ -221,13 +239,14 @@ public static class UiKit
 	{
 		if (lineH <= 0) lineH = size + 6;
 		float cy = y;
-		foreach (var line in Wrap(text, size, w)) { At(parent, Text(line, size, color), x, cy, w, lineH); cy += lineH; }
+		foreach (var line in Wrap(text, size, w)) { var lb = Text(line, size, color); lb.AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled; At(parent, lb, x, cy, w, lineH); cy += lineH; }   // Wrap übersetzt schon
 		return cy;
 	}
 
 	/// <summary>Zweiter Gerätetest Phase 28: Zeilen eines Fließtexts bei Schriftgröße <paramref name="size"/> und Breite <paramref name="w"/> (gemessen).</summary>
 	public static System.Collections.Generic.List<string> Wrap(string text, int size, float w)
 	{
+		text = SpaceSim.Core.Localization.Loc.T(text);
 		var font = ThemeDB.FallbackFont;
 		float Width(string t) => font.GetStringSize(t, HorizontalAlignment.Left, -1, size).X;
 		var lines = new System.Collections.Generic.List<string>();

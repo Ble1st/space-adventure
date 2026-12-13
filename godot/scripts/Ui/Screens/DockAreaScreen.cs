@@ -53,6 +53,8 @@ public abstract partial class DockAreaScreen : Control, IScreen, IMessageStrip
 	/// <summary>Runde 25: beim Öffnen des Bereichs (Andocken, Wechsel aus dem Dock-Menü) — z. B. eine alte Meldung verwerfen.</summary>
 	protected virtual void OnOpen() { }
 	/// <summary>Runde 17: Inhalt beim Sitzungswechsel abbauen (Schließungen halten das alte Universum); Open baut neu.</summary>
+	/// <summary>Sprachwechsel: beim nächsten Bild neu aufbauen.</summary>
+	public void Relocalize() => _dirty = true;
 	public void DropContent() { foreach (var c in GetChildren()) { RemoveChild(c); c.QueueFree(); } _dirty = true; }
 	public void Close() => Visible = false;
 

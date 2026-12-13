@@ -145,6 +145,8 @@ public abstract partial class CommandScreen : Control, IScreen, IMessageStrip
 	/// <summary>Runde 42c: Hook beim Öffnen des Bereichs (z. B. Comms setzt die alte Meldung zurück — wie <see cref="DockAreaScreen"/>-Bereiche).</summary>
 	protected virtual void OnOpen() { }
 	/// <summary>Runde 17 (Speicher wächst mit „Neues Spiel“): Inhalt abbauen — Knöpfe und Zeilen halten das alte Universum in ihren Schließungen; Open baut neu.</summary>
+	/// <summary>Sprachwechsel: beim nächsten Bild neu aufbauen.</summary>
+	public void Relocalize() => _dirty = true;
 	public void DropContent() { foreach (var c in GetChildren()) { RemoveChild(c); c.QueueFree(); } _dirty = true; }
 
 	/// <summary>Aktualisiert die Anzeige, wenn sich der Simulations-Tick geändert hat.</summary>

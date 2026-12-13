@@ -40,6 +40,7 @@ public partial class CommandMenu : Control, IScreen
 		("Musik", "an/aus (Lautstärke: Hauptmenü)", "music_mute", "settings"),   // Runde 12
 		("Effekte", "an/aus (Lautstärke: Hauptmenü)", "effects_mute", "settings"),
 		("UI-Größe", "klein / normal / groß", "ui_size", "settings"),   // Runde 31
+		("Sprache", "Deutsch / English", "language_toggle", "settings"),   // Sprache
 		("Hinweise", "Tipps beim ersten Mal an/aus", "hints_toggle", "settings"),   // Hilfe und Tutorial
 		("Hinweise neu", "alle Tipps wieder zeigen", "hints_reset", "settings"),
 		("Entwickler", "Werkzeuge zum Prüfen  ▸", "dev", "debugbuild"),
@@ -82,7 +83,7 @@ public partial class CommandMenu : Control, IScreen
 	/// <summary>Selbsttest: Menüzeile mit diesem Aktionsschlüssel.</summary>
 	public KitButton? TestEntry(string key) => _byKey.TryGetValue(key, out var b) ? b : null;
 	public bool TestHeightRowVisible => _heightRow.Visible;
-	KitButton? _emergency, _music, _effects, _uiSize, _fast, _command, _hints;
+	KitButton? _emergency, _music, _effects, _uiSize, _fast, _command, _hints, _language;
 	/// <summary>HUD-Neu: Zeitraffer-Zeile zeigt den Zustand.</summary>
 	public void SetFast(bool on) { _fastIsOn = on; ApplyFast(); }
 	bool _fastIsOn, _fastLocked;
@@ -104,6 +105,7 @@ public partial class CommandMenu : Control, IScreen
 	{
 		if (_music is not null) { _music.Text = SpaceAdventure.Audio.AudioSettings.MusicText; _music.State = SpaceAdventure.Audio.AudioSettings.MusicMuted ? KitButtonState.Normal : KitButtonState.On; }
 		if (_uiSize is not null) { _uiSize.Text = UiScale.Text; _uiSize.Sub = UiScale.SubText; _uiSize.QueueRedraw(); }   // Runde 31; Runde 33: kurz, Faktor/mm in der Unterzeile
+		if (_language is not null) _language.Text = SpaceAdventure.Game.LanguageSettings.Text;
 		if (_hints is not null) { _hints.Text = SpaceAdventure.Game.HintSettings.Text; _hints.State = SpaceAdventure.Game.HintSettings.Enabled ? KitButtonState.On : KitButtonState.Normal; }   // Hilfe und Tutorial
 		if (_effects is not null) { _effects.Text = SpaceAdventure.Audio.AudioSettings.EffectsText; _effects.State = SpaceAdventure.Audio.AudioSettings.EffectsMuted ? KitButtonState.Normal : KitButtonState.On; }
 	}
@@ -273,6 +275,7 @@ public partial class CommandMenu : Control, IScreen
 			if (k == "effects_mute") _effects = b;
 			if (k == "ui_size") _uiSize = b;
 			if (k == "hints_toggle") _hints = b;
+			if (k == "language_toggle") _language = b;
 			if (k == "fast") { _fast = b; ApplyFast(); }
 			if (k == "command") _command = b;
 			_byKey[k] = b;

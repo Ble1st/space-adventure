@@ -19,7 +19,11 @@ public partial class KitButton : Control
 	public string ShortText = "";
 	/// <summary>Gezeichnete Hauptzeile: <see cref="Text"/>, sonst <see cref="ShortText"/>, wenn der volle Text nicht in <paramref name="room"/> passt.</summary>
 	string ShownText(Font font, float room, int floorSize) =>
-		ShortText.Length > 0 && font.GetStringSize(_text, HorizontalAlignment.Left, -1, floorSize).X > room ? ShortText : _text;
+		ShortText.Length > 0 && font.GetStringSize(TText, HorizontalAlignment.Left, -1, floorSize).X > room ? SpaceSim.Core.Localization.Loc.T(ShortText) : TText;
+	// Sprache: gespeichert wird der deutsche Schlüssel, übersetzt wird erst beim Messen und Zeichnen (Sprachwechsel wirkt ohne Neuaufbau)
+	string TText => SpaceSim.Core.Localization.Loc.T(_text);
+	string TSub => SpaceSim.Core.Localization.Loc.T(_sub);
+	string TDetail => SpaceSim.Core.Localization.Loc.T(_detail);
 	string _sub = "";
 	/// <summary>Kleine zweite Zeile unter dem Text (z. B. „Bug · ±40°“).</summary>
 	public string Sub { get => _sub; set { _sub = value; QueueRedraw(); } }
@@ -194,7 +198,7 @@ public partial class KitButton : Control
 	}
 
 	/// <summary>
-	/// Runde 18 (Handy-Test: „verankert · Abb…“, „Vorrat 12/12 · 11…“): erste Zeile (Text/Unterzeile/Detail), die in dieser Taste mit „…“ gekürzt würde — gemessen
+	/// Runde 18 (Handy-Test: „verankert · Abb…“, „Vorrat 12/12 · 11…“): erste Zeile (Text/Unterzeile/TDetail), die in dieser Taste mit „…“ gekürzt würde — gemessen
 	/// mit der Schrift wie im Zeichnen; leer = alles passt. Nur für linksbündige Tasten mit Symbol/Ausrichtung (Waffenschächte), sonst die Mittelspalte.
 	/// </summary>
 	public string Overflow()
@@ -202,9 +206,9 @@ public partial class KitButton : Control
 		var font = ThemeDB.FallbackFont;
 		bool left = Symbol != null || AlignLeft;
 		float room = left ? Size.X - (Symbol != null || HasIcon ? 58f : 14f) - 8f : Size.X - 12f;
-		if (IconOnly) { foreach (var t in new[] { Sub, Detail }) if (t.Length > 0 && Fit(font, t, IconSub, Size.X - 8f) != t) return t; return ""; }
+		if (IconOnly) { foreach (var t in new[] { TSub, TDetail }) if (t.Length > 0 && Fit(font, t, IconSub, Size.X - 8f) != t) return t; return ""; }
 		string main = ShownText(font, room, SpaceSim.Core.Ui.UiLayout.FontFloor(FontSize, UiKit.LayerFactor(this)));
-		foreach (var (t, sz) in new[] { (main, MainSize(font, room, left, main)), (Sub, left ? 12 : 13), (Detail, left ? 13 : 12) })
+		foreach (var (t, sz) in new[] { (main, MainSize(font, room, left, main)), (TSub, left ? 12 : 13), (TDetail, left ? 13 : 12) })
 			if (t.Length > 0 && Fit(font, t, sz, room) != t) return t;
 		return "";
 	}
@@ -215,11 +219,11 @@ public partial class KitButton : Control
 	/// </summary>
 	int MainSize(Font font, float room, bool left, string? text = null)
 	{
-		text ??= Text;
+		text ??= TText;
 		int size = FontSize;
 		if (left)
 		{
-			float rest = (Sub.Length > 0 ? 12 + 2 : 0) + (Detail.Length > 0 ? 13 + 2 : 0);
+			float rest = (TSub.Length > 0 ? 12 + 2 : 0) + (TDetail.Length > 0 ? 13 + 2 : 0);
 			size = Math.Max(11, Math.Min(size, (int)MathF.Floor(Size.Y - 8f - rest)));
 		}
 		if (text.Length == 0 || room <= 0f) return size;
@@ -248,22 +252,22 @@ public partial class KitButton : Control
 			// senkrecht mittig gesetzt (Abstand 3), statt an festen Anteilen der Höhe
 			string main = ShownText(font, room, SpaceSim.Core.Ui.UiLayout.FontFloor(FontSize, UiKit.LayerFactor(this)));
 			int ms = MainSize(font, room, true, main);
-			float total = ms + (Sub.Length > 0 ? 12 + 2 : 0) + (Detail.Length > 0 ? 13 + 2 : 0);
+			float total = ms + (TSub.Length > 0 ? 12 + 2 : 0) + (TDetail.Length > 0 ? 13 + 2 : 0);
 			float y0 = MathF.Max(4f, (Size.Y - total) / 2f);
-			UiKit.DrawText(this, 0, font, new Vector2(tx, y0 + ms * 0.8f), Fit(font, main, ms, room), ms, fg, full: main);
+			UiKit.DrawTextT(this, 0, font, new Vector2(tx, y0 + ms * 0.8f), Fit(font, main, ms, room), ms, fg, full: main);
 			y0 += ms + 2f;
-			if (Sub.Length > 0) { UiKit.DrawText(this, 1, font, new Vector2(tx, y0 + 12 * 0.8f), Fit(font, Sub, 12, room), 12, UiKit.Dim, full: Sub); y0 += 12 + 2f; }
-			if (Detail.Length > 0) UiKit.DrawText(this, 2, font, new Vector2(tx, y0 + 13 * 0.8f), Fit(font, Detail, 13, room), 13, DetailColor, full: Detail);
+			if (TSub.Length > 0) { UiKit.DrawTextT(this, 1, font, new Vector2(tx, y0 + 12 * 0.8f), Fit(font, TSub, 12, room), 12, UiKit.Dim, full: TSub); y0 += 12 + 2f; }
+			if (TDetail.Length > 0) UiKit.DrawTextT(this, 2, font, new Vector2(tx, y0 + 13 * 0.8f), Fit(font, TDetail, 13, room), 13, DetailColor, full: TDetail);
 		}
 		else
 		{
 			// Runde 35c (Prüfwerkzeug: Text und Zustandszeile berührten sich bei 46 px hohen Tasten): mit Zustandszeile rückt der Text etwas nach oben
 			int ms = MainSize(font, Size.X - 12f, false);
-			float cy = Size.Y / 2f + ms * 0.35f - (Sub.Length > 0 ? 8f : 0f) - (Detail.Length > 0 && Sub.Length == 0 ? 5f : 0f);
-			UiKit.DrawText(this, 0, font, new Vector2(6, cy), Fit(font, Text, ms, Size.X - 12f), ms, fg, HorizontalAlignment.Center, Size.X - 12f, Text);
-			if (Sub.Length > 0) UiKit.DrawText(this, 1, font, new Vector2(6, cy + 20f), Fit(font, Sub, 13, Size.X - 12f), 13, UiKit.Dim, HorizontalAlignment.Center, Size.X - 12f, Sub);
+			float cy = Size.Y / 2f + ms * 0.35f - (TSub.Length > 0 ? 8f : 0f) - (TDetail.Length > 0 && TSub.Length == 0 ? 5f : 0f);
+			UiKit.DrawTextT(this, 0, font, new Vector2(6, cy), Fit(font, TText, ms, Size.X - 12f), ms, fg, HorizontalAlignment.Center, Size.X - 12f, TText);
+			if (TSub.Length > 0) UiKit.DrawTextT(this, 1, font, new Vector2(6, cy + 20f), Fit(font, TSub, 13, Size.X - 12f), 13, UiKit.Dim, HorizontalAlignment.Center, Size.X - 12f, TSub);
 			// Gerätetest: Zustandszeile unten in der Taste (vorher rechts außerhalb gezeichnet: „Com…“ am Bildrand)
-			if (Detail.Length > 0) UiKit.DrawText(this, 2, font, new Vector2(6, Size.Y - 6), Fit(font, Detail, 12, Size.X - 12f), 12, DetailColor, HorizontalAlignment.Center, Size.X - 12f, Detail);
+			if (TDetail.Length > 0) UiKit.DrawTextT(this, 2, font, new Vector2(6, Size.Y - 6), Fit(font, TDetail, 12, Size.X - 12f), 12, DetailColor, HorizontalAlignment.Center, Size.X - 12f, TDetail);
 		}
 		DrawProgress(left);
 	}
@@ -274,7 +278,7 @@ public partial class KitButton : Control
 	/// <summary>Symbol mittig; darunter Unterzeile (klein), Zustandszeile nur bei ausreichender Höhe.</summary>
 	void DrawIconOnly(Font font, Color fg)
 	{
-		bool sub = Sub.Length > 0, det = Detail.Length > 0 && Size.Y >= 92f;
+		bool sub = TSub.Length > 0, det = TDetail.Length > 0 && Size.Y >= 92f;
 		float bottom = (sub ? IconSub + 4f : 0f) + (det ? IconSub + 3f : 0f) + 6f;
 		float side = MathF.Max(12f, MathF.Min(Size.X - 18f, Size.Y - bottom - 8f));
 		side = MathF.Min(side, MathF.Max(28f, MathF.Min(Size.X, Size.Y) * 0.62f));
@@ -283,8 +287,8 @@ public partial class KitButton : Control
 		if (_on && _state == KitButtonState.Normal) col = UiKit.White;
 		KitIcon.Draw(this, _icon, new Rect2((Size.X - side) / 2f, top, side, side), col);
 		float y = top + side + 4f + IconSub * 0.8f;
-		if (sub) { UiKit.DrawText(this, 1, font, new Vector2(4, y), Fit(font, Sub, IconSub, Size.X - 8f), IconSub, UiKit.Dim, HorizontalAlignment.Center, Size.X - 8f, Sub); y += IconSub + 3f; }
-		if (det) UiKit.DrawText(this, 2, font, new Vector2(4, Size.Y - 6), Fit(font, Detail, IconSub, Size.X - 8f), IconSub, DetailColor, HorizontalAlignment.Center, Size.X - 8f, Detail);
+		if (sub) { UiKit.DrawTextT(this, 1, font, new Vector2(4, y), Fit(font, TSub, IconSub, Size.X - 8f), IconSub, UiKit.Dim, HorizontalAlignment.Center, Size.X - 8f, TSub); y += IconSub + 3f; }
+		if (det) UiKit.DrawTextT(this, 2, font, new Vector2(4, Size.Y - 6), Fit(font, TDetail, IconSub, Size.X - 8f), IconSub, DetailColor, HorizontalAlignment.Center, Size.X - 8f, TDetail);
 	}
 
 	void DrawProgress(bool left)
@@ -292,8 +296,8 @@ public partial class KitButton : Control
 		if (_state == KitButtonState.Busy)
 		{
 			// Prüfung Phase 28: bei linksbündiger Taste mit Zustandszeile (Waffenschacht) oben, sonst berührte „lädt nach“ den Balken
-			float by = left && Detail.Length > 0 ? 0.5f : Size.Y - 8f;   // Runde 35c: ganz oben (die Zeilen stehen jetzt als Block mittig)
-			float bh = left && Detail.Length > 0 ? 3f : 4f;
+			float by = left && TDetail.Length > 0 ? 0.5f : Size.Y - 8f;   // Runde 35c: ganz oben (die Zeilen stehen jetzt als Block mittig)
+			float bh = left && TDetail.Length > 0 ? 3f : 4f;
 			var r = new Rect2(8, by, (Size.X - 16) * Mathf.Clamp(Progress, 0f, 1f), bh);
 			DrawRect(new Rect2(8, by, Size.X - 16, bh), new Color(0, 0, 0, 0.5f));
 			DrawRect(r, UiKit.Cyan);

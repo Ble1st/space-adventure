@@ -149,6 +149,8 @@ public partial class Main : Node3D
 		_fx = new Fx(); AddChild(_fx);
 		_anchors = new AnchorView { Name = "Anchors", Fx = _fx }; AddChild(_anchors);
 		SpaceAdventure.Audio.AudioSettings.Init();   // Runde 12: Busse „Musik“/„Effekte“ und gespeicherte Lautstärken (user://settings.cfg)
+		SpaceAdventure.Game.LanguageSettings.Init();   // Sprache: Deutsch/English aus user://settings.cfg (oder --lang=)
+		SpaceAdventure.Game.LanguageSettings.Changed += OnLanguageChanged;
 		SpaceAdventure.Game.CameraSettings.Load().ApplyTo(_orbit);   // Runde 44: Kameramodus/Rückansicht aus user://settings.cfg
 		Ui.Kit.UiScale.Init(GetTree().Root);   // Runde 31: UI-Größe aus DPI und Stufe; Runde 33: wirkt je Schicht (Flug-HUD), Wurzel bleibt 1
 		_sfx = new Sfx(); AddChild(_sfx);
@@ -530,6 +532,22 @@ public partial class Main : Node3D
 	internal static readonly List<WeakReference> AttachedUniverses = new();
 	internal static readonly List<string> AttachedLabels = new();
 	static int _attachCount;
+	/// <summary>Sprachwechsel (Einstellungen): offene Bildschirme neu aufbauen, selbst gezeichnete Texte neu zeichnen; Labels übersetzt Godots Übersetzer selbst.</summary>
+	public override void _ExitTree() => Game.LanguageSettings.DumpRecord();
+
+	void OnLanguageChanged()
+	{
+		if (_hud is null) return;
+		_hud.Start.Invalidate();
+		_hud.Command.SetAudioState();
+		foreach (var s in _hud.Screens.All)
+		{
+			if (s.Node is Ui.Screens.CommandScreen cc) cc.Relocalize();
+			else if (s.Node is Ui.Screens.DockAreaScreen da) da.Relocalize();
+		}
+		Game.LanguageSettings.RedrawAll(this);
+	}
+
 	void AttachSession()
 	{
 		var u = _session.U;
@@ -994,6 +1012,7 @@ public partial class Main : Node3D
 		{
 			case "map": _hud.Screens.Hide(); _sfx.Play(SfxId.Click); OpenMapWindow(); break;
 			case "help": _sfx.Play(SfxId.Click); _hud.Map.Visible = false; OpenCcArea(CommandAreas.Help); break;   // Hilfe und Tutorial: Kodex
+			case "language_toggle": _sfx.Play(SfxId.Click); _hud.Command.HoldRow("language_toggle"); Game.LanguageSettings.Toggle(); break;   // Sprache
 			case "hints_toggle": _sfx.Play(SfxId.Click); _hud.Command.HoldRow("hints_toggle"); Game.HintSettings.Toggle(); _hud.Command.SetAudioState(); _hud.Toast(Game.HintSettings.Enabled ? "Hinweise an" : "Hinweise aus"); break;
 			case "hints_reset": _sfx.Play(SfxId.Click); _hud.Command.HoldRow("hints_reset"); Game.HintSettings.Reset(); _hud.Toast("Hinweise zurückgesetzt — jeder erscheint wieder einmal."); break;
 			case "economy": _sfx.Play(SfxId.Click); _hud.Economy.Visible = !_hud.Economy.Visible; _hud.Economy.Refresh(_session, force: true); ShowBase(); break;
