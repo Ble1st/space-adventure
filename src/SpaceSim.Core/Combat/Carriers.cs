@@ -298,7 +298,7 @@ public static class Carriers
             {
                 Id = u.NewShipId(), Role = ShipRole.Fighter, Controller = Controller.Ai, Owner = carrier.Owner, Sector = carrier.Sector, Position = carrier.Position,
                 ModelKey = model.Key, Slots = cls.Slots.Select(s => new ClassSlot { Type = s.Type, Size = s.Size, Facing = s.Facing, Arc = s.Arc }).ToList(),
-                Fit = new List<string?>(model.Fit), HomeBase = carrier.HomeBase,
+                Fit = Simulation.ShipVariants.ForSpawn(u, cls, model.Fit), HomeBase = carrier.HomeBase,
             };
             model.ApplySlotArcs(f.Slots, u.Rules);
             if (f.RecomputeStats(u)) { f.CargoCapacity = f.Stats.Cargo; f.Hull = f.MaxHull; f.FillFuel(); }

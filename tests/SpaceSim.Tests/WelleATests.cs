@@ -38,10 +38,11 @@ public class WelleATests
             // Maßstab: der Fehler der alten Regel (Spieltest, 543/543) wurde in der Welt vor den größeren Stationen gemessen
             var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
             SkalierungTests.RevertScale(def);
+            def.Rules!.ShipVariants = false;
             ReichweiteTests.RevertReichweite(def);   // Reichweiten: die Meldehäufigkeit wurde mit den alten Reichweiten gemessen
             u = WorldBuilder.Build(def);
         }
-        else u = DemoUniverse.Create();
+        else u = AbweichendeAusruestungTests.DefaultWithoutVariants();   // Zufallsfolge und Waffen der Gründerflotte wie bei der Kalibrierung
         new SimulationRunner().Run(u, 1);
         u.PlayerWallet.Credits = 50_000f;
         return u;

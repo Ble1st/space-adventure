@@ -86,7 +86,7 @@ public class LifecycleTests
     [Fact]
     public void RichTrader_BuysAnotherShip_FromAYardKit_UpToCap()
     {
-        var u = DemoUniverse.Create();
+        var u = AbweichendeAusruestungTests.DefaultWithoutVariants();   // Werksfit des Gründerschiffs: die Kopierregel kauft das Modell, nicht den abweichenden Fit des Elternschiffs
         u.Rules.FleetChoosesModels = false;   // geprüft wird die Kopierregel (Phase 5c); die Modellwahl der Phase 6 hat eigene Tests
         u.Rules.QualityChances = new() { 1f, 0f, 0f, 0f };   // Phase 8: Güteklasse fest Standard — geprüft wird der Verbrauch der Grundregel (der Wurf hing sonst vom Zufallsstand ab, den die Bauschiffe der Startwelt verschieben)
         var yard = Yard(u);

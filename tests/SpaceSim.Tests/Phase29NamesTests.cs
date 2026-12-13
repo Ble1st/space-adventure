@@ -76,7 +76,7 @@ public class Phase29NamesTests
         Assert.DoesNotContain(a1.StationsById(), s => s.Name.Contains("{owner}"));
         // die Wirtschaft ist von den Namen unabhängig (eigener Namenszufall)
         var fixedNames = TestWorlds.Def();   // Schalter wie die Standardwelt (seit „Treibstoff und Forschung dauerhaft an“ beide an), nur feste Namen
-        fixedNames.Rules!.StationSpread = true;   // Stationsabstand: wie die Standardwelt (a1), sonst andere Positionen
+        fixedNames.Rules!.StationSpread = true; fixedNames.Rules.ShipVariants = true;   // abweichende KI-Ausrüstung: wie die Standardwelt   // Stationsabstand: wie die Standardwelt (a1), sonst andere Positionen
         var c = WorldBuilder.Build(fixedNames, 11);
         new SimulationRunner().Run(a1, 300); new SimulationRunner().Run(c, 300);
         Assert.Equal(a1.Rng.State, c.Rng.State);

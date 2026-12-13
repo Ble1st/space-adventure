@@ -72,7 +72,7 @@ public class ModuleGoodsTests
     [Fact]
     public void ErsterModulsatz_Vollstaendig_TitanPlatinAlsEngpass()
     {
-        var u = DemoUniverse.Create();
+        var u = AbweichendeAusruestungTests.DefaultWithoutVariants();
         var slots = u.Modules.Values.Select(m => m.Slot).ToHashSet();
         Assert.Superset(new HashSet<string> { "reactor", "storage", "engine", "cargo", "tool", "shield", "armor" }, slots);
         Assert.True(u.Modules["fuel_tank_s"].Stats["fuelCapacity"] > 0f);       // Tank

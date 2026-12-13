@@ -170,7 +170,7 @@ public class MultiroleTests
     /// </summary>
     internal static float OrePerTick(string model, int ticks)
     {
-        var u = DemoUniverse.Create();
+        var u = AbweichendeAusruestungTests.DefaultWithoutVariants(); // Messaufbau
         foreach (var s in u.Ships.Values.Where(s => s.Controller == Controller.Ai).ToList()) u.RemoveShip(s.Id, "test");
         var ship = AddAi(u, model, ShipRole.Miner, sector: 2, credits: 3000f);
         float ore = 0f;
@@ -192,7 +192,7 @@ public class MultiroleTests
     /// </summary>
     internal static float TradeProfitPerTick(string model, int ticks)
     {
-        var u = DemoUniverse.Create();
+        var u = AbweichendeAusruestungTests.DefaultWithoutVariants(); // Messaufbau
         foreach (var s in u.Ships.Values.Where(s => s.Controller == Controller.Ai).ToList()) u.RemoveShip(s.Id, "test");
         var lux = u.FindGood("luxury_goods")!.Id;
         var seller = u.Stations.Values.First(s => s.TypeKey == "luxury_workshop");

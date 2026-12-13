@@ -43,6 +43,7 @@ public partial class Main : Node3D
 		if (!TestKnowAll || TestNewRules) return;
 		def.Rules ??= new EconomyRules();
 		def.Rules.RangeScaleV2 = false; def.Rules.HitCurveV2 = false; def.Rules.RoleDistances = false;
+		def.Rules.ShipVariants = false;   // Abweichende KI-Ausruestung: Pruefstufen erwarten Werksfits (Stufe 260 schaltet eigens ein)
 		def.Rules.EncounterMotion = false;   // NPC-Bewegung bei Begegnungen: Startabstand und Bahnen der Prüfstufen sind auf die feste Bewegung kalibriert (Stufe 220 schaltet eigens ein)
 	}
 

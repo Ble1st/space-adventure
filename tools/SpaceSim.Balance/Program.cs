@@ -60,6 +60,8 @@ if (opts.TryGetValue("shieldsectors", out var shSecOpt)) worldDef.Rules.ShieldSe
 if (opts.TryGetValue("suns", out var sunOpt)) worldDef.Rules.Suns = sunOpt == "on";
 // Stationsabstand: --spread on|off (aus = alte Startpositionen und Lücken, Welt bitgleich)
 if (opts.TryGetValue("spread", out var spreadOpt)) worldDef.Rules.StationSpread = spreadOpt == "on";
+// Abweichende KI-Ausrüstung: --variants on|off (aus = Werksfits, Welt bitgleich)
+if (opts.TryGetValue("variants", out var variantsOpt)) worldDef.Rules.ShipVariants = variantsOpt == "on";
 // Türme richten aus: --turrets on|off (aus = Türme feuern ohne Ausrichtzeit, Welt bitgleich)
 if (opts.TryGetValue("turrets", out var turretOpt)) worldDef.Rules.TurretTracking = turretOpt == "on";
 // NPC-Bewegung bei Begegnungen: --motion on|off (aus = feste Bewegung und alter Startabstand im Spielersektor)

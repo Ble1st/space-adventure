@@ -540,7 +540,7 @@ public sealed class PirateSystem : ISimSystem
             if (r.PirateChoosesModels)
             {
                 // Phase 29: Güteklasse auch beim Bau im Versteck (ohne Werftlager: nur freie bessere Module, wie bei den Gründerschiffen)
-                var q = ShipQualityRoll.Roll(u, cls!, cls!.Slots, model!.Fit, null, null);
+                var q = ShipQualityRoll.Roll(u, cls!, cls!.Slots, model!.Fit, null, null, variants: true);
                 ship = ShipPurchase.Create(u, u.NewShipId(), model.Key, q.Slots, q.Fit, ShipRole.Pirate, Controller.Ai, a.Id, hideout!, 0f, q.Grade);
             }
             else ship = ShipPurchase.Create(u, u.NewShipId(), model!.Key, cls!.Slots, model.Fit, ShipRole.Pirate, Controller.Ai, a.Id, hideout!, 0f);

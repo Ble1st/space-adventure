@@ -470,7 +470,7 @@ public static class WorldBuilder
                 // Phase 11: Polizei und Kaperschiffe sind keine Gründerschiffe der Wirtschaft (keine Güteklasse); sie starten an ihrer Heimatbasis
                 // Ausbau Punkt 17: Kriegsschiffe eines gesetzlosen Besitzers ebenso (ihre Heimatbasis ist sein Versteck)
                 if (role is ShipRole.Police or ShipRole.Pirate
-                    || role == ShipRole.Warship && u.Actors.TryGetValue(owner, out var oa) && oa.Kind == ActorKind.Outlaw) PlaceAtHomeBase(u, ship);
+                    || role == ShipRole.Warship && u.Actors.TryGetValue(owner, out var oa) && oa.Kind == ActorKind.Outlaw) { PlaceAtHomeBase(u, ship); VaryFounder(u, ship); }
                 else RollFounderQuality(u, ship);
                 u.AddShip(ship);
             }
@@ -781,11 +781,24 @@ public static class WorldBuilder
     static void RollFounderQuality(Universe u, Ship ship)
     {
         if (!u.Rules.FounderQuality || !ship.HasModel || !u.ShipModels.TryGetValue(ship.ModelKey, out var model) || !u.ShipClasses.TryGetValue(model.ClassKey, out var cls)) return;
-        var q = Simulation.ShipQualityRoll.Roll(u, cls, ship.Slots, ship.Fit, null, null);
+        var q = Simulation.ShipQualityRoll.Roll(u, cls, ship.Slots, ship.Fit, null, null, variants: true);   // Gütewurf, danach ggf. abweichende Ausrüstung
         ship.Quality = q.Grade;
-        if (q.Grade == ShipQuality.Standard) return;
+        if (q.Grade == ShipQuality.Standard && q.Fit.SequenceEqual(ship.Fit)) return;
         ship.Slots = q.Slots;
         ship.Fit = q.Fit;
+        ship.RecomputeStats(u);
+        ship.CargoCapacity = ship.Stats.Cargo;
+        ship.Hull = ship.MaxHull;
+        ship.FillFuel();
+    }
+
+    /// <summary>Abweichende Ausrüstung für Gründerschiffe ohne Gütewurf (Polizei, Kaperschiffe, Kriegsschiffe Gesetzloser); Regel aus = nichts.</summary>
+    static void VaryFounder(Universe u, Ship ship)
+    {
+        if (!Simulation.ShipVariants.Enabled(u) || !ship.HasModel || !u.ShipModels.TryGetValue(ship.ModelKey, out var model) || !u.ShipClasses.TryGetValue(model.ClassKey, out var cls)) return;
+        var v = Simulation.ShipVariants.Apply(u, cls, ship.Slots, model.Fit, ship.Fit, null, null);
+        if (v.Swapped == 0) return;
+        ship.Fit = v.Fit;
         ship.RecomputeStats(u);
         ship.CargoCapacity = ship.Stats.Cargo;
         ship.Hull = ship.MaxHull;

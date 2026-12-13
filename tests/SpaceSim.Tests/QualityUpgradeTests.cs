@@ -23,6 +23,7 @@ public class QualityUpgradeTests
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         def.Rules!.FounderQuality = false;
+        def.Rules.ShipVariants = false;   // Einheitsflotte: keine abweichende KI-Ausrüstung (die Gütewürfe dieser Tests sind zufallsfolgeabhängig)
         return WorldBuilder.Build(def, seed);
     }
 

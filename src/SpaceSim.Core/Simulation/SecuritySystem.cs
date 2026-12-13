@@ -187,10 +187,11 @@ public sealed class SecuritySystem : ISimSystem
             float price = ShipPurchase.Price(u, yard, needs, ShipPurchase.AssemblyOf(u, yard));
             float keep = priority ? 0f : MathF.Max(r.PoliceReserve, FactionViability.Reserve(u, f) + FactionViability.ReplacementCost(u, f));
             if (actor.Treasury.Credits < price + keep) return null;
-            ShipPurchase.Consume(yard, needs);
+            var vp = ShipVariants.ForPurchase(u, cls, model.Fit, yard, needs);   // abweichende Ausrüstung (Modulware wird mitgetauscht)
+            ShipPurchase.Consume(yard, vp.Materials ?? needs);
             yard.Credits += price;
             actor.Treasury.Credits -= price;
-            var ship = ShipPurchase.Create(u, u.NewShipId(), model.Key, cls.Slots, model.Fit, ShipRole.Police, Controller.Ai, actor.Id, yard, 0f);
+            var ship = ShipPurchase.Create(u, u.NewShipId(), model.Key, cls.Slots, vp.Fit, ShipRole.Police, Controller.Ai, actor.Id, yard, 0f);
             ship.HomeBase = home.Id;
             ship.JobSince = u.Tick;
             u.AddShip(ship);
@@ -214,7 +215,7 @@ public sealed class SecuritySystem : ISimSystem
         float threat = Territory(u, f).Select(s => s.Threat).DefaultIfEmpty(0f).Max();
         if (CombatModels.AtYard(u, home.Sector, actor.Treasury.Credits - keep, CombatModels.Heavy(u, threat)) is not { } pick) return null;
         // Güteklasse würfeln wie die Wirtschaftsflotte (bessere Module aus dem Werftlager)
-        var q = ShipQualityRoll.Roll(u, pick.Class, pick.Class.Slots, pick.Model.Fit, pick.Yard, pick.Needs);
+        var q = ShipQualityRoll.Roll(u, pick.Class, pick.Class.Slots, pick.Model.Fit, pick.Yard, pick.Needs, variants: true);
         ShipPurchase.Consume(pick.Yard, q.Materials ?? pick.Needs);
         pick.Yard.Credits += pick.Price;
         actor.Treasury.Credits -= pick.Price;

@@ -50,7 +50,7 @@ public static class Derelicts
         float share = Math.Clamp(r.WreckCargoShare, 0f, 1f);
         foreach (var g in ship.Cargo.Keys.OrderBy(k => k.Value))
             if (ship.Cargo[g] * share > 0.001f) cargo[g] = ship.Cargo[g] * share;
-        var d = Create(u, ship.ModelKey, at?.Sector ?? ship.Sector, at?.Pos ?? ship.Position, u.FreeActor, hull, u.Tick + r.DerelictTicks, cargo, ship.Fuel);
+        var d = Create(u, ship.ModelKey, at?.Sector ?? ship.Sector, at?.Pos ?? ship.Position, u.FreeActor, hull, u.Tick + r.DerelictTicks, cargo, ship.Fuel, ship.Fit);   // das verlassene Schiff behält seine echte Ausrüstung
         if (d is null) return null;
         u.Events.Publish(new DerelictCreated(d.Id, d.Sector, ship.Id, "abandoned", $"Die Besatzung hat {Name(u, d)} verlassen — es treibt herrenlos."));
         return d;
@@ -61,14 +61,14 @@ public static class Derelicts
     /// <paramref name="fuel"/> null = voller Tank.
     /// </summary>
     public static Ship? Create(Universe u, string modelKey, SectorId sector, Vec2 pos, ActorId owner, float hullShare, long until,
-        IReadOnlyDictionary<GoodId, float>? cargo = null, IReadOnlyDictionary<GoodId, float>? fuel = null)
+        IReadOnlyDictionary<GoodId, float>? cargo = null, IReadOnlyDictionary<GoodId, float>? fuel = null, IReadOnlyList<string?>? fit = null)
     {
         if (!u.ShipModels.TryGetValue(modelKey, out var m) || !u.ShipClasses.TryGetValue(m.ClassKey, out var cls)) return null;
         var ship = new Ship
         {
             Id = u.NewShipId(), Role = ShipRole.Derelict, Controller = Controller.None, Owner = owner, Sector = sector, Position = pos, ModelKey = modelKey,
             Slots = cls.Slots.Select(s => new ClassSlot { Type = s.Type, Size = s.Size, Facing = s.Facing, Arc = s.Arc }).ToList(),
-            Fit = new List<string?>(m.Fit), DerelictUntil = until,
+            Fit = fit is not null && u.ShipClasses[m.ClassKey].Slots.Count == fit.Count ? new List<string?>(fit) : ShipVariants.ForSpawn(u, cls, m.Fit), DerelictUntil = until,
         };
         m.ApplySlotArcs(ship.Slots, u.Rules);
         if (ship.RecomputeStats(u)) ship.CargoCapacity = ship.Stats.Cargo;

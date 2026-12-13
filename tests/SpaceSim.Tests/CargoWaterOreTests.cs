@@ -232,6 +232,9 @@ public class CargoWaterOreTests
         // Schwenkbereichen zusammen 644/3604 = 17,9 % trockene Proben (Grenze 17 %), jede Regel allein darunter; die Raubzüge verschieben die Zufallsfolge
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         ReichweiteTests.RevertReichweite(def);
+        // Abweichende KI-Ausrüstung: verschiebt nur die Zufallsfolge — trockene Proben Seeds 1/2/3/4 aus 666/484/536/401, an 483/655/437/623 von 3604 (Ø 14,5 % → 15,2 %, Streuung 11–19 % in beide Richtungen);
+        // der Standardseed fiel mit Schalter an auf 21 % (Rauschen der Grenze 17 %), darum wie bei den Kampfschaltern mit alter Zufallsfolge gemessen
+        def.Rules!.ShipVariants = false;
         var u = WorldBuilder.Build(def, null, null);
         u.Rules.TurretTracking = false; u.Rules.StrafeRuns = false; u.Rules.ShipDamageFactor = 1f; u.Rules.HeavyShipDamageFactor = 1f; u.Rules.MissileSpeedFactor = 1f;   // Flug-Feuerfrei: Grenzwert 15 % ist knapp (mit dem neuen Flugmuster 15,3 %, Zufallsfolge verschoben) — Messung mit dem alten Muster
         var exported = new Dictionary<GoodId, float>();

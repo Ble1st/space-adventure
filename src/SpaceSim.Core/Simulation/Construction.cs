@@ -91,10 +91,11 @@ public static class ConstructionRules
                 float cost = price + r.NewShipStartCredits;
                 float keep = priority ? 0f : MathF.Max(r.SubsidyReserve, FactionViability.Reserve(u, f) + FactionViability.ReplacementCost(u, f));
                 if (actor.Treasury.Credits < cost + keep) return null;
-                ShipPurchase.Consume(yard, needs);
+                var vp = ShipVariants.ForPurchase(u, cls, model.Fit, yard, needs);   // abweichende Ausrüstung (Modulware wird mitgetauscht)
+                ShipPurchase.Consume(yard, vp.Materials ?? needs);
                 yard.Credits += price;
                 actor.Treasury.Credits -= cost;
-                var ship = ShipPurchase.Create(u, u.NewShipId(), model.Key, cls.Slots, model.Fit, ShipRole.Builder, Controller.Ai, actor.Id, yard, r.NewShipStartCredits);
+                var ship = ShipPurchase.Create(u, u.NewShipId(), model.Key, cls.Slots, vp.Fit, ShipRole.Builder, Controller.Ai, actor.Id, yard, r.NewShipStartCredits);
                 ship.JobSince = u.Tick;
                 u.AddShip(ship);
                 u.Events.Publish(new TreasuryUpkeep(actor.Id, "builder", cost, 0f));
