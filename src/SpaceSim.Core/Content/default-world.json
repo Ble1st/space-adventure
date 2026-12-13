@@ -399,6 +399,7 @@
   "rangeScaleV2": true,
   "hitCurveV2": true,
   "roleDistances": true,
+  "encounterMotion": true,
   "heavyModules": true,
   "shieldSectors": true,
   "suns": true,

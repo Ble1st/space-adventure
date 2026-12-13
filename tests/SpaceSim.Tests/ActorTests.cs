@@ -331,10 +331,16 @@ public class ActorTests
         var u = Fresh();
         double taxed = 0, invested = 0, refunded = 0, upkeep = 0, tolls = 0;
         double start = u.Actors.Values.Where(a => a.Id != u.PlayerActor).Sum(a => (double)a.Treasury.Credits);   // Phase 11: Startkasse der Piraten
+        SimEvent? last = null;
         u.Events.Raised += e =>
         {
+            var before = last; last = e;
             switch (e)
             {
+                // Schiffskauf aus der Kasse über die gewichtete Ziehung (FleetSystem.Expand, Kasse einer Firma): ohne vorangehendes TreasuryUpkeep "fleet"
+                // (das nur BuyFromTreasury meldet) ist die Ziehung die einzige Buchung — sonst wäre sie doppelt
+                case InvestorChosen { Source: InvestorSource.Treasury, Purpose: "ship" } cs when before is not TreasuryUpkeep { Purpose: "fleet" } tf || tf.Actor != cs.Holder:
+                    invested += cs.Amount; break;
                 case TaxCollected t: taxed += t.Amount; break;
                 case TreasuryUpkeep k: upkeep += k.Amount; break;   // Phase 10: Regierungsstationen und Sperren zahlen aus der Kasse
                 case TollPaid p: tolls += p.Amount; break;           // Phase 10: Zoll fließt in die Kasse der Sektorfraktion

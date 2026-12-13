@@ -173,13 +173,19 @@ public sealed class CombatSystem : ISimSystem
             else { _steps.Add(new CombatPilotStep(p.Pos, p.Dir, 0f)); continue; }
             float bodyR = reference is null && !d.Siege.IsNone && SiegeTargets.Resolve(u, d.Siege) is { } stBody ? stBody.Radius : 0f;
             float arena = u.Sectors.TryGetValue(e.Sector, out var asec) ? MathF.Max(50f, asec.ArenaRadius(u.Rules)) : 0f;
-            var input = new CombatPilotInput(p.Pos, p.Dir, speed, refPos, d.Move, d.Distance, CombatSense.MaxRange(u, ship), (i % 2 == 0) ? 1f : -1f, bodyR, arena, TurnDeg: u.Rules.SizeTurnRates ? ShipHandling.TurnDeg(u.Rules, Docking.SizeOf(u, ship)) : 0f);   // Wenden nach Größenklasse
+            bool lively = EncounterMotion.Applies(u, e, ship);   // NPC-Bewegung bei Begegnungen: atmender Abstand, Vorbeiflug, Ausweichen
+            float wanted = lively && d.Move == CombatMove.Approach ? EncounterMotion.Breathe(u, ship, d.Distance) : d.Distance;
+            var input = new CombatPilotInput(p.Pos, p.Dir, speed, refPos, d.Move, wanted, CombatSense.MaxRange(u, ship), (i % 2 == 0) ? 1f : -1f, bodyR, arena, TurnDeg: u.Rules.SizeTurnRates ? ShipHandling.TurnDeg(u.Rules, Docking.SizeOf(u, ship)) : 0f);   // Wenden nach Größenklasse
             if (u.Rules.SimpleCombat)   // Stufe A: verfolgen und schießen (Folge-Flug, kein Kreisen/Vorbeiflug)
             {
-                _steps.Add(CombatPursuit.Step(CombatPursuit.Prepare(u, input, ship, reference, bodyR, seconds), seconds, u.Rules));
+                var prepared = CombatPursuit.Prepare(u, input, ship, reference, bodyR, seconds);
+                if (lively && EncounterMotion.StrafeNow(u, ship, prepared)) { _steps.Add(EncounterMotion.Strafe(u, ship, prepared, seconds)); continue; }
+                var pstep = CombatPursuit.Step(prepared, seconds, u.Rules);
+                _steps.Add(lively && d.Move != CombatMove.Flee ? EncounterMotion.Weave(u, e, p, ship, prepared, pstep, seconds) : pstep);
                 continue;
             }
-            _steps.Add(CombatManeuvers.Step(u, e, p, ship, input, seconds));   // Lebhafte Manöver (ohne Regel = Autopilot)
+            var mstep = CombatManeuvers.Step(u, e, p, ship, input, seconds);   // Lebhafte Manöver (ohne Regel = Autopilot)
+            _steps.Add(lively && d.Move != CombatMove.Flee && !u.Rules.CombatManeuvers ? EncounterMotion.Weave(u, e, p, ship, input, mstep, seconds) : mstep);
         }
         for (int i = 0; i < e.Participants.Count; i++)
         {
@@ -258,7 +264,7 @@ public sealed class CombatSystem : ISimSystem
         for (int slot = 0; slot < ship.Fit.Count; slot++)
         {
             if (ship.Fit[slot] is not { } key || !u.Modules.TryGetValue(key, out var m) || !m.IsWeapon) continue;
-            while (p.Timers.Count <= slot) p.Timers.Add(0f);
+            while (p.Timers.Count <= slot) p.Timers.Add(p.Timers.Count == slot ? EncounterMotion.SlotOffset(u, e, ship, slot) : 0f);   // NPC-Bewegung bei Begegnungen: Slots lösen versetzt aus
             if (p.Timers[slot] > 0f) p.Timers[slot] = MathF.Max(0f, p.Timers[slot] - seconds);
             if (!fire || p.Timers[slot] > 0f || ship.ConditionOf(slot) < r.ModuleFailCondition) continue;
             bool missile = r.Warfare && Missiles.IsMissile(m);   // Phase 28: Raketenwerfer

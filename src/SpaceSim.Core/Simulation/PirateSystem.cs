@@ -457,7 +457,7 @@ public sealed class PirateSystem : ISimSystem
             if ((e.Kind != EncounterKind.Raid && !police) || e.Sector != u.PlayerSector || !u.Ships.TryGetValue(e.Source, out var raider) || raider.Transit is not null
                 || raider.Sector != e.Sector || !u.Ships.TryGetValue(e.Target, out var player) || player.Sector != e.Sector) continue;
             var to = player.Position - raider.Position;
-            float dist = to.Length, keep = u.Rules.RaidApproachDistance;
+            float dist = to.Length, keep = MathF.Max(u.Rules.RaidApproachDistance, Combat.EncounterMotion.StartDistance(u, raider, 0f));   // NPC-Bewegung: hält vor dem Gefecht den Startabstand
             if (dist <= keep) continue;
             float step = MathF.Min(dist - keep, Travel.SpeedOf(raider) * Combat.ShipSystems.Seconds(dt));
             raider.Position += to * (step / dist);

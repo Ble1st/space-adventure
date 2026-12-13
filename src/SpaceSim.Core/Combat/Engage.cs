@@ -184,7 +184,7 @@ public static class Engage
         e.Victim = victim.Id;
         // Phase 25: im räumlichen Gefecht steht das Opfer, wo es ist; der Kaperer kommt aus seiner Richtung im Anfangsabstand heran
         var vPos = victim.Position;
-        Join(u, e, raider, 0, CombatTactics.Raider, 0f, e.Spatial ? CombatSpace.Around(vPos, raider.Position, r.CombatStartDistance) : null);
+        Join(u, e, raider, 0, CombatTactics.Raider, 0f, e.Spatial ? CombatSpace.Around(vPos, raider.Position, EncounterMotion.StartDistance(u, raider, r.CombatStartDistance)) : null);   // NPC-Bewegung: Startabstand nach Ausrüstung
         Join(u, e, victim, 1, victim.Id == u.PlayerShip ? CombatTactics.Player : CombatTactics.Trader, r.CombatStartDistance, e.Spatial ? vPos : null);
         foreach (var esc in FleetGuards.Escorts(u, victim, sector.Id))
             if (!u.Fights.IsEngaged(esc.Id)) Join(u, e, esc, 1, CombatTactics.Escort, r.CombatStartDistance, e.Spatial ? CombatSpace.Around(vPos, esc.Position, 8f) : null);
@@ -194,7 +194,7 @@ public static class Engage
         {
             e.Police = police[0].Id;
             Join(u, e, police[0], 1, CombatTactics.Police, r.CombatStartDistance + r.CombatHelperDistance,
-                e.Spatial ? CombatSpace.Around(vPos, police[0].Position, r.CombatStartDistance + r.CombatHelperDistance) : null);
+                e.Spatial ? CombatSpace.Around(vPos, police[0].Position, EncounterMotion.StartDistance(u, police[0], r.CombatStartDistance) + r.CombatHelperDistance) : null);
         }
         Wanted.Report(u, raider.Owner, sector.Owner, "piracy");
         u.Events.Publish(new EncounterStarted(e.Id, sector.Id, EncounterCause.Raid, raider.Id, victim.Id,
@@ -212,7 +212,7 @@ public static class Engage
         e.RaiderOwner = raider.Owner;
         e.Police = hunter.Id;
         Join(u, e, hunter, 0, ThreatMap.IsPolice(hunter) ? CombatTactics.Police : CombatTactics.Escort, 0f,
-            e.Spatial ? CombatSpace.Around(raider.Position, hunter.Position, r.CombatStartDistance) : null);
+            e.Spatial ? CombatSpace.Around(raider.Position, hunter.Position, EncounterMotion.StartDistance(u, hunter, r.CombatStartDistance)) : null);
         Join(u, e, raider, 1, CombatTactics.Raider, r.CombatStartDistance, e.Spatial ? raider.Position : null);
         string where = u.Sectors.TryGetValue(raider.Sector, out var sec) ? sec.Name : "?";
         u.Events.Publish(new EncounterStarted(e.Id, raider.Sector, EncounterCause.Intercept, hunter.Id, raider.Id, $"Gefecht in {where}: Streife stellt ein Kaperschiff"));
@@ -236,7 +236,7 @@ public static class Engage
         foreach (var p in police)
         {
             if (u.Fights.IsEngaged(p.Id) || n >= Math.Max(1, r.SquadronMaxMembers)) continue;
-            Join(u, e, p, 0, CombatTactics.Police, -HelperOffset(n), e.Spatial ? CombatSpace.Clear(u, sector.Id, CombatSpace.Around(at, p.Position, r.CombatStartDistance + HelperOffset(n))) : null);
+            Join(u, e, p, 0, CombatTactics.Police, -HelperOffset(n), e.Spatial ? CombatSpace.Clear(u, sector.Id, CombatSpace.Around(at, p.Position, EncounterMotion.StartDistance(u, p, r.CombatStartDistance) + HelperOffset(n))) : null);
             n++;
         }
         string who = u.Factions.TryGetValue(sector.Owner, out var fac) ? fac.Name : "Polizei";
@@ -263,7 +263,7 @@ public static class Engage
         foreach (var a in attackers)
         {
             if (u.Fights.IsEngaged(a.Id) || n >= Math.Max(1, r.SquadronMaxMembers)) continue;
-            Join(u, e, a, 0, CombatTactics.Police, -HelperOffset(n), e.Spatial ? CombatSpace.Clear(u, sector.Id, CombatSpace.Around(at, a.Position, r.CombatStartDistance + HelperOffset(n))) : null);
+            Join(u, e, a, 0, CombatTactics.Police, -HelperOffset(n), e.Spatial ? CombatSpace.Clear(u, sector.Id, CombatSpace.Around(at, a.Position, EncounterMotion.StartDistance(u, a, r.CombatStartDistance) + HelperOffset(n))) : null);
             n++;
         }
         string who = u.Factions.TryGetValue(sector.Owner, out var fac) ? fac.Name : "Kriegsmacht";

@@ -295,8 +295,10 @@ public class OpenPointsTests
         var purposes = new SortedSet<string>(StringComparer.Ordinal);
         double sunk = 0;
         void Add(ActorId a, double v) => flow[a] = flow.GetValueOrDefault(a) + v;
+        SimEvent? last = null;
         u.Events.Raised += e =>
         {
+            var before = last; last = e;
             switch (e)
             {
                 case TaxCollected t: Add(t.Treasury, t.Amount); break;
@@ -305,6 +307,8 @@ public class OpenPointsTests
                 case TreasuryUpkeep k: Add(k.Actor, -k.Amount); purposes.Add("-" + k.Purpose); break;
                 case TollPaid p: Add(p.To, p.Amount); break;
                 case InvestorChosen { Source: InvestorSource.Treasury, Purpose: not "ship" } c: Add(c.Holder, -c.Amount); break;   // Schiffskäufe aus der Kasse melden zusätzlich TreasuryUpkeep "fleet" (wie ActorTests)
+                case InvestorChosen { Source: InvestorSource.Treasury, Purpose: "ship" } cs when before is not TreasuryUpkeep { Purpose: "fleet" } tf || tf.Actor != cs.Holder:
+                    Add(cs.Holder, -cs.Amount); break;   // Kauf über die gewichtete Ziehung (FleetSystem.Expand) bucht nur die Ziehung
                 case ShipRetired { ToOwner: true } sr: Add(sr.Owner, sr.Credits); break;
                 case ConstructionAbandoned ab when u.Stations.TryGetValue(ab.Site, out var st) && st.Site is { InvestorActor: > 0 } bs: Add(new ActorId(bs.InvestorActor), ab.Refund); break;
             }
