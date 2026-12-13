@@ -398,7 +398,7 @@ verließen die Welt in 60000 Ticks nie (keine unrentable Linie). Der Hinweis „
 stand einmal „Hüllenplatten 64 % am oberen Deckel“ am Hauptsitz einer Gilde (die Kabine M braucht 2 Hüllenplatten, drei je Pelikan) — im 60000-Tick-Lauf nicht mehr; beobachten. Der
 Regalzielwert der Kabine M an den Werften ist [3, 3] (drei je Pelikan; [1, 1] vorher), der einzige Eingriff in die NPC-Wirtschaft außer der Zahlung des Fahrgelds.
 Lieferbarkeit des Pelikans je Werft: Messtest `FahrgastLinienTests.Inhalt_PelikanWirdImLaufBeiWerftenLieferbar_Messung` (Ausgabe im Testprotokoll). Mit 6 Linien und 20000 Ticks
-Laufzeit stehen 6 Linienschiffe und 3 Taxis; das erste Linienschiff läuft nach etwa 1000–3000 Ticks, die übrigen folgen im Takt des Werftlagers.
+Laufzeit stehen 6 Linienschiffe und 3 Taxis (Standardwelt, Samen 11: nach 5000 Ticks 1, nach 10000 2, nach 15000 3 Linienschiffe, die übrigen folgen im Takt des Werftlagers). Im Balance-Lauf (anderer Samen und Namen) waren es nach 20000 Ticks 2/6 und nach 60000 Ticks 4/6 Linienschiffe: die Lieferbarkeit des Pelikans an den Werften begrenzt den Aufbau, nicht die Nachfrage.
 
 Tests: `FahrgastLinienTests` (Inhalt/Fit/Tempo/Plätze, Werftregale, Aufkommen, Linien, Betrieb mit Taxis, Geldfluss ohne Schöpfung, Abgang, Lösegeld/Verlust/Geleit, Anzeige deutsch und
 englisch, Determinismus, Speichern/Laden bitgleich, Schalter aus bitgleich); Selbsttest-Stufe 290 (`SelfTest.PassengerLines.cs`: Pelikan unterwegs, Zielkarte/Scan/Funk, „Fahrgäste“ in den
