@@ -1,3 +1,4 @@
+using SpaceSim.Core.Weapons;
 using SpaceSim.Core.Events;
 using SpaceSim.Core.Model;
 using SpaceSim.Core.Simulation;
@@ -42,15 +43,25 @@ public static class Missiles
     /// Flugstrecke = <paramref name="distance"/>, Tempo aus <c>missileSpeed</c>.
     /// </summary>
     public static MissileFlight Launch(Universe u, Encounter e, Ship? shooter, Station? fromStation, int side, Module m, in WeaponProfile w,
-        ShipId target, SiegeRef targetSiege, float distance, Vec2 from, int slot = -1)
+        ShipId target, SiegeRef targetSiege, float distance, Vec2 from, int slot = -1, Vec2? heading = null)
     {
         if (shooter is not null && u.Rules.AmmoActive)
             shooter.Systems.MissilesMissing = MathF.Min(shooter.Stats.MissileCapacity, shooter.Systems.MissilesMissing + 1f);
         float speed = MathF.Max(1f, m.Stat("missileSpeed") * MathF.Max(0.1f, u.Rules.MissileSpeedFactor));
+        // Regel missileLaunchStraight: erst geradeaus in Werferrichtung, dann zum Ziel — die Flugstrecke ist Gerade + Weg vom Geradeaus-Endpunkt zum Ziel
+        Vec2 dir = default; float total = MathF.Max(0f, distance);
+        if (u.Rules.MissileLaunchStraight && e.Spatial && shooter is not null && heading is { } hd && (hd.X != 0f || hd.Y != 0f)
+            && (SiegeTargets.Resolve(u, targetSiege) is { } stt ? (Vec2?)stt.Position : e.Of(target) is { } tgp ? tgp.Pos : null) is { } tpos)
+        {
+            dir = StraightDir(u, shooter, slot, hd);
+            float st = MathF.Max(0f, u.Rules.MissileStraightMeters);
+            var aim = (tpos - from).Length > 1e-4f ? (tpos - from).Normalized() : dir;
+            total = st + Vec2.Distance(from + dir * st, from + aim * MathF.Max(0f, distance));
+        }
         var f = new MissileFlight
         {
             Shooter = shooter?.Id ?? default, FromStation = fromStation?.Id ?? default, Owner = shooter?.Owner ?? fromStation?.Owner ?? default, Side = side, Module = m.Key,
-            Target = target, Station = targetSiege.Station, Gate = targetSiege.Gate, Left = MathF.Max(0f, distance), Total = MathF.Max(0f, distance), Speed = speed, From = from, Slot = slot,
+            Target = target, Station = targetSiege.Station, Gate = targetSiege.Gate, Left = total, Total = total, Speed = speed, From = from, Slot = slot, Dir = dir,
         };
         e.Missiles.Add(f);
         e.Shots++;
@@ -162,12 +173,32 @@ public static class Missiles
         AtBase(u, ship, owner.Treasury, owner.Id);
     }
 
+    /// <summary>Startrichtung der Rakete: Blickrichtung des Schiffs gedreht um die Ausrichtung des Werfer-Slots (Bug 0, Backbord +90).</summary>
+    public static Vec2 StraightDir(Universe u, Ship ship, int slot, Vec2 heading) =>
+        CombatAutopilot.FromBearing(FiringArc.Bearing(heading) + (slot >= 0 ? TurretTracking.FacingOf(ship, slot) : 0f));
+
     /// <summary>Position einer Rakete im räumlichen Gefecht (Darstellung): vom Start zum aktuellen Ziel nach dem Fortschritt.</summary>
     public static Vec2 PositionOf(Universe u, Encounter e, MissileFlight f, float aheadSeconds = 0f)
     {
         Vec2 to = SiegeTargets.Resolve(u, f.Siege) is { } st ? st.Position
             : e.Of(f.Target) is { } tp ? tp.Pos : f.From;
         float left = MathF.Max(0f, f.Left - f.Speed * MathF.Max(0f, aheadSeconds));   // nur Darstellung: Zwischenstand zwischen zwei Ticks
+        if (f.Dir.X != 0f || f.Dir.Y != 0f)
+        {
+            // Regel missileLaunchStraight: zuerst geradeaus, danach weich (Glättung über MissileTurnMeters) auf die Gerade zum Ziel einschwenken
+            float lead = MathF.Max(0f, u.Rules.MissileStraightMeters);
+            float s = Math.Clamp(f.Total - left, 0f, f.Total);
+            if (s <= lead) return f.From + f.Dir * s;
+            var p1 = f.From + f.Dir * lead;
+            float rest = f.Total - lead;
+            float q = rest > 1e-4f ? Math.Clamp((s - lead) / rest, 0f, 1f) : 1f;
+            var line = p1 + (to - p1) * q;
+            float turn = MathF.Min(MathF.Max(0.001f, u.Rules.MissileTurnMeters), MathF.Max(rest, 0.001f));
+            float t = Math.Clamp((s - lead) / turn, 0f, 1f);
+            float w = t * t * (3f - 2f * t);
+            var straight = p1 + f.Dir * (s - lead);
+            return straight + (line - straight) * w;
+        }
         float k = f.Total > 0f ? Math.Clamp(1f - left / f.Total, 0f, 1f) : 1f;
         return f.From + (to - f.From) * k;
     }

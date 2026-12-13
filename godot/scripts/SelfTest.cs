@@ -2900,6 +2900,7 @@ public partial class SelfTest : Node
 			case 216: if (WendenStage(_frame - _stageStart)) Next(); break;   // Wenden und Steuerdüsen (SelfTest.Wenden.cs)
 			case 220: if (BegegnungStage(_frame - _stageStart)) Next(); break;
 			case 222: if (HimmelWeltfestStage(_frame - _stageStart)) Next(); break;   // Himmel weltfest: Planet bleibt in der Weltrichtung, wandert bei Kurven durchs Bild (SelfTest.HimmelWeltfest.cs)
+			case 224: if (TuermeRaketenPolizeiStage(_frame - _stageStart)) Next(); break;   // Türme drehen sichtbar, Raketen erst geradeaus, Piratenangriff ohne Polizei (SelfTest.TuermeRaketenPolizei.cs)
 			case 223: if (BefehlXStage(_frame - _stageStart)) Next(); break;   // Befehlsstand: X beendet den Befehl, kein Wiedereintritt, Schiff nach Befehl aus dem Dock in voller Größe, ×10 ohne Kameraänderung (SelfTest.BefehlX.cs)
 			case 221: if (RueckRuckelStage(_frame - _stageStart)) Next(); break;   // Rückansicht ruckelt nicht, wenn eingeblendete Tasten das freie Feld verkleinern (SelfTest.RueckRuckeln.cs)   // NPC-Bewegung bei Begegnungen: Startabstand nach Ausrüstung, Anflug, Querbewegung, Spielerschiff unberührt (SelfTest.Begegnung.cs)
 			case 219: if (FernkampfStage(_frame - _stageStart)) Next(); break;   // Fernkampf-Ansicht (AP 2): Kamera 450, Nahzoom an Stationen, Zielpfeil mit Entfernung und Trefferchance, Taktikzoom, Strahl wächst (SelfTest.Fernkampf.cs)
@@ -2943,7 +2944,7 @@ public partial class SelfTest : Node
 
 	void Next() { _stage++; _stageStart = _frame; Ui.Screens.CommandScreen.TestHoldRebuild = false; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
-	const int LastStage = 223;
+	const int LastStage = 224;
 	string _p25RaiderEnd = "";
 	int _p25RaiderFight;
 	List<SectorId> _p8Sectors = new(); readonly HashSet<string> _p8Types = new(); int _p8Over;

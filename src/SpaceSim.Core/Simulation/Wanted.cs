@@ -101,7 +101,7 @@ public static class Wanted
         if (crime == "assault" && u.Feuds.Count > 0 && u.Actors.TryGetValue(actor, out var ac) && ac.Kind == ActorKind.Player && Feuds.PlayerFeudWith(u, victimOwner)) return new List<FactionId>();
         // Welle O (B3a): Strafexpedition gegen eine Banditenfraktion, die Zoll oder eine Sperre erhebt — kein Verbrechen
         if (u.Rules.BanditPunitiveExpedition && u.Actors.TryGetValue(actor, out var pa) && pa.Kind == ActorKind.Player && BanditPunitive.Allowed(u, victimOwner)) return new List<FactionId>();
-        var list = AssaultAuthorities(u, sector, victimOwner);
+        var list = Combat.LawfulTarget.Authorities(u, sector, victimOwner);   // gesetzlose Ziele: keine Fahndung, kein Ansehensverlust (Schalter lawfulTargets)
         foreach (var f in list)
         {
             Report(u, actor, f, crime);

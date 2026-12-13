@@ -176,10 +176,25 @@ public sealed class HardpointSet
 			if (info.Kind == "gun")
 			{
 				var basis = Mathf.Abs(dir.Dot(Vector3.Up)) > 0.99f ? Basis.Identity : Basis.LookingAt(dir, Vector3.Up);
-				w.Basis = basis * Basis.FromScale(Vector3.One * sz);
-				w.Position = d.Pos - basis * (info.Muzzle * sz);
-				model.AddChild(w);
-				b.Local = d.Pos; b.LocalDir = dir; b.Aims = false;
+				if (Mathf.Abs(dir.Dot(Vector3.Up)) <= 0.99f)
+				{
+					// Bogenstellung (fester Slot, Bogen < 360): das Rohr sitzt auf einem Dreh-Node um die Hochachse; der Core dreht den Turm innerhalb des Bogens
+					// (Turmwinkel im Spielzustand), die Ansicht zeigt genau diesen Winkel — vorher stand das Rohr starr und schoss trotzdem seitlich (Handytest).
+					var node = new Node3D { Name = $"Turret_{d.Index}", Position = d.Pos, Basis = basis };
+					model.AddChild(node);
+					b.Owned = node; b.Anchor = node; b.Turret = true; b.Aims = true; b.Rest = node.Basis; b.Angle = 0f;
+					w.Basis = Basis.FromScale(Vector3.One * sz);
+					w.Position = -(info.Muzzle * sz);
+					node.AddChild(w);
+					b.Local = Vector3.Zero; b.LocalDir = new Vector3(0f, 0f, -1f);
+				}
+				else
+				{
+					w.Basis = basis * Basis.FromScale(Vector3.One * sz);
+					w.Position = d.Pos - basis * (info.Muzzle * sz);
+					model.AddChild(w);
+					b.Local = d.Pos; b.LocalDir = dir; b.Aims = false;
+				}
 			}
 			else if (aimed)
 			{
@@ -227,7 +242,7 @@ public sealed class HardpointSet
 	/// <summary>Turm <paramref name="index"/> zum Ziel drehen (weich mit <paramref name="rate"/> rad/s; rate ≤ 0 = sofort). Starre Rohre und Schächte bleiben.</summary>
 	public void Aim(int index, Vector3 worldTarget, float delta, float rate = 6f)
 	{
-		if (!_byIndex.TryGetValue(index, out var b) || !b.Turret || !b.Aims || !b.Anchor.IsInsideTree() || b.Anchor.GetParent() is not Node3D parent) return;
+		if (!_byIndex.TryGetValue(index, out var b) || !b.Turret || !b.Aims || b.Def.Kind == "gun" || !b.Anchor.IsInsideTree() || b.Anchor.GetParent() is not Node3D parent) return;
 		var local = parent.GlobalTransform.AffineInverse() * worldTarget - b.Anchor.Transform.Origin;
 		var axis = b.Rest.Y.Normalized();
 		var flat = local - axis * local.Dot(axis);

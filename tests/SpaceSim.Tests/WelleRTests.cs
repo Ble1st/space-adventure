@@ -26,6 +26,7 @@ public class WelleRTests
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         def.Rules!.InfluenceFullStations = 0;
+        TuermeRaketenPolizeiTests.RevertTuermeRaketenPolizei(def);   // gesetzlose Ziele: diese Welle prüft die Fahndung der alten Regel (TuermeRaketenPolizeiTests: eigens an)
         tweak?.Invoke(def.Rules!);
         var u = WorldBuilder.Build(def);
         new SimulationRunner().Run(u, 1);

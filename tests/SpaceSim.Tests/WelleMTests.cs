@@ -29,6 +29,7 @@ public class WelleMTests
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         def.Rules!.InfluenceFullStations = 0;
+        TuermeRaketenPolizeiTests.RevertTuermeRaketenPolizei(def);   // gesetzlose Ziele: ältere Wellen prüfen die alte Fahndungsregel
         tweak?.Invoke(def.Rules!);
         var u = WorldBuilder.Build(def);
         new SimulationRunner().Run(u, 1);

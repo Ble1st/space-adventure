@@ -142,7 +142,7 @@ public static class PlayerGunnery
         if (u.Rules.Warfare && Missiles.IsMissile(m))
         {
             // Phase 28: Rakete — fliegt, Treffer erst am Ziel (Punktabwehr, Ausweichen)
-            Missiles.Launch(u, e, ship, null, me.Side, m, w, victim.Id, default, dist, ship.Position, slot);
+            Missiles.Launch(u, e, ship, null, me.Side, m, w, victim.Id, default, dist, ship.Position, slot, CombatAutopilot.FromBearing(headingDeg));
             while (me.Timers.Count <= slot) me.Timers.Add(0f);
             me.Timers[slot] = reload;
             return new GunShot(GunResult.Fired, default, e.Id, "Rakete unterwegs");
@@ -248,7 +248,7 @@ public static class PlayerGunnery
         me.LastShotTick = u.Tick;
         if (Missiles.IsMissile(m))
         {
-            Missiles.Launch(u, e, ship, null, me.Side, m, w, default, st.Ref, dist, ship.Position, slot);
+            Missiles.Launch(u, e, ship, null, me.Side, m, w, default, st.Ref, dist, ship.Position, slot, CombatAutopilot.FromBearing(headingDeg));
             while (me.Timers.Count <= slot) me.Timers.Add(0f);
             me.Timers[slot] = reload;
             return new GunShot(GunResult.Fired, default, e.Id, "Rakete unterwegs");
@@ -336,7 +336,7 @@ public static class PlayerCombat
         if (TargetIssue(u, player, target) is not null) return (null, null, null);
         var r = u.Rules;
         var sector = u.Sectors[player.Sector];
-        bool crime = !IsOutlaw(u, target.Owner) && !Wars.AtWar(u, u.PlayerActor, target.Owner);   // Runde 40: Angriffe auf Kriegsgegner sind kein Verbrechen
+        bool crime = LawfulTarget.IsCrime(u, sector.Id, target.Owner);   // Runde 40: Angriffe auf Kriegsgegner sind kein Verbrechen
         var mine = u.Fights.Of(player.Id);
         var theirs = u.Fights.Of(target.Id);
         if (mine is not null && theirs is not null && mine.Id == theirs.Id) return (mine, mine.Of(player.Id), mine.Of(target.Id));

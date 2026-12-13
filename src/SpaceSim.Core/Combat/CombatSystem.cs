@@ -301,7 +301,7 @@ public sealed class CombatSystem : ISimSystem
             if (!Gunnery.DrawPower(u, ship, w, out float reload)) continue;   // keine Leistung: die Waffe schweigt
             if (missile)
             {
-                Missiles.Launch(u, e, ship, null, p.Side, m, w, tp.Ship, default, dist, p.Pos, slot);
+                Missiles.Launch(u, e, ship, null, p.Side, m, w, tp.Ship, default, dist, p.Pos, slot, p.Dir);
                 while (p.Timers.Count <= slot) p.Timers.Add(0f);
                 p.Timers[slot] = reload;
                 continue;
@@ -359,7 +359,7 @@ public sealed class CombatSystem : ISimSystem
         if (!Gunnery.DrawPower(u, ship, w, out float reload)) return;
         if (missile)
         {
-            Missiles.Launch(u, e, ship, null, p.Side, m, w, default, st.Ref, dist, p.Pos, slot);
+            Missiles.Launch(u, e, ship, null, p.Side, m, w, default, st.Ref, dist, p.Pos, slot, p.Dir);
             while (p.Timers.Count <= slot) p.Timers.Add(0f);
             p.Timers[slot] = reload;
             return;

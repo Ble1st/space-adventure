@@ -161,7 +161,7 @@ public static class BanditTaxR
 /// </summary>
 public static class AttackVerdict
 {
-    public enum Kind { Own, War, Punitive, Crime, Free }
+    public enum Kind { Own, War, Punitive, Crime, Free, Lawless }
 
     public static Kind Of(Universe u, Station st)
     {
@@ -169,7 +169,9 @@ public static class AttackVerdict
         if (owner == u.PlayerActor) return Kind.Own;
         if (Wars.AtWar(u, u.PlayerActor, owner)) return Kind.War;
         if (BanditPunitive.Allowed(u, owner)) return Kind.Punitive;
-        return Wanted.AssaultAuthorities(u, st.Sector, owner).Count > 0 ? Kind.Crime : Kind.Free;
+        if (Combat.LawfulTarget.Lawless(u, owner)) return Kind.Lawless;
+        var auth = Combat.LawfulTarget.Authorities(u, st.Sector, owner);
+        return auth.Count > 0 ? Kind.Crime : Wanted.AssaultAuthorities(u, st.Sector, owner).Count > 0 ? Kind.Lawless : Kind.Free;
     }
 
     public static bool Crime(Universe u, Station st) => Of(u, st) == Kind.Crime;
@@ -204,6 +206,7 @@ public static class AttackVerdict
     {
         Kind.War => "Krieg: straflos",
         Kind.Punitive => "Strafexpedition: straflos",
+        Kind.Lawless => "Gesetzlose: straflos",
         Kind.Crime => "Angriff = Verbrechen",
         Kind.Free => "keine Fahndung",
         _ => "eigene Station",
@@ -211,7 +214,7 @@ public static class AttackVerdict
 
     static string VerdictShort(Kind k) => k switch
     {
-        Kind.War or Kind.Punitive or Kind.Free => "straflos",
+        Kind.War or Kind.Punitive or Kind.Free or Kind.Lawless => "straflos",
         Kind.Crime => "Verbrechen",
         _ => "eigen",
     };
@@ -236,6 +239,7 @@ public static class AttackVerdict
             Kind.Punitive => $"{owner} — Strafexpedition gegen Zoll erhebende Banditen, kein Verbrechen.",
             Kind.Crime => $"{owner} — Angriff ist ein Verbrechen (Fahndung bei {string.Join(", ", Wanted.AssaultAuthorities(u, st.Sector, st.Owner).Select(f => u.ActorName((ActorId)f)))}).",
             Kind.Free => $"{owner} — keine Fraktion fahndet hier.",
+            Kind.Lawless => $"{owner} — Gesetzlose, Angriff straflos (keine Polizei gegen dich).",
             _ => owner + ".",
         };
     }

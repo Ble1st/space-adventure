@@ -45,6 +45,7 @@ public static class TestWorlds
         def.RandomNames = false;   // Phase 29: Tests behalten die festen Fraktionsnamen der Weltdatei (gewürfelte Namen: Phase29NamesTests)
         def.Rules.ShipDamageFactor = 1f; def.Rules.HeavyShipDamageFactor = 1f; def.Rules.MissileSpeedFactor = 1f;   // Flug-Feuerfrei: ältere Kampftests sind auf die alten Werte kalibriert (KampfTests: neue Regeln eigens)
         ApplyTurretEnv(def.Rules, false);   // Türme richten aus: ältere Tests sind auf Türme ohne Ausrichtzeit kalibriert (TurmTests: eigens an)
+        def.Rules.MissileLaunchStraight = false; def.Rules.LawfulTargets = false;   // Raketen erst geradeaus / gesetzlose Ziele: ältere Kampf- und Fahndungstests sind auf die alten Regeln kalibriert (TuermeRaketenPolizeiTests: eigens an)
         def.Rules.ModelSlotArcs = false;   // Schwenkbereich je Modell: ältere Kampftests (Phase 28/31: Belagerungszeiten, Kriegsverlauf) sind auf die Klassenwerte der Slots kalibriert (SchwenkbereichTests: eigens an)
         ApplyRangeEnv(def.Rules);   // Reichweiten und Trefferkurve: ältere Kampftests sind auf die alten Reichweiten kalibriert (ReichweiteTests: eigens an)
         def.Rules.EncounterMotion = Environment.GetEnvironmentVariable("SPACESIM_MOTION") == "on";   // NPC-Bewegung bei Begegnungen: ältere Kampftests sind auf die feste Bewegung kalibriert (BegegnungsbewegungTests: eigens an)

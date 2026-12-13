@@ -400,6 +400,9 @@ public sealed class MissileSave
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int FromStation { get; set; }
     /// <summary>Phase 31: Ziel Tor (0 = keins).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Gate { get; set; }
+    /// <summary>Regel missileLaunchStraight: Startrichtung (0/0 = alte Flugbahn).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float DirX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float DirY { get; set; }
 }
 
 /// <summary>Phase 28: Kampfzustand einer Station (Fehlbeträge, Schildpause, Geschützuhren, ausgeschaltet).</summary>
