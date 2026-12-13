@@ -53,6 +53,7 @@ public static class TestWorlds
         def.Rules.StationSpread = Environment.GetEnvironmentVariable("SPACESIM_SPREAD") == "on";   // Stationsabstand: ältere Tests sind auf die alten Stationspositionen kalibriert (StationsabstandTests: eigens an)
         def.Rules.EscortClearance = Environment.GetEnvironmentVariable("SPACESIM_STANDOFF") == "on";   // Begleiter-Abstand: ältere Tests sind auf Folgen bis zur Schiffsmitte kalibriert (Stationsabstand2Tests: eigens an)
         FesteStellungenTests.RevertMounts(def);   // Feste Stellungen / Schusslinie / riesige Stationstürme: ältere Kampftests sind auf die alten Werte kalibriert (FesteStellungenTests: eigens an)
+        RegierungsunterhaltTests.RevertWelleS(def);   // Welle S: ältere Tests sind auf den alten Regierungsunterhalt kalibriert (RegierungsunterhaltTests: eigens an)
         def.Rules.FoundingSites = false; def.Rules.PlayerPolice = false;   // Baustellen-Paket: ältere Tests gründen sofort fertig (GruendungsBaustellenTests: eigens an)
         return def;
     }

@@ -38,9 +38,12 @@ public static class PlayerUpkeep
         var r = u.Rules;
         // Welle C: reserve = Vorrat für die wichtigeren Stationen (PlayerUpkeepOrder), 0 = alte Regel
         float need = r.PlayerUpkeepFloor + reserve + (st.Unpaid ? MathF.Max(0f, r.PlayerUpkeepResumeBuffer) : 0f);
-        // Welle S (S2): der Steuertopf des Sektors zahlt den Unterhalt seiner Behörden zuerst (zählt nicht gegen Untergrenze und Vorrat)
+        // Welle S (S2): der Steuertopf des Sektors zahlt den Unterhalt seiner Behörden zuerst — der gedeckte Teil zählt nicht gegen Untergrenze und
+        // Vorrat der wichtigeren Stationen, die Kasse selbst bleibt aber ≥ 0
         float cover = r.SectorTaxPaysAuthorities ? SectorTaxPool.Cover(u, st, cost, owner.Treasury.Credits) : 0f;
-        bool pay = owner.Treasury.Credits - (cost - cover) >= need;
+        bool pay = cover > 0f && cover >= cost
+            ? owner.Treasury.Credits - cost >= 0f   // ganz aus dem Topf gedeckt: nur die Kasse muss es hergeben
+            : owner.Treasury.Credits - cost >= need - cover && (cover <= 0f || owner.Treasury.Credits - cost >= 0f);
         if (pay) { owner.Treasury.Credits -= cost; if (cover > 0f) SectorTaxPool.Take(u, st.Sector, cover); }
         if (st.Unpaid == pay)
         {

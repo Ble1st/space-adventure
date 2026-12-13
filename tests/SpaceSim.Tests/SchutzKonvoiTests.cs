@@ -21,6 +21,7 @@ public class SchutzKonvoiTests
     /// <summary>Punkt 3 zurücknehmen (Referenz-Hash-Tests; erste Zeile in <see cref="BalanceFixTests.RevertBalanceFix"/> und <see cref="GasNebulaTests.RevertGas"/>).</summary>
     internal static void RevertSchutz(WorldDef def)
     {
+        RegierungsunterhaltTests.RevertWelleS(def);   // Welle S (zuerst): Regierungsunterhalt-Paket aus
         FesteStellungenTests.RevertMounts(def);   // Feste Stellungen, Schusslinie, riesige Stationstürme (zuerst)
         GruendungsBaustellenTests.RevertFounding(def);   // Baustellen-Paket (zuerst): Gründungen sofort fertig, keine Spieler-Polizeiwache
         StationsabstandTests.RevertStationSpread(def);   // Stationsabstand (zuerst): alte Positionen und Lücken
