@@ -117,6 +117,30 @@ public class LokalisierungTests
         Assert.True(pct >= MinCoverage, $"Abdeckung {pct:0.0} % unter der Untergrenze {MinCoverage} % — fehlende Texte: SPACESIM_LOC_REPORT=Datei setzen");
     }
 
+    /// <summary>
+    /// Laufzeitabdeckung: Der Selbsttest mit <c>--lang=en --loc-dump=Datei</c> schreibt alle in der Oberfläche gesehenen Texte (Zahlen als {#}). Mit
+    /// <c>SPACESIM_LOC_DUMP=Datei</c> (und optional <c>SPACESIM_LOC_REPORT=Ausgabe</c>) misst dieser Test, welcher Anteil mit den heutigen Tabellen vollständig übersetzt wird.
+    /// </summary>
+    [Fact]
+    public void Abdeckung_Laufzeitdump_Messung()
+    {
+        var path = Environment.GetEnvironmentVariable("SPACESIM_LOC_DUMP");
+        if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
+        int total = 0, known = 0; long totalW = 0, knownW = 0; var left = new List<(int, string)>();
+        foreach (var line in File.ReadLines(path))
+        {
+            var p = line.Split('\t', 3);
+            if (p.Length < 3 || p[0] != "M") continue;
+            int n = int.Parse(p[1]);
+            var text = p[2].Replace("\\n", "\n");
+            Loc.Probe(text.Replace("{#}", "7"), out bool ok);
+            total++; totalW += n; if (ok) { known++; knownW += n; } else left.Add((n, text));
+        }
+        _out.WriteLine($"Laufzeitdump: {known}/{total} verschiedene Texte ({100.0 * known / Math.Max(1, total):0.0} %), gewichtet nach Häufigkeit {100.0 * knownW / Math.Max(1, totalW):0.0} %");
+        var report = Environment.GetEnvironmentVariable("SPACESIM_LOC_REPORT");
+        if (!string.IsNullOrEmpty(report)) File.WriteAllLines(report, left.OrderByDescending(x => x.Item1).Select(x => x.Item1 + "\t" + x.Item2));
+    }
+
     /// <summary>Mindestabdeckung der verschiedenen Anzeigetexte in den Oberflächen-Aufrufen (Prozent).</summary>
     const double MinCoverage = 0.0;
 

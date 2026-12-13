@@ -76,6 +76,9 @@ public static class Loc
 		return args.Length == 0 ? t : string.Format(t, args);
 	}
 
+	/// <summary>Prüfwerkzeug: übersetzt unabhängig von der Sprache und meldet, ob der Text vollständig bekannt war.</summary>
+	public static string Probe(string german, out bool known) { EnsureLoaded(); return Lookup(german, out known); }
+
 	static string Translate(string s)
 	{
 		EnsureLoaded();
@@ -111,8 +114,56 @@ public static class Loc
 		if (s.Length > 0 && _byFirst.TryGetValue(s[0], out var cands))
 			foreach (var t in cands) if (TryTemplate(t, s, out var r)) return r;
 		foreach (var t in _leading) if (TryTemplate(t, s, out var r)) return r;
+		var words = TranslateWords(s, out bool complete);
+		if (words is not null) { found = complete; return words; }
 		found = false;
 		return s;
+	}
+
+	// ---- Wortschatz-Rückfall --------------------------------------------------------------------------------------------------------------
+	// Zusammengesetzte Namen und kurze Zeilen („Stahlwerk Alpha · 120 m“, „Entfernung 40 m · Treffer 62 %“) brauchen keinen Eintrag je Zahlenwert: sind ALLE
+	// Wörter bekannt (Wortschatz = kurze Einträge ohne Platzhalter), großgeschriebene Unbekannte (Eigennamen) oder Einheiten, wird Wort für Wort übersetzt.
+	// Ein kleingeschriebenes unbekanntes Wort deutet auf einen Satz hin — dann bleibt der Text unübersetzt (und erscheint in der Fehlliste).
+	static readonly Dictionary<string, string> _glossary = new(StringComparer.Ordinal);
+	static readonly HashSet<string> _units = new(StringComparer.Ordinal) { "m", "s", "km", "min", "h", "Cr", "x", "mm", "px", "fps", "ms", "t", "kg", "N", "Hz", "dB", "m³", "pt" };
+	static readonly Regex _tag = new(@"^(Mk)?\d+$|^[A-Z]{1,3}\d+$|^[A-Z]{2,5}$", RegexOptions.Compiled);   // Mk2, S2, Fraktionskürzel wie FNY
+	static readonly Regex _word = new(@"\p{L}[\p{L}\p{Nd}'\-]*", RegexOptions.Compiled);
+
+	static void AddGlossary(string german, string english)
+	{
+		if (german.Length > 40 || german.IndexOfAny(new[] { '.', ':', '!', '?', ',', ';', '„', '“', '"', '(', ')', '\n' }) >= 0) return;
+		if (german.Count(c => c == ' ') > 3) return;
+		_glossary[german] = english;
+	}
+
+	static string? TranslateWords(string s, out bool complete)
+	{
+		complete = true;
+		var ms = _word.Matches(s);
+		if (ms.Count == 0 || ms.Count > 14) return null;
+		var sb = new StringBuilder();
+		int pos = 0, i = 0; bool any = false;
+		while (i < ms.Count)
+		{
+			var m = ms[i];
+			sb.Append(s, pos, m.Index - pos);
+			int used = 0; string? en = null;
+			for (int k = Math.Min(4, ms.Count - i); k >= 1 && en is null; k--)
+			{
+				int end = ms[i + k - 1].Index + ms[i + k - 1].Length;
+				var span = s.Substring(m.Index, end - m.Index);
+				if (k > 1 && span.Count(c => c == ' ') != k - 1) continue;   // nur durch einzelne Leerzeichen verbundene Wörter
+				if (_glossary.TryGetValue(span, out var g)) { en = g; used = k; }
+			}
+			if (en is not null) { sb.Append(en); any = true; pos = ms[i + used - 1].Index + ms[i + used - 1].Length; i += used; continue; }
+			var w = m.Value;
+			if (_units.Contains(w) || _tag.IsMatch(w)) { }
+			else if (char.IsUpper(w[0]) || w.Any(char.IsDigit)) complete = false;   // Eigenname oder unbekanntes Hauptwort: bleibt stehen, Text gilt als unvollständig
+			else return null;                                                        // kleingeschriebenes Unbekanntes: wohl ein Satz
+			sb.Append(w); pos = m.Index + m.Length; i++;
+		}
+		sb.Append(s, pos, s.Length - pos);
+		return any ? sb.ToString() : null;
 	}
 
 	static bool TryTemplate(Template t, string s, out string result)
@@ -152,7 +203,7 @@ public static class Loc
 
 	public static void Add(string german, string english)
 	{
-		if (!_ph.IsMatch(german)) { _exact[german] = english; return; }
+		if (!_ph.IsMatch(german)) { _exact[german] = english; AddGlossary(german, english); return; }
 		int count = _ph.Matches(german).Select(x => int.Parse(x.Groups[1].Value)).Max() + 1;
 		var sb = new StringBuilder("^");
 		int pos = 0;
