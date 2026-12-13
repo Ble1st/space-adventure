@@ -54,6 +54,7 @@ public static class SectorScan
                 ShipRole.Pirate => "Pirat", ShipRole.Police => "Polizei", ShipRole.Warship => "Kriegsschiff", ShipRole.Trader => "Händler", ShipRole.Miner => "Schürfer",
                 ShipRole.Builder => "Bauschiff", ShipRole.Salvager => "Bergung", ShipRole.Collector => "Gassammler", ShipRole.Smuggler => "Frachter", ShipRole.Derelict => "herrenlos", ShipRole.Ferry => "Überführung", _ => own ? "eigenes Schiff" : "Schiff",
             };
+            if (Passengers.Describe(u, s) is { } paxText) role = paxText;   // Fahrgastsystem: „Linie Alpha – Delta · 14/20 Fahrgäste“ bzw. „Taxi · 2/2 Fahrgäste“
             string owner = own ? "Du" : u.Actors.ContainsKey(s.Owner) ? u.ActorName(s.Owner) : "";
             string name = ActorNames.Tagged(u, s.Owner, OrderMove.ShipName(u, s.Id));
             list.Add(new ScanContact(ScanKind.Ship, s.Id.Value, name, role + (owner.Length > 0 && !own ? " · " + owner : "") + (hostile ? " · feindlich" : ""), Vec2.Distance(at, p.Pos), hostile, false));

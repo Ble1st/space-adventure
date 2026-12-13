@@ -108,6 +108,43 @@ public static class Passengers
         return line is null ? Loc.F("Linienschiff · {0}/{1} Fahrgäste", s.Pax, seats) : Loc.F("Linie {0} · {1}/{2} Fahrgäste", LineName(u, line), s.Pax, seats);
     }
 
+    /// <summary>Kürzer werdende Formen des Anzeigetexts (für schmale Felder, längste zuerst); leer = kein Fahrgastschiff der KI.</summary>
+    public static IReadOnlyList<string> DescribeOptions(Universe u, Ship s)
+    {
+        if (Describe(u, s) is not { } full) return Array.Empty<string>();
+        int seats = Seats(s);
+        var list = new List<string> { full };
+        if (s.Role == ShipRole.Liner && LineOf(u, s) is { } line) list.Add(Loc.F("Linie {0} · {1}/{2}", LineName(u, line), s.Pax, seats));
+        list.Add(Loc.F("{0}/{1} Fahrgäste", s.Pax, seats));
+        list.Add($"{s.Pax}/{seats}");
+        return list;
+    }
+
+    /// <summary>
+    /// Fahrplanauskunft für den Funk (Hail): Linie, aktueller bzw. nächster Halt, danach, Auslastung; beim Taxi das Ziel der Fahrt. null = kein Fahrgastschiff der KI.
+    /// </summary>
+    public static string? Schedule(Universe u, Ship s)
+    {
+        if (!IsPassengerShip(s)) return null;
+        int seats = Seats(s);
+        if (s.Role == ShipRole.Taxi)
+        {
+            if (s.Pax > 0 && u.Stations.TryGetValue(s.HomeBase, out var dest)) return Loc.F("Fahrt zu {0} — {1} Fahrgäste an Bord.", dest.Name, s.Pax);
+            if (u.Stations.TryGetValue(s.HomeBase, out var pick)) return Loc.F("Holt Fahrgäste ab: {0}.", pick.Name);
+            return Loc.T("Wartet auf Fahrgäste.");
+        }
+        var line = LineOf(u, s);
+        if (line is null || line.Stops.Count < 2 || s.LineStop < 0 || s.LineStop >= line.Stops.Count) return Loc.T("Keine feste Linie.");
+        int n = line.Stops.Count;
+        bool atStop = s.MinePhase == MinePhase.Idle && s.Transit is null;
+        int next = atStop ? (s.LineStop + 1) % n : s.LineStop;
+        int after = (next + 1) % n;
+        string head = Loc.F("Linie {0}.", LineName(u, line));
+        string where = atStop ? Loc.F("Hält in {0}, weiter nach {1}.", StopName(u, line, s.LineStop), StopName(u, line, next))
+            : Loc.F("Nächster Halt {0}, danach {1}.", StopName(u, line, next), StopName(u, line, after));
+        return $"{head} {where} {Loc.F("{0}/{1} Fahrgäste an Bord.", s.Pax, seats)}";
+    }
+
     /// <summary>
     /// Lösegeld, das die Fahrgäste an Bord wert sind (Fahrgäste × <see cref="EconomyRules.PassengerRansomPerPax"/>, höchstens die Betriebskasse des Schiffs);
     /// 0 ohne Fahrgäste oder mit ausgeschaltetem Schalter. Fließt in den Beutewert (<see cref="ThreatMap.CargoValue"/>), damit Kaperer Linienschiffe als Beute sehen.

@@ -105,7 +105,7 @@ public static class FleetOpsNames
         CommandKinds.Deliver => "Liefern",
         CommandKinds.Rally => "Sammelpunkt",
         CommandKinds.Convoy => "Konvoi",
-        CommandKinds.Taxi => "Taxi fahren",
+        CommandKinds.Taxi => "Fahrgäste befördern",   // Fahrgastsystem: vorher „Taxi fahren“
         CommandKinds.Tow => "Abschleppen",
         CommandKinds.Supply => "Versorgen",
         CommandKinds.Rescue => "Retten",

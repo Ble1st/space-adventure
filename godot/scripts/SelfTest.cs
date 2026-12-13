@@ -2902,6 +2902,7 @@ public partial class SelfTest : Node
 			case 222: if (HimmelWeltfestStage(_frame - _stageStart)) Next(); break;   // Himmel weltfest: Planet bleibt in der Weltrichtung, wandert bei Kurven durchs Bild (SelfTest.HimmelWeltfest.cs)
 			case 224: if (TuermeRaketenPolizeiStage(_frame - _stageStart)) Next(); break;   // Türme drehen sichtbar, Raketen erst geradeaus, Piratenangriff ohne Polizei (SelfTest.TuermeRaketenPolizei.cs)
 			case 230: if (RearCamStage(_frame - _stageStart)) Next(); break;   // Freie Kamera bleibt hinter dem Schiff, bis der Spieler sie wegdreht (SelfTest.RearCam.cs)
+			case 290: if (PassengerLinesStage(_frame - _stageStart)) Next(); break;   // Fahrgastsystem der KI: Pelikan unterwegs, Zielkarte/Scan/Funk zeigen Linie und Fahrgäste, „Fahrgäste“ in den Hauptbefehlen (SelfTest.PassengerLines.cs)
 			case 232: if (SpracheStage(_frame - _stageStart)) Next(); break;   // Sprache Deutsch/English: Umschalten, Stichproben in Menue/Dock, zurueck (SelfTest.Sprache.cs)
 			case 231: if (StationSpreadStage(_frame - _stageStart)) Next(); break;   // Stationsabstand: Startluecke 80, Verstecke am Rand, neue Station 40 (SelfTest.StationSpread.cs)
 			case 223: if (BefehlXStage(_frame - _stageStart)) Next(); break;   // Befehlsstand: X beendet den Befehl, kein Wiedereintritt, Schiff nach Befehl aus dem Dock in voller Größe, ×10 ohne Kameraänderung (SelfTest.BefehlX.cs)
@@ -2947,7 +2948,7 @@ public partial class SelfTest : Node
 
 	void Next() { _stage++; _stageStart = _frame; Ui.Screens.CommandScreen.TestHoldRebuild = false; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
-	const int LastStage = 232;
+	const int LastStage = 290;
 	string _p25RaiderEnd = "";
 	int _p25RaiderFight;
 	List<SectorId> _p8Sectors = new(); readonly HashSet<string> _p8Types = new(); int _p8Over;
