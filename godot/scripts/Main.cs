@@ -367,6 +367,8 @@ public partial class Main : Node3D
 		_hud.CcStats.BackToFlight += CloseCommand;
 		_hud.CcPilots.AreaSelected += OpenCcArea;   // Piloten: Rangliste
 		_hud.CcPilots.BackToFlight += CloseCommand;
+		_hud.CcMoney.AreaSelected += OpenCcArea;   // Geldverlauf
+		_hud.CcMoney.BackToFlight += CloseCommand;
 		_hud.CcHelp.AreaSelected += OpenCcArea;   // Hilfe und Tutorial: Kodex
 		_hud.CcHelp.BackToFlight += CloseCommand;
 		_hud.CcUniverse.TaxiRequested += to =>
@@ -377,6 +379,14 @@ public partial class Main : Node3D
 		};
 		_hud.CcSystem.SystemAction += a => OnMenu(a);
 		_player.Hit += OnPlayerHit;
+		_view.AsteroidSplitBurst += (pos, r) =>
+		{
+			// Spalter: Bersten — Funkengarbe wie beim Zerbrechen plus Staubwolke (grau, langsam, länger) und Ton (Riss + Zap zu Beginn)
+			_fx.Burst(pos, new Color(1f, 0.85f, 0.5f), 26, 14f, 0.7f);
+			_fx.Burst(pos, new Color(0.55f, 0.52f, 0.5f), 34, 5f, 1.8f);
+			_sfx.Play(SfxId.Explosion);
+			SplitBurstCount++;
+		};
 		_view.AsteroidGone += (pos, r) => { _fx.Burst(pos, new Color(1f, 0.7f, 0.3f), 22, 10f); _sfx.Play(SfxId.Crack); };
 		_chunks.Shot += OnShot;
 		_chunks.Contacted += OnContact;   // Phase 29: Kontaktabbau
@@ -1129,6 +1139,7 @@ public partial class Main : Node3D
 			CommandAreas.Stats => _hud.CcStats,
 			CommandAreas.Squadrons => _hud.CcSquadrons,
 			CommandAreas.Pilots => _hud.CcPilots,
+			CommandAreas.Money => _hud.CcMoney,
 			CommandAreas.Help => _hud.CcHelp,
 			_ => _hud.CcUniverse,
 		};
@@ -1771,6 +1782,7 @@ public partial class Main : Node3D
 			case AnchorFired af when af.Ship == _session.U.PlayerShip: _anchorBrokeLeft = 0f; break;   // Runde 18: neues Ansetzen löscht den Rissgrund
 			case AsteroidSplit split when split.Sector == _session.U.PlayerSector:   // Runde 12: Spaltbacken klappen
 				if (split.Ship == _session.U.PlayerShip) _player.Visual?.SnapJaws(); else _view.SnapJaws(split.Ship);
+				StartSplitEffect(split);   // Spalter: Strahl, Riss-Leuchten, danach Bersten (Spieler und NPC-Brecher)
 				break;
 			// Bergeschiff: Greiferarme (Jaw_*) packen beim Bergen zu — Spieler und NPC-Bergeschiffe im Spielersektor
 			case WreckSalvaged ws when _session.U.Ships.TryGetValue(ws.Ship, out var wsShip) && wsShip.Sector == _session.U.PlayerSector:
@@ -3722,6 +3734,7 @@ public partial class Main : Node3D
 			var bay = bays[i];
 			Vec2? target = null;
 			float radius = 0f;
+			bool splitTooFar = false;
 			bool reloaded = true;
 			int wslot = SpaceSim.Core.Combat.PlayerGunnery.SlotOf(bay.Key);
 			if (wslot >= 0)
@@ -3789,11 +3802,12 @@ public partial class Main : Node3D
 			}
 			else if (bay.Key == WeaponBays.Splitter.Key)
 			{
-				// Spalter: gewähltes oder nächstes Erz-Ziel in Reichweite, eigene Nachladeuhr
+				// Spalter: gewähltes oder nächstes Erz-Ziel, eigene Nachladeuhr; geschossen wird nur in Nahdistanz (EconomyRules.SplitRange)
 				var aim = _mineTarget ?? _chunks.Nearest(sector, pos, MiningRules.LaserRange);
 				target = aim?.Position;
 				radius = aim?.Radius ?? 0f;
 				reloaded = _splitReload <= 0f;
+				splitTooFar = aim is not null && Vec2.Distance(pos, aim.Position) - aim.Radius > _session.U.Rules.SplitRange;
 			}
 			else if (bay.Key == WeaponBays.Salvager.Key)
 			{
@@ -3812,6 +3826,7 @@ public partial class Main : Node3D
 			}
 			float progress = bay.Key == WeaponBays.Splitter.Key ? 1f - _splitReload / WeaponBays.SplitReloadSeconds : _chunks.ReloadProgress;
 			var st = FiringArc.State(bay, headingDeg, pos, target, radius, reloaded, progress);
+			if (splitTooFar && bay.Key == WeaponBays.Splitter.Key && st != BayState.Reloading) st = BayState.NoTarget;   // zu weit: nicht feuerbereit
 			_bayStates[i] = st;
 			string place = bay.IsTurret ? "Turm · 360°" : $"{FacingName(bay.Facing)} · ±{(int)bay.ArcDegrees}°";
 			string detail = st switch
@@ -3821,6 +3836,7 @@ public partial class Main : Node3D
 				BayState.Reloading => "lädt nach",
 				_ => bay.Key == "tractor" ? "keine Beute" : "kein Ziel",
 			};
+			if (splitTooFar && bay.Key == WeaponBays.Splitter.Key && st == BayState.NoTarget) detail = "zu weit – näher ran";   // passt in den Knopf (kurzer Text); die Meldung nennt „zu weit — näher ran“
 			if (bay.Key == WeaponBays.Salvager.Key) detail = st == BayState.Ready ? "BERGEN" : st == BayState.NoTarget ? "kein Wrack" : detail;
 			_bayViews[i] = new BayView { Name = bay.Name, Place = place, Detail = bay.Key == WeaponBays.Splitter.Key && st == BayState.Ready ? "SPALTEN" : detail, State = st, Reload = progress, Facing = bay.Facing, ArcDegrees = bay.ArcDegrees };
 		}
@@ -3934,8 +3950,7 @@ public partial class Main : Node3D
 		if (frags is null) { _lastSplitIssue = issue ?? "Spalten nicht möglich"; Hint(_lastSplitIssue); _sfx.Play(SfxId.Click); return false; }
 		_splitReload = WeaponBays.SplitReloadSeconds;
 		_mineTarget = frags.OrderByDescending(f => f.Ore).First();
-		_fx.Burst(new Vector3(aim.Position.X, 0, aim.Position.Y), new Color(1f, 0.6f, 0.25f), 24, 10f, 0.6f);
-		_sfx.Play(SfxId.Pickup);
+		_sfx.Play(SfxId.Zap);   // Strahl baut sich auf; Trümmer, Staub und Knall folgen beim Bersten (StartSplitEffect)
 		_hud.Toast($"Asteroid gespalten: {frags.Count} Fragmente");
 		return true;
 	}
@@ -4341,6 +4356,7 @@ public partial class Main : Node3D
 		_mining.UpdatePlayer(_player.Position, _mineTractor, _chunks.Chunks, time);
 		ShowTow();   // Abschleppen: Seil
 		_mining.UpdateNpc(_view.ShipPosition, time);
+		_mining.UpdateSplits(time);   // Spaltstrahl und Riss-Leuchten
 		RunDelayed();   // Fernkampf (AP 2): Einschläge nach Flugzeit
 		_combat.CameraDistance = _camOffset.Length;
 		_combat.UpdateBeams(ShipWorld, time);   // Runde 11: auch Schüsse des Spielers (vorher ohne Strahl: der Spieler ist kein Marker)
@@ -4646,7 +4662,7 @@ public partial class Main : Node3D
 		var rock = sector.Asteroids.Where(a => a.Minable && sector.FieldFor(a.Position) is { } f && f.ClassKey == a.ClassKey)
 			.OrderByDescending(a => a.Radius).ThenBy(a => a.Id).FirstOrDefault();
 		if (rock == null) return null;
-		var pos = rock.Position + new Vec2(rock.Radius + 15f, 0);
+		var pos = rock.Position + new Vec2(rock.Radius + 8f, 0);   // Spalter nur nah (SplitRange 12): 8 m vor der Oberfläche
 		_player.Position = new Vector3(pos.X, 0, pos.Y);
 		_player.Velocity = Vector3.Zero;
 		_player.GiveGrace(5f);
@@ -4659,6 +4675,11 @@ public partial class Main : Node3D
 	internal IReadOnlyList<string> TestBayKeys => _bays.Select(b => b.Key).ToList();
 	internal void TestPressBay(int index) { _lastSplitIssue = "nicht ausgelöst"; OnBayDown(index); }
 	internal string TestLastSplitIssue => _lastSplitIssue;
+	internal string TestBayDetail(int i) => i >= 0 && i < _bayViews.Length ? _bayViews[i].Detail : "";
+	internal int TestActiveSplits => _mining.ActiveSplits;
+	internal float TestSplitBeamWidth => _mining.LastSplitBeamWidth;
+	internal (int Rocks, int Fragments) TestSplitHolds => _view.TestSplitHolds;
+	internal void TestPlaceAt(Vec2 p) { _player.Position = new Vector3(p.X, 0, p.Y); _player.Velocity = Vector3.Zero; _player.GiveGrace(5f); }
 	internal bool TestLaserReady => _chunks.Ready;
 	internal string TestBayState(int i) => i < _bayStates.Length ? _bayStates[i].ToString() : "?";
 	/// <summary>Öffnet das Hamburger-Menü (Screenshot-Werkzeug).</summary>

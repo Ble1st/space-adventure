@@ -23,6 +23,7 @@ public partial class Main
 
 	void WireScanAndBar()
 	{
+		_hud.Flight.CreditsPressed += () => { _sfx.Play(SfxId.Click); OpenCcArea(Ui.Screens.CommandAreas.Money); };   // Geldverlauf
 		_hud.Flight.CommsPressed += () => { _sfx.Play(SfxId.Click); OpenCcArea(Ui.Screens.CommandAreas.Comms); };
 		_hud.Flight.CommandPressed += () => { _sfx.Play(SfxId.Click); OpenCcArea(Ui.Screens.CommandAreas.Fleet); };   // Karte ist ein eigenes Fenster — die Zentrale beginnt bei „Besitz“
 		_hud.Flight.FastPressed += () => OnCommandAction("fast");

@@ -46,6 +46,7 @@ public static class CommandAreas
 	public const string Debug = "debug";
 	public const string Stats = "stats";
 	public const string Pilots = "pilots";
+	public const string Money = "money";   // Geldverlauf
 	public const string Help = "help";
 
 	/// <summary>Alle Bereiche in der Reihenfolge der Leiste („System“ zuletzt).</summary>
@@ -62,6 +63,7 @@ public static class CommandAreas
 		(Comms, "Comms", "Posteingang"),
 		(System, "System", "Spielstand"),
 		(Stats, "Statistik", "Deine Zahlen"),   // Lücken IP2: Spielerstatistik
+		(Money, "Geldverlauf", "Kasse & Buchungen"),
 		(Pilots, "Rangliste", "Piloten & Ränge"),   // Piloten: Rang, Kampfwertung, Rangliste
 		(Help, "Hilfe", "Kodex"),   // Hilfe und Tutorial
 		(Debug, "Debug", "Spawnen & Test"),   // Nutzerwunsch: Schiffe/Stationen/Waren für Tests
@@ -73,7 +75,7 @@ public static class CommandAreas
 	{
 		("map", "Karte", new[] { (Universe, "Universum"), (Sector, "Sektor") }),
 		("own", "Besitz", new[] { (Fleet, "Schiffe & Befehle"), (Squadrons, "Verbände"), (Assets, "Übersicht"), (Build, "Bauen") }),
-		("politics", "Politik", new[] { (MyFaction, "Deine Fraktion"), (Factions, "Fraktionen"), (Stats, "Statistik"), (Pilots, "Rangliste") }),
+		("politics", "Politik", new[] { (MyFaction, "Deine Fraktion"), (Factions, "Fraktionen"), (Stats, "Statistik"), (Money, "Geldverlauf"), (Pilots, "Rangliste") }),
 		("news", "Nachrichten", new[] { (Comms, "Posteingang & Diplomatie"), (Help, "Hilfe") }),   // Hilfe und Tutorial: Kodex
 		("dev", "Debug", new[] { (Debug, "Spawnen & Test"), (System, "System") }),
 	};
@@ -95,6 +97,7 @@ public static class CommandAreas
 		Debug => "Debug",
 		Stats => "Statistik",
 		Pilots => "Rangliste",
+		Money => "Geldverlauf",
 		Help => "Hilfe",
 		_ => id,
 	};
@@ -151,7 +154,8 @@ public abstract partial class CommandScreen : Control, IScreen, IMessageStrip
 
 	/// <summary>Aktualisiert die Anzeige, wenn sich der Simulations-Tick geändert hat.</summary>
 	/// <summary>Mindestabstand tickgetriebener Neuaufbauten (ms); Aktionen und Größenwechsel bauen sofort neu.</summary>
-	const ulong TickRebuildMinMs = 1500;
+	/// <summary>Selbsttest setzt 0: die Stufen warten nach Bildern, nicht nach Echtzeit — bei schneller Maschine lief der Neuaufbau sonst nicht rechtzeitig (Befund: IP-Statistik, RT).</summary>
+	public static ulong TickRebuildMinMs = 1500;
 	ulong _lastTickBuildMs;
 	public void Refresh()
 	{
@@ -214,7 +218,10 @@ public abstract partial class CommandScreen : Control, IScreen, IMessageStrip
 		topBg.AddThemeStyleboxOverride("panel", Box(PanelBg, new Color(Edge, 0.5f), 12, 1, 0));
 		var back = At(this, new KitButton("← Flug", new Vector2(L.Back.W, L.Back.H)) { FontSize = 18 }, L.Back.X, L.Back.Y);
 		back.Pressed += () => BackToFlight?.Invoke();
-		At(this, Text($"{(int)u.WalletOf(ship).Credits} Cr", L.Compact ? 20 : 24, Orange, HorizontalAlignment.Right), L.Credits.X, L.Credits.Y, L.Credits.W, 32);
+		// Geldverlauf: ein Tipp auf die Kasse öffnet den Verlauf (Text als Kind der flachen Taste)
+		var credTap = At(this, new KitButton("", new Vector2(L.Credits.W, 32)) { Flat = true }, L.Credits.X, L.Credits.Y, L.Credits.W, 32);
+		At(credTap, Text($"{(int)u.WalletOf(ship).Credits} Cr", L.Compact ? 20 : 24, Orange, HorizontalAlignment.Right), 0, 0, L.Credits.W, 32).MouseFilter = MouseFilterEnum.Ignore;
+		credTap.Pressed += () => { if (AreaId != CommandAreas.Money) AreaSelected?.Invoke(CommandAreas.Money); };
 		At(this, Text($"#{ship.Id.Value} · {sector}", 14, Dim, HorizontalAlignment.Right), L.Credits.X, L.Credits.Y + 32, L.Credits.W, 22);
 		string activeGroup = CommandAreas.GroupOf(AreaId);
 		// Nutzerwunsch: die Karte ist ein eigenes Fenster — dort nur Universum/Sektor als Reiter; in der Zentrale fehlt der Reiter „Karte“

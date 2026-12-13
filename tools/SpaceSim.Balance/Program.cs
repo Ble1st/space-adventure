@@ -58,6 +58,9 @@ if (opts.TryGetValue("welleb", out var welleBOpt) && welleBOpt == "off")
 if (opts.TryGetValue("shieldsectors", out var shSecOpt)) worldDef.Rules.ShieldSectors = shSecOpt == "on";
 // Sonnen: --suns on|off (aus = WorldBuilder lässt die Sonnen weg, Welt bitgleich)
 if (opts.TryGetValue("suns", out var sunOpt)) worldDef.Rules.Suns = sunOpt == "on";
+// Spalter nur nah / Satellit ohne Gelddruckerei: --splitrange N (40 = alt), --nomint on|off (aus = alt, Welt bitgleich zu davor)
+if (opts.TryGetValue("splitrange", out var splitOpt) && float.TryParse(splitOpt, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var splitV)) worldDef.Rules.SplitRange = splitV;
+if (opts.TryGetValue("nomint", out var nomintOpt)) worldDef.Rules.PlayerStationNoMint = nomintOpt == "on";
 // Stationsabstand: --spread on|off (aus = alte Startpositionen und Lücken, Welt bitgleich)
 if (opts.TryGetValue("spread", out var spreadOpt)) worldDef.Rules.StationSpread = spreadOpt == "on";
 // Türme richten aus: --turrets on|off (aus = Türme feuern ohne Ausrichtzeit, Welt bitgleich)

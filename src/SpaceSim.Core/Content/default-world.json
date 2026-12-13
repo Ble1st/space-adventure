@@ -62,6 +62,8 @@
   "simpleCombat": true,
   "combatUntilDecided": true,
   "armorMaxShare": 0.5,
+  "splitRange": 12,
+  "playerStationNoMint": true,
   "stationSpread": true,
   "stationGapFactor": 2,
   "hideoutOuterShare": 0.7,

@@ -42,6 +42,7 @@ public partial class SelfTest : Node
 		_m = m; SpaceAdventure.Ui.Kit.KitConfirm.DebounceMs = 0;   // der Selbsttest tippt ohne Pause doppelt
 		SpaceAdventure.Ui.Kit.UiScale.PinnedFactor = 1f; SpaceAdventure.Ui.Kit.UiScale.Apply();   // Runde 33: Faktor 1 unabhängig von der DPI des Prüfrechners (Stufen 108/109 prüfen höhere Faktoren gezielt)
 		// Phase 27: „--selftest-from=67“ beginnt bei einer späteren, in sich geschlossenen Stufe (Entwicklungshilfe; der volle Lauf beginnt bei 0)
+		Ui.Screens.CommandScreen.TickRebuildMinMs = 0;   // Stufen zählen Bilder, keine Echtzeit (sonst scheitern IP/RT auf schneller Maschine)
 		foreach (var a in OS.GetCmdlineUserArgs())
 			if (a.StartsWith("--selftest-from=") && int.TryParse(a["--selftest-from=".Length..], out int from)) _stage = from;
 	}
@@ -2902,6 +2903,8 @@ public partial class SelfTest : Node
 			case 222: if (HimmelWeltfestStage(_frame - _stageStart)) Next(); break;   // Himmel weltfest: Planet bleibt in der Weltrichtung, wandert bei Kurven durchs Bild (SelfTest.HimmelWeltfest.cs)
 			case 224: if (TuermeRaketenPolizeiStage(_frame - _stageStart)) Next(); break;   // Türme drehen sichtbar, Raketen erst geradeaus, Piratenangriff ohne Polizei (SelfTest.TuermeRaketenPolizei.cs)
 			case 230: if (RearCamStage(_frame - _stageStart)) Next(); break;   // Freie Kamera bleibt hinter dem Schiff, bis der Spieler sie wegdreht (SelfTest.RearCam.cs)
+			case 270: if (SpalterStage(_frame - _stageStart)) Next(); break;   // Spalter nur nah: „zu weit“, Strahl/Riss/Bersten, NPC-Brecher (SelfTest.Spalter.cs)
+			case 271: if (GeldverlaufStage(_frame - _stageStart)) Next(); break;   // Geldverlauf: Tipp auf die Credits, Filter, Zeitraum, Kommandozentrale, Zurück (SelfTest.Geldverlauf.cs)
 			case 232: if (SpracheStage(_frame - _stageStart)) Next(); break;   // Sprache Deutsch/English: Umschalten, Stichproben in Menue/Dock, zurueck (SelfTest.Sprache.cs)
 			case 231: if (StationSpreadStage(_frame - _stageStart)) Next(); break;   // Stationsabstand: Startluecke 80, Verstecke am Rand, neue Station 40 (SelfTest.StationSpread.cs)
 			case 223: if (BefehlXStage(_frame - _stageStart)) Next(); break;   // Befehlsstand: X beendet den Befehl, kein Wiedereintritt, Schiff nach Befehl aus dem Dock in voller Größe, ×10 ohne Kameraänderung (SelfTest.BefehlX.cs)
@@ -2947,7 +2950,7 @@ public partial class SelfTest : Node
 
 	void Next() { _stage++; _stageStart = _frame; Ui.Screens.CommandScreen.TestHoldRebuild = false; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
-	const int LastStage = 232;
+	const int LastStage = 271;
 	string _p25RaiderEnd = "";
 	int _p25RaiderFight;
 	List<SectorId> _p8Sectors = new(); readonly HashSet<string> _p8Types = new(); int _p8Over;

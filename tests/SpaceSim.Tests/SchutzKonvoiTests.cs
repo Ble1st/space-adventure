@@ -21,6 +21,7 @@ public class SchutzKonvoiTests
     /// <summary>Punkt 3 zurücknehmen (Referenz-Hash-Tests; erste Zeile in <see cref="BalanceFixTests.RevertBalanceFix"/> und <see cref="GasNebulaTests.RevertGas"/>).</summary>
     internal static void RevertSchutz(WorldDef def)
     {
+        SpalterNahTests.RevertSplitRange(def);   // Spalter nur nah (zuerst): alte Reichweite 40
         StationsabstandTests.RevertStationSpread(def);   // Stationsabstand (zuerst): alte Positionen und Lücken
         TuermeRaketenPolizeiTests.RevertTuermeRaketenPolizei(def);   // Raketen erst geradeaus, gesetzlose Ziele (zuerst): alte Flugbahn, altes Urteil
         BegegnungsbewegungTests.RevertEncounterMotion(def);   // NPC-Bewegung bei Begegnungen (zuerst): feste Bewegung, alter Startabstand

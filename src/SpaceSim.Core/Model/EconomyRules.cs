@@ -164,6 +164,8 @@ public sealed partial class EconomyRules
     public float SplitDustLoss = 0.1f;
     /// <summary>NPC-Brecher spalten nur Felsen ab diesem Radius (große Brocken für mehrere Miner).</summary>
     public float NpcSplitMinRadius = 4.5f;
+    /// <summary>Spalter-Reichweite (Abstand von der Felsoberfläche, Runde Spalter-Nahdistanz): Code-Vorgabe = alter Wert (Laserreichweite 40), Standardwelt 12. Spieler und NPC-Brecher.</summary>
+    public float SplitRange = 40f;
     /// <summary>Lagerhaus (Dienst „storage“): Gebühr je eingelagerter Einheit, an die Station.</summary>
     public float StorageFeePerUnit = 0.5f;
     /// <summary>Lagerhaus: Höchstmenge im persönlichen Lager des Spielers je Station (Einheiten).</summary>

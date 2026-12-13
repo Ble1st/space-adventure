@@ -238,6 +238,8 @@ public sealed class ActorSave
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IntelSave? Intel { get; set; }
     /// <summary>Lücken gegenüber IP2 (additiv): Spielerstatistik; fehlt = nichts gezählt.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public PlayerStatsSave? Stats { get; set; }
+    /// <summary>Geldverlauf (additiv): Buchungsjournal der Spielerkasse; fehlt = keine Buchung.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public MoneyJournalSave? Money { get; set; }
     /// <summary>Mehrpunkt-Route (additiv): Halte des Spielerautopiloten; fehlt = keine Route.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public RouteSave? Route { get; set; }
 }
@@ -1077,4 +1079,34 @@ public sealed class WreckModuleSave
 {
     public string Key { get; set; } = "";
     public float Condition { get; set; }
+}
+
+
+/// <summary>Geldverlauf: <see cref="Model.MoneyJournal"/> (Buchungen als Arrays [Tick, Betrag, Kategorie, Text, Kontostand, Anzahl, Quelle]).</summary>
+public sealed class MoneyJournalSave
+{
+    public float Opening { get; set; }
+    public double Dropped { get; set; }
+    public List<MoneyEntrySave> Entries { get; set; } = new();
+    /// <summary>Fenstersummen: [Fenster, Kategorie, Einnahmen, Ausgaben].</summary>
+    public List<MoneyBucketSave> Buckets { get; set; } = new();
+}
+
+public sealed class MoneyEntrySave
+{
+    public long T { get; set; }
+    public float A { get; set; }
+    public string C { get; set; } = "";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public string? X { get; set; }
+    public float B { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int N { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? S { get; set; }
+}
+
+public sealed class MoneyBucketSave
+{
+    public long H { get; set; }
+    public string C { get; set; } = "";
+    public float I { get; set; }
+    public float O { get; set; }
 }

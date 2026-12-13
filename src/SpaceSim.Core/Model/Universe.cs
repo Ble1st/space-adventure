@@ -92,6 +92,9 @@ public sealed class Universe
         if (!Actors.ContainsKey(PlayerActor))
             Actors[PlayerActor] = new Actor { Id = PlayerActor, Name = "Du", Kind = ActorKind.Player, ShipsUseTreasury = true, Tag = "SPL" };
         if (NextActorId <= Math.Max(FreeActor.Value, PlayerActor.Value)) NextActorId = Math.Max(FreeActor.Value, PlayerActor.Value) + 1;
+        var wallet = Actors[PlayerActor].Treasury;   // Geldverlauf: die Spielerkasse führt ihr Buchungsjournal (jede Kassenbewegung läuft durch den Setter)
+        wallet.Journal ??= new MoneyJournal();
+        wallet.Journal.Clock = () => Tick;
     }
 
     /// <summary>Phase 29: gibt dem Akteur ein Kürzel, das kein anderer Akteur trägt (<see cref="ActorTags.Derive"/>).</summary>

@@ -319,6 +319,7 @@ public static class PlayerLedger
     {
         var e = st.Market[good];
         float p = price ?? e.Price;
+        using var _lbl = MoneyScope.Label(payer, () => $"{u.GoodOf(good).Name} bei {st.Name}");   // Geldverlauf: Gegenstelle
         var (cost, floored, floorPrice) = BuyCost(u, ship, st, good, units, p);
         float before = e.Amount;
         e.Amount -= units;
@@ -339,6 +340,7 @@ public static class PlayerLedger
     {
         var e = st.Market[good];
         float p = price ?? e.Price;
+        using var _lbl = MoneyScope.Label(payee, () => $"{u.GoodOf(good).Name} an {st.Name}", u.GoodOf(good).Category == "ore" ? MoneyCat.Mining : null);   // Geldverlauf: Gegenstelle, Erz = Abbau
         float paid = paidUnits ?? units;
         var (revenue, capped, capPrice) = SaleValue(u, ship, st, good, paid, p);
         float before = e.Amount;

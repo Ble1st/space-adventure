@@ -162,6 +162,7 @@ public static class UniverseSerializer
                 }).ToList(),
                 Intel = IntelCodec.ToSave(a.Intel),
                 Stats = PlayerStatsCodec.ToSave(a.Stats),
+                Money = MoneyJournalCodec.ToSave(a.Treasury.Journal),
                 Route = RouteCodec.ToSave(a.Route),
             });
         if (u.PendingEncounters.Count > 0)
@@ -584,7 +585,7 @@ public static class UniverseSerializer
             u.Actors[new ActorId(a.Id)] = new Actor
             {
                 Id = new ActorId(a.Id), Name = a.Name, Tag = a.Tag ?? "", Kind = Enum.Parse<ActorKind>(a.Kind), Membership = a.Membership is { } m ? new FactionId(m) : null,
-                Treasury = new Treasury { Credits = a.Credits }, ShipsUseTreasury = a.ShipsUseTreasury,
+                Treasury = new Treasury { Credits = a.Credits, Journal = MoneyJournalCodec.FromSave(a.Money) }, ShipsUseTreasury = a.ShipsUseTreasury,
                 Personality = new Personality(a.Aggression, a.Greed, a.Cooperation, a.Lawfulness),
                 Relations = a.Relations is null ? new Dictionary<ActorId, float>() : a.Relations.ToDictionary(kv => new ActorId(kv.Key), kv => kv.Value),
                 CreatedTick = a.Created,

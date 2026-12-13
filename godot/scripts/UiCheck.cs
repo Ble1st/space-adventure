@@ -212,6 +212,22 @@ public partial class UiCheck : Node
 			Add("kz-open", () => { _m.TestCloseCommand(); if (_m.TestDocked) _m.TestUndock(); _m.HudRef.Toast("", 0.01f); }, 20);   // der 30-s-Prüftoast aus „dock-menue-toast“ gilt nur dort (lief je nach Bildrate bis ins Schiffsmenü/den Ladebildschirm)
 			foreach (var (id, _, _) in SpaceAdventure.Ui.Screens.CommandAreas.All)
 				Add("kz-" + id, () => { _m.TestOpenCcArea(id); }, 12);
+			// Geldverlauf: volle Liste (alle Kategorien, lange Gegenstellen, Großbeträge, Schulden) und gefilterte Stunde
+			void FillMoney()
+			{
+				var w = u(); var wal = w.PlayerWallet;
+				wal.Journal?.Reset(); wal.Credits = 4_000_000f; wal.Journal?.Reset();
+				var cats = SpaceSim.Core.Model.MoneyCat.All;
+				for (int i = 0; i < 140; i++)
+				{
+					w.Tick += 17;
+					using (SpaceSim.Core.Model.MoneyScope.Enter(wal, cats[i % cats.Length], () => i % 3 == 0 ? "Hauptquartier – Föderation Nyxar Hephaistos-Außenposten" : "Eisenerz bei Station " + i))
+						wal.Credits += (i % 4 == 0 ? 1 : -1) * (i % 7 == 0 ? 1234567.8f : 37.5f * i);
+				}
+			}
+			Add("kz-geldverlauf-voll", () => { FillMoney(); _m.HudRef.CcMoney.TestReset(); _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Money); }, 12);
+			Add("kz-geldverlauf-filter", () => { FillMoney(); _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Money); _m.HudRef.CcMoney.TestSetFilter(SpaceSim.Core.Model.MoneyCat.TradeSell); _m.HudRef.CcMoney.TestSetPeriod(SpaceSim.Core.Diagnostics.MoneyPeriod.Hour); }, 12);
+			Add("kz-geldverlauf-schulden", () => { FillMoney(); _m.HudRef.CcMoney.TestReset(); var wal = u().PlayerWallet; using (SpaceSim.Core.Model.MoneyScope.Enter(wal, SpaceSim.Core.Model.MoneyCat.Fine, () => "Strafe")) wal.Credits = -250_000f; _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Money); }, 12);
 			// Runde 40: Comms mit Diplomatie-Reiter und ausgewählter Fraktion (Knöpfe mit Vorschau)
 			Add("kz-hilfe-artikel", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Help); _m.HudRef.CcHelp.ShowTopic("raketen"); }, 12);   // Hilfe und Tutorial: Kodex-Artikel
 			Add("kz-hilfe-kampf", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Help); _m.HudRef.CcHelp.ShowTopic("kampf"); }, 12);   // Hilfe: längstes Kampfthema

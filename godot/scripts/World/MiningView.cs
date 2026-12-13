@@ -146,6 +146,57 @@ public partial class MiningView : Node3D
 		_targetRing.Visible = false;
 	}
 
+	// ───────── Spalter (Asteroidenbrecher; docs/SCHIFFE.md „Spalter nur nah“) ─────────
+
+	static readonly Color SplitColor = new(0.75f, 0.95f, 1f);
+	sealed class SplitFx { public Func<Vector3?> From = null!; public Vector3 Target; public float Radius; public double Start; public Node3D Beam = null!; public MeshInstance3D Glow = null!; public StandardMaterial3D GlowMat = null!; }
+	readonly List<SplitFx> _splits = new();
+	/// <summary>Selbsttest: laufende Spalteffekte.</summary>
+	public int ActiveSplits => _splits.Count;
+	/// <summary>Letzte Strahllänge/Dicke (Selbsttest: der Strahl baut sich auf).</summary>
+	public float LastSplitBeamWidth { get; private set; }
+
+	/// <summary>
+	/// Spaltschuss (Spieler oder NPC): ein heller Strahl vom Werkzeug zum Felsen baut sich über <see cref="SectorView.SplitBuildSeconds"/> auf, auf dem Fels
+	/// glüht der Riss (wachsende Hülle). Das Bersten mit Trümmern, Staub und Ton löst <see cref="SectorView.AsteroidSplitBurst"/> aus, wenn der Fels fällt.
+	/// </summary>
+	public void StartSplit(Func<Vector3?> from, Vector3 target, float radius, double now)
+	{
+		var mat = Gfx.Mat(new Color(1f, 0.55f, 0.2f, 0.5f), 4f);
+		mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+		var glow = Gfx.Mesh(new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 14, Rings = 7 }, mat, target, this);
+		glow.Scale = Vector3.One * radius * 0.6f;
+		glow.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+		_splits.Add(new SplitFx { From = from, Target = target, Radius = radius, Start = now, Beam = MakeBeam(SplitColor, 0.2f, 5f, alpha: 0.85f), Glow = glow, GlowMat = mat });
+	}
+
+	/// <summary>Spalteffekte weiterführen (je Bild).</summary>
+	public void UpdateSplits(double now)
+	{
+		for (int i = _splits.Count - 1; i >= 0; i--)
+		{
+			var s = _splits[i];
+			float t = (float)Mathf.Clamp((now - s.Start) / SectorView.SplitBuildSeconds, 0.0, 1.0);
+			if (t >= 1f || now < s.Start - 0.5)
+			{
+				s.Beam.QueueFree(); s.Glow.QueueFree(); s.GlowMat.Dispose(); _splits.RemoveAt(i);
+				if (_splits.Count == 0) LastSplitBeamWidth = 0f;
+				continue;
+			}
+			if (s.From() is { } a)
+			{
+				float width = 0.35f + 1.9f * t * t;   // baut sich auf: dünner Faden → breiter Strahl
+				Place(s.Beam, a, s.Target - (s.Target - a).Normalized() * s.Radius * 0.7f, width);
+				LastSplitBeamWidth = width;
+			}
+			else s.Beam.Visible = false;
+			// Riss-Leuchten: die Hülle wächst und wird heller, kurz vor dem Bersten weißglühend
+			s.Glow.Scale = Vector3.One * s.Radius * (0.6f + 0.55f * t);
+			var c = new Color(1f, 0.45f + 0.5f * t, 0.15f + 0.7f * t * t, 0.25f + 0.55f * t);
+			s.GlowMat.AlbedoColor = c; s.GlowMat.Emission = new Color(c.R, c.G, c.B); s.GlowMat.EmissionEnergyMultiplier = 2f + 5f * t;
+		}
+	}
+
 	// ───────── NPC-Miner (aus Simulationsereignissen) ─────────
 
 	/// <summary>Ein NPC-Miner hat geschossen: Laserblitz zum Asteroiden; bei einem Treffer fliegt ein Brocken zu seinem Schiff.</summary>
@@ -193,5 +244,7 @@ public partial class MiningView : Node3D
 		_npcBeams.Clear();
 		foreach (var f in _flying) f.Node.QueueFree();
 		_flying.Clear();
+		foreach (var s in _splits) { s.Beam.QueueFree(); s.Glow.QueueFree(); }
+		_splits.Clear(); LastSplitBeamWidth = 0f;
 	}
 }

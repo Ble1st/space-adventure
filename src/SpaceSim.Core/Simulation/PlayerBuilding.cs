@@ -182,6 +182,7 @@ public static class PlayerBuilding
         if (amount == 0f || float.IsNaN(amount)) return "Kein Betrag.";
         if (amount > 0f && u.Player.Treasury.Credits < amount) return "Kasse reicht nicht.";
         if (amount < 0f && st.Credits < -amount) return "Stationskasse reicht nicht.";
+        if (amount < 0f && u.Rules.PlayerStationNoMint && u.StationTypes.TryGetValue(st.TypeKey, out var tt) && tt.Government == GovernmentKind.Outpost) return "Kleinstationen haben keine Kasse zum Abheben.";
         return null;
     }
 

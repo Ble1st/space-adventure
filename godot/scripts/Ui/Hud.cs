@@ -60,6 +60,7 @@ public partial class Hud : CanvasLayer
 	public StatsScreen CcStats { get; } = new();
 	public SquadronScreen CcSquadrons { get; } = new();   // Verbandsrunde
 	public PilotsScreen CcPilots { get; } = new();
+	public MoneyScreen CcMoney { get; } = new();   // Geldverlauf (Politik → Geldverlauf; Tipp auf die Credits)
 	/// <summary>Hilfe und Tutorial: Kodex („Nachrichten → Hilfe“).</summary>
 	public HelpScreen CcHelp { get; } = new();
 	/// <summary>Kleines Schiffsmenü (Werte, Module, Inventar, Befehl, Verband), getrennt von der Kommandozentrale.</summary>
@@ -184,6 +185,7 @@ public partial class Hud : CanvasLayer
 		Screens.Register(CcStats);
 		Screens.Register(CcSquadrons);
 		Screens.Register(CcPilots);
+		Screens.Register(CcMoney);
 		Screens.Register(CcHelp);
 		Screens.Register(ShipMenu);
 		Screens.Register(CcComms);
@@ -199,6 +201,7 @@ public partial class Hud : CanvasLayer
 		CcStats.Ctx = CcCtx;
 		CcSquadrons.Ctx = CcCtx;
 		CcPilots.Ctx = CcCtx;
+		CcMoney.Ctx = CcCtx;
 		CcHelp.Ctx = CcCtx;
 		ShipMenu.Ctx = CcCtx;
 		CcComms.Ctx = CcCtx;
@@ -316,7 +319,7 @@ public partial class Hud : CanvasLayer
 		// Runde 35 (E4): Kommandozentrale in eigener, ganzflächiger Schicht mit eigenem Faktor (CommandLayout.FitFactor)
 		_ccLayer.MouseFilter = Control.MouseFilterEnum.Ignore;
 		root.AddChild(_ccLayer);
-		foreach (var sc in new Control[] { CcUniverse, CcSector, CcFactions, CcMyFaction, CcFleet, CcAssets, CcBuild, CcComms, CcSystem, CcDebug, CcStats, CcSquadrons, CcPilots, CcHelp, ShipMenu }) _ccLayer.AddChild(sc);
+		foreach (var sc in new Control[] { CcUniverse, CcSector, CcFactions, CcMyFaction, CcFleet, CcAssets, CcBuild, CcComms, CcSystem, CcDebug, CcStats, CcSquadrons, CcPilots, CcMoney, CcHelp, ShipMenu }) _ccLayer.AddChild(sc);
 
 		_flash.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 		root.AddChild(_flash);

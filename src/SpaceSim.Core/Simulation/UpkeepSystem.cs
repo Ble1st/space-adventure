@@ -41,7 +41,7 @@ public sealed class UpkeepSystem : ISimSystem
             if (authority is { } f && share > 0f && u.Actors.TryGetValue(f, out var actor))
             {
                 float paid = tax * share;
-                actor.Treasury.Credits += paid;
+                using (MoneyScope.Enter(actor.Treasury, MoneyCat.Tax, () => foreign ? "Sektorsteuer" : "Abgabe")) actor.Treasury.Credits += paid;   // Geldverlauf
                 collected[f.Value] = collected.GetValueOrDefault(f.Value) + paid;
                 sunk += tax - paid - toFund;
                 if (foreign && u.IsPlayerFaction(f)) playerForeign += paid;

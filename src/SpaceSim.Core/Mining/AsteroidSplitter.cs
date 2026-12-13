@@ -17,6 +17,12 @@ public static class AsteroidSplitter
     /// <summary>Höchstzahl Asteroiden im Gürtel eines Feldes (Fragmentlimit).</summary>
     public static int BeltLimit(Universe u, ResourceField f) => (int)MathF.Floor(f.TargetAsteroids * u.Rules.FragmentLimitFactor);
 
+    /// <summary>Abstand von der Schiffsmitte zur Felsoberfläche.</summary>
+    public static float SurfaceDistance(Ship ship, Asteroid rock) => Vec2.Distance(ship.Position, rock.Position) - rock.Radius;
+
+    /// <summary>Spaltschuss nur in Nahdistanz (<see cref="EconomyRules.SplitRange"/>): gleiche Regel für Spieler und NPC-Brecher.</summary>
+    public static bool InSplitRange(Universe u, Ship ship, Asteroid rock) => SurfaceDistance(ship, rock) <= u.Rules.SplitRange;
+
     /// <summary>Warum sich dieser Asteroid nicht spalten lässt (null = er lässt sich spalten).</summary>
     public static string? Issue(Universe u, Sector s, Asteroid rock)
     {
@@ -100,7 +106,7 @@ public static class AsteroidSplitter
         var s = u.Sectors[ship.Sector];
         var rock = s.Asteroids.FirstOrDefault(a => a.Id == asteroidId);
         if (rock is null) return (null, "Kein Asteroid gewählt");
-        if (Vec2.Distance(ship.Position, rock.Position) - rock.Radius > MiningRules.LaserRange) return (null, "Außer Reichweite");
+        if (!InSplitRange(u, ship, rock)) return (null, u.Rules.SplitRange < MiningRules.LaserRange ? "zu weit — näher ran" : "Außer Reichweite");
         if (Issue(u, s, rock) is { } issue) return (null, issue);
         Flight.Cloak.Break(u, ship, "fired");   // Tarnfeld: der Spaltschuss bricht die Tarnung
         var frags = Split(u, s, rock, ship.Id);

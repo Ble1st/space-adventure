@@ -82,6 +82,7 @@ public static class DebugSpawn
         if (spot is null) { message = "Kein freier Platz in der Nähe."; return null; }
         var id = u.NewStationId();
         var st = StationFactory.Create(u, id, t, StationFactory.BuiltName(u, t, sector), sector, spot.Value, u.PlayerActor);
+        if (u.Rules.PlayerStationNoMint) st.Credits = 0f;   // kein neues Geld (Geldverlauf-Runde): die 10 000 Cr aus StationFactory.Create waren abhebbar
         u.AddStation(st);
         u.Events.Publish(new StationBuilt(id, sector, t.Key));
         if (SectorControl.Update(u, sec)) u.TouchAccess();
