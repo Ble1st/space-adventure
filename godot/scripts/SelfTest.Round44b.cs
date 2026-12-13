@@ -89,7 +89,8 @@ public partial class SelfTest
 			if (_r44bDockFrame >= 0 && f >= _r44bDockFrame + 10)
 			{
 				Check(_m.TestDockedStation == _r44bTarget, $"R44: per Autopilot im Zeitraffer angedockt ({_r44bDist:0} m in {(_r44bDockFrame - 100) / 60f:0.0} s Echtzeit)");
-				Check(!_m.TestFast, "R44: Andocken schaltet den Zeitraffer ab");
+				Check(_m.TestFast, "R44: Andocken lässt den Zeitraffer an (Nutzerwunsch 2026-12-13)");
+				_m.TestSetFast(false);
 				Check(_lowestHullR44 >= me.MaxHull - 0.01f, $"R44: kein Aufprall im Zeitraffer-Flug (Hülle min {_lowestHullR44:0}/{me.MaxHull:0})");
 				_m.TestUndock();
 				_r44gPhase = 1; _r44gT = f;   // Runde 44g: weiter mit manuellem Flug und Auto-Mining im Zeitraffer

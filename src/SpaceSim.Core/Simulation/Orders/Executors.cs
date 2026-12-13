@@ -154,9 +154,13 @@ public abstract class WorkExecutor : IOrderExecutor
     protected abstract ShipRole Role { get; }
     public virtual string? Check(Universe u, Ship ship, ShipCommand command) => null;
 
+    /// <summary>Aufgabe (Etikett) für dieses Schiff; Standard <see cref="Role"/>.</summary>
+    protected virtual ShipRole RoleFor(Ship ship) => Role;
+    public virtual bool Capable(Ship ship) => Needs == Capability.None || ship.Has(Needs);
+
     public virtual void Start(Universe u, Ship ship, ShipCommand command)
     {
-        ship.Role = Role;
+        ship.Role = RoleFor(ship);
         ship.Order = null;
         ship.Phase = TradePhase.Idle;
         ship.MinePhase = MinePhase.Idle;
@@ -167,8 +171,9 @@ public abstract class WorkExecutor : IOrderExecutor
 
     public virtual CommandStatus Step(Universe u, Ship ship, ShipCommand command, int dt)
     {
-        if (!ship.Has(Needs)) return CommandStatus.Failed;   // Werkzeug/Frachtraum ausgebaut
-        if (ship.Role != Role) ship.Role = Role;
+        if (!Capable(ship)) return CommandStatus.Failed;   // Werkzeug/Frachtraum ausgebaut
+        var role = RoleFor(ship);
+        if (ship.Role != role) ship.Role = role;
         return CommandStatus.Running;
     }
 
@@ -190,8 +195,12 @@ public sealed class MineExecutor : WorkExecutor
     public override string Kind => CommandKinds.Mine;
     public override Capability Needs => Capability.Mining;
     protected override ShipRole Role => ShipRole.Miner;
+    /// <summary>Ein Gassammler ohne Bergbauwerkzeug sammelt bei „Schürfen“ Gas und verkauft es (<see cref="GasCollectorSystem"/>).</summary>
+    static bool GasOnly(Ship ship) => !ship.Has(Capability.Mining) && ship.Has(Capability.GasHarvest | Capability.Cargo);
+    protected override ShipRole RoleFor(Ship ship) => GasOnly(ship) ? ShipRole.Collector : ShipRole.Miner;
+    public override bool Capable(Ship ship) => ship.Has(Capability.Mining) || GasOnly(ship);
     public override string Describe(Universe u, Ship ship, ShipCommand command) =>
-        "Schürfen und verkaufen" + AutoLimitRules.Describe(u, ((MineCommand)command).Limits, trade: false);
+        (GasOnly(ship) ? "Gas sammeln und verkaufen" : "Schürfen und verkaufen") + AutoLimitRules.Describe(u, ((MineCommand)command).Limits, trade: false);
 }
 
 /// <summary>Bauen: übernimmt eine Baustelle (die genannte, sonst die nächste freie) als Bauschiff; Material zahlt die Treuhand der Baustelle, die Baugebühr geht an die Kasse des Besitzers.</summary>

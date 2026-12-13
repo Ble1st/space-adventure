@@ -205,7 +205,7 @@ public sealed partial class FleetScreen : CommandScreen, ISessionScreen
 		{
 			string kind = ex.Kind;
 			if (!showAll && !MainKinds.Contains(kind)) continue;
-			bool capable = ex.Needs == Capability.None || ship.Has(ex.Needs);
+			bool capable = ex.Capable(ship);
 			bool ok = capable && (kind != CommandKinds.Tow || ship.Stats.TractorRange > 0f) && (Targeted.Contains(kind) || Commands.Check(u, ship, Simple(u, ship, kind)!) is null);
 			if (ok) _enabledCommands++;
 			else if (!capable) missing.Add(CommandNames.Kind(kind));

@@ -167,6 +167,24 @@ public class GasNebulaTests
     }
 
     [Fact]
+    public void Gassammler_Spieler_BefehlSchuerfen_SammeltGasUndVerkauft()
+    {
+        var u = World();
+        var me = PlayerSkimmer(u);
+        Assert.Null(Commands.Check(u, me, new MineCommand(AutoLimits.None)));
+        Assert.True(Commands.Give(u, me, new MineCommand(AutoLimits.None), out var msg), msg);
+        Assert.Equal(ShipRole.Collector, me.Role);
+        Assert.Contains("Gas", Commands.Describe(u, me));
+        float collected = 0f;
+        u.Events.Raised += ev => { if (ev is GasCollected e && e.Ship == me.Id) collected += e.Units; };
+        float before = u.PlayerWallet.Credits;
+        new SimulationRunner().Run(u, 6000);
+        Assert.True(collected > 20f, $"geschöpft {collected}");
+        Assert.True(u.PlayerWallet.Credits - before > 1000f, $"Erlös in der Spielerkasse {u.PlayerWallet.Credits - before}");   // geschöpftes Gas wurde verkauft
+        Assert.IsType<MineCommand>(me.Command);
+    }
+
+    [Fact]
     public void Nebel_StaerktTarnung_DaempftUeberfallAbfangenSchild_SchalterAusOhneWirkung()
     {
         var u = World();

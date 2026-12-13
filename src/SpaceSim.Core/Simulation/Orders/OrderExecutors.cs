@@ -17,6 +17,8 @@ public interface IOrderExecutor
     string Kind { get; }
     /// <summary>Nötige Fähigkeit (<see cref="Capability.None"/> = keine).</summary>
     Capability Needs { get; }
+    /// <summary>Kann dieses Schiff den Befehl ausführen (Fähigkeit vorhanden)? Standard: <see cref="Needs"/>; „Schürfen“ nimmt auch Gassammler.</summary>
+    bool Capable(Ship ship) => Needs == Capability.None || ship.Has(Needs);
     /// <summary>Kann das Schiff den Befehl jetzt annehmen? null = ja, sonst der Grund (Ziel fehlt, nicht erreichbar …). Die Fähigkeit prüft <see cref="Commands.Check"/>.</summary>
     string? Check(Universe u, Ship ship, ShipCommand command);
     /// <summary>Befehl beginnt (auch nach einem Notfall wieder).</summary>

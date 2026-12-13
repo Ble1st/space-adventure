@@ -2805,11 +2805,17 @@ public partial class Main : Node3D
 	/// </summary>
 	bool ResetFastOnDock()
 	{
+		// Handytest 2026-12-13 (Nutzerwunsch): ein eingeschalteter Zeitraffer bleibt beim Andocken bestehen — nur der Spieler schaltet ihn ab
+		// (Gefahr/Gefecht/Warnung schalten weiter ab). Die alte Regel bleibt für Prüfläufe abrufbar.
+		if (!TestResetFastOnDock) return false;
 		if (!_fast) return false;
 		_fast = false;
 		_hud.Command.SetFast(false);
 		return true;
 	}
+
+	/// <summary>Alte Regel (Runde 42c): Andocken schaltet den Zeitraffer auf ×1. Standard aus (Nutzerwunsch 2026-12-13).</summary>
+	internal bool TestResetFastOnDock;
 
 	/// <summary>Abdocken: Das Schiff taucht aus der Station auf und fliegt zum Parkpunkt; danach kurze Schonfrist ohne Schaden. Funktioniert aus jedem Dock-Bereich.</summary>
 	string? _lostStationMessage;

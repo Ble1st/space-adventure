@@ -162,15 +162,15 @@ public partial class SelfTest
 			}
 			case 9:
 			{
-				// Zeitraffer: ×10 vor dem Andocken, danach automatisch ×1 + gebündelte Meldung „Zeitraffer aus (angedockt)“
+				// Zeitraffer (Nutzerwunsch 2026-12-13): ×10 bleibt beim Andocken bestehen, keine Meldung „Zeitraffer aus (angedockt)“
 				_m.TestSetFast(true);
 				Check(_m.TestFast, "42d: Zeitraffer ×10 gesetzt");
 				_m.TestDockAt(_r42dAt);
 				_m.Session.RunTicks(2);
 				hud.Screens.Current?.Refresh();
-				Check(!_m.TestFast, "42d: Andocken schaltet den Zeitraffer automatisch auf ×1");
-				Check(hud.TestToastText.Contains("Zeitraffer aus (angedockt)"),
-					$"42d: Meldung „Zeitraffer aus (angedockt)“ sichtbar (nicht verdrängt) („{hud.TestToastText}“)");
+				Check(_m.TestFast, "42d: Andocken lässt den Zeitraffer an");
+				Check(!hud.TestToastText.Contains("Zeitraffer aus (angedockt)"), $"42d: keine Meldung „Zeitraffer aus (angedockt)“ („{hud.TestToastText}“)");
+				_m.TestSetFast(false);
 				return true;
 			}
 		}

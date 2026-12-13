@@ -19,7 +19,7 @@ public static class Commands
         if (!executors.TryGet(command.Kind, out var ex)) return $"Unbekannter Befehl '{command.Kind}'.";
         // Träger: ein gestarteter Bordjäger begleitet nur seinen Träger (Start/Rückruf am Träger)
         if (ship.CarrierHome.Value != 0 && !(command is EscortCommand ce && ce.Target == ship.CarrierHome)) return "Bordjäger: folgt seinem Träger („Jäger zurück“ am Träger).";
-        if (ex.Needs != Capability.None && !ship.Has(ex.Needs)) return $"Dafür fehlt die Fähigkeit ({CapabilityName(ex.Needs)}).";
+        if (!ex.Capable(ship)) return $"Dafür fehlt die Fähigkeit ({CapabilityName(ex.Needs)}).";
         return ex.Check(u, ship, command);
     }
 

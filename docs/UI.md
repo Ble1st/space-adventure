@@ -174,6 +174,8 @@ Selbsttest Stufe 206 (echte Tipps ☰ → Schiff/Befehle/Inventar).
 
 Zeitraffer im Gefecht: Taste und Menüzeile gesperrt („gesperrt – im Gefecht“), siehe docs/KAMPF.md „Ruhige Kamera im Gefecht“.
 
+**Zeitraffer bleibt beim Andocken (Handytest 2026-12-13):** Ein eingeschalteter Zeitraffer bleibt beim Andocken (jeder Pfad: selbst, Taxi, Fernwechsel, Laden) bestehen; die Runde-42c-Regel „Zeitraffer aus (angedockt)“ ist abgeschaltet (`Main.ResetFastOnDock` nur noch mit `TestResetFastOnDock`). Gefahr, Warnung und Gefecht schalten ihn weiter ab. Selbsttest-Stufe 121 (42d) prüft das neue Verhalten.
+
 ## 10. Bauauftrag an der Werft
 Werft/Handelsstation (Dock-Bereich „Werft“): fehlen Teile, heißt die Taste der Modellzeile „In Auftrag geben“ (Material-Zeile nennt Anzahlung und Montagezeit
 bzw. warum kein Auftrag geht). Eigene Aufträge dieser Werft stehen oben als Karten: „Teile 7/12“ → „wartet auf Helling (Platz n)“ → „Montage 2:30“ →

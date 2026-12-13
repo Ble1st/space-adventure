@@ -107,7 +107,8 @@ public partial class SelfTest
 				_m.TestDockAt(_r42cAt);
 				_m.Session.RunTicks(2);
 				hud.Screens.Current?.Refresh();
-				Check(!_m.TestFast, "42c: Andocken schaltet den Zeitraffer automatisch auf ×1");
+				Check(_m.TestFast, "42c: Andocken lässt den Zeitraffer an (Nutzerwunsch 2026-12-13)");
+				_m.TestSetFast(false);
 				return false;
 			}
 			case 7:
