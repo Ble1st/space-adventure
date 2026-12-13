@@ -164,14 +164,14 @@ public class RegierungsunterhaltTests
 
     /// <summary>Ohne Spielerreich ändert Welle S nichts an der NPC-Welt.</summary>
     [Fact]
-    public void SchalterAus_GleicherHash_3000Ticks()
+    public void SchalterAus_GleicherHash_20000Ticks()
     {
         ulong Run(bool on)
         {
             var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
             if (!on) RevertWelleS(def);
             var u = WorldBuilder.Build(def);
-            new SimulationRunner().Run(u, 3000);
+            new SimulationRunner().Run(u, 20000);
             return UniverseHash.Compute(u);
         }
         Assert.Equal(Run(false), Run(true));

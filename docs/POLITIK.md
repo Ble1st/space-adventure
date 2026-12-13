@@ -1152,7 +1152,7 @@ alter Weg: sofort fertig; Standardwelt **an**; `Model/EconomyRules.Founding.cs`;
 Auftrag: Regierungsstationen des Spielers kosten zu viel. Schalter (Code aus = Welle F bitgleich, Standardwelt an; `Model/EconomyRules.WelleS.cs`, Logik
 `Simulation/WelleS.cs`, Comms `Comms/WelleSActions.cs`; `RegierungsunterhaltTests.RevertWelleS` ist die erste Zeile von `SchutzKonvoiTests.RevertSchutz`, `TestWorlds.Def`
 schaltet aus; die Migrationsbasis streift die Schlüssel). Zustand additiv `SaveGame.WelleS` (Sparbetrieb-Stationen, Effizienzstufen, Steuertöpfe), gehasht nur wenn gesetzt;
-Save bleibt v17. NPC-Welt ohne Spielerreich bitgleich (Test `SchalterAus_GleicherHash_3000Ticks`; Balance-Hash siehe Bericht).
+Save bleibt v17. NPC-Welt ohne Spielerreich bitgleich (Test `SchalterAus_GleicherHash_20000Ticks`; Balance-Hash siehe Bericht).
 
 **Messung vorher** (Test `Messung_VorherNachher_Tabelle`, 1 Spielstunde = 14 400 Ticks simuliert, Cr/h): Reich = Hauptquartier + Sektorbehörde + Polizeiwache in Nebelmark, Sektorbehörde +
 Polizeiwache + Büro in Leere, freie Händler zahlen Sektorsteuern.
