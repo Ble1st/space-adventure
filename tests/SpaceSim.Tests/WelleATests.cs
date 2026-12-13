@@ -38,6 +38,7 @@ public class WelleATests
             // Maßstab: der Fehler der alten Regel (Spieltest, 543/543) wurde in der Welt vor den größeren Stationen gemessen
             var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
             SkalierungTests.RevertScale(def);
+            StationsabstandTests.RevertStationSpread(def);   // Stationsabstand: die Meldehäufigkeit wurde mit den alten Stationspositionen gemessen
             ReichweiteTests.RevertReichweite(def);   // Reichweiten: die Meldehäufigkeit wurde mit den alten Reichweiten gemessen
             u = WorldBuilder.Build(def);
         }

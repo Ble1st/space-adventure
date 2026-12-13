@@ -21,6 +21,7 @@ public class StationsabstandTests
     {
         var r = def.Rules ??= new EconomyRules();
         r.StationSpread = false;
+        r.EscortClearance = false; r.HideoutGap = 0f;
     }
 
     static Universe Build(bool on)

@@ -56,7 +56,7 @@ public static class Outposts
 
     static bool Fits(Universe u, Sector s, Vec2 p, float r)
     {
-        foreach (var id in s.Stations) if (u.Stations.TryGetValue(id, out var st) && Vec2.Distance(p, st.Position) < r + st.Radius + 15f * u.Rules.EffectiveGapFactor) return false;
+        foreach (var id in s.Stations) if (u.Stations.TryGetValue(id, out var st) && Vec2.Distance(p, st.Position) < r + st.Radius + 15f * MathF.Min(2f, u.Rules.EffectiveGapFactor)) return false;   // Kleinstationen: Lücke wie in der ersten Stufe (30), sie sitzen absichtlich nah an ihrer Station
         foreach (var gid in s.Gates)
         {
             if (!u.Gates.TryGetValue(gid, out var g)) continue;
