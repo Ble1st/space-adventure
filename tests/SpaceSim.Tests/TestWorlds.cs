@@ -49,6 +49,7 @@ public static class TestWorlds
         ApplyRangeEnv(def.Rules);   // Reichweiten und Trefferkurve: ältere Kampftests sind auf die alten Reichweiten kalibriert (ReichweiteTests: eigens an)
         def.Rules.EncounterMotion = Environment.GetEnvironmentVariable("SPACESIM_MOTION") == "on";   // NPC-Bewegung bei Begegnungen: ältere Kampftests sind auf die feste Bewegung kalibriert (BegegnungsbewegungTests: eigens an)
         def.Rules.PlayerIntel = false;   // Ausbau Punkt 16: ältere Tests setzen volles Wissen voraus (Erkundung: ErkundungTests mit Regel an)
+        def.Rules.StationSpread = Environment.GetEnvironmentVariable("SPACESIM_SPREAD") == "on";   // Stationsabstand: ältere Tests sind auf die alten Stationspositionen kalibriert (StationsabstandTests: eigens an)
         return def;
     }
 

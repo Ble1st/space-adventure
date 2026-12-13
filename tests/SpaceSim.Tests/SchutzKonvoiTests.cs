@@ -21,6 +21,7 @@ public class SchutzKonvoiTests
     /// <summary>Punkt 3 zurücknehmen (Referenz-Hash-Tests; erste Zeile in <see cref="BalanceFixTests.RevertBalanceFix"/> und <see cref="GasNebulaTests.RevertGas"/>).</summary>
     internal static void RevertSchutz(WorldDef def)
     {
+        StationsabstandTests.RevertStationSpread(def);   // Stationsabstand (zuerst): alte Positionen und Lücken
         BegegnungsbewegungTests.RevertEncounterMotion(def);   // NPC-Bewegung bei Begegnungen (zuerst): feste Bewegung, alter Startabstand
         SchwenkbereichTests.RevertSlotArcs(def);   // Schwenkbereich je Modell (zuerst): nur die Klassenwerte der Slots
         ReichweiteTests.RevertReichweite(def);   // Reichweiten und Trefferkurve (zuerst): alte Reichweiten, Kurve und Abstände

@@ -56,7 +56,7 @@ public static class Outposts
 
     static bool Fits(Universe u, Sector s, Vec2 p, float r)
     {
-        foreach (var id in s.Stations) if (u.Stations.TryGetValue(id, out var st) && Vec2.Distance(p, st.Position) < r + st.Radius + 15f) return false;
+        foreach (var id in s.Stations) if (u.Stations.TryGetValue(id, out var st) && Vec2.Distance(p, st.Position) < r + st.Radius + 15f * u.Rules.EffectiveGapFactor) return false;
         foreach (var gid in s.Gates)
         {
             if (!u.Gates.TryGetValue(gid, out var g)) continue;

@@ -2160,6 +2160,7 @@ public partial class Main : Node3D
 		if (_orbit.Mode == CameraMode.TargetLock && LockTargetPosition() is { } lt && !LockHeldAtRock())
 			_orbit.FollowTarget(lt.X - _player.Position.X, lt.Z - _player.Position.Z, delta);   // Yaw führt das Ziel vor das Schiff
 		if (_orbit.Mode == CameraMode.Chase && _docked == null) _orbit.FollowHeading(_player.Heading, delta);   // Runde 44: Rückansicht hinter dem Bug (auch rückwärts)
+		if (_docked == null) _orbit.UpdateRear(_player.Heading);   // Freie Kamera hinter dem Schiff bleibt dort (nur durch Spielereingabe eingerastet/gelöst)
 
 		// Kamera/Hitbox-Runde (Nutzerentscheidung): keine automatische Kamerabewegung im Gefecht — die Kamera behält Modus, Abstand und Winkel in der
 		// Warnphase, im Kampf und danach; Gegner zeigen Zielpfeil, Zielkarte und Beschussrichtung. Vorher rahmte die Gefechtskamera (Runde 13–18,

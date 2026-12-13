@@ -280,3 +280,14 @@ ohne Zoomänderung.“ Gemessen mit der Sonde der Selbsttest-Stufe 223 (Befehl a
 Selbsttest-Stufe 223 (`SelfTest.BefehlX.cs`): mit dem alten Verhalten 3 Fehler plus je Prüfbild „Befehl kam zurück“/„Schiff verkleinert (0,10)“;
 neu: Maßstab 1,00, Befehl weg, keine Befehlsstand-Leiste, kein Autopilot, Anzeige „von dir gesteuert“, ×10 ohne Wiedereintritt, Kameraabstand
 unverändert, Schiff in der Bildmitte. `LastStage` 223.
+
+## Freie Kamera bleibt hinten
+
+Nutzerwunsch: „Wenn die Kamera auf frei gesetzt ist und hinten aufs Schiff schaut, soll sie da bleiben, bis sie wieder von der Position entfernt wird.“
+Reine Regel in `OrbitCamera` (Core): `UpdateRear(headingRad)` wird einmal je Bild im freien Flug aufgerufen (`Main`, nicht angedockt). Eine Spieler-Yaw-Eingabe
+(`Orbit`/`OrbitDrag` mit waagrechter Bewegung im Modus Frei) wird dort bewertet: liegt der neue Yaw höchstens `RearToleranceDeg` (15°) neben der Heckrichtung
+(Yaw = Kurs in Grad), ist `RearLocked` gesetzt und der Abstand zur Heckrichtung wird gemerkt; danach dreht der Yaw mit dem Kurs mit (Abstand bleibt, wie
+der Spieler ihn gewischt hat). Wischen aus der Toleranz löst die Bindung; senkrechtes Wischen (Neigung) und Zoom lassen sie stehen. Ebenso lösen sie
+`Reset` („Kamera ↺“), `SetAngles`, jeder Moduswechsel (Rückansicht/Ziel-Sperre/Frei). Nie von selbst: ohne Spielereingabe rastet die Kamera nicht ein, auch nicht,
+wenn der Yaw zufällig am Heck steht (Nutzerregel: die Kamera bewegt sich nie von selbst). Nicht im Spielstand. Tests `OrbitHeckTests`, Selbsttest-Stufe 230
+(`SelfTest.RearCam.cs`; Stufennummern dürfen Lücken haben, `default` zählt bis `LastStage` weiter — diese Arbeit nutzt 230 und 231, `LastStage` 231).

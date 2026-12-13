@@ -100,9 +100,9 @@ public static class BanditSeatLoss
         foreach (var sec in Candidates(u, a))
         {
             var own = sec.Stations.Where(id => u.Stations.TryGetValue(id, out var s) && s.Owner == a.Id).Select(id => u.Stations[id].Position).ToList();
-            var anchor = own.Count > 0 ? own[0] : new Vec2(0f, 0f);
+            var anchor = own.Count > 0 ? own[0] : StationSpread.OuterAnchor(u, sec);
             float max = MathF.Max(220f, sec.Extent);
-            if ((Outposts.FreeSpot(u, sec, anchor, t.Radius, t.Radius + 30f, max) ?? Outposts.FreeSpot(u, sec, new Vec2(0f, 0f), t.Radius, 0f, max)) is not { } spot) continue;
+            if ((Outposts.FreeSpot(u, sec, anchor, t.Radius, t.Radius + 30f, max) ?? Outposts.FreeSpot(u, sec, StationSpread.OuterAnchor(u, sec), t.Radius, 0f, max)) is not { } spot) continue;
             float fromTreasury = BanditSurge.Pay(u, a, cost, "seat");
             var id = u.NewStationId();
             string fname = u.Factions.TryGetValue(new FactionId(a.Id.Value), out var fac) ? fac.Name : u.ActorName(a.Id);

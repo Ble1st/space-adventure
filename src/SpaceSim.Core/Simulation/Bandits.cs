@@ -54,7 +54,7 @@ public static class Bandits
 
     /// <summary>Freier Bauplatz im Sektor um <paramref name="anchor"/> (Sitzposition), sonst Sektormitte (Outposts.FreeSpot, kein Zufall); null = keiner.</summary>
     public static Vec2? Spot(Universe u, Sector s, float radius, Vec2? anchor = null) =>
-        Outposts.FreeSpot(u, s, anchor ?? new Vec2(0f, 0f), radius, radius + 18f, 70f);
+        Outposts.FreeSpot(u, s, anchor ?? StationSpread.OuterAnchor(u, s), radius, radius + 18f, 70f);
 
     /// <summary>Anzeigezeile einer etablierten Banditenfraktion: „Sitz Freistatt · N Werke · Zoll X · Kasse …“.</summary>
     public static string Text(Universe u, ActorId id)

@@ -364,3 +364,26 @@ Verhältnis bleiben. Gespeichert wird wie bisher der Typradius (`StationTypeSave
   7B585D4B1801C014; beide „Preise im Zielbereich“; Händlerfahrten Ø 167 → 177 bzw. 158 → 167 Takte (Umwege um die größeren Stationen); Export bei 60 000
   Nahrung/Konsumgüter/Luxus 71 034/13 274/3 529 → 70 804/13 204/3 438; Verlustquote 0,42 → 0,32 % bzw. 0,30 → 0,34 %; zwei Händlerpleiten in den ersten
   5000 Takten (vorher keine).
+
+## Stationsabstand (Nutzerwunsch: „Stationen nicht so nah beieinander, Piratenverstecke weit weg von der Sektormitte, Abstandsgrenze verdoppeln“)
+
+Regelschalter `rules.stationSpread` (Code aus = alte Positionen und alte Abstände, bitgleich; Standardwelt an; Werte in `Model/EconomyRules.StationSpread.cs`).
+`StationsabstandTests.RevertStationSpread` ist die erste Zeile von `SchutzKonvoiTests.RevertSchutz`,
+`TestWorlds.Def` schaltet die Regel für ältere Tests aus (Umgebungsvariable `SPACESIM_SPREAD=on` schaltet sie dort an).
+
+- **Gemessen wird Rand zu Rand** (Abstand der Mittelpunkte minus beide Radien). Die bestehende Regel (`StationPlacement`, Lebenszyklus-Bau und Spielerbau-Geist)
+  verlangte 20 (`Outposts.FreeSpot` für Kleinstellungen 15). Mit der Regel: `stationGapFactor` 2 → 40 (Kleinstellungen 30). Tore (Radius + 35), Gürtelmitten
+  (+30), Felsen (+6) und Sonne bleiben unverändert.
+- **Startstationen der Standardwelt:** die Weltdatei hielt durch den Sektormaßstab schon 49–55 in Delta/Vesta/Aurelia (sonst 146–435), die verdoppelte
+  Grenze 40 hätte dort nichts bewegt. Deshalb zusätzlich `startStationGap` 80: `Simulation/StationSpread.Apply` (aufgerufen von `WorldBuilder` nach den Sonnen,
+  Id-Reihenfolge, kein Zufall) rückt Stationen, die zu einer Station mit kleinerer Id näher als 80 liegen, zum nächsten freien Platz (Ringsuche um die alte
+  Stelle, volle Platzregel gegen Tore/Felder/Felsen/Sonne/Fläche). Nur Stationen, die die Startlücke verletzen, wandern.
+- **Piratenverstecke** (`StationType.Hideout`, also auch `bandit_seat`): mindestens `hideoutOuterShare` 0,7 × Platzierungsradius (150 × Maßstab) von der
+  Sektormitte. In der Weltdatei liegen sie schon bei 1,9 (Delta, Abgrund) bzw. 0,92 — sie bleiben stehen; verletzt eines die Regel, wandert es
+  nach außen/zur nächsten freien Stelle (Verstecke dürfen wie bisher hinter der Platzierungsfläche liegen, aber nicht weiter als bisher + 20).
+  Neue Verstecke/Banditensitze: `Bandits.Spot` (Ausbau, Expansion) und `BanditSeatLoss.TryReseat` nehmen ohne eigenen Anker `StationSpread.OuterAnchor`
+  (Rand, Richtung nach Sektor-Id gestreut) statt der Sektormitte.
+- **Gemessen** (kleinste Lücke je Sektor, vorher → nachher): Delta 49,4 → 81,2 · Vesta 50,5 → 80,4 · Aurelia 55,4 → 81,4 · Kalypso 255,7 · übrige Sektoren
+  ≥ 146 unverändert; Verstecke Delta/Abgrund 1,94/1,89/0,92 unverändert. Balance 20 000 Takte (`--spread off|on`): beide Exit 0, „Preise im Zielbereich“,
+  Karte zusammenhängend.
+- Tests `StationsabstandTests`, Selbsttest-Stufe 231 (`SelfTest.StationSpread.cs`).

@@ -445,6 +445,7 @@ public static class WorldBuilder
         foreach (var sd in def.Sectors)
             AsteroidGenerator.Populate(u, u.Sectors[new SectorId(sd.Id)], seed: sd.Id * 7919, backgroundCount: AsteroidGenerator.BackgroundCount(sd.Asteroids, sd.Scale));
         ValidateSuns(u);   // Sonnen: nichts in der Atmosphäre, Hintergrundfelsen dort fallen weg
+        Simulation.StationSpread.Apply(u);   // Stationsabstand: Startstationen auseinander, Verstecke an den Rand (Regel stationSpread)
         if (Simulation.JumpOnlySectors.Validate(u) is { } jumpIssue) throw new WorldFormatException(jumpIssue);   // torlose Sektoren brauchen einen Kartennachbarn mit Toren
 
         int nextShip = 1;

@@ -27,14 +27,14 @@ public static class StationPlacement
     public static bool Fits(Universe u, Sector sector, Vec2 p, float radius) => Check(u, sector, p, radius).Ok;
 
     /// <summary>Erstes Hindernis am Platz <paramref name="p"/> für eine Station mit Radius <paramref name="radius"/>, oder <see cref="PlacementCheck.Free"/>.</summary>
-    public static PlacementCheck Check(Universe u, Sector sector, Vec2 p, float radius)
+    public static PlacementCheck Check(Universe u, Sector sector, Vec2 p, float radius, Predicate<StationId>? skip = null)
     {
         float half = HalfArea(sector);
         if (MathF.Abs(p.X) > half || MathF.Abs(p.Y) > half) return new(PlacementBlock.OutsideSector, "außerhalb der Sektorfläche");
         foreach (var g in sector.Gates)
             if (!(Vec2.Distance(p, u.Gates[g].Position) > radius + 35f)) return new(PlacementBlock.Gate, "zu nah am Sprungtor");
         foreach (var s in sector.Stations)
-            if (!(Vec2.Distance(p, u.Stations[s].Position) > radius + u.Stations[s].Radius + 20f)) return new(PlacementBlock.Station, $"zu nah an {u.Stations[s].Name}");
+            if (!(skip?.Invoke(s) ?? false) && !(Vec2.Distance(p, u.Stations[s].Position) > radius + u.Stations[s].Radius + 20f * u.Rules.EffectiveGapFactor)) return new(PlacementBlock.Station, $"zu nah an {u.Stations[s].Name}");
         foreach (var f in sector.Fields)
             if (!(Vec2.Distance(p, f.Position) > radius + 30f)) return new(PlacementBlock.Belt, "zu nah am Asteroidengürtel");
         foreach (var a in sector.Asteroids)

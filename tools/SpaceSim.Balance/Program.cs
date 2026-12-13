@@ -58,6 +58,8 @@ if (opts.TryGetValue("welleb", out var welleBOpt) && welleBOpt == "off")
 if (opts.TryGetValue("shieldsectors", out var shSecOpt)) worldDef.Rules.ShieldSectors = shSecOpt == "on";
 // Sonnen: --suns on|off (aus = WorldBuilder lässt die Sonnen weg, Welt bitgleich)
 if (opts.TryGetValue("suns", out var sunOpt)) worldDef.Rules.Suns = sunOpt == "on";
+// Stationsabstand: --spread on|off (aus = alte Startpositionen und Lücken, Welt bitgleich)
+if (opts.TryGetValue("spread", out var spreadOpt)) worldDef.Rules.StationSpread = spreadOpt == "on";
 // Türme richten aus: --turrets on|off (aus = Türme feuern ohne Ausrichtzeit, Welt bitgleich)
 if (opts.TryGetValue("turrets", out var turretOpt)) worldDef.Rules.TurretTracking = turretOpt == "on";
 // NPC-Bewegung bei Begegnungen: --motion on|off (aus = feste Bewegung und alter Startabstand im Spielersektor)

@@ -128,8 +128,40 @@ public sealed class OrbitCamera
         float d = LookAheadShare * ChaseBack * zoom;
         return (-MathF.Sin(headingRad) * d, -MathF.Cos(headingRad) * d);
     }
-    /// <summary>Kameramodus (Standard: frei).</summary>
-    public CameraMode Mode { get; set; } = CameraMode.Free;
+    /// <summary>Kameramodus (Standard: frei). Ein Wechsel (auch auf denselben Wert) löst die Heck-Bindung der freien Kamera.</summary>
+    public CameraMode Mode { get => _mode; set { if (value != _mode) RearLocked = false; _mode = value; } }
+    CameraMode _mode = CameraMode.Free;
+
+    /// <summary>Toleranz in Grad: steht der Spieler die freie Kamera so, dass sie höchstens so weit neben der Heckrichtung des Schiffs liegt, rastet sie am Heck ein.</summary>
+    public const float RearToleranceDeg = 15f;
+    /// <summary>
+    /// Freie Kamera hinter dem Schiff (Spielerwunsch: „wenn die Kamera hinten aufs Schiff schaut, soll sie da bleiben, bis sie wieder von der Position
+    /// entfernt wird“): solange gesetzt, dreht sich der Yaw mit dem Kurs mit (Abstand zur Heckrichtung bleibt, wie der Spieler ihn eingestellt hat).
+    /// Gesetzt wird sie nur durch Spielereingabe (Wischen/Tasten über <see cref="Orbit"/>) mit Ergebnis innerhalb der Toleranz, gelöst durch Eingabe
+    /// außerhalb, Moduswechsel, <see cref="Reset"/> und <see cref="SetAngles"/>. Nie von selbst.
+    /// </summary>
+    public bool RearLocked { get; private set; }
+    float _rearOffsetDeg;
+    bool _yawTouched;
+
+    /// <summary>
+    /// Pro Bild aufrufen (freier Flug, nicht angedockt) mit dem Kurs des Schiffs: wertet eine Spieler-Yaw-Eingabe seit dem letzten Aufruf aus
+    /// (innerhalb der Toleranz um die Heckrichtung = einrasten, sonst lösen) und führt bei gesetzter Bindung den Yaw mit dem Kurs mit.
+    /// Nur im Modus <see cref="CameraMode.Free"/>.
+    /// </summary>
+    public void UpdateRear(float headingRad)
+    {
+        if (Mode != CameraMode.Free) { RearLocked = false; _yawTouched = false; return; }
+        float rear = Wrap360(headingRad * 180f / MathF.PI);
+        if (_yawTouched)
+        {
+            _yawTouched = false;
+            float off = ShortestAngleDelta(rear, YawDeg);
+            RearLocked = MathF.Abs(off) <= RearToleranceDeg;
+            _rearOffsetDeg = off;
+        }
+        else if (RearLocked) YawDeg = Wrap360(rear + _rearOffsetDeg);
+    }
     /// <summary>
     /// Schwenkrichtung umkehren. Standard (false) = „die Welt greifen“: Wischen nach rechts schiebt die Szene nach rechts
     /// (die Kamera wandert nach links), Wischen nach oben schiebt sie nach oben (die Kamera sinkt).
@@ -141,6 +173,7 @@ public sealed class OrbitCamera
     /// <summary>Zurück auf die Standardansicht (bisheriger fester Offset).</summary>
     public void Reset()
     {
+        RearLocked = false; _yawTouched = false;
         YawDeg = DefaultYawDeg;
         PitchDeg = DefaultPitchDeg;
         Distance = DefaultDistance;
@@ -149,6 +182,7 @@ public sealed class OrbitCamera
     /// <summary>Setzt Winkel und Abstand direkt (geklemmt; für Test-Hooks und programmatisches Setzen).</summary>
     public void SetAngles(float yawDeg, float pitchDeg, float distance)
     {
+        RearLocked = false; _yawTouched = false;
         YawDeg = Wrap360(yawDeg);
         PitchDeg = Clamp(pitchDeg, MinPitchDeg, MaxPitchDeg);
         Distance = Clamp(distance, MinDistance, MaxDistance);
@@ -157,6 +191,7 @@ public sealed class OrbitCamera
     /// <summary>Schwenken um Delta-Winkel: Yaw läuft volle 360°, Pitch wird geklemmt.</summary>
     public void Orbit(float dYawDeg, float dPitchDeg)
     {
+        if (dYawDeg != 0f && Mode == CameraMode.Free) _yawTouched = true;   // Spielereingabe: die Heck-Bindung wird beim nächsten UpdateRear neu bewertet
         YawDeg = Wrap360(YawDeg + dYawDeg);
         PitchDeg = Clamp(PitchDeg + dPitchDeg, MinPitchDeg, MaxPitchDeg);
     }
