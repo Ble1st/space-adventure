@@ -322,3 +322,11 @@ Nur Anzeige — kein Simulationszustand: Spielstände, `UniverseHash`, Determini
 - Laufzeit: `godot-mono --headless --path godot --fixed-fps 60 -- --selftest --lang=en --loc-dump=Datei` schreibt alle in der Oberfläche gezeigten Texte (Zahlen als `{#}`; `M` = nicht in der Tabelle,
   `H` = übersetzt); `SPACESIM_LOC_DUMP=Datei SPACESIM_LOC_REPORT=Ausgabe dotnet test --filter Laufzeitdump` misst den Anteil und listet den Rest nach Häufigkeit.
 - Selbsttest-Stufe 232 (`SelfTest.Sprache.cs`): Umschalten auf Englisch, Stichproben (Kern, Godot-Label, Menü, Startbildschirm-Einstellungen, Dock), zurück auf Deutsch, Simulation unberührt.
+
+**Stand und offene Bereiche (Messung).** Tabellen: rund 2000 Einträge (`Loc.EntryCount`). Quelltext-Messung (Aufrufe `Text(`, `KitButton(`, `Sub =` …): 425 von 472 verschiedenen Texten = 90,0 %
+(der Rest sind Ausdrücke mit `{(…)}` im Text). Laufzeit-Messung gegen den Korpus des ersten Englisch-Selbsttests (3760 verschiedene Texte, Zahlen als `{#}`): 62,9 % verschiedene Texte, gewichtet nach
+Häufigkeit 88,6 % vollständig übersetzt. Offen sind der lange Schwanz der im Kern zusammengesetzten Sätze (Comms-/Diplomatietexte, Aufträge, Schmuggel-/Forschungs-/Fiskalbremsen-Zeilen,
+Stationsinfo-Absätze), die Debug-Wirtschaftsübersicht („WIRTSCHAFT …“), Testszenarien-Beschreibungen und Bar-/Gerüchtetexte. Für jede Lücke genügt ein Eintrag in einer `en.*.json`
+(Formatvorlage mit `{0}` …) — kein Code. `--ui-check` auf Englisch (2340×1080 und 1280×720, Faktor 1 und 1,3): keine neuen Befunde gegenüber Deutsch (die übrigen gab es schon:
+„angedockt: Hauptquartier – Föder…“, „54 m wirksam“ über „· 0 %“); gekürzt wurden einzelne Übersetzungen („Ti smelter“, „Qty“, „Squad attack“, „Scratch“). Der Selbsttest läuft mit `--lang=en`
+nicht vollständig durch (einzelne Stufen prüfen deutsche Labeltexte: SJ, WL, WP) — das ist ein Prüfaufbau-, kein Spielfehler; der deutsche Lauf ist `SELFTEST OK`.
