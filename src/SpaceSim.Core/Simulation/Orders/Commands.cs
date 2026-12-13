@@ -101,7 +101,7 @@ public static class Commands
         ex.Start(u, ship, command);
         message = ex.Describe(u, ship, command);
         if (ship.Id == u.PlayerShip && !u.PlayerOnFoot)
-            message += " — Befehlsstand: das Schiff führt ihn aus, du schaust zu (X unten links gibt die Steuerung zurück, der Befehl pausiert dann wie im Flug).";
+            message += " — Befehlsstand: das Schiff führt ihn aus, du schaust zu (X unten links beendet den Befehl und gibt dir die Steuerung zurück).";
         u.Events.Publish(new CommandGiven(ship.Id, command.Kind, message));
         return true;
     }

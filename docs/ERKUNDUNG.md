@@ -160,6 +160,20 @@ Befund am Gerät: die Sonne wirkte klein (kleiner als die Hintergrundplaneten), 
   bleiben wie bisher bei 1 Hülle (NPCs meiden die Sonne ohnehin). Der Sonnenkörper ist ein festes Hindernis der Spielerkollision (Abprallen, harter Aufprall
   schadet). Warnzeile, Hinweis in der Atmosphäre und Meldung mit Zeitraffer aus beim Eintritt in die Korona bleiben.
 
+### Himmelsplanet weltfest (Handytest „Planet im Hintergrund nicht an der Spielerkamera hängen“)
+
+Befund am Gerät (Sektor Beta): der Planet der Himmelskugel stand immer an derselben Bildstelle, gleich wohin das Schiff flog. Ursache: In der
+Rückansicht drehte und neigte sich der ganze Himmel mit der Kamera (Runde 44, `SkyboxView.ChaseFollow`, gespeist aus `Main.ChaseSkyForward`) — gewollt,
+damit der Planet bei jedem Kurs „oben vorn“ steht; genau das ließ ihn am Bild kleben. (Die freie Kamera war schon weltfest; Verschieben bewegt eine
+Himmelskugel ohnehin nie, sie liegt im Unendlichen — das ist für einen fernen Planeten richtig und kein Kleben.) Der Kulissen-Planet `FollowBackdrop`
+(Parallaxe 0,92) betrifft nur Welten ohne Himmel (Rückfall) und war nicht die Ursache.
+
+Entscheidung: der Himmel ist in **jedem** Kameramodus weltfest; seine Drehung hängt nur vom Sektor (`skyboxYaw`) ab. In der Rückansicht wandert der Planet
+bei Kurven durchs Bild und verschwindet, wenn man von ihm wegfliegt — er wirkt als fester Hintergrund der Welt, die Kamera dreht relativ zu ihm.
+Die Mitdreh-Logik (`ChaseFollow`, Überblendung, `AppliedFollow`/`AppliedTilt`) ist entfernt. Selbsttest-Stufe 127 prüft jetzt „weltfest“ in Rückansicht
+(Kurs −Z, Kurs 120°, Höhe 120/15, 15/100) und freier Kamera; neue Stufe 222 (`SelfTest.HimmelWeltfest.cs`): Kurve um 60° — Weltrichtung des Planeten
+unverändert (gemessen 0,0°; vorher drehte sie um die Kurve mit), Planet wandert im Bild (hier ganz hinaus), zurück auf −Z wieder an der alten Stelle.
+
 ## Wurmlöcher
 
 Lücke zu Interstellar Pilot 2, eigener Entwurf. Schalter `rules.wormholes` (Code aus, Standardwelt an); aus = keine Wurmlöcher, Welt bitgleich

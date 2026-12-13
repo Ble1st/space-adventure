@@ -105,7 +105,7 @@ public partial class Main : Node3D
 	StationId? _docked;
 	bool _autopilot, _fast;
 	/// <summary>Runde 45 (Befehlsstand): die Person sitzt im aktiven Schiff, das seinen Befehl NPC-artig ausführt — Steuerung gesperrt,
-	/// Kamera frei, X unten links (Hud.Spectate) hebt ihn auf (Steuerung zurück, Befehl pausiert wie im Flug). Core-Spiegel: Universe.PlayerSpectates.</summary>
+	/// Kamera frei, X unten links (Hud.Spectate) hebt ihn auf (Befehl beendet, Steuerung zurück). Core-Spiegel: Universe.PlayerSpectates.</summary>
 	bool _spectate;
 	float _jumpCooldown, _autosave, _dockRefresh, _ccRefresh;
 	float _hitFlash;
@@ -1415,17 +1415,21 @@ public partial class Main : Node3D
 			_target = null; _targetStation = null;
 			_docked = null;   // das Schiff handelt/dockt im Befehl — kein Dock-Menü, kein Andock-Zustand der Ansicht
 			_transition = false; _playerTween?.Kill();
+			// Handytest „Schiff winzig nach Befehl + X“ (gemessen: Maßstab blieb 0,10): angedockt steht der Knoten nach dem Andock-Tween auf 0,1 (unsichtbar);
+			// der Befehlsstand beendet den Andock-Zustand der Ansicht und hat den Maßstab nie zurückgesetzt — beim Ablegen flog das Schiff auf 10 % Größe weiter
+			_player.Scale = Vector3.One;
 			if (_hud.Screens.Current is SpaceAdventure.Ui.Screens.CommandScreen) { }   // offene Kommandozentrale bleibt offen — dort werden die Befehle gegeben (Befehlsstand läuft dahinter weiter)
 			else { _hud.Screens.Hide(); _hud.Flight.Visible = true; }   // Runde 46: Flug-HUD bleibt sichtbar (Menü, Karte, Sektor, Status) — nur die Steuerung ist gesperrt (SpectateBlocks)
 
 			_hud.Spectate.ShowSpectate(commandText ?? SpaceSim.Core.Simulation.Commands.Describe(u, PlayerData));
-			_hud.Toast("Befehlsstand: das Schiff führt den Befehl aus — Zuschauen frei umschauen, X = Steuerung zurück.", 4.5f);
+			_hud.Toast("Befehlsstand: das Schiff führt den Befehl aus — Zuschauen frei umschauen, X beendet den Befehl.", 4.5f);
 		}
 		else
 		{
 			_hud.Spectate.HideSpectate();
 			_hud.Flight.Visible = true;
 			_player.Visible = true;
+			_player.Scale = Vector3.One;   // nie mit dem Andock-Maßstab 0,1 in den Flug zurück (siehe oben)
 			// X oder Befehlsende: liegt das Schiff gerade an einer Station (Handelsstopp des Befehls), öffnet das Dock-Menü
 			if (PlayerData.DockedAt.Value != 0 && u.Stations.ContainsKey(PlayerData.DockedAt))
 			{
@@ -1444,7 +1448,7 @@ public partial class Main : Node3D
 	{
 		if (!_spectate) return false;
 		_sfx.Play(SfxId.Click);
-		_hud.Toast("Befehlsstand: das Schiff führt den Befehl aus — X unten links gibt die Steuerung zurück.", 3f);
+		_hud.Toast("Befehlsstand: das Schiff führt den Befehl aus — X unten links beendet den Befehl.", 3f);
 		return true;
 	}
 
@@ -1549,29 +1553,34 @@ public partial class Main : Node3D
 		_sfx.SetThrust(0f);
 	}
 
-	/// <summary>Runde 45: X des Befehlsstands — Steuerung zurück; der Befehl bleibt und pausiert im Flug (Core-Pause, läuft nach dem Wechsel/Aussteigen weiter).</summary>
+	/// <summary>
+	/// X des Befehlsstands: <b>beendet den Befehl</b> und gibt die Steuerung zurück. Handytest („nach X denkt das Schiff, es hätte noch einen Befehl“):
+	/// bis dahin pausierte X den Befehl nur (Runde 45) — er blieb im Core stehen, lief beim nächsten Andocken/Wechsel weiter, holte den Befehlsstand
+	/// zurück und stand in Schiffsmenü/Flotte als „pausiert im Flug“. Jetzt: eine laufende Reise endet an der gezeigten Stelle, der Befehl wird
+	/// abgebrochen (<see cref="SpaceSim.Core.Simulation.Commands.Cancel"/>, Ereignis <c>CommandEnded</c>), kein Autopilot-/Abbau-Rest bleibt.
+	/// Angedockt öffnet danach das Dock-Menü.
+	/// </summary>
 	void ExitSpectate()
 	{
 		if (!_spectate) return;
-		if (PlayerData.DockedAt.Value != 0 && PlayerData.Transit is null && PlayerData.Command is not null)
-		{
-			// angedockt läuft der Befehl im Core weiter: X zeigt das Dock-Menü (dort „Schiff verlassen“); legt das Schiff ab, fliegst du wieder mit
-			_spectateHoldCmd = PlayerData.Command;
-			SetSpectate(false);
-			_hud.Toast("Angedockt — „Schiff verlassen“, dann fliegt das Schiff allein weiter. Sonst fliegst du beim Ablegen mit.", 4.5f);
-			return;
-		}
-		_spectateHoldCmd = PlayerData.Command;   // X ist eine Ablehnung: kein sofortiges Wiedereintreten, bis ein neuer Befehl kommt
+		var u = _session.U;
 		// läuft das Schiff gerade eine abstrakte Reise, hält es an Ort und Stelle an — die Person übernimmt dort die Steuerung
 		if (PlayerData.Transit is not null)
 		{
-			SpaceSim.Core.Simulation.OrderMove.StopHere(_session.U, PlayerData);
+			SpaceSim.Core.Simulation.OrderMove.StopHere(u, PlayerData);
+			// Selbsttest 223 (gemessen): X kurz nach dem Ablegen — die Reise endet am Andockpunkt, FinishTransit dockt dort an (Ankunft am Andockpunkt =
+			// angedockt) und die Ansicht sprang ins Dock-Menü samt Dock-Kamera. Wer im Flug X drückt, will fliegen: wieder ablegen, kurze Schonfrist.
+			if (PlayerData.DockedAt.Value != 0) { PlayerFleet.Undock(u, PlayerData); _player.GiveGrace(2f); }
 			_player.Position = new Vector3(PlayerData.Position.X, 0, PlayerData.Position.Y);
 		}
-		SetSpectate(false);
-		_hud.Toast(PlayerData.Command is not null
-			? $"Steuerung zurück — {SpaceSim.Core.Simulation.Commands.Describe(_session.U, PlayerData)} (pausiert im Flug, läuft nach dem Wechsel weiter)"
-			: "Steuerung zurück.", 4f);
+		bool had = PlayerData.Command is not null;
+		_spectateHoldCmd = null;
+		SetSpectate(false);   // zuerst: der CommandEnded-Fall (Befehl endet im Befehlsstand) meldet sonst zusätzlich „Befehl beendet“
+		if (had) SpaceSim.Core.Simulation.Commands.Cancel(u, PlayerData, "X im Befehlsstand");
+		CancelAutopilot();
+		SetAutoMining(false, announce: false);
+		_player.Velocity = Vector3.Zero;
+		_hud.Toast(had ? "Befehl beendet — du steuerst." : "Steuerung zurück.", 4f);
 	}
 
 	/// <summary>Phase 12: Fernwechsel (Flotte, Besitz): in das gewählte eigene Schiff, dort wo es ist (Core: <see cref="PlayerFleet.SwitchRemote"/>).</summary>
@@ -4119,8 +4128,8 @@ public partial class Main : Node3D
 		};
 		World.GameEnvironment.Apply(env);   // Umgebungslicht, Tonemapping, Glow — dieselben Werte nutzt --model-shots
 		AddChild(new WorldEnvironment { Environment = env });
-		AddChild(new World.SkyboxView(env, () => _session?.U, ChaseSkyForward));
-		AddChild(_nebula = new World.NebulaView(env, () => _session?.U));   // Gasernte: Nebelsektor (Tiefennebel) und Gasfelder   // Himmelskugel je Sektor (eigene Komponente, folgt dem Spielersektor; in der Rückansicht dreht sie mit der Kamera)
+		AddChild(new World.SkyboxView(env, () => _session?.U));   // weltfest in jedem Kameramodus (Handytest: Planet klebte in der Rückansicht am Bild)
+		AddChild(_nebula = new World.NebulaView(env, () => _session?.U));   // Gasernte: Nebelsektor (Tiefennebel) und Gasfelder   // Himmelskugel je Sektor (eigene Komponente, folgt dem Spielersektor; weltfest)
 		var mainLight = new DirectionalLight3D { RotationDegrees = new Vector3(-50, 30, 0), LightEnergy = World.GfxVariant.P.MainLight };   // A: 1,3; folgt der Sonnenrichtung (SunView)
 		AddChild(mainLight);
 		AddChild(_sunView = new World.SunView(() => _session?.U, mainLight));   // Sonnen: Kugel, Korona, Atmosphäre, Licht (eigene Komponente)
@@ -4675,6 +4684,20 @@ public partial class Main : Node3D
 		return ok;
 	}
 	internal bool TestSpectating => _spectate;
+	/// <summary>X des Befehlsstands wie per Tipp (ohne vorheriges Abbrechen des Befehls).</summary>
+	internal void TestPressX() => ExitSpectate();
+	/// <summary>Befehl wie über die Flotte der Kommandozentrale an das aktive Schiff (gleicher Weg wie <c>CcFleet.Given</c>).</summary>
+	internal bool TestGiveLikeFleet(SpaceSim.Core.Model.ShipCommand cmd)
+	{
+		bool ok = SpaceSim.Core.Simulation.Commands.Give(_session.U, PlayerData, cmd, out var msg, ignoreCapacity: true);
+		if (ok && !_session.U.PlayerOnFoot) SetSpectate(true, msg);
+		return ok;
+	}
+	internal Vector3 TestPlayerScale => _player.Scale;
+	/// <summary>Kamera-Diagnose (Selbsttest 223): Modus, Abstand, Blickpunkt, Platzierung, Regler, Tempo, Grund.</summary>
+	internal string TestCamDiag => $"mode {_orbit.Mode} orbitDist {_orbit.Distance:0.0} camOff {Mathf.Sqrt(_camOffset.X * _camOffset.X + _camOffset.Y * _camOffset.Y + _camOffset.Z * _camOffset.Z):0.0} focus ({_camFocus.X:0.0},{_camFocus.Z:0.0}) "
+		+ $"placing {_placeType ?? "-"} slider {_hud.Flight.SliderValue:0.00} vel {_player.Velocity.Length():0.0} sz {ShipSizeZoom():0.00} station {_stationZoomNow:0.00} anchor {_anchorZoomNow:0.00} "
+		+ $"reason {_camReason} autopilot {_autopilot} miner {_miner.Enabled} target {(_target is null ? "-" : "ja")} fight {_fight.Target.Value} screen {_hud.Screens.Current?.GetType().Name ?? "-"} docked {_docked?.Value ?? 0} pos ({_player.Position.X:0},{_player.Position.Z:0})";
 	internal void TestVisitStation(StationId id) => VisitStation(id);
 	internal void TestOpenShipMenu(ShipId id, SpaceAdventure.Ui.Screens.ShipMenuScreen.Tab tab) { _hud.ShipMenu.Current = tab; OpenShipMenu(id); }
 	internal void TestEndSpectate() { SpaceSim.Core.Simulation.Commands.Cancel(_session.U, PlayerData); _fast = false; ExitSpectate(); if (_docked != null) Undock(); }
@@ -4732,15 +4755,6 @@ public partial class Main : Node3D
 	/// <summary>Kamera/Hitbox-Runde, Selbsttest: ungleichmäßige Bildzeiten (0,5/1,6/0,9 × delta) wie auf dem Handy — die angedockte Kamera muss trotzdem ruhig laufen.</summary>
 	internal static bool TestFrameJitter;
 
-	/// <summary>
-	/// Blickrichtung der echten Kamera, solange die Rückansicht aktiv ist — der Himmel dreht und neigt sich dann mit (Planet bleibt bei jedem Kurs und
-	/// jeder Höhe/Abstand oben vorn im Bild); sonst null (weltfester Himmel). Aus der Kamera selbst, damit der Himmel genau der geglätteten Kamera folgt.
-	/// </summary>
-	Vector3? ChaseSkyForward()
-	{
-		if (_orbit.Mode != CameraMode.Chase || _cam is null || !IsInstanceValid(_cam)) return null;
-		return -_cam.GlobalBasis.Z;
-	}
 	internal Vector3 TestCamPos => _cam.Position;
 	/// <summary>Weltposition des Spielerschiffs in der Ansicht (Selbsttest Himmel: Schiff außerhalb der Planetenscheibe).</summary>
 	internal Vector3 TestShipViewPos => _player.Position;

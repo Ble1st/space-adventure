@@ -6,12 +6,12 @@ namespace SpaceAdventure.Ui.Screens;
 
 /// <summary>
 /// Runde 45 (Befehlsstand): Die Person sitzt im aktiven Schiff, während es seinen Befehl NPC-artig ausführt — Steuerung gesperrt,
-/// Kamera frei. Diese Leiste zeigt unten links den Hinweis (Befehl) und das <b>X</b>: X hebt den Befehlsstand auf — die Person bekommt
-/// die Steuerung zurück, der Befehl pausiert (wie an Bord im Flug) und läuft weiter, sobald die Person woanders ist.
+/// Kamera frei. Diese Leiste zeigt unten links den Hinweis (Befehl) und das <b>X</b>: X beendet den Befehl — die Person bekommt
+/// die Steuerung zurück (Handytest: vorher pausierte der Befehl nur und lief später weiter).
 /// </summary>
 public partial class SpectateBar : Control
 {
-	/// <summary>X gedrückt — Befehlsstand aufheben (Steuerung zurück, Befehl pausiert).</summary>
+	/// <summary>X gedrückt — Befehl beenden, Steuerung zurück.</summary>
 	public event System.Action? ExitPressed;
 
 	KitButton _x = null!;

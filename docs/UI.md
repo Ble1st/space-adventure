@@ -259,3 +259,24 @@ Nachlauf schob ihn jedes Bild wieder zum vollen Vorausblick — die Kamera spran
 Schutz auch das Soll (Anteil des Vorausblicks, `Main._chaseLookK`), und der Anteil wächst nur zurück, solange das Schiff deutlich innen liegt (Hysterese
 0,05 außen / 0,15 innen, 0,4 pro Sekunde). Nur Ansicht, keine automatische Kamerabewegung neu. Selbsttest-Stufe 221 (`SelfTest.RueckRuckeln.cs`): alte Regel
 ruckelt nachweislich, neue 0 Richtungswechsel; `LastStage` 221.
+
+## Befehlsstand: X beendet den Befehl; Schiff nach Befehl aus dem Dock nicht mehr winzig (Handy-Fehler)
+
+Befund am Gerät: „Befehl gegeben, im Befehlsstand mit X beendet — das Schiff denkt noch, es hätte einen Befehl; mit Zeit ×10 ist das Schiff winzig,
+ohne Zoomänderung.“ Gemessen mit der Sonde der Selbsttest-Stufe 223 (Befehl angedockt über den Flottenweg, X im Flug, dann ×10):
+
+- **Befehl blieb:** X pausierte den Befehl nur (Runde 45): `Ship.Command` blieb gesetzt, Anzeige „… (pausiert im Flug)“, beim nächsten Andocken lief er
+  weiter und holte den Befehlsstand zurück. Jetzt **beendet X den Befehl** (`Commands.Cancel`, Ereignis `CommandEnded`): eine laufende Reise endet an der
+  gezeigten Stelle, Arbeitsauftrag, Autopilot und Auto-Mining sind aus, X setzt keine Haltemarke `_spectateHoldCmd` mehr (sie bleibt nur fürs selbst Andocken mit laufendem Befehl). Angedockt öffnet
+  danach das Dock-Menü. X im Flug kurz nach dem Ablegen: die Reise endet am Andockpunkt, und `FinishTransit` dockte dort wieder an — die Ansicht sprang
+  ins Dock-Menü samt Dock-Kamera (gemessen im vollen Selbsttestlauf mit einem XL-Schiff: Kameraabstand 125,7 → 544, Schiff am Bildrand). Jetzt legt X
+  in diesem Fall gleich wieder ab (kurze Schonfrist), die Person fliegt. Meldung „Befehl beendet — du steuerst.“; die Texte beim Befehl und im Befehlsstand sagen „X beendet den Befehl“.
+- **Schiff winzig:** nicht der Kameraabstand (gemessen konstant 44,9, auch bei ×10), sondern der Maßstab des Spielerknotens: nach dem Andock-Tween steht
+  er auf 0,1 (unsichtbar in der Station). Startet ein Befehl angedockt den Befehlsstand, beendete `SetSpectate(true)` den Andock-Zustand der Ansicht und
+  den Tween, setzte den Maßstab aber nie zurück — das Schiff legte mit 10 % Größe ab und blieb so, auch nach X und im Zeitraffer (gemessen 0,10 bis
+  Stufenende). Der Zeitraffer war nicht die Ursache, nur der Moment, in dem es auffiel. Jetzt setzen `SetSpectate(true)` und `SetSpectate(false)` den
+  Maßstab auf 1.
+
+Selbsttest-Stufe 223 (`SelfTest.BefehlX.cs`): mit dem alten Verhalten 3 Fehler plus je Prüfbild „Befehl kam zurück“/„Schiff verkleinert (0,10)“;
+neu: Maßstab 1,00, Befehl weg, keine Befehlsstand-Leiste, kein Autopilot, Anzeige „von dir gesteuert“, ×10 ohne Wiedereintritt, Kameraabstand
+unverändert, Schiff in der Bildmitte. `LastStage` 223.
