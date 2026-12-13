@@ -392,6 +392,25 @@ public class FahrgastLinienTests
         Assert.Null(Passengers.Describe(u, u.Ships.Values.First(s => s.Role == ShipRole.Trader)));
     }
 
+    [Fact]
+    public void Anzeige_Englisch_UebersetztDieNeuenTexte()
+    {
+        var u = World(7);
+        new SimulationRunner().Run(u, 300);
+        var line = u.Lines.First();
+        var st = u.Stations[line.Stops[0]];
+        var ship = MakeLiner(u, st, line.Faction, pax: 14);
+        ship.LineId = line.Id; ship.LineStop = 0;
+        using var _ = SpaceSim.Core.Localization.Loc.Scope(SpaceSim.Core.Localization.Language.En);
+        string text = Passengers.Describe(u, ship)!;
+        Assert.StartsWith("Line ", text);
+        Assert.EndsWith(" · 14/20 passengers", text);
+        string sched = Passengers.Schedule(u, ship)!;
+        Assert.Contains("passengers aboard.", sched);
+        Assert.StartsWith("Taxi · 1/2 passengers", Passengers.Describe(u, MakeLiner(u, st, line.Faction, 1, "shuttle", ShipRole.Taxi))!);
+        Assert.Equal("Pelican", SpaceSim.Core.Localization.Loc.T("Pelikan"));
+    }
+
     // ───── Determinismus, Speichern, Schalter ─────
 
     [Fact]
