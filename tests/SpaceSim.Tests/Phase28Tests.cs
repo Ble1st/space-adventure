@@ -910,6 +910,7 @@ public class Phase28Tests
     public void Startpaket_Gefechtstest_BestehbarMitDauerfeuer(ulong seed)
     {
         var u = WorldBuilder.BuildDefault(seed, "combat");
+        u.Rules.FixedMounts = false; u.Rules.LineOfFire = false; u.Rules.StationGiantGuns = false;   // auf die alten Gefechtswerte kalibriert
         var me = u.Ships[u.PlayerShip];
         var lead = u.PendingEncounters.Where(p => p.Kind == EncounterKind.Raid).OrderBy(p => p.DueTick).First().Source;
         var runner = new SimulationRunner();

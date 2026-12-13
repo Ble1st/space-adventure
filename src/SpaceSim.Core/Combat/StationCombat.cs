@@ -137,13 +137,15 @@ public static class StationCombat
                 var c = st.Condition;
                 float timer = c is not null && g < c.Timers.Count ? c.Timers[g] : 0f;
                 if (timer > 0f) { Cond(st).Timers[g] = MathF.Max(0f, timer - seconds); continue; }
-                var w = WeaponProfile.Of(m);
+                var w = GiantGuns.Profile(u, st, m, WeaponProfile.Of(m));   // riesige Türme großer Stationen
+                bool lof = r.LineOfFire && !Missiles.IsMissile(m);
                 CombatParticipant? target = null;
                 float best = float.MaxValue;
                 foreach (var p in e.Participants)
                 {
                     if (!p.Active || !u.Ships.TryGetValue(p.Ship, out var ship) || !Hostile(u, st, e, p, ship)) continue;
                     float d = Distance(u, e, p, st);
+                    if (lof && e.Spatial && p.InSpace && LineOfFire.BlockedStation(u, st, g, p.Pos)) continue;   // Schusslinie: dieses Geschütz sieht das Ziel nicht, ein anderes übernimmt
                     if (d <= w.Range + ReachOffset(st) && d < best) { best = d; target = p; }
                 }
                 if (target is null) continue;

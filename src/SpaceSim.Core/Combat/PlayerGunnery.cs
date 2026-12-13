@@ -101,7 +101,7 @@ public static class PlayerGunnery
     static BayState ArcState(Universe u, Ship ship, int slot, Module m, float headingDeg, Vec2 from, Vec2 to)
     {
         if (Gunnery.InArc(u, ship, slot, m, headingDeg, from, to)) return BayState.Ready;
-        return TurretTracking.IsTurretModule(u, m) && TurretTracking.CanReach(u, ship, slot, headingDeg, from, to) ? BayState.Aligning : BayState.OutsideArc;
+        return TurretTracking.IsTurretAt(u, ship, slot, m) && TurretTracking.CanReach(u, ship, slot, headingDeg, from, to) ? BayState.Aligning : BayState.OutsideArc;
     }
 
     /// <summary>Türme richten aus: Fehlschlag-Ergebnis für einen Schuss außerhalb des Winkels bzw. bei noch drehendem Turm.</summary>

@@ -28,6 +28,12 @@ public static class TurretTracking
     /// <summary>Turmwaffe (richtet sich aus): Waffenmodul, das kein Werfer ist, nur mit eingeschaltetem Schalter.</summary>
     public static bool IsTurretModule(Universe u, Module m) => u.Rules.TurretTracking && m.IsWeapon && !(u.Rules.Warfare && Missiles.IsMissile(m));
 
+    /// <summary>Feste Stellung (Schalter <see cref="EconomyRules.FixedMounts"/>, Slotbogen &lt; 360): dreht nicht, feuert ohne Ausrichtzeit, sobald das Ziel im Bogen liegt.</summary>
+    public static bool IsFixedMount(Universe u, Ship ship, int slot) => u.Rules.FixedMounts && SlotArc(ship, slot) < 360f;
+
+    /// <summary>Wie <see cref="IsTurretModule"/>, aber ohne feste Stellungen (die drehen nicht).</summary>
+    public static bool IsTurretAt(Universe u, Ship ship, int slot, Module m) => IsTurretModule(u, m) && !IsFixedMount(u, ship, slot);
+
     /// <summary>Drehgeschwindigkeit des Moduls in Grad je Sekunde: Modulwert <c>turnRate</c>, sonst nach Größe (S/M/L/XL).</summary>
     public static float TurnRate(EconomyRules r, Module m)
     {
@@ -79,7 +85,7 @@ public static class TurretTracking
         bool any = delta is not null;
         for (int slot = 0; slot < ship.Fit.Count; slot++)
         {
-            if (Gunnery.WeaponAt(u, ship, slot) is not { } m || !IsTurretModule(u, m)) continue;
+            if (Gunnery.WeaponAt(u, ship, slot) is not { } m || !IsTurretAt(u, ship, slot, m)) continue;
             float cur = delta is not null && slot < delta.Length ? delta[slot] : 0f;
             float arc = SlotArc(ship, slot);
             float want = 0f;
@@ -129,7 +135,7 @@ public static class TurretTracking
         p.AimTarget = p.Target;
         for (int slot = 0; slot < ship.Fit.Count; slot++)
         {
-            if (Gunnery.WeaponAt(u, ship, slot) is not { } m || !IsTurretModule(u, m)) continue;
+            if (Gunnery.WeaponAt(u, ship, slot) is not { } m || !IsTurretAt(u, ship, slot, m)) continue;
             while (p.Timers.Count <= slot) p.Timers.Add(0f);
             p.Timers[slot] = MathF.Max(p.Timers[slot], u.Rules.TurretLineAlignDegrees / MathF.Max(1f, TurnRate(u.Rules, m)));
         }

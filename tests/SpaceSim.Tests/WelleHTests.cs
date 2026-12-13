@@ -204,6 +204,7 @@ public class WelleHTests
     static (Universe u, Station hq, Ship guard, Ship attacker, List<SimEvent> ev) AlarmScenario(Action<EconomyRules>? tweak = null)
     {
         var u = World(tweak);
+        u.Rules.FixedMounts = false; u.Rules.LineOfFire = false; u.Rules.StationGiantGuns = false;   // auf die alten Gefechtswerte kalibriert
         var hq = St(u, 35);   // Sektor-HQ Delta → Spielerbehörde
         hq.Owner = u.PlayerActor;
         var home = St(u, 33);   // Sektor-HQ Beta → zweite Spielerbehörde, Wache dort

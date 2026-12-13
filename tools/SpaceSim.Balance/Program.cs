@@ -62,6 +62,9 @@ if (opts.TryGetValue("suns", out var sunOpt)) worldDef.Rules.Suns = sunOpt == "o
 if (opts.TryGetValue("spread", out var spreadOpt)) worldDef.Rules.StationSpread = spreadOpt == "on";
 // Türme richten aus: --turrets on|off (aus = Türme feuern ohne Ausrichtzeit, Welt bitgleich)
 if (opts.TryGetValue("turrets", out var turretOpt)) worldDef.Rules.TurretTracking = turretOpt == "on";
+// Feste Stellungen / Schusslinie / riesige Stationstürme: --mounts on|off (aus = alte Regel, Welt bitgleich), einzeln --giantguns on|off
+if (opts.TryGetValue("mounts", out var mountOpt)) { worldDef.Rules.FixedMounts = mountOpt == "on"; worldDef.Rules.LineOfFire = mountOpt == "on"; worldDef.Rules.StationGiantGuns = mountOpt == "on"; }
+if (opts.TryGetValue("giantguns", out var giantOpt)) worldDef.Rules.StationGiantGuns = giantOpt == "on";
 // NPC-Bewegung bei Begegnungen: --motion on|off (aus = feste Bewegung und alter Startabstand im Spielersektor)
 if (opts.TryGetValue("motion", out var motionOpt)) worldDef.Rules.EncounterMotion = motionOpt == "on";
 // Schiffshändler: --shipdealers on|off (aus = kein Vorrat, keine Nachbestellung); --dealerbuys N = Testkauf eines Vorratsschiffs alle N Ticks

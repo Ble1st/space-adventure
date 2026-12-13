@@ -2904,6 +2904,7 @@ public partial class SelfTest : Node
 			case 230: if (RearCamStage(_frame - _stageStart)) Next(); break;   // Freie Kamera bleibt hinter dem Schiff, bis der Spieler sie wegdreht (SelfTest.RearCam.cs)
 			case 232: if (SpracheStage(_frame - _stageStart)) Next(); break;   // Sprache Deutsch/English: Umschalten, Stichproben in Menue/Dock, zurueck (SelfTest.Sprache.cs)
 			case 250: if (BegleiterStage(_frame - _stageStart)) Next(); break;   // Begleiter: Modell sichtbar, kein Clippen in den Traeger (SelfTest.Begleiter.cs)
+			case 240: if (FesteStellungenStage(_frame - _stageStart)) Next(); break;   // Feste Stellungen drehen nicht, Schusslinie, riesige Stationstürme, Werfer sitzt am Rumpf (SelfTest.FesteStellungen.cs)
 			case 231: if (StationSpreadStage(_frame - _stageStart)) Next(); break;   // Stationsabstand: Startluecke 80, Verstecke am Rand, neue Station 40 (SelfTest.StationSpread.cs)
 			case 223: if (BefehlXStage(_frame - _stageStart)) Next(); break;   // Befehlsstand: X beendet den Befehl, kein Wiedereintritt, Schiff nach Befehl aus dem Dock in voller Größe, ×10 ohne Kameraänderung (SelfTest.BefehlX.cs)
 			case 221: if (RueckRuckelStage(_frame - _stageStart)) Next(); break;   // Rückansicht ruckelt nicht, wenn eingeblendete Tasten das freie Feld verkleinern (SelfTest.RueckRuckeln.cs)   // NPC-Bewegung bei Begegnungen: Startabstand nach Ausrüstung, Anflug, Querbewegung, Spielerschiff unberührt (SelfTest.Begegnung.cs)
