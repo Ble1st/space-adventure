@@ -39,6 +39,7 @@ public partial class SelfTest
 				_m.TestNewRules = false;
 				if (_m.TestDocked) _m.TestUndock();
 				u.Rules.PlayerRaids = false;
+				u.Rules.FixedMounts = false; u.Rules.LineOfFire = false; u.Rules.StationGiantGuns = false;   // misst die Bewegung: mit festen Stellungen endet das Gefecht, bevor der Anflug zu sehen ist (Stufe 240 prüft die neuen Regeln)
 				return false;
 			}
 			case 30:

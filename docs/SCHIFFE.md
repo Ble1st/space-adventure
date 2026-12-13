@@ -637,3 +637,15 @@ Leviathan 4/5 behalten den Klassenwert ±120° (gemessen ±125°; nicht aufgewei
 Wächter-Turm, Hornisse, Keiler, Einheitsfrachter 100, Nomade, Kiebitz, Schatten, Kesselflicker, Mauersegler, Lanze, Bollwerk 5/6, Behemoth (Messung 330–360° frei).
 Der Goldsucher (Slot 6 leer) hat keine Waffe. Prüfung im Spiel (Sichtprüfung) steht aus; das Messskript liegt unter `kampfwerte/nachher/clip2.py`
 (`blender -b --python clip2.py`, 6 s) – Core liest keine GLBs, ein Test kann die Messung nicht halten.
+
+## Waffensitz am Rumpf (Handytest „Raketenwerfer schweben“)
+
+Messung mit `tools/blender/verify_weapon_mount.py` (`blender --background --factory-startup --python tools/blender/verify_weapon_mount.py -- [modell …]`; Umgebungsvariablen `MOUNT_ALT=<modul>` prüft ein anderes Modul auf jeder Stellung, `MOUNT_SEAT`/`MOUNT_SEATA` den Sitz).
+Je Stellung im Standard-Fit wird die Waffe wie in `ShipModels.Bind` platziert (Turm/PD auf dem Turm-Node, Werfer als Schachtfeld, starre Rohre mit der Mündung auf der Stellung) und der kleinste Abstand zum Rumpf (Modelleinheiten, Halblänge 1; > 0,012 = schwebt) sowie die größte Eindringtiefe (> 0,08 = versenkt) gemessen. Turm-Sockel zählen zum Rumpf.
+
+| Fall | Modelle | Ergebnis |
+|---|---|---|
+| Standard-Fit, alle Waffen-/Werferstellungen aller Modelle | alle | 0 schwebend, 0 versenkt (größte Tiefe 0,046) |
+| Raketenwerfer auf starrer Bugstellung, **vorher** (Sitz 1 sz hinter der Mündung) | Falke 0,126 · Korvette 0,084/0,079 · Keiler 0,265 schweben; Wächter 0,080/0,066 versenkt; Korsar ok | 5 von 10 Stellungen auffällig |
+| dasselbe, **nachher** (Sitz 2 sz = Rohrwurzel) | Falke, Korsar, Korvette, Keiler ok; Wächter Slot 3 Tiefe 0,071 (Toleranz 0,08) | 0 auffällig |
+| PD/Turm auf starrer Bugstellung, Sitz 2,4 sz | Wächter 0,031/0,026, Korsar 0,014/0,017, Falke 0,019 schweben knapp (kleiner Sockel); Keiler Tiefe 0,063 | bekannte Randfälle, nicht im Standard-Fit |

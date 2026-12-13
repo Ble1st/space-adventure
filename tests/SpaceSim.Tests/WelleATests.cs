@@ -42,6 +42,7 @@ public class WelleATests
             u = WorldBuilder.Build(def);
         }
         else u = DemoUniverse.Create();
+        u.Rules.StationGiantGuns = false;   // riesige Stationstürme: diese Befehls-/Belagerungstests sind auf die alten Geschützwerte kalibriert (FesteStellungenTests: eigens an)
         new SimulationRunner().Run(u, 1);
         u.PlayerWallet.Credits = 50_000f;
         return u;

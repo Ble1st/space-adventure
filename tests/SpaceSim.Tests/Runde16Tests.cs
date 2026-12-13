@@ -54,6 +54,7 @@ public class Runde16Tests
     public void NaechsterGegner_BleibtImGefechtBeimAngreifer()
     {
         var u = WorldBuilder.BuildDefault(1, "combat");
+        u.Rules.StationGiantGuns = false;   // riesige Stationstürme: auf die alten Geschützwerte kalibriert
         var me = u.Ships[u.PlayerShip];
         var raids = u.PendingEncounters.Where(p => p.Kind == EncounterKind.Raid).OrderBy(p => p.DueTick).ToList();
         Assert.True(raids.Count >= 2);

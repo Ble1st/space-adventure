@@ -176,7 +176,7 @@ public sealed class HardpointSet
 			if (info.Kind == "gun")
 			{
 				var basis = Mathf.Abs(dir.Dot(Vector3.Up)) > 0.99f ? Basis.Identity : Basis.LookingAt(dir, Vector3.Up);
-				if (Mathf.Abs(dir.Dot(Vector3.Up)) <= 0.99f)
+				if (Mathf.Abs(dir.Dot(Vector3.Up)) <= 0.99f && !FixedMounts)
 				{
 					// Bogenstellung (fester Slot, Bogen < 360): das Rohr sitzt auf einem Dreh-Node um die Hochachse; der Core dreht den Turm innerhalb des Bogens
 					// (Turmwinkel im Spielzustand), die Ansicht zeigt genau diesen Winkel — vorher stand das Rohr starr und schoss trotzdem seitlich (Handytest).
@@ -198,7 +198,7 @@ public sealed class HardpointSet
 			}
 			else if (aimed)
 			{
-				var node = RuntimeTurret(model, b, d.Pos - dir * sz, false);
+				var node = RuntimeTurret(model, b, d.Pos - dir * (GunRootAimed * sz), false);   // Sitz = Rohrwurzel der starren Stellung (Stumpf), nicht davor
 				float s = 0.8f * sz;
 				w.Basis = Basis.FromScale(Vector3.One * s);
 				node.AddChild(w);
@@ -210,12 +210,18 @@ public sealed class HardpointSet
 				var basis = BasisToward(dir);
 				var scale = key == "cap" ? Vector3.One * f * 0.6f : new Vector3(f, 1.5f * f, f);
 				w.Basis = basis * Basis.FromScale(scale);
-				w.Position = d.Pos - dir * sz;
+				w.Position = d.Pos - dir * (GunRootLauncher * sz);   // Sitz = Rohrwurzel (Mündung − 2 sz), vorher 1 sz: der Werfer schwebte vor dem Stumpf
 				model.AddChild(w);
 				b.Local = w.Position + basis * (info.Muzzle * scale); b.LocalDir = dir; b.Aims = false;
 			}
 		}
 	}
+
+	/// <summary>Sitz einer Fremdwaffe auf einer starren Bugstellung (kind gun): Abstand der Rohrwurzel hinter der Mündung in Waffenmaßstäben (Blender: Rohrlänge = 2 sz; verify_weapon_mount.py).</summary>
+	/// <summary>Regel „feste Stellungen“: Bogenstellungen (kind gun) sitzen starr, nur echte Türme drehen.</summary>
+	public static bool FixedMounts;
+
+	const float GunRootLauncher = 2f, GunRootAimed = 2.4f;
 
 	/// <summary>Basis, die Modell-+Y auf die Richtung <paramref name="to"/> dreht (nach unten: halbe Drehung um X).</summary>
 	static Basis BasisToward(Vector3 to) => to.Y < -0.99f ? new Basis(Vector3.Right, Mathf.Pi) : new Basis(new Quaternion(Vector3.Up, to));
@@ -689,6 +695,7 @@ public static class ShipModels
 	/// </summary>
 	public static void ApplyRules(SpaceSim.Core.Model.EconomyRules rules)
 	{
+		HardpointSet.FixedMounts = rules.FixedMounts && rules.TurretTracking;   // feste Stellungen: starres Rohr, kein Dreh-Node (gilt für danach gebaute Modelle)
 		string key = string.Join(",", rules.ShipSizeScales);
 		if (key == _ruleKey && _info is not null) return;
 		_ruleKey = key;

@@ -48,6 +48,7 @@ public partial class SelfTest
 					{
 						if (sm.Fit[i] is not { } mk || !u.Modules.TryGetValue(mk, out var mod) || !TurretTracking.IsTurretModule(u, mod) || !v.Hardpoints.Has(i)) continue;
 						var arc = (sm.SlotArcs is not null && sm.SlotArcs.TryGetValue(i, out var sa) ? sa.Arc : cls.Slots[i].Arc) ?? 360f;
+						if (u.Rules.FixedMounts && arc < 360f) continue;   // feste Stellungen drehen nicht (Stufe 240)
 						delta[i] = Mathf.Min(20f, arc * 0.5f);
 						slots.Add(i);
 					}
@@ -61,7 +62,7 @@ public partial class SelfTest
 					}
 					v.Root.QueueFree();
 				}
-				Check(checkedSlots > 40, $"Türme: Turmwaffen im Standard-Fit gezählt ({checkedSlots})");
+				Check(checkedSlots > 15, $"Türme: Turmwaffen im Standard-Fit gezählt ({checkedSlots})");
 				Check(missing.Count == 0, $"Türme: jede Turmwaffe zeigt ihren Winkel am Knoten ({rotating}/{checkedSlots}; nicht drehend: {string.Join(", ", missing)})");
 
 				// (2) Rakete: erst geradeaus
