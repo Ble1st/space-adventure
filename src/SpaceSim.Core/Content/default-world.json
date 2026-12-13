@@ -5331,7 +5331,7 @@
     {"type": "cargo", "size": "M"},
     {"type": "cargo", "size": "M"},
     {"type": "utility", "size": "S"},
-    {"type": "armor", "size": "S"}
+    {"type": "storage", "size": "S"}
    ],
    "kit": "ship_kit_medium"
   }
@@ -5926,14 +5926,14 @@
    "class": "liner",
    "name": "Pelikan",
    "fit": [
-    "reactor_mk3",
+    "reactor_mk2",
     "chem_engine_m",
     "weapon_laser_s",
     "passenger_cabin_m",
     "passenger_cabin_m",
     "passenger_cabin_m",
     "passenger_cabin_s",
-    "armor_plating_s"
+    "power_bank_s"
    ],
    "jobs": [
     "liner"

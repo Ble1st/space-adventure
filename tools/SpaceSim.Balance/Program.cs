@@ -58,6 +58,8 @@ if (opts.TryGetValue("welleb", out var welleBOpt) && welleBOpt == "off")
 if (opts.TryGetValue("shieldsectors", out var shSecOpt)) worldDef.Rules.ShieldSectors = shSecOpt == "on";
 // Sonnen: --suns on|off (aus = WorldBuilder lässt die Sonnen weg, Welt bitgleich)
 if (opts.TryGetValue("suns", out var sunOpt)) worldDef.Rules.Suns = sunOpt == "on";
+// Fahrgastsystem: --passengers on|off (aus = kein Linienverkehr, Pelikan/Pendler und die großen Kabinenregale fehlen, Welt bitgleich)
+if (opts.TryGetValue("passengers", out var paxOpt)) worldDef.Rules.NpcPassengers = paxOpt == "on";
 // Stationsabstand: --spread on|off (aus = alte Startpositionen und Lücken, Welt bitgleich)
 if (opts.TryGetValue("spread", out var spreadOpt)) worldDef.Rules.StationSpread = spreadOpt == "on";
 // Türme richten aus: --turrets on|off (aus = Türme feuern ohne Ausrichtzeit, Welt bitgleich)
@@ -856,6 +858,7 @@ u.Events.Raised += e =>
 // Phase 19: Stilllegungen/Umwidmungen, Auslastung je Station (alle 200 Ticks), Knappheit ohne freien Platz
 var retiredStations = new List<string>();
 int buildersCommissioned = 0, discardCount = 0;
+int paxBoarded = 0, paxDelivered = 0, paxLost = 0, paxRansoms = 0, paxGone = 0; float paxFares = 0f, paxRansomCr = 0f;   // Fahrgastsystem
 float gasCollected = 0f, gasDelivered = 0f, gasDeliveredCr = 0f; int gasTrips = 0, ionTanks = 0, fusionTanks = 0; float ionTankUnits = 0f, fusionTankUnits = 0f;   // Gasernte
 var smgLife = new SortedDictionary<int, (long Bought, int Runs, float Rev, float Cost, int Caught, float Fines, long End, string Why)>();
 var smgOut = new Dictionary<int, (float Fuel, float Firm, float Repair)>();
@@ -870,6 +873,11 @@ u.Events.Raised += e =>
 {
     if (e is CargoDumped cdu) { string dk = $"{u.Stations.GetValueOrDefault(cdu.Station)?.Name ?? "#" + cdu.Station.Value}: {u.Goods[cdu.Good].Name}"; dumped[dk] = dumped.GetValueOrDefault(dk) + cdu.Units; }
     if (e is BuilderCommissioned) buildersCommissioned++;
+    if (e is PassengersBoarded pb) { paxBoarded += pb.Count; paxFares += pb.Fare; }
+    else if (e is PassengersDelivered pd) paxDelivered += pd.Count;
+    else if (e is PassengerRansomPaid prp) { paxRansoms++; paxRansomCr += prp.Amount; }
+    else if (e is LinerLost) paxLost++;
+    else if (e is ShipDeparted psd && psd.Role is ShipRole.Liner or ShipRole.Taxi) paxGone++;
     if (e is GasCollected gc && u.Ships.TryGetValue(gc.Ship, out var gcs) && gcs.Controller == Controller.Ai) gasCollected += gc.Units;
     if (e is MineDelivered gmd && u.GoodOf(gmd.Good).Key == u.Rules.GasGoodKey) { gasDelivered += gmd.Amount; gasDeliveredCr += gmd.Revenue; gasTrips++; }
     if (e is FuelBought fb && u.GoodOf(fb.Good).Key == "ion_gas") { ionTanks++; ionTankUnits += fb.Units; }
@@ -1477,6 +1485,9 @@ if (u.Modules.Count > 0)
             + $"{string.Join(", ", u.NpcFactionIds().Select(f => $"{f.Value}:{wmShipsBought.GetValueOrDefault(f.Value)}/{wmShipsMax.GetValueOrDefault(f.Value)}/{Wars.WarshipsOf(u, f).Count}"))}{(wmLog.Count == 0 ? "" : " | " + string.Join(" | ", wmLog.TakeLast(8)))}");
         Console.WriteLine($"Welle L: Händlerfonds {TraderFund.Balance(u):0} Cr (eingezahlt {wlFundIn:0}, Käufe {wlFundBuys}), fremde Büros in Spielersektoren {PlayerHostOffices.Foreign(u).Count}, Platzmiete {wlRent:0} Cr");
         Console.WriteLine($"Welle J: Revanchekriege {wjRevenge}, Groll-Einträge {wjGrievance}, Gefolge aufgegeben {wjFollowGaveUp}, Besitzwechsel von Stationen {(wjOwner.Count == 0 ? "keine" : string.Join(", ", wjOwner.Select(kv => $"{kv.Key} {kv.Value}")))}");
+        Console.WriteLine($"Fahrgäste (NPC-Linien, {(u.Rules.NpcPassengers ? "an" : "aus")}): Linien {u.Lines.Count}, Linienschiffe jetzt {Passengers.CountShips(u, ShipRole.Liner)}, Taxis {Passengers.CountShips(u, ShipRole.Taxi)}, "
+            + $"zugestiegen {paxBoarded} (Fahrgeld {paxFares:0} Cr), ausgestiegen {paxDelivered}, Lösegeld {paxRansoms}× ({paxRansomCr:0} Cr), Liner verloren {paxLost}, Abgänge {paxGone}; "
+            + $"Betriebskassen {u.Ships.Values.Where(Passengers.IsPassengerShip).Sum(s => s.Credits):0} Cr, wartend {u.Stations.Values.Sum(s => s.Waiting):0}");
         Console.WriteLine($"Gasernte (Nebel {(u.Rules.NebulaEffects ? "an" : "aus")}, Nebelsektoren {u.Sectors.Values.Count(s => s.Nebula)}, Gasfelder {u.Sectors.Values.Sum(s => s.GasFields.Count)}): "
             + $"KI geschöpft {gasCollected:0} E., ausgeliefert {gasDelivered:0} E. in {gasTrips} Lieferungen ({gasDeliveredCr:0} Cr); Sammler jetzt {collectors}; "
             + $"Ionengas getankt {ionTanks}× ({ionTankUnits:0.#} E.); Ø Preis/Basis letzte 25%: Gas {Price(gasG)}, Ionengas {Price(ionG)}");
