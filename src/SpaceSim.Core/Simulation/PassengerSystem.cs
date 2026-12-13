@@ -240,7 +240,7 @@ public sealed class PassengerSystem : ISimSystem
     }
 
     /// <summary>Aussteigen: alle Fahrgäste an Bord verlassen das Schiff an dieser Station.</summary>
-    static void Unload(Universe u, Ship ship, Station st, PassengerLine? line)
+    public static void Unload(Universe u, Ship ship, Station st, PassengerLine? line)
     {
         int n = ship.Pax;
         if (n <= 0) return;
@@ -254,7 +254,7 @@ public sealed class PassengerSystem : ISimSystem
     /// (Kasse über <see cref="EconomyRules.PassengerStationReserve"/>, je Abfahrt höchstens <see cref="EconomyRules.PassengerPayShare"/> davon). Das Fahrgeld wandert aus der
     /// Stationskasse in die Betriebskasse des Schiffs (ein Kapitalabfluss der Station, kein Geschäftsverlust: <see cref="Profitability.Transfer"/>). Liefert die Zahl.
     /// </summary>
-    static int Board(Universe u, Ship ship, Station st, Station next)
+    public static int Board(Universe u, Ship ship, Station st, Station next)
     {
         var r = u.Rules;
         int n = Math.Min(Passengers.Seats(ship) - ship.Pax, (int)MathF.Floor(st.Waiting));
