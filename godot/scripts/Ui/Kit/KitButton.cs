@@ -21,6 +21,9 @@ public partial class KitButton : Control
 	string ShownText(Font font, float room, int floorSize) =>
 		ShortText.Length > 0 && font.GetStringSize(TText, HorizontalAlignment.Left, -1, floorSize).X > room ? SpaceSim.Core.Localization.Loc.T(ShortText) : TText;
 	// Sprache: gespeichert wird der deutsche Schlüssel, übersetzt wird erst beim Messen und Zeichnen (Sprachwechsel wirkt ohne Neuaufbau)
+	/// <summary>Sprache: die Hauptzeile in der aktiven Sprache (Selbsttest).</summary>
+	public string DisplayText => TText;
+	public string DisplaySub => TSub;
 	string TText => SpaceSim.Core.Localization.Loc.T(_text);
 	string TSub => SpaceSim.Core.Localization.Loc.T(_sub);
 	string TDetail => SpaceSim.Core.Localization.Loc.T(_detail);

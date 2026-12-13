@@ -291,3 +291,34 @@ der Spieler ihn gewischt hat). Wischen aus der Toleranz löst die Bindung; senkr
 `Reset` („Kamera ↺“), `SetAngles`, jeder Moduswechsel (Rückansicht/Ziel-Sperre/Frei). Nie von selbst: ohne Spielereingabe rastet die Kamera nicht ein, auch nicht,
 wenn der Yaw zufällig am Heck steht (Nutzerregel: die Kamera bewegt sich nie von selbst). Nicht im Spielstand. Tests `OrbitHeckTests`, Selbsttest-Stufe 230
 (`SelfTest.RearCam.cs`; Stufennummern dürfen Lücken haben, `default` zählt bis `LastStage` weiter — diese Arbeit nutzt 230 und 231, `LastStage` 231).
+
+## Sprache (Deutsch / English)
+
+Nutzerwunsch: „Ein Agent soll alles auf Englisch übersetzen und in den Einstellungen einen Wechsel zwischen Deutsch und Englisch einbauen.“ Deutsch bleibt Standard.
+Nur Anzeige — kein Simulationszustand: Spielstände, `UniverseHash`, Determinismus und alle Referenzhashes sind unverändert (Balance 20000 Ticks identisch zu main).
+
+**Aufbau (gettext-artig: der deutsche Text ist der Schlüssel).**
+- Kern `SpaceSim.Core/Localization/Loc.cs`: `Loc.T("deutsch")`, `Loc.F("Abstand {0}", x)`, `Loc.Current` (prozessweit, Standard Deutsch; bei Deutsch gibt `T` den Text unverändert zurück),
+  `Loc.Scope(Language)` (nur für Tests, je Thread). Tabellen sind eingebettete Dateien `Content/lang/en.*.json` (je Bereich eine: `content` Inhaltsnamen, `menus`, `hud`, `dock`,
+  `screens`, `misc`, `names` Fraktionsnamen-Bausteine, `words` Wortschatz, `help` Hilfe/Tutorial); spätere Einträge überschreiben frühere.
+- **Formatvorlagen:** Schlüssel mit `{0}`, `{1}` … passen auf fertig zusammengesetzte Texte („Abstand 12“ ↔ „Abstand {0}“) und setzen die Platzhalter in der englischen Fassung wieder ein
+  (Platzhalter, die selbst bekannte Texte sind, werden mitübersetzt). So brauchen auch Texte, die im Kern zusammengesetzt werden (Comms, Aufträge, Meldungen), keine Änderung der Aufrufer.
+- **Wortschatz-Rückfall:** Ist ein Text nicht als Ganzes bekannt, wird er Wort für Wort übersetzt, wenn alle Wörter bekannt, Eigennamen (groß geschrieben), Fraktionskürzel, Mk-/Größen-Marken oder
+  Einheiten sind („Stahlwerk Alpha · 120 m“, „Entfernung 40 m · Treffer 62 %“). Ein kleingeschriebenes unbekanntes Wort deutet auf einen Satz hin — dann bleibt der Text unübersetzt
+  (statt Wort-für-Wort-Englisch) und erscheint in der Fehlliste.
+- **Godot** (`Game/LanguageSettings.cs`): hängt `Loc` über eine `Translation`-Unterklasse (`LocTranslation._GetMessage`) an Godots `TranslationServer` — jedes `Label` (deutscher Text = Schlüssel)
+  übersetzt sich ohne Änderung der Aufrufer und setzt sich beim Wechsel selbst neu. Selbst gezeichnete Texte (`UiKit.DrawText/DrawFit/DrawFit2/FitText/Wrap`, `KitButton` Text/Unterzeile/Zustandszeile)
+  übersetzen beim Messen und Zeichnen (`KitButton.DisplayText`); gespeichert wird immer der deutsche Schlüssel.
+- **Einstellung:** Startbildschirm → Einstellungen → „Sprache“ (Tasten „Deutsch“ / „English“) und Pausenmenü → Einstellungen → „Sprache: …“ (schaltet um). Gespeichert in `user://settings.cfg`,
+  Abschnitt `language` (Prüfläufe `settings-test.cfg`), nie im Spielstand. Startargument `--lang=en` (oder `de`) setzt die Sprache für einen Lauf, ohne zu speichern.
+- **Wirkung:** sofort für Startbildschirm, Pausenmenü, Flug-HUD, Kommandozentrale und Dock-Bereiche (offene Bereiche bauen beim nächsten Bild neu; selbst gezeichnete Knoten werden neu gezeichnet).
+  Texte, die zum Zeitpunkt des Wechsels schon als fertige Zeichenkette in einem langlebigen Knoten stehen (z. B. eine gerade sichtbare Meldung), bleiben bis zur nächsten Aktualisierung in der alten Sprache.
+- **Gespeicherte Texte:** Spielstände enthalten deutsche Namen/Meldungen unverändert; übersetzt wird erst beim Anzeigen.
+
+**Messung der Abdeckung.**
+- `LokalisierungTests.Abdeckung_Quelltexte_Messung`: durchsucht `godot/scripts` nach Anzeigetexten in Aufrufen der Oberfläche (`Text(`, `new KitButton(`, `Sub =`, `Toast(` …) und zählt, wie viele
+  verschiedene Texte die Tabellen kennen (Ratsche `MinCoverage`; `SPACESIM_LOC_REPORT=Datei` schreibt die fehlenden). `LokalisierungTests.Tabellen_Haben…` prüft, dass jede englische Vorlage dieselben
+  Platzhalter hat wie das Deutsche und keine Einträge leer sind.
+- Laufzeit: `godot-mono --headless --path godot --fixed-fps 60 -- --selftest --lang=en --loc-dump=Datei` schreibt alle in der Oberfläche gezeigten Texte (Zahlen als `{#}`; `M` = nicht in der Tabelle,
+  `H` = übersetzt); `SPACESIM_LOC_DUMP=Datei SPACESIM_LOC_REPORT=Ausgabe dotnet test --filter Laufzeitdump` misst den Anteil und listet den Rest nach Häufigkeit.
+- Selbsttest-Stufe 232 (`SelfTest.Sprache.cs`): Umschalten auf Englisch, Stichproben (Kern, Godot-Label, Menü, Startbildschirm-Einstellungen, Dock), zurück auf Deutsch, Simulation unberührt.

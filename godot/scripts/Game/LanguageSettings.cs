@@ -18,6 +18,8 @@ public static class LanguageSettings
 	public static event Action? Changed;
 	static LocTranslation? _translation;
 	static bool _forcedByArg;
+	/// <summary>Sprache per Startargument <c>--lang=</c> festgelegt (wird dann nicht gespeichert).</summary>
+	public static bool ForcedByArg => _forcedByArg;
 
 	public static Language Current => Loc.Current;
 

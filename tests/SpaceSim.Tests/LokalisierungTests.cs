@@ -142,7 +142,7 @@ public class LokalisierungTests
     }
 
     /// <summary>Mindestabdeckung der verschiedenen Anzeigetexte in den Oberflächen-Aufrufen (Prozent).</summary>
-    const double MinCoverage = 0.0;
+    const double MinCoverage = 85.0;
 
     /// <summary>Texte, die in beiden Sprachen gleich sind (Eigennamen, Zeichen, Maßeinheiten) und keine Tabelleneinträge brauchen.</summary>
     static bool IsSameInBoth(string s)
