@@ -283,6 +283,7 @@ public class ActorTests
         // die Zahler zurück — seit der Kupferkette hat die Werft die Module öfter auf Lager, und Welt a kauft schon in den ersten 3000 Ticks Polizei.
         // Für den Zahlervergleich ruht die Sicherheit in beiden Welten.
         foreach (var w in new[] { a, b }) w.Rules.SecurityActive = false;
+        foreach (var w in new[] { a, b }) w.Rules.NpcPassengers = false;   // Fahrgastsystem: Linienschiffe kauft die Fraktionskasse (nur Welt a hat eine) — für den Zahlervergleich aus
         foreach (var w in new[] { a, b }) w.Rules.OutpostsBuild = false;   // Phase 30: Kleinstationen werden aus der Kasse gekauft
         foreach (var w in new[] { a, b }) { w.Rules.Offices = false; w.Rules.FirmSeats = false; }
         foreach (var w in new[] { a, b }) w.Rules.UniverseEvents = false;   // Universumsereignisse (danach): Wracks/Felsen werden je nach Kassenpfad anders genutzt   // Ausbau Punkt 9: Büros werden aus der Kasse gekauft (nur Welt a hat eine)
