@@ -1146,3 +1146,36 @@ alter Weg: sofort fertig; Standardwelt **an**; `Model/EconomyRules.Founding.cs`;
   „Baustelle“. Fortschritt: siehe docs/UI.md „Baustellen sichtbar“. Tests `GruendungsBaustellenTests` (10), Selbsttest-Stufe 280 (`SelfTest.Baustellen.cs`). Ältere Selbsttest-Stufen,
   die die Wirkung der fertigen Behörde prüfen (Hauptquartier, Fehden, Welle C/F, Runde 45, ui-check „sitz“), schalten `foundingSites` im Test aus. Der Spielerbot
   (`tools/SpaceSim.PlayerBot`) gründet noch sofort fertig: er schaltet `foundingSites` aus (`--founding` lässt die Baustellen an, dann ohne Gewähr) — ein Baustellenweg im Bot ist offen.
+
+## Welle S: Regierungsunterhalt des Spielers senken
+
+Auftrag: Regierungsstationen des Spielers kosten zu viel. Schalter (Code aus = Welle F bitgleich, Standardwelt an; `Model/EconomyRules.WelleS.cs`, Logik
+`Simulation/WelleS.cs`, Comms `Comms/WelleSActions.cs`; `RegierungsunterhaltTests.RevertWelleS` ist die erste Zeile von `SchutzKonvoiTests.RevertSchutz`, `TestWorlds.Def`
+schaltet aus; die Migrationsbasis streift die Schlüssel). Zustand additiv `SaveGame.WelleS` (Sparbetrieb-Stationen, Effizienzstufen, Steuertöpfe), gehasht nur wenn gesetzt;
+Save bleibt v17. NPC-Welt ohne Spielerreich bitgleich (Test `SchalterAus_GleicherHash_3000Ticks`; Balance-Hash siehe Bericht).
+
+**Messung vorher** (Test `Messung_VorherNachher_Tabelle`, 1 Spielstunde = 14 400 Ticks simuliert, Cr/h): Reich = Hauptquartier + Sektorbehörde + Polizeiwache in Nebelmark, Sektorbehörde +
+Polizeiwache + Büro in Leere, freie Händler zahlen Sektorsteuern.
+
+| Variante | Steuern | Unterhalt | Instandhaltung | Steuern − Unterhalt − Instandh. |
+|---|---|---|---|---|
+| vorher (Welle F) | 16 059 | 37 260 | 2 594 | −23 795 |
+| nachher (S1–S4) | 18 339 | 28 755 | 1 512 | −11 928 |
+| nachher + Effizienz 2 auf allen | 15 839 | 17 253 | 1 512 | −2 926 |
+| nachher + Effizienz 3 auf allen | 24 862 | 11 502 | 1 512 | +11 848 |
+
+(Die Steuern schwanken je Lauf: Händler im Sektor. Das Hauptquartier macht 12 960 des Unterhalts aus und bekommt keinen Mengenrabatt — es spart nur über Effizienz/Sparbetrieb.
+„Kasse“ im Testprotokoll enthält zusätzlich die Welle-D-Umbuchungen in Munitions-/Raketenregale der Wachen; das sind keine Reichskosten.)
+
+1. **Instandhaltung** (`governmentMaintenanceLinked`): Spieler-Regierungsgebäude brauchen denselben Anteil wie ihr Unterhalt (`playerGovernmentUpkeepShare` 0,15) statt 0,25 (`FactionBudget.GovernmentShare`).
+2. **Steuern zahlen zuerst die Behörden** (`sectorTaxPaysAuthorities`, `sectorTaxPoolDays` 3): fremde Sektorsteuern fließen wie bisher in die Kasse und füllen zugleich einen Topf je Sektor
+   (`SectorTaxPool`, höchstens 3 Tage Behördenunterhalt des Sektors). `PlayerUpkeep.Charge` zahlt die Behörde aus dem Topf zuerst: ist ihr Unterhalt ganz gedeckt, braucht sie nur Bargeld in der Kasse
+   (kein Vorrat der Rangfolge, keine Untergrenze) — Behörden steuerzahlender Sektoren fallen als letzte aus. „Meine Fraktion“ zeigt je Sektor die Zeile „… · Steuern − Behörden: ±X“ (`SectorBalance.AuthorityNet`).
+3. **Mengenrabatt** (`governmentDiscountPerExtra` 0,25, `governmentDiscountMax` 0,5): Rang der Behörde (ohne Hauptquartier) nach Station-Id unter den fertigen Spielerbehörden: die erste voll, jede weitere −25 %, höchstens −50 %.
+   `policePairedFactor` 0,5: eine Polizeiwache in einem Sektor mit eigenem Hauptquartier oder eigener Sektorbehörde (fertig, in Betrieb) zahlt zusätzlich nur die Hälfte (multiplikativ).
+4. **Sparbetrieb** (`governmentSaving`, Comms `saving:on|off:<Station>`, Knopf „Sparbetrieb/Normalbetrieb“ je Behörde in „Meine Fraktion“): Unterhalt ×0,5, Einfluss ×0,5 (`SectorControl.Compute`), Grundschutz/Polizeistärke ×0,5
+   (`ThreatMap.BaseSecurity`); sparen alle Spieler-Regierungsstationen eines Spielersektors, **ruht der Zoll** (`SectorControl.MaxLevel` = 0, die Sperre fällt sofort). Anzeige: Zustand „Sparbetrieb“ und Aufschlüsselung der Abschläge in der Behördenzeile.
+5. **Ausbaulinie Effizienz** (`efficiencyCosts` [0,5; 1,0; 1,5] × Baukosten der Station, `efficiencyUpkeepCut` 0,2 je Stufe, drei Stufen = −60 %; Comms `efficiency:<Station>`, Knopf mit Kosten und Bestätigung): für jede Spieler-Regierungsstation inklusive Hauptquartier.
+   Rückzahlung: Hauptquartier Stufe 1 kostet 20 000 Cr und spart 2 592 Cr/h (≈ 8 h), Stufe 3 gesamt 120 000 Cr bei 7 776 Cr/h Ersparnis (≈ 15 h).
+
+Faktoren multiplizieren sich: Unterhalt = Typ × `playerGovernmentUpkeepShare` × Mengenrabatt × Polizeipaarung × Sparbetrieb × Effizienz (`GovernmentCosts.Factor`). Tests `RegierungsunterhaltTests` (Schalter, Hash, S1–S5, Speichern/Laden, Messung), Selbsttest-Stufe 300 (`SelfTest.Regierung.cs`).
