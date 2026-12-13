@@ -1115,3 +1115,34 @@ nennt das geltende Verhältnis.
 Selbsttest-Stufe 190 (`SelfTest.WelleR.cs`): echte Tipps — Besitz → Stationen zeigt für eine pausierende Farm „Absatz begrenzt“ und die Wartungsersparnis
 statt einer Mehrertrags-Stundenzahl, „Ausbau“ hebt sie auf Stufe 1 (Instandhaltung ×0,9); im Flug nennt die Zielkarte einer Firmenstation „Firma · Angriff =
 Verbrechen“, die Taste zeigt „Verbr.“, zwei Tipps schalten den Angriff scharf und die Meldung nennt Besitzer und Fahndung; eine Bandenstation zeigt „straflos“.
+
+## Gründungen als Baustelle (Baustellen-Paket, Handytest 2026-12-13)
+
+Nutzerwunsch: „Büro gründen etc. benötigen auch Bau mit Bauschiff“ und „Warum kann ich keine Polizei bauen?“. Regeln `foundingSites` und `playerPolice` (Code **aus** =
+alter Weg: sofort fertig; Standardwelt **an**; `Model/EconomyRules.Founding.cs`; `GruendungsBaustellenTests.RevertFounding` ist die erste Zeile von
+`SchutzKonvoiTests.RevertSchutz`, `TestWorlds.Def` schaltet beide aus, der Migrationsrumpf streift die Schlüssel). Logik `Simulation/PlayerFounding.cs`.
+
+- **Was sich ändert (nur der Spieler):** Büro (`office`), Firmensitz (`company_seat`), Sektorbehörde (`seat:found`), Hauptquartier (`hq:found`) und die neue Polizeiwache
+  (`police:found`) werden nicht mehr fertig gekauft. `…Found` legt über den gewöhnlichen Weg (`ConstructionRules.StartSite`, wie `PlayerBuilding.Start`) eine **Baustelle
+  des Spielers** an: Treuhandgeld = bisherige Gründungskosten (Baukosten × `stationBuildCostFactor`) aus der Spielerkasse, Stückliste `ConstructionRules.Bill`, Material und
+  Montage durch eigene Bauschiffe (Befehl „Bauen“; KI-Bauschiffe übernehmen Spielerbaustellen nicht, kein Notbau, kein Verfall). Gilt nur zusammen mit `playerBuilding`
+  und einer auflösbaren Stückliste. Die KI gründet unverändert (ruft `PlayerFounding` nie auf): NPC-Welt bitgleich.
+- **Voraussetzungen** unverändert und bei der Gründung geprüft (Sektor, Größenklasse, Kasse, freier Platz am Schiff, „schon vorhanden“). Neu: eine laufende Gründungs-Baustelle
+  zählt als „schon vorhanden“ (kein zweiter Sitz/HQ/Büro im Sektor/Behörde im Sektor während des Baus). Das Hauptquartier verlangt weiter einen **fertigen** eigenen Sektor
+  (also eine fertige Behörde) — erst Behörde bauen, dann Hauptquartier.
+- **Wirkung erst bei Fertigstellung:** `ConstructionRules.Complete` ruft `PlayerFounding.OnCompleted` — dort die Ereignisse und Nebenwirkungen des Direktkaufs
+  (`PlayerSeatFounded`/`PlayerHqFounded`/`CompanySeatFounded`/`OfficeFounded`, Hauptquartier: Heimatbasis eigener Kampfschiffe, `SectorControl.Update`). Bis dahin gibt es
+  keinen Einfluss, keinen Befehlsbonus, keine Fehden, keine Dienste und keinen Unterhalt; die fertige Station beginnt ohne Startkapital (wie jede Spielerstation).
+  Aufgeben einer Baustelle: Baustellenfenster („Baustelle aufgeben“, Rest des Treuhandgelds zurück).
+- **Polizeiwache** (`police_station`, Regierungsart Polizei, Einfluss 2, Sicherheit 2, Dienste Gericht/Kopfgeld/Reparatur/Hangar/Aufrüsten): `PlayerPolice` — nur in einem
+  Sektor, in dem der Spieler eine **fertige eigene Sektorbehörde oder ein Hauptquartier** hat (`HasAuthority`), höchstens `playerPolicePerSector` (1) je Sektor (fertig oder
+  im Bau), immer als Baustelle; Aufgeben über `police:close:<Station>` (kein Erlös). Wirkung: Einfluss und die Sicherheit 2 (Abdeckung für Sperrstufe 3–5 über
+  `SectorControl`), die Dienste der Wache, Unterhalt aus der Spielerkasse wie jede Regierungsstation.
+  **Eigene Polizeischiffe gibt es weiterhin nicht** (offen, bewusst nicht gebaut): `SecuritySystem`/`PoliceCommands` sind auf KI-Fraktionen gebaut („Runde 38: die
+  Spielerfraktion hat keine Polizei“: `Manage` läuft über `NpcFactionIds`, Kauf, Soll aus Territorium und Bedrohung, Zuständigkeit je Fraktion). Ein sauberer Weg wäre, die
+  Spielerfraktion in `Manage`/`Desired` aufzunehmen und den Kauf über die Spielerkasse zu buchen — das berührt die Polizeilogik, die Fahndungsstufen des Spielers (er wäre
+  sein eigener Verfolger) und die Kassenregeln und braucht eine eigene Entscheidung. Heute stehen dem Spieler Streife/Wache/Geleit als Befehle für seine Kampfschiffe zur Verfügung.
+- **Bedienung:** unverändert die Comms-Angebote (`seat:found`, `hq:found`, `firmseat:found`, `office:found`, neu `police:found`); Vorschau und Meldung nennen Stückliste und
+  „Baustelle“. Fortschritt: siehe docs/UI.md „Baustellen sichtbar“. Tests `GruendungsBaustellenTests` (10), Selbsttest-Stufe 280 (`SelfTest.Baustellen.cs`). Ältere Selbsttest-Stufen,
+  die die Wirkung der fertigen Behörde prüfen (Hauptquartier, Fehden, Welle C/F, Runde 45, ui-check „sitz“), schalten `foundingSites` im Test aus. Der Spielerbot
+  (`tools/SpaceSim.PlayerBot`) gründet noch sofort fertig: er schaltet `foundingSites` aus (`--founding` lässt die Baustellen an, dann ohne Gewähr) — ein Baustellenweg im Bot ist offen.

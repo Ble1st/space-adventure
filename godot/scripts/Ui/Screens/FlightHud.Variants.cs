@@ -226,7 +226,7 @@ public partial class FlightHud
 	void CompactCard()
 	{
 		if (Var == HudVariant.Current) return;
-		if (!_cardFull) foreach (var l in new Control[] { _tArc, _tCombat, _tOdds }) l.Visible = false;
+		if (!_cardFull) foreach (var l in new Control[] { _tArc, _tCombat, _tOdds, _tSite }) l.Visible = false;
 		_radar.Visible = _cardFull;
 	}
 

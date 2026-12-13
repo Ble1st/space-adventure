@@ -41,6 +41,7 @@ public static class CommandAreas
 	public const string Squadrons = "squadrons";   // Verbandsrunde: Mehrfachauswahl und Verbände
 	public const string Assets = "assets";
 	public const string Build = "build";
+	public const string Sites = "sites";   // Baustellen-Paket: Übersicht der eigenen Baustellen
 	public const string Comms = "comms";
 	public const string System = "system";
 	public const string Debug = "debug";
@@ -59,6 +60,7 @@ public static class CommandAreas
 		(Squadrons, "Verbände", "Mehrfachauswahl"),
 		(Assets, "Besitz", "Schiffe & Stationen"),
 		(Build, "Bauen", "Eigene Stationen"),
+		(Sites, "Baustellen", "Baustand"),
 		(Comms, "Comms", "Posteingang"),
 		(System, "System", "Spielstand"),
 		(Stats, "Statistik", "Deine Zahlen"),   // Lücken IP2: Spielerstatistik
@@ -72,7 +74,7 @@ public static class CommandAreas
 	public static readonly (string Key, string Label, (string Id, string Label)[] Subs)[] Groups =
 	{
 		("map", "Karte", new[] { (Universe, "Universum"), (Sector, "Sektor") }),
-		("own", "Besitz", new[] { (Fleet, "Schiffe & Befehle"), (Squadrons, "Verbände"), (Assets, "Übersicht"), (Build, "Bauen") }),
+		("own", "Besitz", new[] { (Fleet, "Schiffe & Befehle"), (Squadrons, "Verbände"), (Assets, "Übersicht"), (Build, "Bauen"), (Sites, "Baustellen") }),
 		("politics", "Politik", new[] { (MyFaction, "Deine Fraktion"), (Factions, "Fraktionen"), (Stats, "Statistik"), (Pilots, "Rangliste") }),
 		("news", "Nachrichten", new[] { (Comms, "Posteingang & Diplomatie"), (Help, "Hilfe") }),   // Hilfe und Tutorial: Kodex
 		("dev", "Debug", new[] { (Debug, "Spawnen & Test"), (System, "System") }),
@@ -90,6 +92,7 @@ public static class CommandAreas
 		Squadrons => "Verbände",
 		Assets => "Besitz",
 		Build => "Bauen",
+		Sites => "Baustellen",
 		Comms => "Comms",
 		System => "System",
 		Debug => "Debug",

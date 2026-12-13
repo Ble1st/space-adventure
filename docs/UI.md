@@ -330,3 +330,17 @@ Stationsinfo-Absätze), die Debug-Wirtschaftsübersicht („WIRTSCHAFT …“), 
 (Formatvorlage mit `{0}` …) — kein Code. `--ui-check` auf Englisch (2340×1080 und 1280×720, Faktor 1 und 1,3): keine neuen Befunde gegenüber Deutsch (die übrigen gab es schon:
 „angedockt: Hauptquartier – Föder…“, „54 m wirksam“ über „· 0 %“); gekürzt wurden einzelne Übersetzungen („Ti smelter“, „Qty“, „Squad attack“, „Scratch“). Der Selbsttest läuft mit `--lang=en`
 nicht vollständig durch (einzelne Stufen prüfen deutsche Labeltexte: SJ, WL, WP) — das ist ein Prüfaufbau-, kein Spielfehler; der deutsche Lauf ist `SELFTEST OK`.
+
+## Baustellen sichtbar (Baustellen-Paket, Handytest 2026-12-13)
+
+Datenquelle ist `SpaceSim.Core/Simulation/ConstructionInfo` (docs/STATIONEN.md „Baustellen-Paket“); die Ansicht rechnet nichts selbst.
+- **Namensschild im Raum:** über jeder Baustelle „[Kürzel] Baustelle Stahlwerk · 45 %“ statt „Baustelle: Stahlwerk“; `SectorView.SyncStations` hält den Text aktuell (nur bei Änderung).
+- **Zielkarte** einer gewählten Baustelle (`Main`, `FlightHudData.TargetSite`, `FlightHud._tSite`): Name mit Prozent, Balken (orange, bei vollem Stand grün; nur bei voller Karte), Zeile
+  „Bauschiff #12 · Montage noch 20 s“ bzw. „… wartet auf Material“ / „Kein Bauschiff“ in der Bogenzeile, Zeile „Fehlt: 92 Stahl, 16 Elektronik …“ (in kürzer werdenden Formen) in der
+  Kapitänszeile; „Entfernung“ wie bei jeder Station. Die Karte bleibt 330 × 118 (Name, Info, Balken 8 px, zwei Zeilen).
+- **Übersicht „Baustellen“** (Kommandozentrale → Besitz → Baustellen, `Ui/Screens/SitesScreen.cs`, Bereich `CommandAreas.Sites`): je eigene laufende Baustelle eine Karte mit Balken, Zielname,
+  Sektor, Treuhandgeld, „Fehlt: …“ / „Material komplett“, Bauschiff und Montage-Restzeit; Tasten „Hingehen“ (Autopilot, wie „Autopilot hin“ in der Sektoransicht) und „Bauschiff schicken“
+  (gibt dem nächsten freien eigenen Bauschiff den Befehl „Bauen“, `Commands.Give`; gesperrt mit „hat schon eins“ / „kein freies Schiff“). Gründungen (Büro, Sitz, Behörde, HQ, Wache) und
+  Wirtschaftsbauten stehen zusammen darin; die Liste „Bauen“ behält ihre Zeilen „Eigene Baustellen“.
+- **Prüfung:** Selbsttest-Stufe 280; `--ui-check` neue Zustände `flug-baustelle-ziel`, `kz-baustellen` (Umgebungsvariable `UICHECK_ONLY="a,b"` vermisst nur die genannten Zustände —
+  die Einrichtung der übrigen läuft trotzdem).

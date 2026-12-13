@@ -41,7 +41,7 @@ public static class PlayerSeats
         if (!u.Ships.TryGetValue(u.PlayerShip, out var ship) || ship.Sector != sector || ship.Transit is not null) return "Dein aktives Schiff muss im Sektor sein.";
         if (u.IsNpcFaction(sec.Owner) && !PlayerSeatContest.Allows(u, sec))   // Welle C (4): auch im vom Spieler umkämpften Fremdsektor
             return $"{sec.Name} gehört {u.Factions[sec.Owner].Name} — nur herrenlose Sektoren{(u.Rules.PlayerSeatContested ? " oder solche, in denen du umkämpft bist (ohne Krieg)" : "")}.";
-        if (Seats(u).Any(s => s.Sector == sector)) return "Hier hast du schon eine Sektorbehörde.";
+        if (Seats(u).Any(s => s.Sector == sector) || PlayerFounding.Pending(u, t.Key, sector).Count > 0) return "Hier hast du schon eine Sektorbehörde (oder baust eine).";
         if (sec.Stations.Any(id => u.Stations.TryGetValue(id, out var st) && StationProtection.IsHideout(u, st))) return "Piratenversteck im Sektor — keine Behörde möglich.";
         var cls = ActorRules.ClassOf(u, ActorRules.Index(u), u.PlayerActor);
         if ((int)cls < r.PlayerSeatMinClass) return $"Erst ab Größenklasse {ActorNames.Size((ActorSizeClass)r.PlayerSeatMinClass)} (du: {ActorNames.Size(cls)}).";
@@ -59,6 +59,7 @@ public static class PlayerSeats
         var ship = u.Ships[u.PlayerShip];
         var spot = Outposts.FreeSpot(u, sec, ship.Position, t.Radius, t.Radius + 18f, 90f)!.Value;
         float cost = Cost(u, t);
+        if (PlayerFounding.Active(u, t)) return PlayerFounding.Start(u, t, sector, spot, cost);   // Baustellen-Paket: erst die fertige Behörde wirkt
         u.Player.Treasury.Credits -= cost;
         var id = u.NewStationId();
         var st = StationFactory.Create(u, id, t, StationFactory.BuiltName(u, t, sector), sector, spot, u.PlayerActor);

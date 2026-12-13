@@ -72,6 +72,7 @@ public partial class SelfTest
 				return false;
 			case 12:
 			{
+				u.Rules.FoundingSites = false;   // Baustellen-Paket: dieser Strang prüft die Wirkung der fertigen Behörde/des Sitzes (Baustellen: Stufe 280)
 				foreach (var c in cands) { _m.TestTeleportTo(c); if (PlayerSeatsOffices.SeatIssue(u, neb) is null) break; }
 				var res = CommsActions.Default().Execute(u, $"firmseat:found:{neb.Value}");
 				Check(res.Success && PlayerSeatsOffices.FeudUnlocked(u), $"FD: Firmensitz gegründet, Fehden frei ({res.Message})");

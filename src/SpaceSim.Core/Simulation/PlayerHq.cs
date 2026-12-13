@@ -42,6 +42,7 @@ public static class PlayerHq
         if (HqType(u) is not { } t) return "Kein Hauptquartier-Typ in dieser Welt.";
         if (!u.Sectors.TryGetValue(sector, out var sec)) return "Unbekannter Sektor.";
         if (Current(u) is { } hq) return $"Du hast schon ein Hauptquartier ({hq.Name}).";
+        if (PlayerFounding.Pending(u, t.Key).Count > 0) return "Du baust schon ein Hauptquartier.";
         if (sec.Owner != me) return $"{sec.Name} gehört dir nicht — erst eine Sektorbehörde gründen.";
         if (!u.Ships.TryGetValue(u.PlayerShip, out var ship) || ship.Sector != sector || ship.Transit is not null) return "Dein aktives Schiff muss im Sektor sein.";
         var cls = ActorRules.ClassOf(u, ActorRules.Index(u), u.PlayerActor);
@@ -63,6 +64,7 @@ public static class PlayerHq
         var ship = u.Ships[u.PlayerShip];
         var spot = Spot(u, sec, ship, t)!.Value;
         float cost = Cost(u, t);
+        if (PlayerFounding.Active(u, t)) return PlayerFounding.Start(u, t, sector, spot, cost);   // Baustellen-Paket: erst das fertige Hauptquartier wirkt
         u.Player.Treasury.Credits -= cost;
         var id = u.NewStationId();
         var st = StationFactory.Create(u, id, t, StationFactory.BuiltName(u, t, sector), sector, spot, u.PlayerActor);

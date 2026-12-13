@@ -3,7 +3,7 @@ using SpaceSim.Core.Model;
 namespace SpaceSim.Core.Simulation;
 
 /// <summary>Momentaufnahme eines Schiffs für die Darstellung. Direction ist normiert.</summary>
-public readonly record struct ShipSnapshot(ShipId Id, ShipRole Role, Vec2 Position, Vec2 Direction, bool Moving, bool Mining = false);
+public readonly record struct ShipSnapshot(ShipId Id, ShipRole Role, Vec2 Position, Vec2 Direction, bool Moving, bool Mining = false, bool Working = false);
 
 /// <summary>
 /// Leitet aus dem abstrakten Zustand (Fahrplan, Ankunftspositionen) ab, welche Schiffe zu einem
@@ -30,6 +30,12 @@ public static class Materializer
             {
                 float f = (float)Math.Clamp(tick - u.Tick, 0.0, 1.0);
                 result.Add(new ShipSnapshot(ship.Id, ship.Role, Vec2.Lerp(p.PrevPos, p.Pos, f), p.Dir, true));
+                continue;
+            }
+            // Baustellen-Paket: ein Bauschiff an seiner Baustelle schwebt neben ihr (Arbeitspunkt am Rand, zur Baustelle gewandt) — reine Darstellung
+            if (ship.Role == ShipRole.Builder && BuilderWork.Of(u, ship, tick) is { } pose)
+            {
+                result.Add(new ShipSnapshot(ship.Id, ship.Role, pose.Position, pose.Direction, false, Working: pose.Working));
                 continue;
             }
             var towDir = u.Tows.Count > 0 ? Flight.Towing.OfTowed(u, id) : null;   // Abschleppen: das gezogene Schiff blickt wie der Schlepper

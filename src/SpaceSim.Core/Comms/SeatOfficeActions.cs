@@ -35,7 +35,7 @@ public sealed class FirmSeatAction : ICommsAction
             float cost = t is null ? 0f : FirmSeats.Cost(u, t);
             float upkeep = t is null ? 0f : PlayerSeatsOffices.UpkeepPerMinute(u, t);
             return new(offer, $"Firmensitz gründen – {name}",
-                issue ?? $"{cost:0} Cr einmalig, Unterhalt {upkeep:0} Cr/min aus deiner Kasse — Einfluss 3, Befehlsstufe +{u.Rules.FirmSeatCommandBonus}, Fehden freigeschaltet.",
+                issue ?? $"{cost:0} Cr einmalig, Unterhalt {upkeep:0} Cr/min aus deiner Kasse — Einfluss 3, Befehlsstufe +{u.Rules.FirmSeatCommandBonus}, Fehden freigeschaltet." + (PlayerFounding.Active(u, t) ? " " + PlayerFounding.SiteHint(u, t!) : ""),
                 -cost, issue is null, issue);
         }
         if (CommsActions.TryId(offer, $"{KeyId}:close", out var stid))
@@ -55,7 +55,7 @@ public sealed class FirmSeatAction : ICommsAction
             if (PlayerSeatsOffices.SeatIssue(u, sector) is { } issue) return new ServiceResult(false, 0f, 0f, issue);
             float cost = FirmSeats.Cost(u, FirmSeats.SeatType(u)!);
             var st = PlayerSeatsOffices.FoundSeat(u, sector);
-            string msg = $"{st.Name} gegründet ({cost:0} Cr) — Befehlsstufe +{u.Rules.FirmSeatCommandBonus}, Fehden freigeschaltet.";
+            string msg = st.IsBuildSite ? PlayerFounding.SiteMessage(u, st, cost) : $"{st.Name} gegründet ({cost:0} Cr) — Befehlsstufe +{u.Rules.FirmSeatCommandBonus}, Fehden freigeschaltet.";
             u.Events.Publish(new CommsActionPerformed(KeyId, sid, -cost, msg));
             return new ServiceResult(true, 1f, -cost, msg);
         }
@@ -103,7 +103,7 @@ public sealed class OfficeAction : ICommsAction
             float cost = t is null ? 0f : Offices.Cost(u, t);
             float upkeep = t is null ? 0f : PlayerSeatsOffices.UpkeepPerMinute(u, t);
             return new(offer, $"Büro gründen – {name}",
-                issue ?? $"{cost:0} Cr einmalig, Unterhalt {upkeep:0} Cr/min aus deiner Kasse — Einfluss 1,5, Hangar und Auftragsbrett; schließt, wenn der Gastgeber feindlich wird.",
+                issue ?? $"{cost:0} Cr einmalig, Unterhalt {upkeep:0} Cr/min aus deiner Kasse — Einfluss 1,5, Hangar und Auftragsbrett; schließt, wenn der Gastgeber feindlich wird." + (PlayerFounding.Active(u, t) ? " " + PlayerFounding.SiteHint(u, t!) : ""),
                 -cost, issue is null, issue);
         }
         if (CommsActions.TryId(offer, $"{KeyId}:close", out var stid))
@@ -123,7 +123,7 @@ public sealed class OfficeAction : ICommsAction
             if (PlayerSeatsOffices.OfficeIssue(u, sector) is { } issue) return new ServiceResult(false, 0f, 0f, issue);
             float cost = Offices.Cost(u, Offices.OfficeType(u)!);
             var st = PlayerSeatsOffices.FoundOffice(u, sector);
-            string msg = $"{st.Name} gegründet ({cost:0} Cr) — Hangar und Auftragsbrett in {u.Sectors[sector].Name}.";
+            string msg = st.IsBuildSite ? PlayerFounding.SiteMessage(u, st, cost) : $"{st.Name} gegründet ({cost:0} Cr) — Hangar und Auftragsbrett in {u.Sectors[sector].Name}.";
             u.Events.Publish(new CommsActionPerformed(KeyId, sid, -cost, msg));
             return new ServiceResult(true, 1f, -cost, msg);
         }

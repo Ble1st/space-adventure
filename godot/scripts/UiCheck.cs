@@ -254,6 +254,7 @@ public partial class UiCheck : Node
 			{
 				var w = u();
 				w.Player.Treasury.Credits = 400_000f;
+				w.Rules.FoundingSites = false;   // Baustellen-Paket: dieser Zustand zeigt die fertigen Behörden (Baustellen: eigene Zustände am Ende)
 				var ship = w.Ships[w.PlayerShip];
 				if (_m.TestDocked) _m.TestUndock();
 				var neb = w.Sectors.Values.First(s => s.Name.Contains("Nebelmark")).Id;
@@ -488,6 +489,20 @@ public partial class UiCheck : Node
 			var hq = u().StationsById().Where(s => s.Sector == u().PlayerSector && s.TypeKey == "sector_hq").FirstOrDefault();
 			if (hq is not null) { _m.TestSelectStation(hq.Id); _m.TestArmStation(); }
 		}, 30);
+		// Baustellen-Paket: Zielkarte einer gewählten Baustelle (Balken, Bauschiff, Fehlend) und die Übersicht „Baustellen“ (zwei Bauten, eine mit Montage)
+		Add("flug-baustelle-ziel", () =>
+		{
+			var w = u();
+			_m.HudRef.HideAlert();
+			_m.TestCloseCommand();
+			if (_m.TestDocked) _m.TestUndock();
+			var site = SitesForCheck(w);
+			if (site is null) return;
+			_m.TestEnterSector(site.Sector);
+			_m.TestTeleportTo(site.Position + new SpaceSim.Core.Model.Vec2(site.Radius + 40f, 0f));
+			_m.TestSelectStation(site.Id);
+		}, 40);
+		Add("kz-baustellen", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Sites); }, 20);
 		// Eigene Stationen: Platzierungs-HUD (Geist am freien Platz, grün) und am Tor (rot mit Grund)
 		Add("flug-platzierung", () => { _m.TestMenu("new:trader"); }, 40);
 		Add("flug-platzierung2", () => { _m.HudRef.HideAlert(); _m.TestBeginPlacement("farm"); }, 30);
@@ -497,7 +512,33 @@ public partial class UiCheck : Node
 			if (sec.Gates.Count > 0) { var g = u().Gates[sec.Gates[0]].Position; _m.TestPlaceAt(new Godot.Vector2(g.X, g.Y)); }
 		}, 12);
 	}
+	/// <summary>Baustellen-Paket: legt für die Prüfung zwei eigene Baustellen im Spielersektor an (die erste halb beliefert, die zweite vollständig beliefert und halb montiert) und liefert die erste.</summary>
+	SpaceSim.Core.Model.Station? SitesForCheck(SpaceSim.Core.Model.Universe w)
+	{
+		var sec = w.Sectors[w.PlayerSector];
+		var ship = w.Ships[w.PlayerShip];
+		SpaceSim.Core.Model.Station? first = null;
+		foreach (var key in new[] { "steelworks", "farm" })
+		{
+			if (!w.StationTypes.TryGetValue(key, out var t)) continue;
+			var spot = SpaceSim.Core.Simulation.Outposts.FreeSpot(w, sec, ship.Position, t.Radius, t.Radius + 18f, 250f);
+			if (spot is null) continue;
+			var site = SpaceSim.Core.Simulation.ConstructionRules.StartSite(w, t, sec.Id, spot.Value, w.PlayerActor, 6000f, null, null, w.PlayerActor, false);
+			if (first is null)
+			{
+				foreach (var (g, units) in site.Site!.Required.Take(2)) site.Stock(g).Amount = units * 0.5f;
+				first = site;
+			}
+			else
+			{
+				foreach (var (g, units) in site.Site!.Required) site.Stock(g).Amount = units;
+				site.Site.AssemblyTicks = w.Rules.ConstructionAssemblyTicks / 3;
+			}
+		}
+		return first;
+	}
 	bool _skip;
+	static readonly string[]? OnlyFilter = System.Environment.GetEnvironmentVariable("UICHECK_ONLY") is { Length: > 0 } only ? only.Split(',') : null;
 
 	public override void _Process(double delta)
 	{
@@ -505,6 +546,8 @@ public partial class UiCheck : Node
 		if (_shot) return;
 		if (_state.Length > 0)
 		{
+			// Umgebungsvariable UICHECK_ONLY="a,b": nur diese Zustände vermessen (die Einrichtung der übrigen läuft trotzdem) — schnelle Durchläufe einzelner Ansichten
+			if (OnlyFilter is not null && !OnlyFilter.Contains(_state)) { _state = ""; _skip = false; _lastMeasured = null; return; }
 			// Zustand vermessen und abbilden
 			if (!_skip && !_state.EndsWith("-open") && _state != "flug-automining" && _state != "flug-gefecht" && _state != "flug-stationsangriff" && _state != "flug-leviathan" && _state != "flug-leviathan-einzeln" && _state != "flug-platzierung")
 			{

@@ -389,3 +389,16 @@ Regelschalter `rules.stationSpread` (Code aus = alte Positionen und alte Abstän
   einer Zwischenfassung mit schwächerer Felsregel, die den Pfadplaner-Test `AllKeyPointPairs_HaveCollisionFreeLegs` brach) · übrige Sektoren ≥ 146 unverändert; Verstecke Delta/Abgrund 1,94/1,89/0,92 unverändert. Balance 20 000 Takte (`--spread off|on`): beide Exit 0, „Preise im Zielbereich“,
   Karte zusammenhängend.
 - Tests `StationsabstandTests`, Selbsttest-Stufe 231 (`SelfTest.StationSpread.cs`).
+
+## Baustellen-Paket: Gründungen als Baustelle, Baustand sichtbar
+
+Regeln und Zusammenhang: docs/POLITIK.md „Gründungen als Baustelle“ (Regeln `foundingSites`, `playerPolice`). Für die Baustellen selbst ändert sich nichts: Treuhandgeld, Stückliste,
+Bauschiff mit Befehl „Bauen“, Montage (`constructionAssemblyTicks`), Fertigstellung in `ConstructionRules.Complete`. Neu ist die **Anzeigeableitung** `ConstructionInfo` (Core, rein):
+`SiteStatus.Overall` = Gesamtstand 0..1 (Material zählt 80 %, die Montage 20 %, `ConstructionInfo.MaterialShare`), `Missing` (fehlende Waren), `Assembling`, `AssemblyShare`,
+`AssemblyLeftTicks`/`AssemblyLeftSeconds`, `BuilderShip`, `Percent`; `ConstructionInfo.Tag` = „Baustelle Stahlwerk · 45 %“; `ConstructionInfo.OwnSites` = alle eigenen laufenden Bauten.
+`PlayerFounding.FreeBuilders` liefert die freien eigenen Bauschiffe (Bauausleger, ohne Baustelle, erreichbar; nächstes zuerst).
+
+**Bauschiff schwebt** (Handytest „Im Moment dockt Polier nur an“): die Simulation parkt ein Bauschiff am Liegeplatz der Baustelle (`Station.DockPoint`, `Universe.FinishTransit` setzt
+`DockedAt`; dort wird abgeladen) — nichts davon ändert sich, **es ist nur die Ansicht**. `Simulation/BuilderWork.Of` (rein, kein Zustand, keine Zufallszahl, keine Wirkung auf den
+Hash) liefert für ein zugeteiltes Bauschiff in Reichweite einen Arbeitspunkt am Rand der Baustelle (Radius + `BuilderWork.Hover` 7, langsames Pendeln und Schweben), den Rumpf zugewandt, und
+`Working` (Material komplett, Montage läuft). `Materializer.Snapshot` setzt das Bauschiff dorthin (`ShipSnapshot.Working`). Weder Regelschalter noch Spielstandänderung nötig.

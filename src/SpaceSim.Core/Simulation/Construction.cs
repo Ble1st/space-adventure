@@ -305,6 +305,7 @@ public static class ConstructionRules
         u.ReplaceStation(st);
         u.NotifyStationBuilt(st);
         u.Events.Publish(new ConstructionCompleted(st.Id, st.Sector, type.Key, bs.Emergency, builder));
+        if (u.Rules.FoundingSites) PlayerFounding.OnCompleted(u, st, bs.Budget);   // Baustellen-Paket: Gründungen des Spielers wirken erst jetzt
         return st;
     }
 
@@ -648,7 +649,18 @@ public sealed class ConstructionSystem : ISimSystem
 public sealed record SiteLine(GoodId Good, string Name, float Delivered, float Required);
 
 /// <summary>Anzeigezustand einer Baustelle (Phase 8): Zieltyp, Materialfortschritt 0..1, Zeilen, Bauschiff, Status-Text, Treuhandgeld.</summary>
-public sealed record SiteStatus(string TypeKey, string TypeName, float Progress, IReadOnlyList<SiteLine> Lines, string Builder, string State, bool Abandoned, float Escrow);
+public sealed record SiteStatus(string TypeKey, string TypeName, float Progress, IReadOnlyList<SiteLine> Lines, string Builder, string State, bool Abandoned, float Escrow,
+    float Overall = 0f, float AssemblyShare = 0f, int AssemblyLeftTicks = 0, bool Assembling = false, ShipId BuilderShip = default)
+{
+    /// <summary>Fehlende Waren (Zeilen mit Rest, Ware-Reihenfolge).</summary>
+    public IEnumerable<SiteLine> Missing => Lines.Where(l => l.Required - l.Delivered > 0.001f);
+
+    /// <summary>Gesamtfortschritt in Prozent (ganzzahlig).</summary>
+    public int Percent => (int)MathF.Round(Overall * 100f);
+
+    /// <summary>Restzeit der Montage in Sekunden (4 Ticks = 1 s).</summary>
+    public int AssemblyLeftSeconds => (int)MathF.Ceiling(AssemblyLeftTicks / (float)SimClock.TicksPerSecond);
+}
 
 /// <summary>Reine Anzeige-Funktionen für Baustellen (Sektoransicht, Station-Info, Kommandozentrale); ändern nichts am Zustand.</summary>
 public static class ConstructionInfo
@@ -681,6 +693,28 @@ public static class ConstructionInfo
             state = $"Blockiert – Notbau{(critical ? " (kritisch)" : "")} in {Math.Max(0, due - u.Tick)} Ticks";
         }
         else state = "Wartet auf Material";
-        return new SiteStatus(bs.TypeKey, typeName, progress, lines, builder, state, bs.Abandoned, st.Credits);
+        int asmTotal = Math.Max(1, u.Rules.ConstructionAssemblyTicks);
+        float asmShare = bs.Complete(st) ? Math.Clamp((float)bs.AssemblyTicks / asmTotal, 0f, 1f) : 0f;
+        bool assembling = !bs.Abandoned && bs.Complete(st) && (bs.Emergency || ConstructionRules.BuilderOnSite(u, st));
+        // Gesamtstand: Material zählt 80 %, die Montage 20 %
+        float overall = Math.Clamp(MaterialShare * progress + (1f - MaterialShare) * asmShare, 0f, 1f);
+        return new SiteStatus(bs.TypeKey, typeName, progress, lines, builder, state, bs.Abandoned, st.Credits,
+            overall, asmShare, Math.Max(0, asmTotal - bs.AssemblyTicks), assembling, bs.Builder);
+    }
+
+    /// <summary>Anteil des Materials am Gesamtstand einer Baustelle (der Rest ist die Montage).</summary>
+    public const float MaterialShare = 0.8f;
+
+    /// <summary>Kurzer Namenszug über der Baustelle („Baustelle Stahlwerk · 45 %“); null, wenn die Station keine laufende Baustelle ist.</summary>
+    public static string? Tag(Universe u, Station st) =>
+        Of(u, st) is { Abandoned: false } s ? $"Baustelle {s.TypeName} · {s.Percent} %" : null;
+
+    /// <summary>Alle eigenen laufenden Baustellen des Spielers (Id-Reihenfolge) mit Zustand — Datenquelle der Übersicht „Baustellen“.</summary>
+    public static List<(Station Site, SiteStatus Status)> OwnSites(Universe u)
+    {
+        var list = new List<(Station, SiteStatus)>();
+        foreach (var st in u.StationsById())
+            if (st.Owner == u.PlayerActor && st.Site is { Abandoned: false } && Of(u, st) is { } s) list.Add((st, s));
+        return list;
     }
 }

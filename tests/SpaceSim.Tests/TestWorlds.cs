@@ -51,6 +51,7 @@ public static class TestWorlds
         def.Rules.EncounterMotion = Environment.GetEnvironmentVariable("SPACESIM_MOTION") == "on";   // NPC-Bewegung bei Begegnungen: ältere Kampftests sind auf die feste Bewegung kalibriert (BegegnungsbewegungTests: eigens an)
         def.Rules.PlayerIntel = false;   // Ausbau Punkt 16: ältere Tests setzen volles Wissen voraus (Erkundung: ErkundungTests mit Regel an)
         def.Rules.StationSpread = Environment.GetEnvironmentVariable("SPACESIM_SPREAD") == "on";   // Stationsabstand: ältere Tests sind auf die alten Stationspositionen kalibriert (StationsabstandTests: eigens an)
+        def.Rules.FoundingSites = false; def.Rules.PlayerPolice = false;   // Baustellen-Paket: ältere Tests gründen sofort fertig (GruendungsBaustellenTests: eigens an)
         return def;
     }
 

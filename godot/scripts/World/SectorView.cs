@@ -37,7 +37,7 @@ public partial class SectorView : Node3D
 	/// <summary>Phase 26: angezeigte Wracks und Frachtbehälter (Id → Knoten), abgeglichen mit <see cref="Universe.Wrecks"/>.</summary>
 	readonly Dictionary<int, Node3D> _wrecks = new();
 	/// <summary>Runde 8: Stationsmodell je Station (null = Grundkörper) und der zuletzt angewandte Look (Farbe, Zustand) für <see cref="SyncStations"/>.</summary>
-	sealed class StationNode { public Node3D Root = null!; public Node3D? Model; public Color Accent; public StationModels.Look Look; public float Top; public HardpointSet? Guns; }
+	sealed class StationNode { public Node3D Root = null!; public Node3D? Model; public Color Accent; public StationModels.Look Look; public float Top; public HardpointSet? Guns; public Label3D? Label; public string LabelText = ""; }
 	readonly Dictionary<StationId, StationNode> _stations = new();
 
 	public List<Obstacle> Obstacles { get; private set; } = new();
@@ -433,6 +433,7 @@ public partial class SectorView : Node3D
 					if (u.Rules.TurretTracking) { if (vis.Hardpoints.TurretCount > 0) vis.Hardpoints.ShowAngles(ship.Systems.TurretDelta); }   // Türme richten aus: genau der Winkel des Spielzustands (keine eigene Glättung)
 					else if (vis.Hardpoints.TurretCount > 0 && u.Fights.IsEngaged(s.Id) && CombatTarget(u, s.Id) is { } aim) vis.Hardpoints.AimAll(aim, delta);   // Runde 13: nur im Gefecht
 					vis.AnimateJaws(delta);
+					if (vis.Arms.Count > 0) AnimateBuilder(u, vis, ship, s, delta);   // Baustellen-Paket: Manipulator des Poliers
 				}
 			}
 		}
@@ -456,7 +457,7 @@ public partial class SectorView : Node3D
 			m.ModelKey = key;
 			m.Cloaked = false;   // neues Modell: Durchsichtigkeit neu setzen
 			m.Derelict = false;
-			m.Visual?.Root.QueueFree(); m.Visual = null;
+			m.Visual?.ClearFx(); m.Visual?.Root.QueueFree(); m.Visual = null;
 			m.Simple?.QueueFree(); m.Simple = null;
 			// Modellrunde: auch ohne eigenes Modell ein echtes Schiff (Ersatzmodell), in der Ferne das dezimierte LOD-Modell statt des Prismen-Grundkörpers
 			var accent = ship is not null ? ShipModels.AccentOf(u, ship.Owner) : m.Color;
@@ -638,12 +639,41 @@ public partial class SectorView : Node3D
 		foreach (var (id, n) in _stations)
 		{
 			if (n.Model is null || !u.Stations.TryGetValue(id, out var st)) continue;
+			if (n.Label is not null && st.IsBuildSite && st.Site is { Abandoned: false } && ConstructionInfo.Tag(u, st) is { } tagText)   // Baustellen-Paket: Baustand im Schild
+			{
+				string full = ActorNames.Tagged(u, st.Owner, tagText);
+				if (full != n.LabelText) { n.LabelText = full; n.Label.Text = full; }
+			}
 			var accent = AccentOf(u, st); var look = LookOf(u, st);
 			if (accent == n.Accent && look == n.Look) continue;
 			n.Accent = accent; n.Look = look;
 			StationModels.Apply(n.Model, accent, look);
 		}
 		SyncGates(u);   // Jumpgate-Modelle: Zustand und Sektorfarbe
+	}
+
+	/// <summary>Funken am Greifer des Poliers (Ort); Main zeigt sie über <c>Fx</c>.</summary>
+	public event System.Action<Vector3>? WeldSpark;
+	float _sparkClock;
+
+	/// <summary>Baustellen-Paket: der Manipulator klappt aus, wenn die Montage läuft (<see cref="ShipSnapshot.Working"/>), schwenkt zur Baustelle, Schweißlicht und Funken am Greifer.</summary>
+	void AnimateBuilder(Universe u, ShipVisual vis, Ship ship, ShipSnapshot s, float delta)
+	{
+		vis.AnimateArm(delta, s.Working);
+		Vector3? site = null;
+		if (s.Working && SpaceSim.Core.Simulation.BuilderWork.SiteOf(u, ship) is { } st)
+		{
+			var toC = (st.Position - s.Position).Normalized();
+			var edge = st.Position - toC * (st.Radius * 0.96f);
+			site = new Vector3(edge.X, 0.5f, edge.Y);
+		}
+		double now = Time.GetTicksMsec() / 1000.0;
+		vis.WeldFx(s.Working, site, (float)now);
+		if (s.Working && vis.ArmOpen >= 0.98f && vis.ArmTipWorld is { } tip)
+		{
+			_sparkClock += delta;
+			if (_sparkClock >= 0.14f) { _sparkClock = 0f; WeldSpark?.Invoke(site ?? tip); }
+		}
 	}
 
 	void BuildStation(Station st)
@@ -661,9 +691,11 @@ public partial class SectorView : Node3D
 			if (st.Rotation != 0f) model.RotationDegrees = new Vector3(0f, st.Rotation, 0f);   // eigene Stationen: Drehung (rein optisch)
 			root.AddChild(model);
 			_stations[st.Id] = new StationNode { Root = root, Model = model, Accent = accent, Look = look, Top = top, Guns = HardpointSet.Bind(model, ShipModels.StationGuns(key)) };
-			string label = st.IsBuildSite && !st.Site!.Abandoned
-				? $"Baustelle: {(u.StationTypes.TryGetValue(st.Site.TypeKey, out var tt) ? tt.Name : st.Site.TypeKey)}" : st.Name;
-			root.AddChild(Gfx.Label(ActorNames.Tagged(u, st.Owner, label), new Vector3(0, top + 2.5f, 0)));   // Phase 29: „[UNI] Werft Vesta“
+			// Baustellen-Paket: das Schild einer Baustelle zeigt den Baustand („Baustelle Stahlwerk · 45 %“, SyncStations hält ihn aktuell)
+			string label = st.IsBuildSite && !st.Site!.Abandoned ? ConstructionInfo.Tag(u, st) ?? st.Name : st.Name;
+			var tag = Gfx.Label(ActorNames.Tagged(u, st.Owner, label), new Vector3(0, top + 2.5f, 0));   // Phase 29: „[UNI] Werft Vesta“
+			root.AddChild(tag);
+			_stations[st.Id].Label = tag; _stations[st.Id].LabelText = tag.Text;
 			Targets.Add(new PickTarget("station", st.Id.Value, pos, st.Name));
 			return;
 		}

@@ -637,3 +637,15 @@ Leviathan 4/5 behalten den Klassenwert ±120° (gemessen ±125°; nicht aufgewei
 Wächter-Turm, Hornisse, Keiler, Einheitsfrachter 100, Nomade, Kiebitz, Schatten, Kesselflicker, Mauersegler, Lanze, Bollwerk 5/6, Behemoth (Messung 330–360° frei).
 Der Goldsucher (Slot 6 leer) hat keine Waffe. Prüfung im Spiel (Sichtprüfung) steht aus; das Messskript liegt unter `kampfwerte/nachher/clip2.py`
 (`blender -b --python clip2.py`, 6 s) – Core liest keine GLBs, ein Test kann die Messung nicht halten.
+
+## Polier: beweglicher Arm, schwebt an der Baustelle (Baustellen-Paket)
+
+**Arm als Gelenkkette** (`tools/blender/ship_models.py` `foreman` mit Hilfsfunktion `arm`): drei eigene Nodes `Arm_1` (Oberarm, Gelenk auf dem Heck des Rückens), `Arm_2` (Unterarm, Ellbogen),
+`Arm_3` (Greifer, Handgelenk); jedes dreht um seinen Ursprung um die Modell-Querachse (Nicken). Gefaltet wie bisher (Oberarm nach vorn, Unterarm zurück, Greifer nach hinten; Unterarm jetzt
+7,2 statt 5,3 Modelleinheiten lang, damit der Greifer im Arbeitszustand vor den Bug reicht). `ships.json` trägt je Modell `arms` (Reihenfolge Schulter → Greifer, `pivot`, beim Greifer
+`tip`); neu gebaut mit Blender 5.2 (`--only foreman`), danach `godot-mono --headless --path godot --import`.
+**Ansicht** (`World/ShipModels.cs` `ShipVisual.AnimateArm`): Vorwärtskinematik — jedes Gelenk dreht um seinen Ursprung, die Kette trägt die folgenden Glieder mit. Ausgeklappt Schulter +26°,
+Ellbogen +132°, Handgelenk −38° (positiv hebt die Bugrichtung), `ArmSeconds` 1,8 s sanft zwischen den Lagen, beim Arbeiten leichtes Zittern von Ellbogen und Greifer; Schweißlicht (OmniLight,
+flackernd) und ein dünner Strahl von der Greiferspitze zum Baustellenrand, Funken über `Fx` (`SectorView.WeldSpark`); im Flug gefaltet, nach der Arbeit wieder eingeklappt.
+`--model-shots` mit `MODELSHOT_ARM=open` zeigt den ausgeklappten Arm. **Schweben:** siehe docs/STATIONEN.md „Bauschiff schwebt“ (nur Ansicht, `BuilderWork`). Selbsttest-Stufe 280 prüft
+Gelenkwinkel, Greiferspitze und Abstand zur Baustelle.
