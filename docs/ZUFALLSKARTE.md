@@ -136,7 +136,7 @@ sicherer Bereich; Datei `godot/scripts/Ui/Screens/UniverseSettingsScreen*.cs`). 
 9. **Lage in den Sektoren** (Grundmaßstab, Abstände wie Phase 21, eigene Zufallsquelle): Gürtel 70–115 vom Mittelpunkt, ≥ 98 von Toren, ≥ 150
    voneinander; Gasfeld 150–200; Stationen ≥ Radius + 94 von Gürtelmitten, ≥ Radius + 43 von Toren/Wurmlöchern, ≥ Summe der Radien + 26 voneinander;
    Sonne, wo nichts in Atmosphäre + Abstand liegt.
-10. **Sektoren:** Namen aus einer Liste mit 78 Namen (danach mit römischer Zahl), Maßstab 3,0–8,0, Planeten mit eigenem Namen und Planetenhimmel,
+10. **Sektoren:** Namen aus einer Liste mit 78 Namen (danach mit römischer Zahl), Maßstab 6,0–16,0 (Sprungsektoren 6–10; „Sektorgröße ×2“), Planeten mit eigenem Namen und Planetenhimmel,
     sonst Sternhimmel.
 11. **Spieler:** Reich 1, Hauptstadt; Startpakete Jäger (Werft nahe Grenze/Banditen), Händler (Handelsstation), Schürfer (Metallgürtel mit Stahlwerk).
 12. **Regeln:** wie die Standardwelt; `maxStations` = Wirtschaftsstationen + Bauspielraum der Standardwelt × Verhältnis, `buildCooldown` ÷ Verhältnis
@@ -218,7 +218,7 @@ Exportsenken leer am Gebotsdeckel, Fahrten Händler/Schürfer):**
    Standardwelt (mit ihren Banditenwerken, z. B. Elektronik 0,64) — fehlt es, kommt ein Hersteller in das Reich mit dem größten Fehlbetrag, in den Sektor mit
    dem meisten Verbrauch (≤ 11 Wirtschaftsstationen). Wirkt vor allem bei kleinen und mittleren Karten (1–5 Stationen).
 3. **Erz am Ort** (`EnsureOres`): jede Erzhütte bekommt ihr Erz im eigenen Sektor (Gürtelklasse mit dem höchsten Anteil), solange der Sektor < 2 Gürtel hat.
-4. **Maßstab der Vorlage:** Wirtschaftssektoren erben den Maßstab ihres Herkunftssektors ± 0,5 (Grenz-, Banditen-, Sprungsektoren wie bisher zufällig).
+4. **Maßstab (Sektorgröße ×2):** jeder Sektor würfelt seinen eigenen Maßstab aus dem Seed, gleichverteilt 6–16 (Sprungsektoren ohne Tore 6–10, `SectorScales`). Vorher erbten Wirtschaftssektoren den Maßstab ihrer Vorlage ± 0,5 (3–8); das entfällt: jede Welt hat eigene Größenverhältnisse, der Mittelwert (≈ 11) entspricht dem der Standardwelt (11,2).
 5. **Bauspielraum und Bautakt** wachsen mit der Wirtschaft: `maxStations` = Wirtschaftsstationen + 6 × Verhältnis, `buildCooldown` ÷ Verhältnis (mind. 300).
 6. **Schürfer-Zuschlag** `UniverseGenerator.MinerTripFactor(Tor-Sektoren)`: 1 bis 20, linear bis 1,5 bei 60 Sektoren, auf die Schürfergrenze.
    Händler bleiben beim Stationsverhältnis (mehr Händler schadeten, siehe oben).
@@ -255,9 +255,15 @@ kaum: der Lebenszyklus erkennt die Elektronik-Knappheit im weltweiten Mittel nic
 - Händler/Schürfer-Abgänge auf 64 Sektoren Saat 2 0,25 → 1,08 je 5000 Takte (Saat 8 0,92 → 0,33).
 
 **Tests** (`UniverseGeneratorTests`): `ExportKette_ErzAmOrt_LieferantenNahe_MassstabDerVorlage` (16/32/48/64 Sektoren: jede Erzhütte mit Erz am Ort oder
-zwei Gürteln, nächste Zutat der End-Fabriken im Mittel ≤ 1,15 Sprünge, Elektronik-Verhältnis ≥ Standardwelt, Ø Maßstab der Wirtschaftssektoren ≤ 5,3),
+zwei Gürteln, nächste Zutat der End-Fabriken im Mittel ≤ 1,15 Sprünge, Elektronik-Verhältnis ≥ Standardwelt, Ø Maßstab der Wirtschaftssektoren ≤ 13 seit „Sektorgröße ×2“, vorher ≤ 5,3),
 `Schuerferzuschlag_WaechstMitDerKarte`.
 
 ## Stationsabstand im Zufallsuniversum (Handytest)
 
 `UniverseGenerator.FindSpot` platziert Stationen mit der Start-Lücke der Basisregeln (`startStationGap` 200, Versteck `hideoutGap` 300, jeweils ÷ Sektormaßstab, innerhalb der Platzierungsfläche), erst danach mit der alten Lücke 26; `WorldBuilder` ruft danach `StationSpread.Apply` (gleiche Regel wie die Standardwelt). Messung 24 Sektoren Seed 7: kleinste Lücke 85–366, nur sechs dichte Sektoren unter 150 (Varuna 85, Kappa 91, Vela 108, Cygnus 117, Triton 126, Pegasus 130); Verstecke ≥ 331 von der nächsten Station. Details: docs/STATIONEN.md „Stationsabstand 2“.
+
+## Sektorgröße ×2 (Nutzerwunsch: „RNG pro Sektor, also unterschiedliche Größe“)
+Der Generator würfelt den Maßstab jedes Sektors aus dem Seed (`DeterministicRng`, gleiche Reihenfolge wie die Sektornamen): Wirtschafts-, Grenz- und Banditensektoren gleichverteilt **6–16**, Sprungsektoren ohne Tore **6–10**
+(`SectorScales.Min/Max2/JumpMin/JumpMax`, Eine Nachkommastelle). Die Standardwelt hat die Werte einmal ausgewürfelt in der Datei (docs/STATIONEN.md „Sektorgröße ×2“). Die Fleet-/Puffer-Regeln der Basisdatei (`maxTraders` 180 …) gelten für
+Zufallswelten wie bisher mit dem Stationsverhältnis (`UniverseGenerator`, `MinerTripFactor`). Tests (`SektorgroesseTests`): 12 Seeds × 16 Sektoren (Spanne, mindestens 12 verschiedene Werte, Tor-Sektoren erreichbar), gleiche Saat gleiche Maßstäbe,
+andere Saat andere; die 50-Saaten-Prüfung der Generator-Tests (Karte, Rohstoffe, Ketten, Platzierung) läuft mit den neuen Größen. Weltcodes bleiben gültig, ergeben aber mit derselben Saat andere Größen als vorher.

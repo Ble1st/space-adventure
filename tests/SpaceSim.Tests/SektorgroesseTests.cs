@@ -108,6 +108,26 @@ public class SektorgroesseTests
     }
 
     [Fact]
+    public void Standardwelt_StationsabstandZielLueckeErreicht_AuchInDichtenSektoren()
+    {
+        // „Zusammenspiel mit dem Stationsabstand“: Die Lücke (Rumpfkante zu Rumpfkante) ist in Weltmetern fest; mit dem doppelten Maßstab erreichen auch Delta/Vesta
+        // ihre Ziel-Lücke (vorher 82/84 von 200). Größere Stationen (XS/Kleinstationen, Baustellen) ausgenommen.
+        var def = NeueWelt();
+        var u = WorldBuilder.Build(def, 5);
+        float want = u.Rules.StartStationGap;
+        var small = new List<string>();
+        foreach (var s in u.Sectors.Values)
+        {
+            var st = s.Stations.Select(id => u.Stations[id]).Where(x => x.Size != StationSize.XS && x.Site is null).ToList();
+            float min = float.MaxValue;
+            for (int i = 0; i < st.Count; i++) for (int j = i + 1; j < st.Count; j++)
+                min = MathF.Min(min, Vec2.Distance(st[i].Position, st[j].Position) - st[i].Radius - st[j].Radius);
+            if (st.Count > 1 && min < want - 1f && !st.Any(x => x.TypeKey.Contains("hideout"))) small.Add($"{s.Name} {min:0}");
+        }
+        Assert.True(small.Count == 0, "Sektoren unter der Ziel-Lücke " + want + ": " + string.Join(", ", small));
+    }
+
+    [Fact]
     public void Weltpruefung_MassstabBis20Erlaubt_DarueberFehler()
     {
         var def = NeueWelt(); def.Sectors[0].Scale = 20f;
