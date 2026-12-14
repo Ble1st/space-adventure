@@ -147,6 +147,7 @@ public sealed class SmuggleMission : IMissionType
 
     public string DescribeOffer(Universe u, MissionOffer o)
     {
+        if (MissionRules.OfferStale(u, o)) return MissionRules.StaleText;   // Fehlerrunde 2 (1): Angebots-/Zielstation weg
         var target = u.Stations[TransportMission.TargetOf(o)];
         int level = int.TryParse(o.Args.GetValueOrDefault("level"), out var l) ? l : 0;
         string lockText = level > 0 ? $"Sperrstufe {level}" : "Polizeigebiet";

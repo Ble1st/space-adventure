@@ -42,6 +42,15 @@ public sealed class OutfitterService : IStationService
         return false;
     }
 
+    /// <summary>
+    /// Fehlerrunde 2 (8): Leih- und Pannenschiffe gehören nicht dem Spieler (Verleiher/Fraktion) — am Ausrüster wären sie als Modulquelle ausschlachtbar
+    /// (Module ausbauen, verkaufen, Schiff zurückgeben). Grund oder null.
+    /// </summary>
+    public static string? OwnershipIssue(Universe u, Ship ship) =>
+        ship.IsRental ? "Leihschiff — gehört dem Verleiher, kein Umbau."
+        : Simulation.Derelicts.BreakdownOf(u, ship.Id) is not null ? "Pannenschiff — gehört der Fraktion (Auftrag), kein Umbau."
+        : null;
+
     static ShipClass? ClassOf(Universe u, Ship ship) =>
         ship.HasModel && u.ShipModels.TryGetValue(ship.ModelKey, out var m) ? u.ShipClasses.GetValueOrDefault(m.ClassKey) : null;
 
@@ -106,7 +115,7 @@ public sealed class OutfitterService : IStationService
     {
         var offers = new List<ServiceOffer>();
         if (ClassOf(u, ship) is null) return offers;
-        string? refused = TradeActions.PersonRefusal(u, ship, station);   // Fehlerrunde: gesucht/Krieg → Werkstatt verweigert (Menge 0, Grund als Hinweis)
+        string? refused = TradeActions.PersonRefusal(u, ship, station) ?? OwnershipIssue(u, ship);   // Fehlerrunde: gesucht/Krieg → Werkstatt verweigert (Menge 0, Grund als Hinweis); Fehlerrunde 2 (8): Leih-/Pannenschiff
         var wallet = u.WalletOf(ship);
         var moduleGoods = u.Modules.Values.Select(m => (m, g: u.FindGood(m.Key))).Where(x => x.g is not null)
             .OrderBy(x => x.g!.Id.Value).ToList();
@@ -160,6 +169,7 @@ public sealed class OutfitterService : IStationService
             return Fail($"Unbekanntes Angebot '{request.Offer}'.");
         if (!IsAvailable(u, station)) return Fail($"Dienst '{Key}' ist an dieser Station nicht verfügbar.");
         if (TradeActions.PersonRefusal(u, ship, station) is { } refused) return Fail(refused);   // Fehlerrunde: wie der Warenhandel
+        if (OwnershipIssue(u, ship) is { } foreign) return Fail(foreign);   // Fehlerrunde 2 (8)
         var cls = ClassOf(u, ship);
         if (cls is null) return Fail("Dieses Schiff hat kein Modell und kann nicht umgerüstet werden.");
         if (slot >= ship.Slots.Count || slot >= ship.Fit.Count) return Fail("Diesen Slot hat das Schiff nicht.");

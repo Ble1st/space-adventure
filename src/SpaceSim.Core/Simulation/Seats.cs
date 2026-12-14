@@ -371,6 +371,15 @@ public sealed class OfficeSystem : ISimSystem
         // Gastgeber stimmt nicht mehr zu → schließen (KI und Spieler)
         foreach (var st in u.StationsById().ToList())
         {
+            // Fehlerrunde 2 (12): eine Büro-BAUSTELLE im Sektor eines Gastgebers, der nicht (mehr) zustimmt, wird sofort aufgegeben — das Treuhandgeld geht an den Gründer
+            // zurück (vorher stand sie ewig verlassen da und das Geld blieb gebunden; fertig gebaut hätte das Büro gleich geschlossen)
+            if (st.Site is { Abandoned: false } osite && osite.TypeKey == type.Key && u.Sectors.TryGetValue(st.Sector, out var ssec)
+                && !PlayerHostOffices.HostSector(u, ssec) && u.IsNpcFaction(ssec.Owner) && !(u.FactionOf(st.Owner) is { } sown && sown == ssec.Owner)
+                && Offices.HostIssue(u, ssec, st.Owner) is not null)
+            {
+                ConstructionRules.Expire(u, st);
+                continue;
+            }
             if (!Offices.IsOffice(u, st) || !u.Sectors.TryGetValue(st.Sector, out var sec)) continue;
             if (PlayerHostOffices.HostSector(u, sec)) continue;   // Welle L (4): Spielersektor — WelleLSystem prüft die Zustimmung des Spielers
             if (!u.IsNpcFaction(sec.Owner)) continue;   // herrenlos oder eigener Sektor geworden: bleibt

@@ -23,6 +23,8 @@ public sealed partial class EconomyRules
     public float TankerStillSpeed = 0.5f;
     /// <summary>Wie lange der Tanker auf ein Schiff wartet, das nicht stillsteht oder zu weit weg ist (Ticks), bevor er aufgibt.</summary>
     public int TankerWaitTicks = 1200;
+    /// <summary>Fehlerrunde 2 (6): Obergrenze für den Anflug (Ticks ab Befehl); wer so lange nicht ankommt (Ziel unerreichbar, kein Weg), gibt auf statt ewig zu hängen. 0 = keine Grenze.</summary>
+    public int TankerApproachTicks = 16000;
     /// <summary>Minizisterne: Treibstoffpreis = Marktpreis der Heimatstation × dieser Faktor (der alte Notruf kostete 2 × Basispreis).</summary>
     public float TankerPriceFactor = 1.5f;
     /// <summary>Minizisterne: der Preis je Einheit übersteigt nie dieses Vielfache des Basispreises (der alte Notruf kostete 2×) — knappe Lager treiben die Rettung nicht über den Notruf.</summary>

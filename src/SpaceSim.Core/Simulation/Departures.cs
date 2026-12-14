@@ -36,13 +36,15 @@ public static class Departures
     /// </summary>
     public static bool ShipBankrupt(Universe u, Ship ship)
     {
-        if (!ship.IsEconomyAi || ship.Transit is not null || ship.Order is not null || ship.IdleSince < 0 || u.Fights.IsEngaged(ship.Id)) return false;
+        // Fehlerrunde 2 (2): ein arbeitsunfähiges Arbeitsschiff (Modul ausgefallen → keine Fracht-/Werkzeugfähigkeit) bleibt Kandidat und braucht keinen leeren Laderaum
+        bool crippledWorker = u.Rules.CrippledWorkerRepair && !ship.IsEconomyAi && NpcRepair.Worker(ship) && NpcRepair.Crippled(u, ship);
+        if (!(ship.IsEconomyAi || crippledWorker) || ship.Transit is not null || ship.Order is not null || ship.IdleSince < 0 || u.Fights.IsEngaged(ship.Id)) return false;
         if (FactionBuilderSystem.IsFactionBuilder(u, ship)) return false;
         // Linienschiff an der Haltestelle wartet planmäßig (Verweilzeit), das ist kein Leerlauf
         if (ship.Role == ShipRole.Liner && Passengers.LineOf(u, ship) is not null) return false;
         if (u.Tick - ship.IdleSince <= u.Rules.ShipBankruptTicks || ship.Credits >= u.Rules.ShipBankruptCredits) return false;
         bool hasCargo = ship.Cargo.Values.Any(v => v > 0.001f);
-        return !(u.Rules.BankruptNeedsEmptyHold && hasCargo);
+        return crippledWorker || !(u.Rules.BankruptNeedsEmptyHold && hasCargo);
     }
 
     /// <summary>

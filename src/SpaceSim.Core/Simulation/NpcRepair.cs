@@ -29,6 +29,16 @@ public static class NpcRepair
         return false;
     }
 
+    /// <summary>
+    /// Fehlerrunde 2 (2): KI-Arbeitsschiff (Händler, Schürfer, Sammler, Berger) — unabhängig von seinen Fähigkeiten: fällt das Frachtraum-/Werkzeugmodul aus, ist
+    /// es kein <see cref="Ship.IsEconomyAi"/> mehr und wäre sonst nie zur Reparatur geflogen.
+    /// </summary>
+    public static bool Worker(Ship ship) =>
+        ship.Controller == Controller.Ai && ship.Role is ShipRole.Trader or ShipRole.Miner or ShipRole.Collector or ShipRole.Salvager;
+
+    /// <summary>Wer darf zur Reparatur fliegen: mit <see cref="EconomyRules.CrippledWorkerRepair"/> jedes Arbeitsschiff, sonst nur wirtschaftliche KI-Schiffe wie vorher.</summary>
+    public static bool WorkerFor(Universe u, Ship ship) => u.Rules.CrippledWorkerRepair ? Worker(ship) : ship.IsEconomyAi;
+
     /// <summary>Ausgefallenes Modul oder Brand (Polizei kehrt dann heim).</summary>
     public static bool Crippled(Universe u, Ship ship)
     {
@@ -79,11 +89,12 @@ public static class NpcRepair
     /// </summary>
     public static bool Seek(Universe u, Ship ship)
     {
-        if (!u.Rules.DamageActive || !ship.IsEconomyAi || ship.Transit is not null || ship.Order is not null || u.Fights.IsEngaged(ship.Id)) return false;
+        if (!u.Rules.DamageActive || !WorkerFor(u, ship) || ship.Transit is not null || ship.Order is not null || u.Fights.IsEngaged(ship.Id)) return false;
         if (ship.Credits < 50f || !Serious(u, ship)) return false;
         // Fracht an Bord: erst verkaufen (SellStranded/Auslieferung), dann zur Reparatur — sonst würde die Ankunft die Reparaturstation zur „Einkaufsstation“
         // eines Restverkaufs machen
-        if (ship.Cargo.Values.Any(v => v > 0.001f)) return false;
+        // Fehlerrunde 2 (2): ein Schiff, dem das Modul ausgefallen ist, kann die Fracht nicht mehr absetzen (Fähigkeit weg, JobRelease) — es fliegt trotzdem los
+        if (ship.Cargo.Values.Any(v => v > 0.001f) && !(u.Rules.CrippledWorkerRepair && Crippled(u, ship))) return false;
         var st = Nearest(u, ship);
         if (st is null || st.Id == ship.DockedAt) return false;
         ship.Order = new GoToOrder(st.Id);
@@ -176,8 +187,12 @@ public sealed class NpcRepairSystem : ISimSystem
                 NpcRepair.AtStation(u, ship, st);
                 if (!NpcRepair.Serious(u, ship)) continue;
             }
-            if (ship.IsEconomyAi && ship.Role is ShipRole.Trader or ShipRole.Miner or ShipRole.Collector or ShipRole.Salvager && u.Tick >= ship.NextThinkTick && ship.MinePhase == MinePhase.Idle)
+            if (NpcRepair.WorkerFor(u, ship) && ship.Role is ShipRole.Trader or ShipRole.Miner or ShipRole.Collector or ShipRole.Salvager && u.Tick >= ship.NextThinkTick && ship.MinePhase == MinePhase.Idle)
+            {
+                // Fehlerrunde 2 (2): arbeitsunfähig (Fähigkeit weg) und ohne Geld für die Fahrt: Leerlaufzeit läuft, damit „pleite“ greifen kann
+                if (!ship.IsEconomyAi && ship.IdleSince < 0 && NpcRepair.Crippled(u, ship)) ship.IdleSince = u.Tick;
                 NpcRepair.Seek(u, ship);
+            }
         }
     }
 }

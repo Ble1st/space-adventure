@@ -131,12 +131,15 @@ public static class StationCombat
             if (!u.Stations.TryGetValue(id, out var st) || DefenseOf(u, st) is not { Guns.Count: > 0 } def || IsDown(u, st)) continue;
             bool selfOnly = SelfDefenseOnly(u, st);   // Ausgleich: Vorgabegeschütze der Wirtschaftsstationen nur gegen die eigenen Angreifer
             if (selfOnly && e.Station != st.Id) continue;
+            // Fehlerrunde 2 (13): die Nachladeuhren laufen einmal je Tick, nicht einmal je Gefecht im Sektor (vorher luden die Geschütze bei n Gefechten n-mal so schnell nach)
+            bool cool = !r.GunTimersPerTick || st.Condition is null || st.Condition.CooledAt != u.Tick;
+            if (st.Condition is { } cooled) cooled.CooledAt = u.Tick;
             for (int g = 0; g < def.Guns.Count; g++)
             {
                 if (!u.Modules.TryGetValue(def.Guns[g], out var m)) continue;
                 var c = st.Condition;
                 float timer = c is not null && g < c.Timers.Count ? c.Timers[g] : 0f;
-                if (timer > 0f) { Cond(st).Timers[g] = MathF.Max(0f, timer - seconds); continue; }
+                if (timer > 0f) { if (cool) Cond(st).Timers[g] = MathF.Max(0f, timer - seconds); continue; }
                 var w = GiantGuns.Profile(u, st, m, WeaponProfile.Of(m));   // riesige Türme großer Stationen
                 bool lof = r.LineOfFire && !Missiles.IsMissile(m);
                 CombatParticipant? target = null;
@@ -150,6 +153,7 @@ public static class StationCombat
                 }
                 if (target is null) continue;
                 var cond = Cond(st);
+                cond.CooledAt = u.Tick;
                 while (cond.Timers.Count <= g) cond.Timers.Add(0f);
                 cond.Timers[g] = w.Reload;
                 var tShip = u.Ships[target.Ship];

@@ -148,6 +148,9 @@ public static class PlayerFleet
     public static void Activate(Universe u, Ship target, StationId at)
     {
         var old = u.PlayerShip;
+        // Fehlerrunde 2 (4): wer ein Schiff übernimmt, nimmt es aus dem Verband (Folger) und aus einem Flottenschlepp (als Schleppgut) — auf allen Wechselwegen
+        if (target.Squadron.Value != 0 && Squadrons.Get(u, target) is { } asq && asq.Leader != target.Id) Squadrons.Leave(u, target);
+        foreach (var tw in u.Tows.Where(t => t.Fleet && t.Towed == target.Id).ToList()) Flight.Towing.ReleaseFleet(u, tw, "ship_changed", "Du übernimmst das Schleppgut — der Strahl löst sich.");
         u.PlayerAtStation = default;   // Betreten eines Schiffs = nicht mehr zu Fuß
         u.PlayerShip = target.Id;
         u.PlayerSector = target.Sector;

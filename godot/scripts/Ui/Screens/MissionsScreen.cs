@@ -82,7 +82,7 @@ public sealed partial class MissionsScreen : DockAreaScreen
 		// ── Angebote der Station ──
 		At(inner, Text("Angebote dieser Station", 20, Cyan), 0, 44, w, 28);
 		float y = 76f;
-		var allOffers = u.MissionOffers.Where(o => o.At == st.Id).OrderBy(o => o.Id).ToList();
+		var allOffers = u.MissionOffers.Where(o => o.At == st.Id && !MissionRules.OfferStale(u, o)).OrderBy(o => o.Id).ToList();
 		// Runde 42c (Handytest): nur annehmbare Angebote zeigen; gibt es keines annehmbare, alle mit Grund (statt stummem „nicht möglich“)
 		var offers = allOffers.Where(o => MissionRules.AcceptIssue(u, o.Id, ship, remote: false) is null).ToList();
 		if (offers.Count == 0 && allOffers.Count > 0) offers = allOffers;

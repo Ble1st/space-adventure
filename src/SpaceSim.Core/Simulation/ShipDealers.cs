@@ -253,6 +253,7 @@ public static class ShipDealers
     /// <summary>Ein Durchlauf: Überführungen, Bestellungen (Auftrags-Id), dann Nachbestellungen (Händler-Id, Listenreihenfolge).</summary>
     public static void Step(Universe u)
     {
+        Cleanup(u);
         if (u.ShipDealers is { } state)
             foreach (var f in state.Ferries.ToList()) StepFerry(u, state, f);
         if (u.CapitalOrders is { } co)
@@ -269,6 +270,16 @@ public static class ShipDealers
                 TryOrder(u, st, model);
             }
         }
+    }
+
+    /// <summary>
+    /// Fehlerrunde 2 (11): Vorratsposten einer Station, die kein Händler mehr ist (abgerissen/zerstört, vom Spieler übernommen), werden entfernt — vorher blieben
+    /// sie als verwaiste Daten (Station weg) oder unverkäuflich (der Dienst „shipstock“ gibt es nur an Händlern) im Zustand liegen. Nur mit eingeschalteter Regel.
+    /// </summary>
+    static void Cleanup(Universe u)
+    {
+        if (!u.Rules.ShipDealers || u.ShipDealers is not { } state || state.Stock.Count == 0) return;
+        state.Stock.RemoveAll(i => !u.Stations.TryGetValue(i.Dealer, out var d) || !IsDealer(u, d));
     }
 
     /// <summary>Bestellt ein Modell, wenn eine Werft da ist und das Geld reicht. null = keine Bestellung.</summary>
@@ -334,6 +345,7 @@ public static class ShipDealers
     static void Advance(Universe u, CapitalOrder o)
     {
         if (!u.Stations.TryGetValue(o.Dealer, out var dealer)) { End(u, o, null, "dealer_lost"); return; }
+        if (u.Rules.ShipDealers && !IsDealer(u, dealer)) { End(u, o, dealer, "dealer_lost"); return; }   // Fehlerrunde 2 (11): vom Spieler übernommen — keine Händlerbestellung mehr
         if (!u.Stations.TryGetValue(o.Yard, out var yard) || !YardUsable(u, dealer, yard)) { End(u, o, dealer, "yard_lost"); return; }
         if (o.ReadyTick >= 0) { Finish(u, o, dealer, yard); return; }
         if (yard.Condition is { Disabled: true }) return;
@@ -408,7 +420,7 @@ public static class ShipDealers
             u.Events.Publish(new DealerFerryLost(f.Dealer, f.Ship, f.ModelKey));
             return;
         }
-        if (!u.Stations.TryGetValue(f.Dealer, out var dealer))
+        if (!u.Stations.TryGetValue(f.Dealer, out var dealer) || u.Rules.ShipDealers && !IsDealer(u, dealer))
         {
             // Händler gibt es nicht mehr: das Schiff bleibt bei der Werft (geht in deren Bestand über, kein Abgang im Sinne von Phase 22)
             state.Ferries.Remove(f);

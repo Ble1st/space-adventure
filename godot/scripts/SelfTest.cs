@@ -42,6 +42,7 @@ public partial class SelfTest : Node
 		_m = m; SpaceAdventure.Ui.Kit.KitConfirm.DebounceMs = 0;   // der Selbsttest tippt ohne Pause doppelt
 		SpaceAdventure.Ui.Kit.UiScale.PinnedFactor = 1f; SpaceAdventure.Ui.Kit.UiScale.Apply();   // Runde 33: Faktor 1 unabhängig von der DPI des Prüfrechners (Stufen 108/109 prüfen höhere Faktoren gezielt)
 		// Phase 27: „--selftest-from=67“ beginnt bei einer späteren, in sich geschlossenen Stufe (Entwicklungshilfe; der volle Lauf beginnt bei 0)
+		Ui.Screens.DockAreaScreen.TickRebuildMinMs = 0;   // Fehlerrunde 2: auch die Dock-Bereiche zählen Bilder statt Echtzeit (Stufe 159)
 		Ui.Screens.CommandScreen.TickRebuildMinMs = 0;   // Stufen zählen Bilder, keine Echtzeit (sonst scheitern IP/RT auf schneller Maschine)
 		foreach (var a in OS.GetCmdlineUserArgs())
 			if (a.StartsWith("--selftest-from=") && int.TryParse(a["--selftest-from=".Length..], out int from)) _stage = from;
@@ -51,6 +52,7 @@ public partial class SelfTest : Node
 	{
 		_frame++;
 		var u = _m.Session.U;
+		int stageAtStart = _stage;
 		switch (_stage)
 		{
 			case 0: // Autopilot zur Werft Delta (3 Sektoren weiter)
@@ -2949,6 +2951,7 @@ public partial class SelfTest : Node
 				SetProcess(false);
 				break;
 		}
+		if (_failSkip) { _failSkip = false; if (_stage == stageAtStart && _stage <= LastStage) Next(); }   // Fehlerrunde 2: nach Fail() mit der nächsten Stufe weiter
 	}
 
 	/// <summary>
@@ -3078,5 +3081,6 @@ public partial class SelfTest : Node
 	static SpaceSim.Core.Model.GoodId DemoFood(SpaceSim.Core.Model.Universe u) => u.FindGood("food")!.Id;
 
 	void Check(bool ok, string what) { if (!ok) { _fail += what + "; "; GD.PrintErr("[selftest] FEHLER: " + what); } else Log("ok: " + what); }
-	void Fail(string what) { _fail += what + "; "; GD.PrintErr("[selftest] FEHLER: " + what); _stage = 999; }   // Runde 20: hinter der letzten Stufe (99 ist jetzt eine Stufe)
+	void Fail(string what) { _fail += what + "; "; GD.PrintErr("[selftest] FEHLER: " + what); _failSkip = true; }   // Fehlerrunde 2: ein Fehler überspringt nur die laufende Stufe (vorher: Stufe 999 = ganzer Lauf aus; ein Wackler verdeckte alle späteren Stufen)
+	bool _failSkip;
 }

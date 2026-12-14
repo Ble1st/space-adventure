@@ -122,6 +122,7 @@ public static class TankerRescue
         {
             if (s.Role != ShipRole.Tanker || s.Command is not null || s.DockedAt.Value == 0 || s.DockedAt != s.HomeBase || u.Fights.IsEngaged(s.Id)) continue;
             if (!u.Stations.TryGetValue(s.HomeBase, out var home) || home.IsBuildSite) continue;
+            if (AtWarWith(u, home, target)) continue;   // Fehlerrunde 2 (6): keine Rettung durch die Raffinerie einer Kriegsgegnerin
             GoodId? fuel = null;
             foreach (var f in target.Stats.FuelTypes)
                 if (home.Market.TryGetValue(f.Good, out var e) && e.Amount >= 10f && e.Price > 0f) { fuel = f.Good; break; }
@@ -134,6 +135,10 @@ public static class TankerRescue
         }
         return best;
     }
+
+    /// <summary>Fehlerrunde 2 (6): Steht die Fraktion der Raffinerie im Krieg mit der Fraktion des Ziels?</summary>
+    internal static bool AtWarWith(Universe u, Station home, Ship target) =>
+        u.Wars.Count > 0 && u.FactionOf(home.Owner) is { } hf && u.FactionOf(target.Owner) is { } tf && Wars.AtWar(u, hf, tf);
 
     static string Name(Universe u, Ship s) => u.ShipModels.TryGetValue(s.ModelKey, out var m) ? m.Name : $"#{s.Id.Value}";
 
@@ -200,10 +205,10 @@ public static class TankerRescue
     public static RescueStatus? StatusOf(Universe u, Ship target)
     {
         if (RescuerOf(u, target.Id) is not { } t || t.Command is not RescueCommand c) return null;
-        var (jumps, eta) = c.Phase == 0 ? Route(u, t, target) : (0, 0);
+        var (jumps, eta) = c.Phase is 0 or 3 ? Route(u, t, target) : (0, 0);
         bool near = InRange(u, t, target);
         float pct = target.Stats.FuelCapacity > 0f ? 100f * target.TotalFuel / target.Stats.FuelCapacity : 0f;
-        return new RescueStatus(t.Id, Name(u, t), t.Role == ShipRole.Tanker, c.Phase, jumps, eta == int.MaxValue ? 0 : eta,
+        return new RescueStatus(t.Id, Name(u, t), t.Role == ShipRole.Tanker, c.Phase == 3 ? 0 : c.Phase, jumps, eta == int.MaxValue ? 0 : eta,
             c.Phase == 1 && near && !Still(u, target), pct);
     }
 
@@ -266,6 +271,9 @@ public sealed class RescueExecutor : IOrderExecutor
         if (tgt is null) return Finish(u, ship, c, tgt, "lost");
 
         if (tgt.FuelSpace < 0.5f) return Finish(u, ship, c, tgt, "full");
+        // Fehlerrunde 2 (6): Anflug ohne Ende (Phase 0/3 = noch nicht am Ziel) wird nach TankerApproachTicks beendet; Krieg zwischen Raffinerie und Ziel beendet die Rettung
+        if (c.Phase is 0 or 3 && u.Rules.TankerApproachTicks > 0 && u.Tick - ship.CommandSince > u.Rules.TankerApproachTicks) return Finish(u, ship, c, tgt, "timeout");
+        if (ship.Role == ShipRole.Tanker && c.Phase != 2 && u.Stations.TryGetValue(ship.HomeBase, out var homeW) && TankerRescue.AtWarWith(u, homeW, tgt)) return Finish(u, ship, c, tgt, "war");
         var fuel = TankerRescue.FuelFor(tgt, ship, 0.5f);
         if (fuel is null) return Finish(u, ship, c, tgt, "empty");
 
@@ -273,7 +281,7 @@ public sealed class RescueExecutor : IOrderExecutor
         {
             // Anflug (oder das Ziel ist weitergetrieben): zum Ziel fliegen; wer zu lange vergeblich wartet, gibt auf
             if (c.Phase == 1 && c.Since != 0 && u.Tick - c.Since > u.Rules.TankerWaitTicks) return Finish(u, ship, c, tgt, "timeout");
-            if (c.Phase == 1) ship.Command = c with { Phase = 0 };
+            if (c.Phase == 1) ship.Command = c with { Phase = 3 };   // Fehlerrunde 2 (6): Phase 3 = erneuter Anflug, Pauschale schon bezahlt
             if (u.Tick < ship.NextThinkTick) return CommandStatus.Running;
             ship.NextThinkTick = u.Tick + 10;
             bool ok = tgt.DockedAt.Value != 0 && u.Stations.TryGetValue(tgt.DockedAt, out var dock)
@@ -284,9 +292,9 @@ public sealed class RescueExecutor : IOrderExecutor
         }
 
         // am Ziel: Einsatzpauschale einmal bei der Ankunft
-        if (c.Phase == 0)
+        if (c.Phase is 0 or 3)
         {
-            if (ship.Role == ShipRole.Tanker && u.Stations.TryGetValue(ship.HomeBase, out var home0))
+            if (c.Phase == 0 && ship.Role == ShipRole.Tanker && u.Stations.TryGetValue(ship.HomeBase, out var home0))
             {
                 var wallet = u.WalletOf(tgt);
                 if (wallet.Credits < u.Rules.TankerCallFee) return Finish(u, ship, c, tgt, "funds");
@@ -398,7 +406,12 @@ public sealed class TankerRescueSystem : ISimSystem
             else (orphans ??= new()).Add(s);
         }
         if (orphans is not null)
-            foreach (var s in orphans.OrderBy(x => x.Id.Value)) { s.Command = null; Departures.RemoveShip(u, s, DepartureReason.Bankrupt, "Heimatstation verloren"); }
+            foreach (var s in orphans.OrderBy(x => x.Id.Value))
+            {
+                // Fehlerrunde 2 (6): stirbt die Raffinerie mitten in der Rettung, erfährt der Spieler es (sonst wartet er ohne Meldung)
+                if (s.Command is RescueCommand rc) u.Events.Publish(new RescueFinished(s.Id, rc.Target, "lost"));
+                s.Command = null; Departures.RemoveShip(u, s, DepartureReason.Bankrupt, "Heimatstation verloren");
+            }
         foreach (var st in u.StationsById())
         {
             if (st.IsBuildSite || !u.Rules.TankerStationTypes.Contains(st.TypeKey)) continue;

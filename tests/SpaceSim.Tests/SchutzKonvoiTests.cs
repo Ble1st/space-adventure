@@ -21,6 +21,7 @@ public class SchutzKonvoiTests
     /// <summary>Punkt 3 zurücknehmen (Referenz-Hash-Tests; erste Zeile in <see cref="BalanceFixTests.RevertBalanceFix"/> und <see cref="GasNebulaTests.RevertGas"/>).</summary>
     internal static void RevertSchutz(WorldDef def)
     {
+        Fehlerrunde2Tests.RevertFehlerrunde2(def);   // Fehlerrunde 2 (ganz zuerst): Schalter aus = altes Verhalten
         KopfgeldFristTests.RevertBountyShelter(def);   // Fehlerrunde (ganz zuerst): Kopfgeld beim Fristende angedockt/im Schutz = wie Welle A
         BaustellenAndockTests.RevertSiteNoDock(def);   // Baustelle ohne Liegeplatz (ganz zuerst): Ankunft an der Baustelle = angedockt wie vorher
         SektorgroesseTests.RevertSektorgroesse(def);   // Sektorgröße (ganz zuerst): Maßstäbe und Ausgleichswerte der Runde 44, die Referenz-Hashes stammen von davor

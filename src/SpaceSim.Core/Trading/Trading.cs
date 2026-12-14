@@ -309,6 +309,10 @@ public static class TradeActions
         if (e.Station != station.Id || ship.DockedAt != station.Id) return "Nicht mehr angedockt";
         if (e.Ship != ship.Id) return "Anderes Schiff";
         if (u.Tick - e.Tick > TradeJournal.WindowTicks) return $"Fenster {TradeJournal.WindowTicks} Ticks abgelaufen";
+        // Fehlerrunde 2 (9): hat diese Buchung einen Auftrag erfüllt (Belohnung ausgezahlt, Auftrag entfernt), gäbe es die Ware zurück und die Belohnung blieb
+        if (e.Progress is { Count: > 0 } prog)
+            foreach (var (mid, _, _) in prog)
+                if (!u.Missions.Any(x => x.Id == mid && x.State == MissionState.Active)) return "Der Auftrag ist erfüllt — nicht mehr rücknehmbar";
         var wallet = u.WalletOf(ship);
         foreach (var l in e.Lines)
         {

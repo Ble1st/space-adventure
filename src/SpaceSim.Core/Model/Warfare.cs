@@ -29,6 +29,8 @@ public sealed class StationCondition
     public long AlarmUntil;
     /// <summary>Notschild aktiv bis zu diesem Takt (0 = keiner); danach Abklingzeit bis <see cref="EmergencyCooldownUntil"/>. Gespeichert/gehasht nur, wenn gesetzt.</summary>
     public long EmergencyUntil, EmergencyCooldownUntil;
+    /// <summary>Fehlerrunde 2 (13): Tick, in dem die Nachladeuhren zuletzt liefen — mehrere Gefechte im Sektor lassen sie nur einmal je Tick sinken. Weder gespeichert noch gehasht.</summary>
+    public long CooledAt;
 
     public bool IsDefault => HullMissing <= 0f && ShieldMissing <= 0f && !Disabled && Timers.TrueForAll(t => t <= 0f)
         && AlarmUntil == 0 && EmergencyUntil == 0 && EmergencyCooldownUntil == 0;
@@ -192,6 +194,8 @@ public sealed class GateCondition
     public List<float> Timers = new();
     public bool Disabled;
     public long DownSince;
+    /// <summary>Fehlerrunde 2 (13): Tick der letzten Abkühlung der Nachladeuhren (siehe <see cref="StationCondition.CooledAt"/>). Weder gespeichert noch gehasht.</summary>
+    public long CooledAt;
     /// <summary>Wer das Tor zuletzt getroffen hat (Akteur) — Reparatur nur durch Besitzer, die nicht selbst angreifen.</summary>
     public ActorId LastAttacker;
     /// <summary>

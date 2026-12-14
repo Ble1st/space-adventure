@@ -323,6 +323,7 @@ public sealed class TowSystem : ISimSystem
         if (!u.Rules.TowFleet) { Towing.ReleaseFleet(u, t, "off", "Abschleppen als Befehl ist ausgeschaltet."); return; }
         if (tower.Command is not TowCommand tc || tc.Target != t.Towed) { Towing.ReleaseFleet(u, t, "ended", "Der Schleppbefehl ist beendet — der Strahl löst sich."); return; }
         if (tower.Id == u.PlayerShip && !u.PlayerOnFoot && !u.PlayerSpectates) { Towing.ReleaseFleet(u, t, "ship_changed", "Du steuerst den Schlepper selbst — der Strahl löst sich."); return; }
+        if (towed.Id == u.PlayerShip && !u.PlayerOnFoot) { Towing.ReleaseFleet(u, t, "ship_changed", "Du steuerst das Schleppgut selbst — der Strahl löst sich."); return; }   // Fehlerrunde 2 (4)
         if (u.Fights.IsEngaged(tower.Id) || u.Fights.IsEngaged(towed.Id)) { Towing.ReleaseFleet(u, t, "fight", "Gefecht — der Strahl löst sich."); return; }
         if (towed.Command is not null and not HoldCommand) { Towing.ReleaseFleet(u, t, "resisted", "Das Schiff hat einen eigenen Befehl — der Strahl löst sich."); return; }
         Towing.SyncFleet(u, t, tower, towed);

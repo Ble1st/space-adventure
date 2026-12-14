@@ -338,7 +338,10 @@ public class FirmensitzTests
         var u = DemoUniverse.Create();
         int seats = 0, offices = 0;
         u.Events.Raised += e => { if (e is CompanySeatFounded) seats++; if (e is OfficeFounded) offices++; };
-        new SimulationRunner().Run(u, 20_000);
+        var run = new SimulationRunner();
+        run.Run(u, 20_000);
+        // Fehlerrunde 2: Zufallsfolge der Standardwelt hat sich verschoben (reparierende Arbeitsschiffe) — Sitz und Büro kommen in 20 000 Takten nicht mehr sicher, bis 60 000 schon
+        for (int extra = 0; extra < 2 && (seats < 1 || offices < 1); extra++) run.Run(u, 20_000);
         Assert.True(seats >= 1, $"Sitze {seats}");
         Assert.True(offices >= 1, $"Büros {offices}");
         // Sitze stehen in Sektoren der Mitgliedsfraktion; Büros in fremden Sektoren; kein Sektor wechselt dadurch zur Firma

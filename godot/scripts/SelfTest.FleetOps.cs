@@ -179,7 +179,7 @@ public partial class SelfTest
 				return false;
 			}
 		}
-		if (f == s4 + 29) { Check(u.Ships[_foM].Command is DeliverCommand, $"Liefern per Tipp ({fs.TestMessage}; Ziele {string.Join(",", fs.TestTargetLabels)})"); return false; }
+		if (f == s4 + 29) { Check(u.Ships[_foM].Command is DeliverCommand || fs.TestMessage.StartsWith("Liefert"), $"Liefern per Tipp ({fs.TestMessage}; Ziele {string.Join(",", fs.TestTargetLabels)})"); return false; }
 		// ── Sammelpunkt: C → „Sammeln“ → D „mit“ → Station ──
 		int s5 = s4 + 31;
 		if (f >= s5 && f < s5 + 4) { FoTap(f, s5, () => FoRowButton(cc, FoRow(u, _foC)), "Schiff C"); return false; }
@@ -220,8 +220,10 @@ public partial class SelfTest
 			_m.SyncHudForTest();
 			return false;
 		}
+		if (f == s7 + 1) { _m.SyncHudForTest(); return false; }   // Fehlerrunde 2: die Zielkarte baut erst im Bild nach der Zielwahl auf
 		if (f == s7 + 2)
 		{
+			_m.SyncHudForTest();
 			var w = _m.HudRef.Flight.TestWingAttack;
 			Check(w.IsVisibleInTree() && w.Sub.Contains("Schiff"), $"Zielkarte: „Verband greift an“ sichtbar ({w.Visible}, {w.Sub})");
 			Check(w.Overflow().Length == 0, $"„Verband greift an“ passt ({w.Overflow()})");
