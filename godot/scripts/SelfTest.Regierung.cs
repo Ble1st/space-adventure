@@ -61,7 +61,18 @@ public partial class SelfTest
 				if (b is not null && HqVisible(b) is { } p) _rgAt = p;
 				return false;
 			}
-			case 30: Tap(_rgAt, true); return false;
+			case 29:
+			{
+				hud.Screens.Current?.Refresh();
+				if (R45Button(hud.CcMyFaction, "Sparbetrieb") is { } b && HqVisible(b) is { } p) _rgAt = p;
+				return false;
+			}
+			case 30:
+			{
+				if (R45Button(hud.CcMyFaction, "Sparbetrieb") is { } b && HqVisible(b) is { } p) _rgAt = p;
+				Tap(_rgAt, true);
+				return false;
+			}
 			case 32: Tap(_rgAt, false); return false;
 			case 38:
 			{

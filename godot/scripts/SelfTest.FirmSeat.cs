@@ -68,6 +68,7 @@ public partial class SelfTest
 			case 1: _m.TestMenu("new:trader"); return false;
 			case 6:
 				Check(u.Rules.PlayerFirmSeat && u.Rules.PlayerOffices && u.Rules.FirmSeats && u.Rules.Offices, "FS: Firmensitz und Büros in der Standardwelt an");
+				u.Rules.FoundingSites = false;   // Baustellen-Paket: dieser Strang prüft die fertige Gründung
 				u.Player.Treasury.Credits = 400_000f;   // Befehlsstufe Firma (Geld ÷ 50 000 = 8): der Sitz hebt sie auf Konzern
 				_m.TestCloseCommand();
 				if (_m.TestDocked) _m.TestUndock();
