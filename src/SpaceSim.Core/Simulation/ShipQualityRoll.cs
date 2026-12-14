@@ -38,7 +38,20 @@ public static class ShipQualityRoll
     /// eine bessere Güteklasse mit Bonus-Frachtslot die Kapazitätsgrenze ihrer Aufgabe nicht sprengt). Wie beim Rückfall wegen fehlenden Materials ziehen die
     /// niedrigeren Stufen weitere Zufallszahlen (deterministisch über <see cref="Universe.Rng"/>).</remarks>
     public static QualityOutcome Roll(Universe u, ShipClass cls, IReadOnlyList<ClassSlot> slots, IReadOnlyList<string?> fit,
-        Station? yard, IReadOnlyList<MaterialNeed>? baseNeeds, Func<List<ClassSlot>, List<string?>, bool>? accept = null)
+        Station? yard, IReadOnlyList<MaterialNeed>? baseNeeds, Func<List<ClassSlot>, List<string?>, bool>? accept = null, bool variants = false)
+    {
+        var outcome = RollQuality(u, cls, slots, fit, yard, baseNeeds, accept);
+        // abweichende Ausrüstung neuer KI-Schiffe (nur KI-Käufe/-Bauten; Regel aus = kein Zufallswurf)
+        if (variants && ShipVariants.Enabled(u))
+        {
+            var v = ShipVariants.Apply(u, cls, outcome.Slots, fit, outcome.Fit, yard, outcome.Materials, accept);
+            if (v.Swapped > 0) outcome = outcome with { Fit = v.Fit, Materials = v.Materials };
+        }
+        return outcome;
+    }
+
+    static QualityOutcome RollQuality(Universe u, ShipClass cls, IReadOnlyList<ClassSlot> slots, IReadOnlyList<string?> fit,
+        Station? yard, IReadOnlyList<MaterialNeed>? baseNeeds, Func<List<ClassSlot>, List<string?>, bool>? accept)
     {
         var rolled = RollGrade(u.Rng, u.Rules.QualityChances);
         for (var grade = rolled; grade > ShipQuality.Standard; grade--)

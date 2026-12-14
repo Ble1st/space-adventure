@@ -56,7 +56,7 @@ public static class SectorScan
             };
             string owner = own ? "Du" : u.Actors.ContainsKey(s.Owner) ? u.ActorName(s.Owner) : "";
             string name = ActorNames.Tagged(u, s.Owner, OrderMove.ShipName(u, s.Id));
-            list.Add(new ScanContact(ScanKind.Ship, s.Id.Value, name, role + (owner.Length > 0 && !own ? " · " + owner : "") + (hostile ? " · feindlich" : ""), Vec2.Distance(at, p.Pos), hostile, false));
+            list.Add(new ScanContact(ScanKind.Ship, s.Id.Value, name, role + (owner.Length > 0 && !own ? " · " + owner : "") + (hostile ? " · feindlich" : "") + (ShipVariants.ShortText(u, s) is { } eq ? " · " + eq : ""), Vec2.Distance(at, p.Pos), hostile, false));   // abweichende Ausrüstung (echter Fit)
         }
         foreach (var w in u.Wrecks)
         {

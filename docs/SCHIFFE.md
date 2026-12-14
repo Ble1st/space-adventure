@@ -660,3 +660,48 @@ Ellbogen +132°, Handgelenk −38° (positiv hebt die Bugrichtung), `ArmSeconds`
 flackernd) und ein dünner Strahl von der Greiferspitze zum Baustellenrand, Funken über `Fx` (`SectorView.WeldSpark`); im Flug gefaltet, nach der Arbeit wieder eingeklappt.
 `--model-shots` mit `MODELSHOT_ARM=open` zeigt den ausgeklappten Arm. **Schweben:** siehe docs/STATIONEN.md „Bauschiff schwebt“ (nur Ansicht, `BuilderWork`). Selbsttest-Stufe 280 prüft
 Gelenkwinkel, Greiferspitze und Abstand zur Baustelle.
+
+## Abweichende Ausrüstung der KI
+Nutzerwunsch: „NPC-Schiffe können per Zufall auch andere Module verbaut haben als normal.“ Schalter `rules.shipVariants` (Code aus = bitgleiche Welt, kein Zufallswurf;
+Standardwelt an; Werte in `Model/EconomyRules.ShipVariants.cs`: `shipVariantChance` 0,3 je Schiff, `shipVariantMaxSlots` 2, `shipVariantTierSpan` 1). Logik `Simulation/ShipVariants.cs`;
+`AbweichendeAusruestungTests.RevertShipVariants` ist die erste Zeile von `SchutzKonvoiTests.RevertSchutz`, `TestWorlds.Def` schaltet aus (Umgebung `SPACESIM_VARIANTS=on`),
+`Main.RevertRangesForChecks` ebenso für die Prüfläufe (Selbsttest-Stufe 260 schaltet eigens ein). Balance-Werkzeug: `--variants on|off`. Save bleibt v17: der Fit steht schon im Spielstand; die Schlüssel stehen in der Strip-Liste der Migrationsbasis.
+**Regel.** Ein Wurf über `Universe.Rng` (genau ein `NextDouble`, bei Regel aus keiner) entscheidet, ob ein neues KI-Schiff abweicht; dann werden 1..2 Slots getauscht
+(Slot und Ersatz per `NextInt`). Getauscht wird nur ein Slot, der noch das Standardmodul des Modells trägt (also nicht von der Güteklasse verbessert, kein Bonusslot).
+Ersatzmodul (`ShipVariants.Compatible`): gleiche Slotart und gleiche Modulgröße, Stufe höchstens ±`shipVariantTierSpan` daneben, gebautes Modul (hat `cost`), gleiche
+Fähigkeiten (`grants`); Waffe: Rakete bleibt Rakete, Munitionswaffe bleibt Munitionswaffe (Laser ↔ Laser Mk2, Massebeschleuniger ↔ Mk2, Raketenwerfer untereinander — ein
+Händler bekommt so nie plötzlich Munitionsbedarf); sonst gleiche Wertearten (Reaktor, Schild, Panzerung, Speicher, Abbauwerkzeug Laser 1/2/3 bzw. Bohrkopf/Schneidrad);
+Antrieb: gleiche Treibstoffe (kein Ionenantrieb statt Chemie). Nicht getauscht werden Fracht (Händler behält seine Ladung), Hilfsslots (Sprung, Tarnung, Magazin, Kabinen,
+Gegenmaßnahmen) und leere Slots. Danach muss der Fit `FitRules.Check` (Slotart, Größe, Energiebilanz) bestehen, alle Fähigkeiten des Werksfits behalten (Schürfer
+Abbau, Kampfschiff Waffen, Bauschiff Bauwerkzeug), mindestens die Fracht des Werksfits haben und – beim Flottenkauf – die Kapazitätsprüfung `Fits` bestehen. Erforschung:
+an der Werft gilt der Tech-Stand der Werft, ohne Werft nur freie Module (Stand der Standardwelt: nur Reaktor Mk3 und Bergbaulaser 3 sind gesperrt).
+**Erzeugungsstellen** (alle KI-Schiffe; Spielerschiff, Startpakete, Spielerkauf, Bauaufträge des Spielers, Blaupausen, Leih- und Söldnerschiffe bleiben unverändert):
+| Stelle | Weg |
+|---|---|
+| Gründerflotte `WorldBuilder` (Händler, Schürfer, Bauschiffe, Bergung) | im Gütewurf `RollFounderQuality` (ohne Material) |
+| Polizei, Kaperschiffe, Kriegsschiffe Gesetzloser der Startwelt | `VaryFounder` (ohne Material) |
+| Flottenkauf `FleetSystem` (Kauf, Fraktionskasse, Händlerfonds, Fonds-Bausatzkauf, Bausatz-Kopie) | `ShipQualityRoll.Roll(..., variants: true)` |
+| Piraten im Versteck, Polizeikauf und Marine mit Modellwahl, Händler-Überführung | derselbe Aufruf |
+| Polizeikauf und Marine mit festem Modell, Schmuggler, Baukolonne | `ShipVariants.ForPurchase` an der Werft |
+| Banditenflotte, Wiederherstellung der Fraktion (`FactionViability`), Bordjäger der KI-Träger | `ShipVariants.ForSpawn` (ohne Warenverbrauch, die Kasse zahlt den Materialwert wie bisher) |
+| Herrenlose (Pannen-/Schleppaufträge) | `ForSpawn`; ein verlassenes Schiff behält seinen echten Fit |
+| Händler-Lager `ShipDealers` (Anfangsvorrat) | `ForSpawn`, Kosten nach dem tatsächlichen Fit; nachbestellte Schiffe über den Werftweg |
+| Nicht verändert: Bauaufträge `CapitalOrders` der Marine (Teile fest reserviert), Tanker (Minizisterne), Söldner, Mietschiffe | – |
+**Warenverbrauch.** An der Werft wird der Tausch im Gesamtbedarf gebucht (gleiches Muster wie der Gütewurf): das ersetzte Standardmodul wird nicht verbraucht, das
+Ersatzmodul kommt als Modulware aus dem Werftlager — es muss dort liegen (sonst bleibt der Slot Standard) und der Kauf muss das Standardmodul überhaupt bezahlt haben
+(reine Bausatz-Käufe tauschen nichts). Stückzahl bleibt gleich (−1/+1), `Missing(yard, Bedarf)` ist leer; der Preis wird wie bei der Güteklasse vor dem Wurf berechnet.
+Ware entsteht nirgends aus dem Nichts.
+**Anzeige.** Alles liest `Ship.Fit`/`Ship.Stats` (Hardpoint-Optik `HardpointSet.ApplyFit`, Kampfwerte, Schiffsmenü, Verkaufswert `Hangar`), nie das Modell. Neu: die Scanliste
+nennt bei abweichenden KI-Schiffen „umgerüstet: <Modul>“ (`ShipVariants.ShortText`), `ShipVariants.Describe` liefert „Abweichend: X statt Y“ (Güte-Verbesserungen zählen nicht).
+Alle tauschbaren Waffenmodule haben eine Optik in `assets/weapons/weapons.json`.
+**Messung (Balance-Werkzeug, Standardseed, `--variants off|on`).**
+| Lauf | Hash | Handelskapazität / Schürfen | Gefechte (Schüsse, Treffer) | Hinweise | Urteil |
+|---|---|---|---|---|---|
+| 20 000 aus | 917C4D4C41D74797 | 80,5/80 · 65,3/65 | 61 (1961, 56 %) | 17 | Preise im Zielbereich |
+| 20 000 an | 55D1AD1C6F7CCCAD | 80,4/80 · 65,2/65 | 60 (1590, 55 %) | 17 | Preise im Zielbereich |
+| 60 000 aus | 26C0ADDEE9E49DB8 | 80,5/80 · 65,3/65 | 160 (4790, 55 %) | 12 | Preise im Zielbereich |
+| 60 000 an | 7E010401A6DCCFE8 | 80,4/80 · 65,4/65 | 166 (4328, 56 %) | 11 | Preise im Zielbereich |
+Flottengröße und Kapazität unverändert, Gefechtszahl und Trefferquote gleich, Karte zusammenhängend, keine Preisentartung. Schalter aus: alle Referenz-Hash-Tests
+der Kerntests bleiben grün (Wurf entfällt).
+**Tests.** `AbweichendeAusruestungTests` (alle Modelle × viele Würfe gültig und rollentreu, Gründerflotte über 12 Seeds, Spielerschiff unverändert, Schalter aus = Chance 0 bitgleich,
+Determinismus und Speichern → Laden → Fortsetzen, Werftkauf bucht die Tauschmodule, Lager ohne Ersatz bleibt Standard, Laufzeit-Schiffe gültig), Selbsttest-Stufe 260 (`SelfTest.Ausruestung.cs`).

@@ -248,7 +248,7 @@ public static class FactionViability
             foreach (var n in needs) value += n.Units * u.Goods[n.Good].BasePrice;
         float paid = MathF.Min(value * MathF.Max(0f, r.ViabilityRestoreShare), MathF.Max(0f, actor.Treasury.Credits));
         actor.Treasury.Credits -= paid;
-        var ship = ShipPurchase.Create(u, u.NewShipId(), model.Key, cls.Slots, model.Fit, role, Controller.Ai, actor.Id, home, 0f);
+        var ship = ShipPurchase.Create(u, u.NewShipId(), model.Key, cls.Slots, ShipVariants.ForSpawn(u, cls, model.Fit), role, Controller.Ai, actor.Id, home, 0f);
         ship.HomeBase = home.Id;
         ship.JobSince = u.Tick;
         u.AddShip(ship);

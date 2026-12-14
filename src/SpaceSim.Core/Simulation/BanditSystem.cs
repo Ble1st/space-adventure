@@ -58,7 +58,7 @@ public sealed class BanditSystem : ISimSystem
             float cost = CombatModels.MaterialValue(u, model) * r.StationBuildCostFactor;
             if (BanditSurge.Wealth(u, a) - r.BanditWarshipReserve >= cost)
             {
-                var ship = ShipPurchase.Create(u, u.NewShipId(), model.Key, cls.Slots, model.Fit, ShipRole.Warship, Controller.Ai, id, seat, 0f);
+                var ship = ShipPurchase.Create(u, u.NewShipId(), model.Key, cls.Slots, ShipVariants.ForSpawn(u, cls, model.Fit), ShipRole.Warship, Controller.Ai, id, seat, 0f);
                 ship.HomeBase = seat.Id;
                 ship.DutySector = seat.Sector;
                 float fromTreasury = BanditSurge.Pay(u, a, cost, "fleet");

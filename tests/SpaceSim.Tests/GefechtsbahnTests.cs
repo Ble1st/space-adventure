@@ -64,6 +64,7 @@ public class GefechtsbahnTests
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         def.Rules!.SimpleCombat = simple;
         StationsabstandTests.RevertStationSpread(def);   // Stationsabstand/Begleiter-Abstand: die Bahnmessungen sind auf die alten Positionen und Abstände kalibriert
+        def.Rules.ShipVariants = false;   // die Bahnmessungen sind auf die Werksfits kalibriert
         ReichweiteTests.RevertReichweite(def);   // Reichweiten (danach): die Bahnmessungen sind auf die alten Reichweiten und Abstände kalibriert
         var u = WorldBuilder.Build(def, 3);
         u.Rules.PlayerRaids = false;

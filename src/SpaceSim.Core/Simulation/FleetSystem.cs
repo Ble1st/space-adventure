@@ -196,7 +196,7 @@ public sealed class FleetSystem : ISimSystem
             float budget = MathF.Min(actor.Treasury.Credits - rules.SubsidyReserve, FactionViability.Spendable(u, actor));
             if (budget <= rules.NewShipStartCredits) continue;
             if (ChooseModel(u, job, home.Id, default, budget, null, MobilityProfile.For(actor.Id), used, limit) is not { } choice) continue;
-            var q = ShipQualityRoll.Roll(u, choice.Class, choice.Class.Slots, choice.Model.Fit, choice.Yard, choice.Materials, Fits(u, job, choice.Class, used, limit));
+            var q = ShipQualityRoll.Roll(u, choice.Class, choice.Class.Slots, choice.Model.Fit, choice.Yard, choice.Materials, Fits(u, job, choice.Class, used, limit), variants: true);
             ShipPurchase.Consume(choice.Yard, q.Materials ?? choice.Materials);
             choice.Yard.Credits += choice.Price;
             float cost = choice.Price + rules.NewShipStartCredits;
@@ -225,7 +225,7 @@ public sealed class FleetSystem : ISimSystem
         var home = TraderFund.Home(u, part);
         if (ChooseModel(u, job, home, default, budget, null, MobilityProfile.For(u.FreeActor), used, limit) is not { } choice)
             return BuyFromFundKitOnly(u, job, home, budget, used, limit);
-        var q = ShipQualityRoll.Roll(u, choice.Class, choice.Class.Slots, choice.Model.Fit, choice.Yard, choice.Materials, Fits(u, job, choice.Class, used, limit));
+        var q = ShipQualityRoll.Roll(u, choice.Class, choice.Class.Slots, choice.Model.Fit, choice.Yard, choice.Materials, Fits(u, job, choice.Class, used, limit), variants: true);
         ShipPurchase.Consume(choice.Yard, q.Materials ?? choice.Materials);
         choice.Yard.Credits += choice.Price;
         float cost = choice.Price + rules.NewShipStartCredits;
@@ -267,7 +267,7 @@ public sealed class FleetSystem : ISimSystem
         // Welle N (B3b): an einer Spielerwerft zahlt der Fonds den Materialwert (Bausatz zum Marktpreis samt Montage) statt der Pauschale
         if (rules.TraderFundPlayerYards && yard.Owner == u.PlayerActor) price = ShipPurchase.Price(u, yard, kitOnly, ShipPurchase.AssemblyOf(u, yard));
         if (price + rules.NewShipStartCredits > budget) return false;
-        var q = ShipQualityRoll.Roll(u, cls, cls.Slots, model.Fit, yard, kitOnly, Fits(u, job, cls, used, limit));
+        var q = ShipQualityRoll.Roll(u, cls, cls.Slots, model.Fit, yard, kitOnly, Fits(u, job, cls, used, limit), variants: true);
         ShipPurchase.Consume(yard, q.Materials ?? kitOnly);
         yard.Credits += price;
         float cost = price + rules.NewShipStartCredits;
@@ -348,7 +348,7 @@ public sealed class FleetSystem : ISimSystem
                 : ChooseModel(u, job, parent.Sector, parent.Position, payer.Credits, parent, GateAccess.ProfileOf(u, parent), used, limit)) is { } choice)
         {
             // Phase 7: Güteklasse würfeln; bessere Module kommen zusätzlich aus dem Werftlager (Mehrkosten trägt die Werft)
-            var q = ShipQualityRoll.Roll(u, choice.Class, choice.Class.Slots, choice.Model.Fit, choice.Yard, choice.Materials, Fits(u, job, choice.Class, used, limit));
+            var q = ShipQualityRoll.Roll(u, choice.Class, choice.Class.Slots, choice.Model.Fit, choice.Yard, choice.Materials, Fits(u, job, choice.Class, used, limit), variants: true);
             ShipPurchase.Consume(choice.Yard, q.Materials ?? choice.Materials);
             choice.Yard.Credits += choice.Price;
             Charge(choice.Price + rules.NewShipStartCredits);
@@ -394,7 +394,7 @@ public sealed class FleetSystem : ISimSystem
         float price = withModules ? ShipPurchase.Price(u, yard, needs, ShipPurchase.AssemblyOf(u, yard)) : rules.NewShipCost;
         if (!fromShip && payer.Credits < price + rules.NewShipStartCredits) return;   // Firmenkasse: Kopie nur, wenn sie sie tragen kann
         // Phase 7: Güteklasse würfeln (Mehrkosten aus dem Werftlager, sonst Rückfall auf die nächste Stufe)
-        QualityOutcome? quality = parent.HasModel && cls is not null ? ShipQualityRoll.Roll(u, cls, baseSlots, baseFit, yard, needs, Fits(u, job, cls, used, limit)) : null;
+        QualityOutcome? quality = parent.HasModel && cls is not null ? ShipQualityRoll.Roll(u, cls, baseSlots, baseFit, yard, needs, Fits(u, job, cls, used, limit), variants: true) : null;
         ShipPurchase.Consume(yard, quality?.Materials ?? needs);
         yard.Credits += price;
         Charge(price + rules.NewShipStartCredits);

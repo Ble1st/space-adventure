@@ -103,7 +103,9 @@ public static class ShipDealers
             foreach (var model in Models(u, st))
             {
                 if (n >= cfg.Max || !u.ShipClasses.TryGetValue(model.ClassKey, out var cls)) break;
-                AddStock(u, st.Id, model.Key, ShipQuality.Standard, cls.Slots, model.Fit, BaseCost(u, model));
+                // abweichende Ausrüstung des Vorratsschiffs (Anfangsvorrat ohne Material wie bei den Gründerschiffen); Kosten nach dem tatsächlichen Fit
+                var fit = ShipVariants.ForSpawn(u, cls, model.Fit);
+                AddStock(u, st.Id, model.Key, ShipQuality.Standard, cls.Slots, fit, ShipPurchase.Materials(u, cls, fit) is { } fn ? fn.Sum(x => x.Units * u.Goods[x.Good].BasePrice) : BaseCost(u, model));
                 n++;
             }
         }
@@ -377,7 +379,7 @@ public static class ShipDealers
         }
         var needs = o.Reserved.Where(kv => kv.Value > 0f).Select(kv => new MaterialNeed(new GoodId(kv.Key), kv.Value)).ToList();
         var fit = o.Fit ?? model.Fit;
-        var q = ShipQualityRoll.Roll(u, cls, cls.Slots, fit, yard, needs);
+        var q = ShipQualityRoll.Roll(u, cls, cls.Slots, fit, yard, needs, variants: true);
         ShipPurchase.Consume(yard, q.Materials ?? needs);
         foreach (var g in created)
             if (yard.Market.TryGetValue(g, out var e) && e.Amount <= 1e-4f && e.Target <= 0f) yard.Market.Remove(g);

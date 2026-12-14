@@ -791,7 +791,7 @@ public sealed class NavySystem : ISimSystem
             // Phase 29: Wahl unter allen Kampfmodellen, im Krieg voll auf Kampfstärke gewichtet
             if (!u.Actors.TryGetValue(f, out var a) || SecuritySystem.HomeBaseFor(u, f, null) is not { } h
                 || CombatModels.AtYard(u, h.Sector, FactionViability.Spendable(u, a), 1f, carriers: r.Carriers && r.CarrierNavy) is not { } pick) return null;
-            var q = ShipQualityRoll.Roll(u, pick.Class, pick.Class.Slots, pick.Model.Fit, pick.Yard, pick.Needs);
+            var q = ShipQualityRoll.Roll(u, pick.Class, pick.Class.Slots, pick.Model.Fit, pick.Yard, pick.Needs, variants: true);
             ShipPurchase.Consume(pick.Yard, q.Materials ?? pick.Needs);
             pick.Yard.Credits += pick.Price;
             a.Treasury.Credits -= pick.Price;
@@ -813,10 +813,11 @@ public sealed class NavySystem : ISimSystem
             if (!u.IsReachable(yard.Sector, home.Sector) || ShipPurchase.Missing(yard, needs).Count > 0) continue;
             float price = ShipPurchase.Price(u, yard, needs, ShipPurchase.AssemblyOf(u, yard));
             if (FactionViability.Spendable(u, actor) < price) return null;
-            ShipPurchase.Consume(yard, needs);
+            var vp = ShipVariants.ForPurchase(u, cls, model.Fit, yard, needs);   // abweichende Ausrüstung (Modulware wird mitgetauscht)
+            ShipPurchase.Consume(yard, vp.Materials ?? needs);
             yard.Credits += price;
             actor.Treasury.Credits -= price;
-            var ship = ShipPurchase.Create(u, u.NewShipId(), model.Key, cls.Slots, model.Fit, ShipRole.Warship, Controller.Ai, actor.Id, yard, 0f);
+            var ship = ShipPurchase.Create(u, u.NewShipId(), model.Key, cls.Slots, vp.Fit, ShipRole.Warship, Controller.Ai, actor.Id, yard, 0f);
             ship.HomeBase = home.Id;
             ship.JobSince = u.Tick;
             u.AddShip(ship);

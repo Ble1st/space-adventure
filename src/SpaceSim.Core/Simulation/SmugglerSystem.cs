@@ -134,7 +134,8 @@ public sealed class SmugglerSystem : ISimSystem
             float price = ShipPurchase.Price(u, yard, needs, ShipPurchase.AssemblyOf(u, yard));
             float start = r.SmugglerStartCredits;
             if (liquid < price + start + r.SmugglerBuyReserve) continue;
-            ShipPurchase.Consume(yard, needs);
+            var vp = ShipVariants.ForPurchase(u, cls, model.Fit, yard, needs);   // abweichende Ausrüstung (Modulware wird mitgetauscht)
+            ShipPurchase.Consume(yard, vp.Materials ?? needs);
             yard.Credits += price;
             float due = price + start;
             float fromTreasury = MathF.Min(due, MathF.Max(0f, a.Treasury.Credits));
@@ -147,7 +148,7 @@ public sealed class SmugglerSystem : ISimSystem
                 s.Credits -= take; due -= take;
                 Profitability.Transfer(s.Profit, -take);   // Investition, kein Geschäftsverlust
             }
-            var ship = ShipPurchase.Create(u, u.NewShipId(), model.Key, cls.Slots, model.Fit, ShipRole.Smuggler, Controller.Ai, a.Id, yard, start);
+            var ship = ShipPurchase.Create(u, u.NewShipId(), model.Key, cls.Slots, vp.Fit, ShipRole.Smuggler, Controller.Ai, a.Id, yard, start);
             ship.JobSince = u.Tick;
             ship.IdleSince = u.Tick;
             u.AddShip(ship);

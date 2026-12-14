@@ -39,10 +39,11 @@ public class WelleATests
             var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
             SkalierungTests.RevertScale(def);
             StationsabstandTests.RevertStationSpread(def);   // Stationsabstand: die Meldehäufigkeit wurde mit den alten Stationspositionen gemessen
+            def.Rules!.ShipVariants = false;
             ReichweiteTests.RevertReichweite(def);   // Reichweiten: die Meldehäufigkeit wurde mit den alten Reichweiten gemessen
             u = WorldBuilder.Build(def);
         }
-        else u = DemoUniverse.Create();
+        else u = AbweichendeAusruestungTests.DefaultWithoutVariants();   // Zufallsfolge und Waffen der Gründerflotte wie bei der Kalibrierung
         u.Rules.StationGiantGuns = false;   // riesige Stationstürme: diese Befehls-/Belagerungstests sind auf die alten Geschützwerte kalibriert (FesteStellungenTests: eigens an)
         new SimulationRunner().Run(u, 1);
         u.PlayerWallet.Credits = 50_000f;
