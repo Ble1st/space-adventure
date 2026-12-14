@@ -509,6 +509,6 @@ Die Messläufe des Vorgängers bei 6–16 (alle Stufen des Ausgleichs, Messreihe
 | 20 000 an | E24DE63F9322DD69 | 6 / 6 / 0 | 10 | Preise im Zielbereich | zusammenhängend |
 | 20 000 aus | B1894442C1444620 | 6 / 6 / 0 | 10 | Preise im Zielbereich | zusammenhängend |
 | 60 000 an | AC51EE4B5522BC48 | 6 / 6 / 0 | 9 | Preise im Zielbereich | zusammenhängend |
-| 60 000 aus | siehe unten | | | | |
+| 60 000 aus | 76160A8D439128FD | 6 / 6 / 0 | 9 | Preise im Zielbereich | zusammenhängend |
 
 Die Hashes unterscheiden sich nur durch `DockedAt` an Baustellen (und die Liegezeit dort); Bauzeiten, fertige Baustellen und Preise sind gleich. Aus = der alte 20 000-Tick-Hash der Standardwelt (Test `SchutzKonvoiTests.SchalterAus_Standardwelt20000_BitgleichMitMain`). Tests `BaustellenAndockTests`, Selbsttest Stufe 330.
