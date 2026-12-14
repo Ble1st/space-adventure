@@ -66,7 +66,7 @@ public partial class SelfTest
 					_plLiner = other.Id; liner = other;
 					_m.TestEnterSector(ThreatMap.Where(u, other).Sector);
 				}
-				liner.Pax = System.Math.Max(liner.Pax, 14);   // Anzeige prüfen, unabhängig vom Zufall der Auslastung
+				liner.Pax = 14;   // fest 14, damit die Anzeige geprüft wird (vorher Max: ein schon voller Liner zeigte 20/20)   // Anzeige prüfen, unabhängig vom Zufall der Auslastung
 				_m.TestRefreshScan();
 				_m.TestSetShipTarget(liner.Id);
 				_m.TestUpdateHud();

@@ -50,7 +50,9 @@ public partial class SelfTest
 						if (sm.Fit[i] is not { } mk || !u.Modules.TryGetValue(mk, out var mod) || !TurretTracking.IsTurretModule(u, mod) || !v.Hardpoints.Has(i)) continue;
 						var arc = (sm.SlotArcs is not null && sm.SlotArcs.TryGetValue(i, out var sa) ? sa.Arc : cls.Slots[i].Arc) ?? 360f;
 						delta[i] = Mathf.Min(20f, arc * 0.5f);
-						(arc < 360f ? fixedIdx : turretIdx).Add(i);
+						// fest = Klassen-Slot mit begrenztem Bogen (Bug-Geschütze); Türme mit je Modell engerem Schwenkbereich bleiben Türme (Handytest „Turrets drehen nicht“)
+						bool classFixed = i < cls.Slots.Count && cls.Slots[i].Arc is { } ca && ca < 360f;
+						(classFixed ? fixedIdx : turretIdx).Add(i);
 					}
 					v.Hardpoints.ShowAngles(delta);
 					foreach (int i in fixedIdx)

@@ -4688,12 +4688,15 @@ public partial class Main : Node3D
 		SnapCam();
 	}
 	/// <summary>Phase 8: Schiff neben den größten Erz-Asteroiden eines Gürtels setzen und ihn als Ziel wählen (Spalter-Test).</summary>
-	internal Asteroid? TestAimAtBiggestRock()
+	internal Asteroid? TestAimAtBiggestRock(bool roomy = false)
 	{
 		var u = _session.U;
 		var sector = u.Sectors[u.PlayerSector];
-		var rock = sector.Asteroids.Where(a => a.Minable && sector.FieldFor(a.Position) is { } f && f.ClassKey == a.ClassKey)
-			.OrderByDescending(a => a.Radius).ThenBy(a => a.Id).FirstOrDefault();
+		var cands = sector.Asteroids.Where(a => a.Minable && sector.FieldFor(a.Position) is { } f && f.ClassKey == a.ClassKey && (!roomy || SpaceSim.Core.Mining.AsteroidSplitter.Issue(u, sector, a) is null && SpaceSim.Core.Mining.AsteroidSplitter.HasRoom(u, sector, a)));
+		// roomy (Spalter-Stufe): großer Fels mit viel Freiraum ringsum, sonst „Kein Platz für die Fragmente“ in dichten Gürteln
+		float Room(Asteroid a) => sector.Asteroids.Where(o => o != a).Select(o => SpaceSim.Core.Model.Vec2.Distance(o.Position, a.Position) - o.Radius - a.Radius).DefaultIfEmpty(999f).Min();
+		var rock = roomy ? cands.OrderByDescending(a => a.Radius).ThenByDescending(a => Room(a)).ThenBy(a => a.Id).FirstOrDefault()
+			: cands.OrderByDescending(a => a.Radius).ThenBy(a => a.Id).FirstOrDefault();
 		if (rock == null) return null;
 		var pos = rock.Position + new Vec2(rock.Radius + 8f, 0);   // Spalter nur nah (SplitRange 12): 8 m vor der Oberfläche
 		_player.Position = new Vector3(pos.X, 0, pos.Y);

@@ -295,7 +295,7 @@ public partial class CombatView : Node3D
 	/// <summary>Beim Neuaufbau des Sektors: alle Strahlen aus.</summary>
 	public void Reset()
 	{
-		foreach (var b in _beams) { b.Pivot.Visible = false; if (b.Flash is not null) b.Flash.Visible = false; if (b.Impact is not null) b.Impact.Visible = false; }
+		foreach (var b in _beams) { b.Until = 0; b.Pivot.Visible = false; if (b.Flash is not null) b.Flash.Visible = false; if (b.Impact is not null) b.Impact.Visible = false; }
 		foreach (var f in _shields) { f.Node.Visible = false; f.Until = 0; }
 		foreach (var m in _missiles) m.Visible = false;
 		MissileStarts.Clear();

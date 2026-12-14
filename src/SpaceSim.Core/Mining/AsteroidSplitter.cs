@@ -90,6 +90,25 @@ public static class AsteroidSplitter
     /// Platzregel für Fragmente: dieselben Abstände zu Gates, Stationen und Feldmitte wie <see cref="BeltPlacement.Fits"/>, zu anderen Asteroiden
     /// aber nur deren Radius plus ein kleiner Spalt (Fragmente liegen dicht am Ursprung; Runde 43: Radien sind konstant).
     /// </summary>
+    /// <summary>Gibt es rings um den Felsen Platz für Fragmente (Stichprobe wie beim Spalten, ohne Zufall und ohne Änderung)? Für Anzeige und Prüfungen.</summary>
+    public static bool HasRoom(Universe u, Sector s, Asteroid rock)
+    {
+        var field = s.FieldFor(rock.Position);
+        float r = MathF.Max(u.Rules.FragmentMinRadius, rock.Radius * 0.5f);
+        int ok = 0;
+        for (int i = 0; i < 16; i++)
+        {
+            var p = rock.Position + Vec2.FromAngle(i * MathF.Tau / 16f) * (rock.Radius * 0.8f + r);
+            if (ReferenceEquals(s.FieldFor(p), field) && s.Asteroids.Where(a => a != rock).All(a => Vec2.Distance(p, a.Position) > a.Radius + r + 0.5f) && FitsFragmentEnv(u, s, p, r)) ok++;
+        }
+        return ok >= 4;
+    }
+
+    static bool FitsFragmentEnv(Universe u, Sector s, Vec2 p, float r) =>
+        s.Gates.All(g => Vec2.Distance(p, u.Gates[g].Position) > BeltPlacement.GateClear + r) &&
+        s.Stations.All(st => Vec2.Distance(p, u.Stations[st].Position) > BeltPlacement.StationClear - Station.BodyRadius + u.Stations[st].Radius + r) &&
+        s.Fields.All(fl => Vec2.Distance(p, fl.Position) > ResourceField.ClearRadius + r);
+
     static bool FitsFragment(Universe u, Sector s, Vec2 p, float r) =>
         s.Gates.All(g => Vec2.Distance(p, u.Gates[g].Position) > BeltPlacement.GateClear + r) &&
         s.Stations.All(st => Vec2.Distance(p, u.Stations[st].Position) > BeltPlacement.StationClear - Station.BodyRadius + u.Stations[st].Radius + r) &&

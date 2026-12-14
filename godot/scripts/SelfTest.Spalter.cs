@@ -39,7 +39,7 @@ public partial class SelfTest
 			int tool = pl.Slots.FindIndex(s => s.Type == "tool");
 			_spTool = tool >= 0 ? pl.Fit[tool] : null;
 			if (tool >= 0) { pl.Fit[tool] = "split_laser_s"; pl.RecomputeStats(u); }
-			_spRock = m.TestAimAtBiggestRock();
+			_spRock = m.TestAimAtBiggestRock(roomy: true);
 			Check(_spRock is not null && pl.Stats.SplitPower > 0f, "SP: Spaltlaser eingebaut, Ziel gewählt");
 			Check(u.Rules.SplitRange < MiningRules.LaserRange, $"SP: Regel splitRange in der Standardwelt ({u.Rules.SplitRange})");
 			return false;
