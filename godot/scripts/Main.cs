@@ -149,6 +149,7 @@ public partial class Main : Node3D
 		_combat.RadiusOf = ShipHalfLength;   // Grafik-Varianten: Größe der Schildschale
 		_player = new PlayerShip(); AddChild(_player);
 		_fx = new Fx(); AddChild(_fx);
+		_siteFx = new SiteTransfer { Name = "SiteTransfer" }; AddChild(_siteFx);   // Baustelle: Materialstrom (Main.SiteTransfer.cs)
 		_anchors = new AnchorView { Name = "Anchors", Fx = _fx }; AddChild(_anchors);
 		SpaceAdventure.Audio.AudioSettings.Init();   // Runde 12: Busse „Musik“/„Effekte“ und gespeicherte Lautstärken (user://settings.cfg)
 		SpaceAdventure.Game.LanguageSettings.Init();   // Sprache: Deutsch/English aus user://settings.cfg (oder --lang=)
@@ -384,6 +385,7 @@ public partial class Main : Node3D
 		};
 		_hud.CcSystem.SystemAction += a => OnMenu(a);
 		_player.Hit += OnPlayerHit;
+		_view.MaterialPulse += (from, to) => _siteFx.Add(from, to, 1.8f, 3);
 		_view.WeldSpark += pos => _fx.Burst(pos, new Color(1f, 0.85f, 0.45f), 5, 4f, 0.35f);   // Baustellen-Paket: Funken beim Montieren
 		_view.AsteroidSplitBurst += (pos, r) =>
 		{
@@ -1757,6 +1759,7 @@ public partial class Main : Node3D
 		if (WelleGEvent(e)) return;   // Welle G (Main.WelleG.cs)
 		if (WelleIEvent(e)) return;   // Welle I (Main.WelleI.cs)
 		if (WelleJEvent(e)) return;   // Welle J (Main.WelleJ.cs)
+		SiteTransferEvent(e);   // Baustelle ohne Liegeplatz: Materialstrom bei Lieferungen (Main.SiteTransfer.cs)
 		if (WelleLEvent(e)) return;   // Welle L (Main.WelleL.cs)
 		if (ResearchExpansionEvent(e)) return;   // Ausbau Punkt 7: Frühzugang, Rückschritt (Main.ResearchExpansion.cs)
 		if (WelleMEvent(e)) return;   // Welle M (Main.WelleM.cs)
@@ -2436,7 +2439,9 @@ public partial class Main : Node3D
 			case NavStatus.Arrived:
 				CancelAutopilot();
 				// Prüfer-Empfehlung Phase 28: Ankunft an einer Station dockt selbsttätig an — die Meldung sagt es
-				if (_targetStation is { } sid && u.Stations.ContainsKey(sid)) { Dock(sid); _hud.Toast($"Angedockt per Autopilot: {u.Stations[sid].Name}"); }
+				if (_targetStation is { } ssid && u.Stations.TryGetValue(ssid, out var ssite) && ssite.IsBuildSite && u.Rules.SiteNoDock)
+					_hud.Toast($"Baustelle erreicht: {ssite.Name} — „Material übergeben“ in der Nähe");   // kein Andocken an Baustellen
+				else if (_targetStation is { } sid && u.Stations.ContainsKey(sid)) { Dock(sid); _hud.Toast($"Angedockt per Autopilot: {u.Stations[sid].Name}"); }
 				else _hud.Toast($"Ziel erreicht: {target.Label}");
 				_target = null; _targetStation = null;
 				return (Vector2.Zero, 0f, 1f);
@@ -2632,7 +2637,7 @@ public partial class Main : Node3D
 	}
 
 	/// <summary>Kontexttaste: nahe einer Station „Andocken“, am Gate „Springen“ (vorhandene Logik).</summary>
-	(ContextKind Kind, int Id) Context() => ContextChoice.Pick(NearestStation(out _), NearestGate(60f), _targetStation, _targetGate, NearbyCarrier()?.Id);
+	(ContextKind Kind, int Id) Context() => ContextChoice.Pick(NearestStation(out _), NearestGate(60f), _targetStation, _targetGate, NearbyCarrier()?.Id, NearbySite()?.Id);
 
 	/// <summary>Eigener Träger in Landereichweite des aktiven Schiffs (Core: <see cref="SpaceSim.Core.Combat.Carriers.NearestFor"/>); nie zu Fuß/im Befehlsstand/beim Dock-Übergang.</summary>
 	Ship? NearbyCarrier()
@@ -2649,6 +2654,7 @@ public partial class Main : Node3D
 		if (ctx.Kind == ContextKind.Dock) { _sfx.Play(SfxId.Click); Dock(new StationId(ctx.Id)); return; }
 		if (ctx.Kind == ContextKind.Jump) { _sfx.Play(SfxId.Click); Jump(new GateId(ctx.Id)); return; }
 		if (ctx.Kind == ContextKind.Carrier) { _sfx.Play(SfxId.Click); LandInCarrier(new ShipId(ctx.Id)); return; }
+		if (ctx.Kind == ContextKind.Handover) { HandOverMaterial(new StationId(ctx.Id)); return; }
 		_hud.Toast("Nichts in Reichweite – näher an Station oder Gate fliegen");
 	}
 
@@ -2662,7 +2668,7 @@ public partial class Main : Node3D
 		foreach (var sid in u.Sectors[u.PlayerSector].Stations)
 		{
 			var st = u.Stations[sid];
-			if (!st.Dockable) continue;
+			if (!st.Dockable || (st.IsBuildSite && u.Rules.SiteNoDock)) continue;   // Baustelle ohne Liegeplatz: nur Materialübergabe (Main.SiteTransfer.cs)
 			float d = new Vector2(_player.Position.X - st.Position.X, _player.Position.Z - st.Position.Y).Length();
 			if (d - st.Radius < bestEdge) { bestEdge = d - st.Radius; distance = d; best = sid; }
 		}
@@ -3699,6 +3705,12 @@ public partial class Main : Node3D
 			// Runde 44i (Handytest u19/u21: „Andocken: Hauptquartier – Födera…“): kürzere Namensformen, notfalls zweizeilig
 			d.ContextVerb = SpaceSim.Core.Simulation.Docking.Allows(u, cst, PlayerData) ? "Andocken" : "Zu klein";
 			d.ContextNameOptions = SpaceSim.Core.Model.StationNames.Candidates(u, cst);
+		}
+		else if (ctx.Kind == ContextKind.Handover && u.Stations.TryGetValue(new StationId(ctx.Id), out var csite))
+		{
+			d.ContextVerb = "Material übergeben";
+			d.ContextNameOptions = SpaceSim.Core.Model.StationNames.Candidates(u, csite);
+			d.ContextLabel = $"Material übergeben: {csite.Name}";
 		}
 		else if (ctx.Kind == ContextKind.Carrier && u.Ships.TryGetValue(new ShipId(ctx.Id), out var ccar))
 		{

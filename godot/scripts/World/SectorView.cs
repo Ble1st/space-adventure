@@ -685,6 +685,9 @@ public partial class SectorView : Node3D
 	/// <summary>Funken am Greifer des Poliers (Ort); Main zeigt sie über <c>Fx</c>.</summary>
 	public event System.Action<Vector3>? WeldSpark;
 	float _sparkClock;
+	/// <summary>Materialstrom vom Greifer zur Baustelle (von, nach); Main zeigt ihn über <see cref="SiteTransfer"/>.</summary>
+	public event System.Action<Vector3, Vector3>? MaterialPulse;
+	float _pulseClock;
 
 	/// <summary>Baustellen-Paket: der Manipulator klappt aus, wenn die Montage läuft (<see cref="ShipSnapshot.Working"/>), schwenkt zur Baustelle, Schweißlicht und Funken am Greifer.</summary>
 	void AnimateBuilder(Universe u, ShipVisual vis, Ship ship, ShipSnapshot s, float delta)
@@ -703,6 +706,8 @@ public partial class SectorView : Node3D
 		{
 			_sparkClock += delta;
 			if (_sparkClock >= 0.14f) { _sparkClock = 0f; WeldSpark?.Invoke(site ?? tip); }
+			_pulseClock += delta;
+			if (_pulseClock >= 2.4f && site is { } sp) { _pulseClock = 0f; MaterialPulse?.Invoke(tip, sp); }   // Material wandert vom Greifer in die Baustelle
 		}
 	}
 
