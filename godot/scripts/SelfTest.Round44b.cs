@@ -26,7 +26,7 @@ public partial class SelfTest
 		if (f == 40)
 		{
 			var sec = u.Sectors[u.PlayerSector];
-			Check(sec.Scale >= 6f && sec.Scale <= 16f, $"R44: Startsektor {sec.Name} Maßstab {sec.Scale:0.0} (6–16, Sektorgröße ×2)");
+			Check(sec.Scale >= 4f && sec.Scale <= 11f, $"R44: Startsektor {sec.Name} Maßstab {sec.Scale:0.0} (4–11, Sektorgröße)");
 			var list = _m.HudRef.StationScreenPositions?.Invoke();
 			Check(list is { Count: > 0 } && list.All(e => e.Name.Contains(" · ") && (e.Name.EndsWith(" km") || e.Name.EndsWith(" m"))),
 				"R44: Randpfeil-Namen tragen die Entfernung: " + string.Join(" | ", (list ?? new System.Collections.Generic.List<(Vector2, string, int)>()).Take(3).Select(e => e.Name)));

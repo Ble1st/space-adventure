@@ -7,7 +7,7 @@ using SpaceSim.Core.Simulation;
 namespace SpaceSim.Tests;
 
 /// <summary>
-/// Sektorgröße ×2 (Runde nach der Stationsabstand-Runde): jeder Sektor hat einen eigenen, festen Maßstab in <see cref="SectorScales.Min"/>…<see cref="SectorScales.Max2"/>
+/// Sektorgröße (Runde nach der Stationsabstand-Runde; Nutzerentscheidung „Kleiner: Spanne 4–11“, ≈ ×1,5): jeder Sektor hat einen eigenen, festen Maßstab in <see cref="SectorScales.Min"/>…<see cref="SectorScales.Max2"/>
 /// (Runde 44: 3–8). Die Standardwelt hat die Werte einmal ausgewürfelt in der Weltdatei; das Zufallsuniversum würfelt sie je Welt aus dem Seed.
 /// Ausgleich der Wirtschaft nur über Kapazität/Puffer/Zeitfenster/Flottengrenzen (Tempo gleich) — Werte siehe default-world.json und docs/STATIONEN.md.
 /// </summary>
@@ -20,9 +20,9 @@ public class SektorgroesseTests
     };
 
     // Die neuen Ausgleichswerte der Weltdatei (zum Erkennen beim Zurücknehmen; Werte aus der Messreihe, docs/STATIONEN.md „Sektorgröße ×2“)
-    internal const int NeuMaxTraders = 180, NeuMaxMiners = 145, NeuExportDelay = 400, NeuEscortMin = 400, NeuFounderMin = 6;
-    internal const float NeuOverstock = 3.5f, NeuExpandCredits = 9000f, NeuInputTarget = 70f;
-    internal const float NeuRaidReach = 700f, NeuPoliceRange = 1200f, NeuRecipeStock = 300f, NeuExportTarget = 7000f;
+    internal const int NeuMaxTraders = 130, NeuMaxMiners = 105, NeuExportDelay = 600, NeuEscortMin = 300, NeuFounderMin = 6;
+    internal const float NeuOverstock = 3.0f, NeuExpandCredits = 6500f, NeuInputTarget = 45f;
+    internal const float NeuRaidReach = 525f, NeuPoliceRange = 900f, NeuRecipeStock = 225f, NeuExportTarget = 7000f;
 
     /// <summary>
     /// Ältere, auf die Maßstäbe der Runde 44 kalibrierte Tests: Standardwelt wie vor der Runde „Sektorgröße ×2“ (Maßstäbe und alle Ausgleichswerte zurück).
@@ -70,19 +70,19 @@ public class SektorgroesseTests
             Assert.InRange(sd.Scale, SectorScales.Min, SectorScales.Max2);
         Assert.Equal(def.Sectors.Count, def.Sectors.Select(s => s.Scale).Distinct().Count());   // alle verschieden
         float mean = def.Sectors.Average(s => s.Scale);
-        Assert.InRange(mean, 9f, 13f);   // etwa doppelt so groß wie der Mittelwert 4,9 der Runde 44
+        Assert.InRange(mean, 6.5f, 8.5f);   // etwa ×1,5 gegenüber dem Mittelwert 4,9 der Runde 44
         // Die Spanne wird auch genutzt: kleinster und größter Sektor liegen weit auseinander
-        Assert.True(def.Sectors.Max(s => s.Scale) - def.Sectors.Min(s => s.Scale) > 6f);
-        // gegenüber Runde 44 im Mittel mindestens ×1,8
-        Assert.True(mean > 1.8f * Runde44.Values.Average());
+        Assert.True(def.Sectors.Max(s => s.Scale) - def.Sectors.Min(s => s.Scale) > 5f);
+        // gegenüber Runde 44 im Mittel mindestens ×1,3
+        Assert.True(mean > 1.3f * Runde44.Values.Average());
     }
 
     [Fact]
     public void Standardwelt_WuerfelProtokoll_Reproduzierbar()
     {
-        // Dokumentiert in SectorScales: Python random.Random(6161).uniform(6, 16), eine Nachkommastelle, in Sektorreihenfolge — hier mit dem
+        // Dokumentiert in SectorScales: Python random.Random(4411).uniform(4, 11), eine Nachkommastelle, in Sektorreihenfolge — hier mit dem
         // festen Ergebnis geprüft (der Wurf selbst ist ein einmaliges Werkzeug, keine Laufzeitregel).
-        var erwartet = new[] { 6.1f, 15.2f, 13.0f, 14.4f, 11.9f, 7.4f, 13.7f, 8.8f, 9.3f, 14.7f, 14.5f, 6.7f };
+        var erwartet = new[] { 4.9f, 8.6f, 7.3f, 5.1f, 9.5f, 5.3f, 10.0f, 4.2f, 10.4f, 6.9f, 4.2f, 9.7f };
         Assert.Equal(erwartet, NeueWelt().Sectors.OrderBy(s => s.Id).Select(s => s.Scale).ToArray());
     }
 
@@ -104,7 +104,7 @@ public class SektorgroesseTests
         var altDef = NeueWelt(); RevertSektorgroesse(altDef);
         var alt = WorldBuilder.Build(altDef, 5);
         float Mean(Universe u) => (float)u.Gates.Values.Where(g => u.Stations.Values.Any(s => s.Sector == g.Sector)).Average(g => Vec2.Distance(g.Position, u.Stations.Values.First(s => s.Sector == g.Sector).Position));
-        Assert.True(Mean(neu) > 1.8f * Mean(alt), $"{Mean(alt)} → {Mean(neu)}");
+        Assert.True(Mean(neu) > 1.3f * Mean(alt), $"{Mean(alt)} → {Mean(neu)}");
     }
 
     [Fact]
@@ -180,7 +180,7 @@ public class SektorgroesseTests
         }
         // „RNG pro Sektor“: die Werte unterscheiden sich (bei 16 Sektoren, eine Nachkommastelle, praktisch nie weniger als 12 verschiedene)
         Assert.True(u.Sectors.Values.Select(s => s.Scale).Distinct().Count() >= 12, string.Join(",", u.Sectors.Values.Select(s => s.Scale)));
-        Assert.True(u.Sectors.Values.Max(s => s.Scale) - u.Sectors.Values.Min(s => s.Scale) > 4f);
+        Assert.True(u.Sectors.Values.Max(s => s.Scale) - u.Sectors.Values.Min(s => s.Scale) > 3f);
         foreach (var a in gated) foreach (var b in gated) Assert.True(u.FindRoute(a.Id, b.Id) is not null, $"{a.Name} → {b.Name}");
     }
 

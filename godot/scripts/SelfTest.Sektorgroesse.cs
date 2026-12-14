@@ -6,7 +6,7 @@ using SpaceSim.Core.Model;
 namespace SpaceAdventure;
 
 /// <summary>
-/// Selbsttest-Stufe 320 (Sektorgröße ×2): die Standardwelt hat für jeden Sektor einen eigenen Maßstab in 6–16. Im größten und im kleinsten Sektor tragen
+/// Selbsttest-Stufe 320 (Sektorgröße): die Standardwelt hat für jeden Sektor einen eigenen Maßstab in 4–11. Im größten und im kleinsten Sektor tragen
 /// Ansicht und Karten die Größe: Sichtweite ≥ 2 × Ausdehnung (Sonne eingerechnet), Sternkacheln um die Kamera, Randpfeile mit Entfernung in km, Skybox/Planet
 /// vorhanden, Maßstabsleiste der Sektorkarte mit passender Länge und die Universumkarte „Ø … km · Flug …“; der Autopilot im Zeitraffer legt im größten
 /// Sektor die Strecke zu einer Station ohne harten Aufprall zurück.
@@ -26,7 +26,7 @@ public partial class SelfTest
 		if (f == 10)
 		{
 			var scales = u.Sectors.Values.Select(s => s.Scale).ToList();
-			Check(scales.All(s => s >= SectorScales.Min - 0.01f && s <= SectorScales.Max2 + 0.01f), "Sektorgröße: alle Maßstäbe in 6–16 (" + string.Join(" ", scales.Select(s => s.ToString("0.0"))) + ")");
+			Check(scales.All(s => s >= SectorScales.Min - 0.01f && s <= SectorScales.Max2 + 0.01f), "Sektorgröße: alle Maßstäbe in 4–11 (" + string.Join(" ", scales.Select(s => s.ToString("0.0"))) + ")");
 			Check(scales.Distinct().Count() == scales.Count, "Sektorgröße: jeder Sektor einen eigenen Maßstab");
 			_sgBig = u.Sectors.Values.OrderByDescending(s => s.Scale).ThenBy(s => s.Id.Value).First().Id;
 			_sgSmall = u.Sectors.Values.Where(s => s.Stations.Count > 0).OrderBy(s => s.Scale).ThenBy(s => s.Id.Value).First().Id;
@@ -93,7 +93,7 @@ public partial class SelfTest
 		Check(tiles.Count == 9 && tiles.Any(t => Mathf.Abs(t.Position.X - cam.X) <= 400.1f && Mathf.Abs(t.Position.Z - cam.Z) <= 400.1f), $"Sektorgröße ({was}): Sternkacheln um die Kamera ({tiles.Count})");
 		var list = _m.HudRef.StationScreenPositions?.Invoke();
 		Check(list is { Count: > 0 } && list.All(e => e.Name.Contains(" · ") && (e.Name.EndsWith(" km") || e.Name.EndsWith(" m"))), $"Sektorgröße ({was}): Randpfeile mit Entfernung");
-		if (sec.Scale >= 12f) Check(list is { Count: > 0 } && list.Any(e => e.Name.EndsWith(" km")), $"Sektorgröße ({was}): im großen Sektor Entfernungen in km");
+		if (sec.Scale >= 8f) Check(list is { Count: > 0 } && list.Any(e => e.Name.EndsWith(" km")), $"Sektorgröße ({was}): im großen Sektor Entfernungen in km");
 		Check(sec.Extent > 60f * sec.Scale * 0.5f, $"Sektorgröße ({was}): Ausdehnung {sec.Extent:0} wächst mit dem Maßstab");
 	}
 }
