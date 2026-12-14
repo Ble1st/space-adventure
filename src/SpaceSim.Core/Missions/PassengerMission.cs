@@ -150,6 +150,7 @@ public sealed class PassengerMission : IMissionType
 
     public string DescribeOffer(Universe u, MissionOffer o)
     {
+        if (MissionRules.OfferStale(u, o)) return MissionRules.StaleText;   // Fehlerrunde 2 (1): Angebots-/Zielstation weg
         var target = u.Stations[TransportMission.TargetOf(o)];
         var ship = u.Ships[u.PlayerShip];
         string flug = MissionRules.TripText(u, ship.Sector, ship.Position, target.Sector, target.DockPoint(ship.Id), ship);

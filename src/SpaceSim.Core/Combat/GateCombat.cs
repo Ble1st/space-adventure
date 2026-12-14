@@ -186,12 +186,15 @@ public static class GateCombat
         {
             if (!u.Gates.TryGetValue(gid, out var g) || TypeOf(u, g) is not { Defense.Guns.Count: > 0 } t || IsDown(u, g)) continue;
             var defenders = DefendersOf(u, g);
+            // Fehlerrunde 2 (13): Nachladeuhren einmal je Tick, nicht je Gefecht (siehe StationCombat.Fire)
+            bool cool = !r.GunTimersPerTick || ConditionOf(u, g) is not { } gc0 || gc0.CooledAt != u.Tick;
+            if (ConditionOf(u, g) is { } gc1) gc1.CooledAt = u.Tick;
             for (int k = 0; k < t.Defense.Guns.Count; k++)
             {
                 if (!u.Modules.TryGetValue(t.Defense.Guns[k], out var m)) continue;
                 var c = ConditionOf(u, g);
                 float timer = c is not null && k < c.Timers.Count ? c.Timers[k] : 0f;
-                if (timer > 0f) { Cond(u, g).Timers[k] = MathF.Max(0f, timer - seconds); continue; }
+                if (timer > 0f) { if (cool) Cond(u, g).Timers[k] = MathF.Max(0f, timer - seconds); continue; }
                 var w = WeaponProfile.Of(m);
                 CombatParticipant? target = null;
                 float best = float.MaxValue;
@@ -204,6 +207,7 @@ public static class GateCombat
                 }
                 if (target is null) continue;
                 var cond = Cond(u, g);
+                cond.CooledAt = u.Tick;
                 while (cond.Timers.Count <= k) cond.Timers.Add(0f);
                 cond.Timers[k] = w.Reload;
                 var tShip = u.Ships[target.Ship];

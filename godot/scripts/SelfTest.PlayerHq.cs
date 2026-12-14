@@ -53,6 +53,8 @@ public partial class SelfTest
 		if (content > bar.MaxValue) { bar.MaxValue = content; bar.Page = sc.Size.Y; }
 	}
 
+	bool _hqFound;
+
 	bool PlayerHqStage(int f)
 	{
 		var u = _m.Session.U;
@@ -83,32 +85,37 @@ public partial class SelfTest
 				hud.Screens.Current?.Refresh();
 				return false;
 			}
-			case 16: case 18: case 20:
+			case 16: case 18: case 20: case 21: case 22: case 23: case 24:
 			{
+				// Fehlerrunde 2: nicht auf ein bestimmtes Bild verlassen — die Taste wird in jedem dieser Bilder gesucht (Layout/Rollbereich kommen im vollen Lauf spät)
 				var b = R45Button(hud.CcMyFaction, "Hauptquartier gründen");
-				if (b is not null) HqVisible(b);
+				if (b is not null && HqVisible(b) is { } at0) { _hqAt = at0; _hqFound = true; }
+				if (f == 16) _hqFound = false;
 				return false;
 			}
-			case 24:
+			case 25:
 			{
-				var b = R45Button(hud.CcMyFaction, "Hauptquartier gründen");
-				if (b is null || HqVisible(b) is not { } at) { Fail($"HQ: „Hauptquartier gründen“ fehlt oder nicht sichtbar ({hud.CcMyFaction.TestHqLine})"); return false; }
-				_hqAt = at;
+				if (!_hqFound) { Fail($"HQ: „Hauptquartier gründen“ fehlt oder nicht sichtbar ({hud.CcMyFaction.TestHqLine})"); return false; }
 				_hqWallet = u.Player.Treasury.Credits;
 				Tap(_hqAt, true);
 				return false;
 			}
-			case 26: Tap(_hqAt, false); return false;
-			case 30:
+			case 27: Tap(_hqAt, false); return false;
+			case 28: case 29: case 30:
 			{
-				Check(PlayerHq.Current(u) is null, "HQ: erster Tipp gründet noch nicht (zwei Tipps)");
+				if (f == 28) _hqFound = false;
+				if (f == 30) Check(PlayerHq.Current(u) is null, "HQ: erster Tipp gründet noch nicht (zwei Tipps)");
 				var b = R45Button(hud.CcMyFaction, "Wirklich?", "Hauptquartier gründen");
-				if (b is null || HqVisible(b) is not { } at) { Fail("HQ: bestätigende Taste nicht sichtbar"); return false; }
-				_hqAt = at;
+				if (b is not null && HqVisible(b) is { } at) { _hqAt = at; _hqFound = true; }
+				return false;
+			}
+			case 31:
+			{
+				if (!_hqFound) { Fail("HQ: bestätigende Taste nicht sichtbar"); return false; }
 				Tap(_hqAt, true);
 				return false;
 			}
-			case 32: Tap(_hqAt, false); return false;
+			case 33: Tap(_hqAt, false); return false;
 			case 36:
 			{
 				hud.Screens.Current?.Refresh();

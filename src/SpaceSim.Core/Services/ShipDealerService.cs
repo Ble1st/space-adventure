@@ -138,12 +138,13 @@ public sealed class ShipDealerService : IStationService
     public IReadOnlyList<ServiceOffer> Offers(Universe u, Station station, Ship ship)
     {
         var offers = new List<ServiceOffer>();
-        string? warn = ShipyardWarning.For(u, ship);   // Welle B (7): Hinweis, kein Verbot
+        string? refused = TradeActions.PersonRefusal(u, ship, station);   // Fehlerrunde: gesucht/Krieg → Angebote sichtbar, Menge 0, Grund als Hinweis
+        string? warn = refused ?? ShipyardWarning.For(u, ship);   // Welle B (7): Hinweis, kein Verbot
         foreach (var model in Models(u, station))
         {
             if (Quote(u, station, ship, model.Key) is not { } q) continue;
             var kit = u.FindGood(ShipPurchase.KitKeyOf(u, q.Class))!.Id;   // Materials hat den Bausatz aufgelöst
-            offers.Add(new ServiceOffer($"{Buy}:{model.Key}", $"{model.Name} ({q.Class.Name})", q.Price, q.Buyable ? 1f : 0f,
+            offers.Add(new ServiceOffer($"{Buy}:{model.Key}", $"{model.Name} ({q.Class.Name})", q.Price, q.Buyable && refused is null ? 1f : 0f,
                 kit, station.Market.TryGetValue(kit, out var e) ? e.Amount : 0f, 0f, warn));
         }
         // Baupläne des Spielers (nur Spielerschiffe; KI kauft nie hier)
@@ -152,7 +153,7 @@ public sealed class ShipDealerService : IStationService
             {
                 if (QuoteBlueprint(u, station, ship, bp.Id) is not { } q) continue;
                 var kit = u.FindGood(ShipPurchase.KitKeyOf(u, q.Class))!.Id;
-                offers.Add(new ServiceOffer($"{BlueprintKey}:{bp.Id}", $"Bauplan „{bp.Name}“ ({q.Model.Name})", q.Price, q.Buyable ? 1f : 0f,
+                offers.Add(new ServiceOffer($"{BlueprintKey}:{bp.Id}", $"Bauplan „{bp.Name}“ ({q.Model.Name})", q.Price, q.Buyable && refused is null ? 1f : 0f,
                     kit, station.Market.TryGetValue(kit, out var e) ? e.Amount : 0f, 0f, warn));
             }
         return offers;
@@ -175,6 +176,7 @@ public sealed class ShipDealerService : IStationService
         if (modelKey is null || !u.ShipModels.ContainsKey(modelKey)) return Fail($"Unbekanntes Angebot '{request.Offer}'.");
         if (!IsAvailable(u, station)) return Fail($"Dienst '{Key}' ist an dieser Station nicht verfügbar.");
         if (!ship.IsPlayer) return Fail("Nur der Spieler kauft hier Schiffe.");
+        if (TradeActions.PersonRefusal(u, ship, station) is { } refused) return Fail(refused);   // Fehlerrunde: wie der Warenhandel
         if (Quote(u, station, ship, modelKey) is not { } q) return Fail("Dieses Modell wird hier nicht verkauft.");
         if (q.Locked is { } locked) return Fail($"{q.Model.Name}: {locked}.");
         if (q.Missing.Count > 0)
@@ -215,6 +217,7 @@ public sealed class ShipDealerService : IStationService
     {
         if (!IsAvailable(u, station)) return Fail($"Dienst '{Key}' ist an dieser Station nicht verfügbar.");
         if (!ship.IsPlayer) return Fail("Nur der Spieler kauft hier Schiffe.");
+        if (TradeActions.PersonRefusal(u, ship, station) is { } refused) return Fail(refused);
         if (Blueprints.Find(u, bpId) is null) return Fail("Bauplan unbekannt.");
         if (QuoteBlueprint(u, station, ship, bpId) is not { } q) return Fail("Diese Werft baut diesen Bauplan nicht (Klasse nicht im Angebot).");
         if (q.Locked is { } locked) return Fail($"{q.Blueprint!.Name}: {locked}.");
@@ -269,7 +272,11 @@ public sealed class ShipDealerService : IStationService
         return new ServiceResult(true, 1f, -rest, $"{label} abgeholt — Restzahlung {rest:0} Cr, Schiff #{s.Id.Value} liegt hier im Hangar.");
     }
 
-    /// <summary>Bauauftrag stornieren (nur vor der Montage): Anzahlung minus Gebühr zurück, Teile zurück ins Regal.</summary>
+    /// <summary>
+    /// Bauauftrag stornieren (nur vor der Montage): Anzahlung minus Gebühr zurück, Teile zurück ins Regal. Bewusst auch erlaubt, wenn die Werft sonst Geschäfte
+    /// verweigert (gesucht/Krieg, <see cref="TradeActions.PersonRefusal"/>): der Storno ist kein neues Geschäft, sondern die Abwicklung eines alten — gesperrt
+    /// säße die Anzahlung fest, und die Gebühr bleibt fällig, die Person gewinnt also nichts dabei.
+    /// </summary>
     ServiceResult ExecuteCancel(Universe u, Station station, Ship ship, int id)
     {
         if (!ship.IsPlayer) return Fail("Nur der Spieler storniert Bauaufträge.");

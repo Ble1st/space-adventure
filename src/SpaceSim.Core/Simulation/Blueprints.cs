@@ -103,6 +103,7 @@ public static class Blueprints
     public static string? ApplyIssue(Universe u, Station station, Ship ship, ShipBlueprint bp)
     {
         if (ship.Owner != u.PlayerActor) return "Nur eigene Schiffe.";
+        if (OutfitterService.OwnershipIssue(u, ship) is { } foreign) return foreign;   // Fehlerrunde 2 (8)
         if (!new OutfitterService().IsAvailable(u, station)) return "Hier gibt es keinen Ausrüster.";
         var diff = Differences(u, ship, bp);
         if (diff is null) return "Bauplan gilt für ein anderes Modell.";

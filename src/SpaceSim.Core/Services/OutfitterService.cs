@@ -42,6 +42,15 @@ public sealed class OutfitterService : IStationService
         return false;
     }
 
+    /// <summary>
+    /// Fehlerrunde 2 (8): Leih- und Pannenschiffe gehören nicht dem Spieler (Verleiher/Fraktion) — am Ausrüster wären sie als Modulquelle ausschlachtbar
+    /// (Module ausbauen, verkaufen, Schiff zurückgeben). Grund oder null.
+    /// </summary>
+    public static string? OwnershipIssue(Universe u, Ship ship) =>
+        ship.IsRental ? "Leihschiff — gehört dem Verleiher, kein Umbau."
+        : Simulation.Derelicts.BreakdownOf(u, ship.Id) is not null ? "Pannenschiff — gehört der Fraktion (Auftrag), kein Umbau."
+        : null;
+
     static ShipClass? ClassOf(Universe u, Ship ship) =>
         ship.HasModel && u.ShipModels.TryGetValue(ship.ModelKey, out var m) ? u.ShipClasses.GetValueOrDefault(m.ClassKey) : null;
 
@@ -106,6 +115,7 @@ public sealed class OutfitterService : IStationService
     {
         var offers = new List<ServiceOffer>();
         if (ClassOf(u, ship) is null) return offers;
+        string? refused = TradeActions.PersonRefusal(u, ship, station) ?? OwnershipIssue(u, ship);   // Fehlerrunde: gesucht/Krieg → Werkstatt verweigert (Menge 0, Grund als Hinweis); Fehlerrunde 2 (8): Leih-/Pannenschiff
         var wallet = u.WalletOf(ship);
         var moduleGoods = u.Modules.Values.Select(m => (m, g: u.FindGood(m.Key))).Where(x => x.g is not null)
             .OrderBy(x => x.g!.Id.Value).ToList();
@@ -119,8 +129,8 @@ public sealed class OutfitterService : IStationService
                 float price = StationTakes(u, station, curGood.Id) ? PlayerLedger.SaleValue(u, ship, station, curGood.Id, 1f, station.Market[curGood.Id].Price).Revenue : 0f;   // Runde 30
                 var dmg = DamagedIssue(u, ship, i);
                 offers.Add(new ServiceOffer($"{Remove}:{i}", $"Ausbauen: {curGood.Name} (Slot {i + 1} {slotName})", price,
-                    p is { Valid: true } && dmg is null ? 1f : 0f, curGood.Id, station.Market.TryGetValue(curGood.Id, out var ce) ? ce.Amount : 0f,
-                    ship.Cargo.GetValueOrDefault(curGood.Id), dmg));
+                    p is { Valid: true } && dmg is null && refused is null ? 1f : 0f, curGood.Id, station.Market.TryGetValue(curGood.Id, out var ce) ? ce.Amount : 0f,
+                    ship.Cargo.GetValueOrDefault(curGood.Id), refused ?? dmg));
             }
             foreach (var (m, g) in moduleGoods)
             {
@@ -140,9 +150,9 @@ public sealed class OutfitterService : IStationService
                 var p = Preview(u, station, ship, i, m.Key);
                 float revenue = ship.Fit[i] is { } old && u.FindGood(old) is { } og && StationTakes(u, station, og.Id) ? PlayerLedger.SaleValue(u, ship, station, og.Id, 1f, station.Market[og.Id].Price).Revenue : 0f;
                 var dmgFit = DamagedIssue(u, ship, i);
-                bool ok = p is { Valid: true } && wallet.Credits + revenue >= price && dmgFit is null;
+                bool ok = p is { Valid: true } && wallet.Credits + revenue >= price && dmgFit is null && refused is null;
                 offers.Add(new ServiceOffer($"{Fit}:{i}:{m.Key}", $"Einbauen: {g.Name} (Slot {i + 1} {slotName})", price, ok ? 1f : 0f,
-                    g.Id, e?.Amount ?? 0f, held, dmgFit));
+                    g.Id, e?.Amount ?? 0f, held, refused ?? dmgFit));
             }
         }
         return offers;
@@ -158,6 +168,8 @@ public sealed class OutfitterService : IStationService
         if (!TryParseOffer(u, request.Offer, out int slot, out string? moduleKey))
             return Fail($"Unbekanntes Angebot '{request.Offer}'.");
         if (!IsAvailable(u, station)) return Fail($"Dienst '{Key}' ist an dieser Station nicht verfügbar.");
+        if (TradeActions.PersonRefusal(u, ship, station) is { } refused) return Fail(refused);   // Fehlerrunde: wie der Warenhandel
+        if (OwnershipIssue(u, ship) is { } foreign) return Fail(foreign);   // Fehlerrunde 2 (8)
         var cls = ClassOf(u, ship);
         if (cls is null) return Fail("Dieses Schiff hat kein Modell und kann nicht umgerüstet werden.");
         if (slot >= ship.Slots.Count || slot >= ship.Fit.Count) return Fail("Diesen Slot hat das Schiff nicht.");

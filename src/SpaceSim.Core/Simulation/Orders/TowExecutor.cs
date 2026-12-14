@@ -89,13 +89,21 @@ public sealed class TowExecutor : IOrderExecutor
         if (u.Tick < ship.NextThinkTick) return CommandStatus.Running;
         ship.NextThinkTick = u.Tick + 10;
         var before = ship.Transit;
+        // Schleppgut am Kontrollpunkt (Fehlerrunde): jedes Tor der Route prüft auch das Schleppgut — weist eines ab, startet die Reise nicht
+        var destSector = c.Station.Value != 0 ? u.Stations[c.Station].Sector : c.Sector;
+        var route = ship.Sector == destSector ? null : u.FindRoute(ship.Sector, destSector, GateAccess.ProfileOf(u, ship));
+        if (Towing.CarryRouteIssue(u, ship, target, route) is { } gateWhy) return Fail(u, ship, gateWhy);
         bool ok = c.Station.Value != 0
             ? OrderMove.Go(u, ship, u.Stations[c.Station].Sector, u.Stations[c.Station].DockPoint(ship.Id), c.Station)
             : OrderMove.Go(u, ship, c.Sector, c.Point);
         if (ok)
         {
             ship.CommandStep = 0;
-            if (ship.Transit is { } t && !ReferenceEquals(t, before)) Towing.Slow(t, Towing.Strain(u, ship, target).TowerSpeedFactor);   // Last bremst
+            if (ship.Transit is { } t && !ReferenceEquals(t, before))
+            {
+                Towing.Slow(t, Towing.Strain(u, ship, target).TowerSpeedFactor);   // Last bremst
+                Towing.PayCarryTolls(u, ship, target, route);   // Zoll auch für das Schleppgut, wie Travel.Start für den Schlepper
+            }
             Towing.SyncFleet(u, tow, ship, target);
             return CommandStatus.Running;
         }

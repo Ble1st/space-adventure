@@ -112,6 +112,7 @@ public sealed class TransportMission : IMissionType
 
     public string DescribeOffer(Universe u, MissionOffer o)
     {
+        if (MissionRules.OfferStale(u, o)) return MissionRules.StaleText;   // Fehlerrunde 2 (1): Angebots-/Zielstation weg
         var target = u.Stations[TargetOf(o)];
         var from = u.Stations[o.At];
         // Runde 42c: geschätzte Flugzeit des Spielers in der Angebotsanzeige (real, nicht NPC-Tempo)

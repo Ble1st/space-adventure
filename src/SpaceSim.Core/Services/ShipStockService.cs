@@ -40,8 +40,9 @@ public sealed class ShipStockService : IStationService
             if (!u.ShipModels.TryGetValue(item.ModelKey, out var m)) continue;
             var kit = u.FindGood(ShipPurchase.KitKeyOf(u, u.ShipClasses.GetValueOrDefault(m.ClassKey)))?.Id ?? default;
             float price = ShipDealers.PlayerPrice(u, station, item, ship.Owner);
+            string? refused = Trading.TradeActions.PersonRefusal(u, ship, station);   // Fehlerrunde: gesucht/Krieg → Menge 0, Grund als Hinweis
             list.Add(new ServiceOffer($"{Prefix}{item.Id}", $"{m.Name} ({ShipQualityNames.Name(item.Quality)})", price,
-                ShipDealers.BuyIssue(u, station, ship, item) is null ? 1f : 0f, kit, 1f, 0f, ShipQualityNames.Name(item.Quality)));
+                ShipDealers.BuyIssue(u, station, ship, item) is null ? 1f : 0f, kit, 1f, 0f, refused ?? ShipQualityNames.Name(item.Quality)));
         }
         return list;
     }

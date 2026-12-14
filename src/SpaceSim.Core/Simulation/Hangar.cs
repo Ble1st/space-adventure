@@ -142,7 +142,9 @@ public static class Hangar
         if (ship.IsRental) return "Leihschiffe gibst du am Leihdienst zurück.";
         if (Derelicts.BreakdownOf(u, ship.Id) is not null) return "Gehört der Fraktion (Pannenauftrag) — zur Auftragsstation bringen.";
         if (ship.Transit is not null || ship.DockedAt != st.Id) return "Das Schiff liegt nicht hier.";
+        if (Trading.TradeActions.PersonRefusal(u, ship, st) is { } refused) return refused;   // Fehlerrunde: gesucht/Krieg → die Station kauft nichts
         if (ship.Cargo.Values.Sum() > 0.001f) return "Erst die Fracht verkaufen oder einlagern.";
+        if (ship.MissionCargo > 0f || Missions.MissionRules.BoundToMission(u, ship) is not null) return "Das Schiff gehört zu einem laufenden Auftrag (versiegelte Fracht) — erst abliefern oder abbrechen.";   // Fehlerrunde 2 (10)
         if (u.Hangars.TryGetValue(ship.Id, out var bay) && bay.Count > 0) return "Erst die Jäger aus dem Hangar holen.";   // Träger
         if (ship.CarrierHome.Value != 0) return "Bordjäger gehören zum Träger.";
         float price = SellPrice(u, ship);

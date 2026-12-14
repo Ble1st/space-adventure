@@ -59,11 +59,11 @@ public static class FleetTargets
         var (ms, mp) = ThreatMap.Where(u, ship);
         foreach (var st in u.Stations.Values.Where(st => sectors.Contains(st.Sector) && Intel.Knowledge.KnowsStation(u, st) && !st.IsBuildSite && st.Owner != u.PlayerActor && !StationCombat.IsDown(u, st))
                      .OrderBy(st => st.Sector == ms ? Vec2.Distance(mp, st.Position) : 1e6f).ThenBy(st => st.Id.Value).Take(MaxStations))
-            list.Add(new FleetTarget(Short(StationNames.Short(u, st), 22), "Station" + (FleetAttack.IsCrime(u, st.Owner) ? " · Verbrechen" : ""), new AttackCommand(default, st.Id, default, st.Sector)));
+            list.Add(new FleetTarget(Short(StationNames.Short(u, st), 22), "Station" + (FleetAttack.IsCrime(u, st.Sector, st.Owner) ? " · Verbrechen" : ""), new AttackCommand(default, st.Id, default, st.Sector)));   // Fehlerrunde 2 (18): mit Sektor — gesuchte/verfeindete Ziele sind straflos
         if (u.Rules.GateCombat)
             foreach (var g in u.Gates.Values.Where(g => sectors.Contains(g.Sector) && Intel.Knowledge.KnowsGate(u, g.Id) && !GateCombat.IsDown(u, g) && !GateCombat.InGrace(u, g))
                          .OrderBy(g => g.Sector.Value).ThenBy(g => g.Id.Value).Take(MaxGates))
-                list.Add(new FleetTarget(GateCombat.NameOf(u, g), "Tor · Verbrechen", new AttackCommand(default, default, g.Id, g.Sector)));
+                list.Add(new FleetTarget(GateCombat.NameOf(u, g), "Tor" + (u.Sectors.TryGetValue(g.Sector, out var gsec) && gsec.Owner.Value != 0 && !FleetAttack.IsCrime(u, g.Sector, (ActorId)gsec.Owner) ? "" : " · Verbrechen"), new AttackCommand(default, default, g.Id, g.Sector)));
         return list;
     }
 

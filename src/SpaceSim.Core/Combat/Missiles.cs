@@ -61,7 +61,7 @@ public static class Missiles
         var f = new MissileFlight
         {
             Shooter = shooter?.Id ?? default, FromStation = fromStation?.Id ?? default, Owner = shooter?.Owner ?? fromStation?.Owner ?? default, Side = side, Module = m.Key,
-            Target = target, Station = targetSiege.Station, Gate = targetSiege.Gate, Left = total, Total = total, Speed = speed, From = from, Slot = slot, Dir = dir,
+            Target = target, Station = targetSiege.Station, Gate = targetSiege.Gate, Left = total, Total = total, Speed = speed, From = from, Slot = slot, Dir = new Vec2(dir.X + 0f, dir.Y + 0f),   // Fehlerrunde 2 (15): -0 -> +0 (die Speicherung liest -0 als 0, der Hash sah sonst nach dem Laden einen anderen Wert)
         };
         e.Missiles.Add(f);
         e.Shots++;

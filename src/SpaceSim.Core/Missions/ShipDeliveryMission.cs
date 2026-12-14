@@ -105,6 +105,11 @@ public sealed class ShipDeliveryMission : IMissionType
         if (Derelicts.BreakdownOf(u, s.Id) is not null) return "Pannenschiff";
         if (s.Cargo.Values.Sum() > 0.001f || s.MissionCargo > 0f) return "Fracht";
         if (s.Hull < s.MaxHull * 0.5f) return "beschädigt";
+        if (MissionRules.BoundToMission(u, s, m) is not null) return "anderer Auftrag";   // Fehlerrunde 2 (10)
+        // Fehlerrunde 2 (10): die Hülle muss ausgerüstet sein — wo das Modell ein Modul führt, muss das Schiff dort eines haben (vorher volle Belohnung für leere Hüllen)
+        if (u.ShipModels.TryGetValue(ModelOf(m.Args), out var md))
+            for (int i = 0; i < md.Fit.Count; i++)
+                if (md.Fit[i] is not null && (i >= s.Fit.Count || s.Fit[i] is null)) return "leer";
         return null;
     }
 
@@ -123,6 +128,8 @@ public sealed class ShipDeliveryMission : IMissionType
             "Pannenschiff" => "Das ist ein Pannenschiff der Fraktion.",
             "Fracht" => "Erst die Fracht verkaufen oder einlagern.",
             "beschädigt" => "Erst reparieren (mindestens halbe Hülle).",
+            "anderer Auftrag" => "Das Schiff gehört zu einem anderen Auftrag.",
+            "leer" => "Das Schiff ist nicht fertig ausgerüstet — die Steckplätze des Modells müssen belegt sein.",
             _ => $"Kein passender {model} hier.",
         };
     }

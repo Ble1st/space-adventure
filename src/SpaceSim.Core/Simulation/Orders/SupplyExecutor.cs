@@ -205,6 +205,9 @@ public sealed class SupplyExecutor : IOrderExecutor
         if (u.Tick < ship.NextThinkTick) return CommandStatus.Running;
         ship.NextThinkTick = u.Tick + Math.Max(1, u.Rules.FleetSupplyTicks);
 
+        // Fehlerrunde 2 (5): Schritt 1 = unterwegs zum Kauf. Liegt der Versorger nach der Reise nicht mehr an einer Station (Verkäufer verschwunden/abgerissen),
+        // wäre er für immer in Schritt 1 geblieben (Schritt 0 verlangt das Nachschubholen) — zurück auf 0, der nächste Takt sucht einen anderen Verkäufer
+        if (ship.CommandStep == 1 && !(ship.DockedAt.Value != 0 && u.Stations.ContainsKey(ship.DockedAt))) ship.CommandStep = 0;
         // angedockt an einer Verkaufsstelle: fehlende Versorgungsware kaufen
         var targets = FleetSupply.Targets(u, ship);
         if (ship.DockedAt.Value != 0 && u.Stations.TryGetValue(ship.DockedAt, out var dock) && ship.CommandStep == 1)

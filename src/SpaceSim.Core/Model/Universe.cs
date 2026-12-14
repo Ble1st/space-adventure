@@ -525,6 +525,7 @@ public sealed class Universe
         Compact(Stations);   // wie bei RemoveShip: Einfügereihenfolge wie nach dem Laden
         Sectors[st.Sector].Stations.Remove(id);
         if (Journal.Last is { } je && je.Station == id) Journal.Clear();   // Runde 39: Station weg löscht die Rücknahme
+        if (PlayerAtStation == id) PlayerAtStation = default;   // Fehlerrunde 2 (3): die Person zu Fuß steht nicht mehr auf einer entfernten Station (sonst Schlüssel ins Leere)
         foreach (var ship in Ships.Values)
         {
             if (ship.DockedAt == id) ship.DockedAt = default;   // Phase 12: Liegeplatz weg
@@ -544,6 +545,7 @@ public sealed class Universe
             if (!ship.IsPlayer) ship.Cargo.Clear();   // Fracht eigener Schiffe bleibt an Bord
         }
         foreach (var sq in Squadrons.Values) if (sq.HomeBase == id) sq.HomeBase = default;
+        MissionOffers.RemoveAll(o => o.At == id);   // Fehlerrunde 2 (18): Angebote einer verschwundenen Station sofort entfernen (nicht erst beim Anzeigen als abgelaufen)
         StructureVersion++;
         Events.Publish(new StationRemoved(id, st.Sector, reason));
     }

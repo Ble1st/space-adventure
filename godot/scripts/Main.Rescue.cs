@@ -63,6 +63,8 @@ public partial class Main
 					"empty" => "Tanker leer – Tank gefüllt, Tanker zieht ab (bis zur nächsten Tankstelle reicht es).",
 					"timeout" => "Tanker hat aufgegeben: du standest nicht still (Schub 0).",
 					"funds" => "Tanker bricht ab: Kasse reicht nicht.",
+					"war" => "Tanker bricht ab: seine Fraktion steht im Krieg mit dir.",
+					"lost" => "Tanker bricht ab: seine Raffinerie ist weg.",
 					_ => "Tanker bricht ab.",
 				};
 				_hud.Toast(TestRescueText, 5f);

@@ -60,7 +60,7 @@ public abstract partial class DockAreaScreen : Control, IScreen, IMessageStrip
 
 	/// <summary>Aktualisiert die Anzeige, wenn sich der Simulations-Tick geändert hat (Marktpreise bewegen sich).</summary>
 	/// <summary>Mindestabstand tickgetriebener Neuaufbauten (ms); Aktionen und Größenwechsel bauen sofort neu.</summary>
-	const ulong TickRebuildMinMs = 1500;
+	public static ulong TickRebuildMinMs = 1500;
 	ulong _lastTickBuildMs;
 	public void Refresh()
 	{

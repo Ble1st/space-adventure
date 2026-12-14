@@ -48,16 +48,7 @@ public static class Engage
                 DropShare = r.SurrenderDropMin + (float)drop * MathF.Max(0f, r.SurrenderDropMax - r.SurrenderDropMin),
             };
         }
-        // Befehlsebene: der Ausführer ruht wie im Notfall (Start beim Austritt)
-        if (ship.Command is { } cmd && !ship.Emergency && OrderExecutors.Default.TryGet(cmd.Kind, out var ex))
-        {
-            ex.Stop(u, ship, cmd);
-            ship.CommandStep = 0;
-        }
-        OrderMove.StopHere(u, ship);   // Reise endet hier, Auftrag frei (auch Lauern/Streife)
-        p.CastOffUntil = Mining.MiningAnchor.OnCombat(u, ship);   // Phase 32: ein verankerter Schürfer kappt erst die Trossen
-        Flight.Cloak.Break(u, ship, "combat");   // Tarnfeld bricht im Gefecht
-        Flight.JumpDrive.Abort(u, ship, "combat", "Gefecht");   // Sprungantrieb: Laden bricht ab
+        Suspend(u, ship, p);
         // Phase 25: nur ein Liegeplatz, an dem das Schiff vor dem Gefecht wirklich lag, wird beim Austritt wiederhergestellt (nie für das aktive Schiff,
         // dessen Andocken die Ansicht führt)
         if (ship.Id != u.PlayerShip) p.WasDockedAt = ship.DockedAt;
@@ -74,6 +65,23 @@ public static class Engage
     }
 
     /// <summary>
+    /// Alles, was ein Schiff mit dem Eintritt in ein Gefecht ruhen lässt (Join und Rejoin gemeinsam, Fehlerrunde 2 (7)): der Befehlsausführer ruht wie im Notfall
+    /// (Start beim Austritt), die Reise endet hier, Auftrag frei (auch Lauern/Streife), ein verankerter Schürfer kappt die Trossen, Tarnfeld und Sprungladung brechen ab.
+    /// </summary>
+    static void Suspend(Universe u, Ship ship, CombatParticipant p)
+    {
+        if (ship.Command is { } cmd && !ship.Emergency && OrderExecutors.Default.TryGet(cmd.Kind, out var ex))
+        {
+            ex.Stop(u, ship, cmd);
+            ship.CommandStep = 0;
+        }
+        OrderMove.StopHere(u, ship);
+        p.CastOffUntil = Mining.MiningAnchor.OnCombat(u, ship);   // Phase 32
+        Flight.Cloak.Break(u, ship, "combat");
+        Flight.JumpDrive.Abort(u, ship, "combat", "Gefecht");
+    }
+
+    /// <summary>
     /// Gerätetest Phase 28 (Runde 6): das aktive Spielerschiff tritt einem Gefecht wieder bei, das es verlassen hat — derselbe Eintrag wird wieder aktiv (Position,
     /// Index), statt einen zweiten anzulegen: sonst fand <see cref="Encounter.Of"/> den alten, abgelaufenen Eintrag (Nachladeuhr 0 → Dauerfeuer jedes Bild; kein Ziel für
     /// Gegner und Geschütze). Kein Zufallszug.
@@ -81,6 +89,7 @@ public static class Engage
     public static CombatParticipant Rejoin(Universe u, Encounter e, CombatParticipant p, Ship ship)
     {
         p.Exit = CombatExit.None;
+        if (u.Rules.RejoinSuspends) Suspend(u, ship, p);   // Fehlerrunde 2 (7): vorher liefen Reise, Befehl, Tarnung und Sprungladung beim Wiedereintritt weiter
         p.InSpace = e.Spatial;
         p.Pos = p.PrevPos = ship.Position;
         ship.DockedAt = default;

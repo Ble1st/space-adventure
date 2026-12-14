@@ -254,6 +254,10 @@
   "tankerNotrufFallback": true,
   "tankerFleetAutoCall": true,
   "siteNoDock": true,
+  "bountyShelteredAtDeadline": true,
+  "crippledWorkerRepair": true,
+  "gunTimersPerTick": true,
+  "rejoinSuspends": true,
   "sizeTurnRates": true,
   "thrustByMass": true,
   "shipDealers": true,
@@ -6299,13 +6303,13 @@
    {
     "key": "war",
     "name": "Kriegstest (Test)",
-    "description": "NUR ZUM TESTEN: Fregatte „Bollwerk“ (zwei Raketenwerfer, Laser, Massetreiber, Punktabwehr) mit eigenem Verband aus drei weiteren Bollwerken (Regel „Angriff“), 80 m vor dem Sektor-HQ Beta. Allein ist eine Station aussichtslos — Zielkarte und Taste „Station angreifen“ zeigen das Kräfteverhältnis. Angreifen, dann bis auf etwa 35 m an die Außenhaut heranfliegen (≈ 55 m bis zur Mitte des großen HQ) — erst dort reichen Laser und Massetreiber, vorher nur die Raketen (12 Stück); die Zielkarte zeigt den Abstand zur Außenhaut und ob deine Geschütze reichen. Die HQ-Geschütze reichen 67 m ab Mitte, der Verband greift mit an und bindet die Polizei: nach zwei bis vier Minuten ist das HQ (vier Geschütze) ausgeschaltet. Rückzug: Dauerfeuer aus und aus der Reichweite aller Gegner fliegen (die Zeile „Flucht: …“ sagt, wer noch reicht; 10 s nach dem letzten eigenen Schuss) — der Angriff endet, dein Verband bricht ab und folgt dir. Raketen nachladen: Werft Vesta oder Polizeiwache Vesta, ein Sprung nördlich. Tore (schweres Verbrechen): Nebentor ≈ 2–3 min, Haupttor ≈ 6–7 min, wenn alle drei Bollwerke innerhalb 45 m bleiben (bei 55 m schweigt der Massetreiber: ≈ 7,5 min, weiter weg wirken nur die ersten Raketen). Die 12 Raketen sind nach ≈ 40 s verschossen, die Munition nach ≈ 4,5 min — danach feuert nur noch der Laser; die Zielkarte sagt es. Der Verband kostet Unterhalt (3 Schiffe, −7,2 Cr/min, in der Credits-Zeile).",
+    "description": "NUR ZUM TESTEN: Fregatte „Bollwerk“ (zwei Raketenwerfer, Laser, Massetreiber, Punktabwehr) mit eigenem Verband aus zwei Zerstörern und einem weiteren Bollwerk (Regel „Angriff“), etwa 90 m vor der Außenhaut des Sektor-HQ Beta. Das HQ ist eine große Station mit riesigen Geschütztürmen (Reichweite ≈ 320 m ab Mitte) — allein oder nur mit Bollwerken ist es aussichtslos, große Stationen brauchen mehrere große Schiffe; Zielkarte und Taste „Station angreifen“ zeigen das Kräfteverhältnis. Angreifen und mit Dauerfeuer auf Geschützreichweite bleiben (Laser 250 m, Massetreiber 200 m, Raketen 600 m; die Zielkarte zeigt den Abstand zur Außenhaut und ob deine Geschütze reichen). Der Verband greift mit an und bindet die Polizei: mit sauberem Dauerfeuer kapituliert das HQ nach gut einer Minute, mit Anflug, Ausweichen und Nachzielen nach zwei bis drei Minuten. Rückzug: Dauerfeuer aus und aus der Reichweite aller Gegner fliegen (die Zeile „Flucht: …“ sagt, wer noch reicht; 10 s nach dem letzten eigenen Schuss) — der Angriff endet, dein Verband bricht ab und folgt dir. Raketen nachladen: Werft Vesta oder Polizeiwache Vesta, ein Sprung nördlich. Tore anzugreifen ist ein schweres Verbrechen und dauert deutlich länger als das HQ. Der Verband kostet Unterhalt (in der Credits-Zeile).",
     "model": "bastion",
     "credits": 20000,
     "sector": 2,
     "scenario": {
      "policeHoldTicks": 2400,
-     "wingmen": ["bastion", "bastion", "bastion"],
+     "wingmen": ["destroyer", "destroyer", "bastion"],
      "station": "sector_hq",
      "distance": 80
     }

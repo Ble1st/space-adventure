@@ -34,6 +34,15 @@ public static class StationOwnership
         var from = st.Owner;
         if (from == to) return;
         st.Owner = to;
+        // Fehlerrunde 2 (16): Spielerzustände der Behörde gehören zum Besitzer, nicht zur Station — Sparbetrieb, Effizienz-/Ausbaustufe, Ruhen und „Unterhalt offen“
+        // blieben sonst beim Besitzwechsel hängen (wirkten nach dem Zurückerobern wieder, oder die neue Besitzerin erbte „ruhend“)
+        if (from == u.PlayerActor || to == u.PlayerActor)
+        {
+            st.Dormant = false;
+            st.Unpaid = false;
+            if (u.WelleS is { } ws) { ws.Saving.Remove(st.Id.Value); ws.Efficiency.Remove(st.Id.Value); }
+            if (u.WelleO is { } wo) wo.Upgrades.Remove(st.Id.Value);
+        }
         u.Events.Publish(new StationOwnerChanged(st.Id, st.Name, st.Sector, from, to, reason));
     }
 }

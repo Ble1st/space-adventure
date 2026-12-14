@@ -22,10 +22,24 @@ public static class MissionRules
     /// Welle J (7): ein Angebot, dessen Angebots- oder Zielstation nicht mehr existiert (abgerissen, zerstört, eingegliedert), ist veraltet — Comms, Dock und
     /// Annahme überspringen es (vorher KeyNotFoundException in der Vorschau). Rein.
     /// </summary>
+    public const string StaleText = "Angebot abgelaufen (Station existiert nicht mehr).";
+
     public static bool OfferStale(Universe u, MissionOffer o) =>
         !u.Stations.ContainsKey(o.At)
         || (o.Type != BountyMission.KeyId   // beim Kopfgeld ist „target“ die Schiffsnummer, keine Station (sonst galt jedes Angebot als abgelaufen, sobald es keine Station mit dieser Nummer gab)
             && o.Args.TryGetValue("target", out var ts) && int.TryParse(ts, out var tv) && tv > 0 && !u.Stations.ContainsKey(new StationId(tv)));
+
+    /// <summary>
+    /// Fehlerrunde 2 (10): gehört dieses Schiff zu einem laufenden Auftrag (Transport/Eskorte/Streife/Schlepp … führen es in Args „ship“; oder es trägt versiegelte Auftragsfracht)?
+    /// Liefert den Auftrag (außer <paramref name="except"/>) oder null. Rein.
+    /// </summary>
+    public static Mission? BoundToMission(Universe u, Ship ship, Mission? except = null)
+    {
+        string id = ship.Id.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        foreach (var m in u.Missions)
+            if (m != except && m.State == MissionState.Active && m.Args.TryGetValue("ship", out var v) && v == id) return m;
+        return null;
+    }
 
     /// <summary>Ist der Auftraggeber eine KI-Fraktion, mit der der Spieler im Krieg steht, oder wird er dort gesucht (Stufe ≥ <see cref="EconomyRules.MissionWantedBlockLevel"/>)? Dann keine Aufträge.</summary>
     public static bool Forbidden(Universe u, ActorId client)
@@ -199,7 +213,7 @@ public static class MissionRules
     }
 
     /// <summary>Beschreibungstext eines Angebots (so wie beim Ereignis <see cref="MissionOffered"/>).</summary>
-    public static string DescribeOfferText(Universe u, MissionOffer o) => Types.Get(o.Type)?.DescribeOffer(u, o) ?? o.Type;
+    public static string DescribeOfferText(Universe u, MissionOffer o) => OfferStale(u, o) ? StaleText : Types.Get(o.Type)?.DescribeOffer(u, o) ?? o.Type;
 
     /// <summary>Spieler bricht einen aktiven Auftrag ab (Folge wie Scheitern, Grund „abgebrochen“).</summary>
     public static (bool Ok, string? Issue) Abandon(Universe u, int missionId, Ship ship)
@@ -270,6 +284,12 @@ public static class MissionRules
             }
             if (m.ReservedCash > 0f) st.Credits += m.ReservedCash;
         }
+        else if (m.Deposit > 0f)
+        {
+            // Fehlerrunde 2 (12): die Auftraggeberstation gibt es nicht mehr (zerstört/abgerissen) — das Pfand verfällt nicht ins Leere, es geht an den Spieler zurück
+            using (MoneyScope.Enter(u.Player.Treasury, MoneyCat.Mission, () => "Pfand zurück")) u.Player.Treasury.Credits += m.Deposit;
+            m.Deposit = 0f;
+        }
         if (m.CargoVolume > 0f && m.Args.TryGetValue("ship", out var ss) && int.TryParse(ss, out var shipId)
             && u.Ships.TryGetValue(new ShipId(shipId), out var sh))
             sh.MissionCargo = MathF.Max(0f, sh.MissionCargo - m.CargoVolume);
@@ -324,7 +344,8 @@ public static class MissionRules
     /// <summary>Runde 42c: Fallback je Gate-Sprung in Ticks (5 min), wenn die reale Flugzeit nicht berechenbar ist.</summary>
     public const long HopFallbackTicks = 1200;
 
-    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Universe, Dictionary<long, float>> TripCache = new();
+    sealed class TripCacheEntry { public int Access = -1; public readonly Dictionary<long, float> Map = new(); }
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Universe, TripCacheEntry> TripCache = new();
 
     /// <summary>
     /// Runde 42c: reale Spielerflugzeit in Sekunden bei ×1 (<see cref="Flight.PlayerTrip"/> — dieselbe Wegwahl und dasselbe Tempo
@@ -333,7 +354,10 @@ public static class MissionRules
     /// </summary>
     public static float TripSeconds(Universe u, SectorId fromSector, Vec2 fromPos, SectorId toSector, Vec2 toPos, Ship? ship)
     {
-        var cache = TripCache.GetOrCreateValue(u);
+        var entry = TripCache.GetOrCreateValue(u);
+        // Fehlerrunde 2 (14): Tor gesperrt/geöffnet/zerstört (AccessVersion) oder zu viele Einträge → Cache leeren (vorher nie invalidiert)
+        if (entry.Access != u.AccessVersion || entry.Map.Count > 4000) { entry.Map.Clear(); entry.Access = u.AccessVersion; }
+        var cache = entry.Map;
         long key = (uint)fromSector.Value;
         key = key * 1000003 + (int)MathF.Round(fromPos.X / 16f);
         key = key * 1000003 + (int)MathF.Round(fromPos.Y / 16f);

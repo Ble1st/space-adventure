@@ -1148,6 +1148,10 @@ public static class UniverseGenerator
             // ab 20 Tor-Sektoren wächst die Schürfergrenze bis × 1,5 bei 60 Sektoren (gemessen: 64 Sektoren +28 % Konsumgüter; mehr Händler schadeten).
             r.MaxMiners = Math.Max(8, (int)MathF.Round(r.MaxMiners * ratio * MinerTripFactor(_cells.Count)));
             if (r.MaxCollectors > 0) r.MaxCollectors = MathF.Max(2f, MathF.Round(r.MaxCollectors * ratio));
+            // Fehlerrunde 2 (17): Liniendienst, Taxis und Bergeschiffe wachsen mit der Wirtschaft wie Sammler (vorher blieb die Grenze der 11-Sektor-Welt auf jeder Karte)
+            if (r.MaxLiners > 0) r.MaxLiners = MathF.Max(2f, MathF.Round(r.MaxLiners * ratio));
+            if (r.MaxTaxis > 0) r.MaxTaxis = MathF.Max(2f, MathF.Round(r.MaxTaxis * ratio));
+            if (r.MaxSalvagers > 0) r.MaxSalvagers = MathF.Max(2f, MathF.Round(r.MaxSalvagers * ratio));
             int factions0 = Math.Max(1, _empireProtos.Count);
             r.MaxBuilders = Math.Max(r.MaxBuilders, (int)MathF.Ceiling(r.MaxBuilders * _empireIds.Count / (float)factions0));
             r.MaxActiveSites = Math.Max(r.MaxActiveSites, (int)MathF.Round(r.MaxActiveSites * MathF.Sqrt(ratio)));

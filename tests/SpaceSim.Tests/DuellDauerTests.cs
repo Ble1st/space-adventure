@@ -19,6 +19,8 @@ public class DuellDauerTests
     public DuellDauerTests(ITestOutputHelper o) => _out = o;
 
     static readonly SectorId Nebelmark = new(9);
+    /// <summary>Fehlerrunde: die Linie lief in Sektor 4 (Delta) — dort schossen die Werftgeschütze mit. „Leere“ hat weder Stationen noch Tore.</summary>
+    static readonly SectorId Leere = new(12);
 
     [Theory]
     [InlineData("bastion", true)]
@@ -42,7 +44,9 @@ public class DuellDauerTests
         me.Position = new Vec2(-300f, -300f); me.DockedAt = default;
         u.PlayerSector = Nebelmark;
 
-        var sector = playerHere ? Nebelmark : new SectorId(4);
+        var sector = playerHere ? Nebelmark : Leere;
+        Assert.Empty(u.Stations.Values.Where(x => x.Sector == Leere));
+        Assert.Empty(u.Gates.Values.Where(g => g.Sector == Leere));
         var cop0 = u.ShipsById().First(ThreatMap.IsPolice);
         var raid0 = u.ShipsById().First(ThreatMap.IsRaider);
         int next = u.Ships.Keys.Max(k => k.Value) + 1;

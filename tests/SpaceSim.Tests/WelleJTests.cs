@@ -367,7 +367,7 @@ public class WelleJTests
         var u = World();
         new SimulationRunner().Run(u, 120);
         var ship = u.Ships[u.PlayerShip];
-        var offer = u.MissionOffers.FirstOrDefault(o => o.Args.ContainsKey("target"));
+        var offer = u.MissionOffers.FirstOrDefault(o => o.Args.TryGetValue("target", out var tg) && tg != o.At.Value.ToString());
         Assert.NotNull(offer);
         offer!.Args["channel"] = "comms";
         var target = new StationId(int.Parse(offer.Args["target"]));
@@ -384,7 +384,9 @@ public class WelleJTests
         other.Args["channel"] = "comms";
         Departures.RemoveStation(u, u.Stations[other.At], DepartureReason.Destroyed, "test");
         comms.Offers(u);
-        Assert.Contains("abgelaufen", MissionRules.AcceptIssue(u, other.Id, ship, remote: true) ?? "");
+        // Fehlerrunde 2: Angebote einer entfernten Station werden mit entfernt (vorher Karteileiche „abgelaufen“)
+        Assert.DoesNotContain(u.MissionOffers, o => o.Id == other.Id);
+        Assert.NotNull(MissionRules.AcceptIssue(u, other.Id, ship, remote: true));
     }
 
     // ───────── J8: Not-Sitz nicht im gerade gewechselten Sektor ─────────

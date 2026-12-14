@@ -194,10 +194,11 @@ public sealed class DeliveryMission : IMissionType
 
     public void Check(Universe u, Mission m)
     {
+        // Fehlerrunde 2 (18): ist die Menge geliefert, zählt das vor der Frist (die letzte Einheit im Tick des Fristendes erfüllte den Auftrag vorher nicht mehr)
+        float units = float.Parse(m.Args["units"], System.Globalization.CultureInfo.InvariantCulture);
+        if (m.Progress >= units - 0.0001f && !TargetGone(u, m)) { MissionRules.Complete(u, m); return; }
         if (u.Tick >= m.Deadline) { MissionRules.Fail(u, m, "Frist abgelaufen"); return; }
         if (TargetGone(u, m)) { MissionRules.Fail(u, m, "Zielstation weg"); return; }
-        float units = float.Parse(m.Args["units"], System.Globalization.CultureInfo.InvariantCulture);
-        if (m.Progress >= units - 0.0001f) MissionRules.Complete(u, m);
     }
 
     public string? DeliverIssue(Universe u, Mission m, Ship ship, Station st) => "Lieferaufträge erfüllen sich durch den Verkauf an der Station.";
