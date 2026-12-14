@@ -22,7 +22,7 @@ public class Phase32Tests
 
     static (Universe u, Ship ship, Sector sector, Asteroid rock, Vec2 pos, Vec2 dir) PlayerAtRock()
     {
-        var u = WorldBuilder.BuildDefault();
+        var u = TestWorlds.Runde44();   // Sektorgröße: die Fels- und Gürtelauswahl ist auf die Welt der Runde 44 kalibriert (mit 4–11 war der Gürtel des Startfelsens voll — Spaltung null)
         Assert.True(u.Rules.MiningAnchors);   // Standardwelt: an
         var ship = u.Ships[u.PlayerShip];
         var sector = u.Sectors[u.PlayerSector];

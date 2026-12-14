@@ -14,7 +14,7 @@ public class Runde23Tests
 {
     static (Universe u, GoodId wafer, List<Station> buyers, Ship me) World()
     {
-        var u = WorldBuilder.BuildDefault();
+        var u = TestWorlds.Runde44();   // Sektorgröße: Mengen/Wege auf die Welt der Runde 44 kalibriert (mit 4–11: 382 statt 282)
         new SimulationRunner().Run(u, 5);
         var wafer = u.FindGood("wafers")!.Id;
         var buyers = u.StationsById().Where(s => !s.IsBuildSite && s.Consumes(wafer) && s.Market.ContainsKey(wafer)).ToList();
