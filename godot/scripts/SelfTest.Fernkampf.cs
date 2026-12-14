@@ -131,6 +131,7 @@ public partial class SelfTest
 			{
 				// ── Strahl wächst, Leuchtspur fliegt, Einschlag erst bei Ankunft ──
 				var cv = _m.TestCombatView;
+				cv.Reset();   // Strahlen früherer Stufen (Startzeit aus dem langen Lauf, später als t0) zählten sonst als „wachsend mit Spitze 0“ mit — im vollen Lauf rot, ab Stufe 219 grün
 				var a = new ShipId(910001); var b = new ShipId(910002);
 				Vector3? Pos(ShipId id) => id == a ? new Vector3(0f, 0f, 0f) : new Vector3(0f, 0f, -600f);
 				double t0 = 1000.0;
