@@ -329,7 +329,7 @@ Plan „Fahrgastsystem mit sichtbaren Schiffen“ (Regeln: docs/FLOTTEN.md Absch
   (Glass), nicht der Laserturm; die Waffe selbst wird zur Laufzeit aufgesetzt. (2) Laserturm auf hohem Sockel (Trommel + Accent-Ring) am Bug vor der Brücke, Turmnode
   `Turret_2` an der Sockelspitze: `verify_turret_sweep.py` 0 Durchdringungen, `verify_weapon_mount.py` ok. (3) Silhouette: erhöhte Brücke (Rumpfmaterial, warmes Fensterband
   vorn und seitlich), Andockschleuse mit größerem Kragen, zwei Haltearmen, Warnklammern (Hazard) und vier Leuchtpunkten; Zierstreifen endet vor der Brücke.
-  2388 Dreiecke (M-Grenze 2400); Fern-LOD (`build_debris.py`, `LOD_MAP`/`DEAD` kennen `WindowWarm`, LOD behält das Fenstermaterial) 480 Dreiecke, 5 Materialien.
+  2388 Dreiecke (M-Grenze 2400); Fern-LOD (`build_debris.py`: `WindowWarm` fällt im LOD auf `HullDark`, Selbsttest-Grenze 4 Flächen) 480 Dreiecke.
   Vorher/Nachher-Bilder: `/home/gerd/.cache/pelikan/vorher` und `/nachher` (`--model-shots`).
   Dateien: `godot/assets/ships/pelikan.glb`, `shuttle.glb`, `ships.json` (Hardpoint Slot 2), Fern-LODs `godot/assets/ships_lod/pelikan.glb` (480 Dreiecke), `shuttle.glb` (360).
 
