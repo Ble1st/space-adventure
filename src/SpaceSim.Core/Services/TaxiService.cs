@@ -83,7 +83,7 @@ public sealed class TaxiService : IStationService
         // Bezahlen: Gebühr an diese Station, Zoll an die Sektorbesitzer (Kasse der Person)
         var wallet = u.WalletOf(ship);
         float fee = q.Price - q.Toll;
-        wallet.Credits -= fee;
+        using (MoneyScope.Enter(wallet, MoneyCat.Service, () => "Taxi")) wallet.Credits -= fee;
         station.Credits += fee;
         if (q.Toll > 0f)
         {

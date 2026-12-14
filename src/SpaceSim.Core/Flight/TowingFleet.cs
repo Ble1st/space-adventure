@@ -172,7 +172,7 @@ public static partial class Towing
             case "sold":
                 pay = MathF.Min(MathF.Round(Hangar.SellPrice(u, towed) * u.Rules.TowSalvageShare), MathF.Max(0f, st.Credits));
                 st.Credits -= pay;
-                u.WalletOf(tower).Credits += pay;
+                using (MoneyScope.Enter(u.WalletOf(tower), MoneyCat.Salvage)) u.WalletOf(tower).Credits += pay;
                 msg = $"{Derelicts.Name(u, towed)} an {st.Name} abgeliefert — die Werft zahlt {pay:0} Cr.";
                 break;
             case "mission":

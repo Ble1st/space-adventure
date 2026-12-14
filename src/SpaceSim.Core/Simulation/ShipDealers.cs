@@ -233,7 +233,7 @@ public static class ShipDealers
     public static Ship Buy(Universe u, Station dealer, Ship buyer, DealerStockItem item)
     {
         float price = PlayerPrice(u, dealer, item, buyer.Owner);
-        u.WalletOf(buyer).Credits -= price;
+        using (MoneyScope.Enter(u.WalletOf(buyer), MoneyCat.ShipBuy)) u.WalletOf(buyer).Credits -= price;
         dealer.Credits += price;
         u.ShipDealers!.Stock.Remove(item);
         var id = u.NewShipId();

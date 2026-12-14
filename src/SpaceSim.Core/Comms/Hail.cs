@@ -264,7 +264,7 @@ public static class Hail
     {
         var raider = u.Ships[t.Ship];
         float amount = Bribe(u, me);
-        u.Player.Treasury.Credits -= amount;
+        using (MoneyScope.Enter(u.Player.Treasury, MoneyCat.Diplomacy, () => "Bestechung")) u.Player.Treasury.Credits -= amount;
         if (u.Actors.TryGetValue(raider.Owner, out var pirates))
         {
             float cap = Bandits.FenceCap(u, pirates);

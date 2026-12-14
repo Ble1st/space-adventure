@@ -136,7 +136,7 @@ public static class ShipUpgrade
         // Runde 32: verbrauchtes Material zählt als Kauf hier (Rückkaufdeckel; nur Spieler-Akteur)
         foreach (var (m, b) in q.Materials.Zip(before)) Trading.PlayerLedger.OnConsumed(u, ship, st, m.Good, m.Units, b.Price, b.Stock);
         var wallet = u.WalletOf(ship);
-        wallet.Credits -= q.Price;
+        using (MoneyScope.Enter(wallet, MoneyCat.Module, () => "Aufwertung")) wallet.Credits -= q.Price;
         Profitability.Transfer(ship.Profit, -q.Price);   // Phase 22: Investition (nur gemessene KI-Schiffe)
         st.Credits += q.Price;
         bool success = u.Rng.NextDouble() < q.Chance;

@@ -82,7 +82,7 @@ public sealed class UpkeepSystem : ISimSystem
                     if (u.Actors.TryGetValue(st.Owner, out var owner)
                         && (owner.Treasury.Credits >= stUpkeep || (st.Owner == u.PlayerActor && u.Rules.PlayerGovernmentDebt)))
                     {
-                        owner.Treasury.Credits -= stUpkeep;
+                        using (MoneyScope.Enter(owner.Treasury, MoneyCat.UpkeepGov, () => st.Name)) owner.Treasury.Credits -= stUpkeep;
                         official[st.Owner.Value] = (cur.paid + stUpkeep, cur.unpaid);
                         st.Credits += type.IncomePerTick * dt;
                         Profitability.Transfer(st.Profit, type.IncomePerTick * dt);   // Phase 22: Grundeinkommen ist kein Geschäftsergebnis
@@ -100,7 +100,7 @@ public sealed class UpkeepSystem : ISimSystem
                 if (st.Credits < 0f && st.Owner == u.PlayerActor && u.Actors.TryGetValue(st.Owner, out var pa) && pa.Treasury.Credits > 0f)
                 {
                     float take = MathF.Min(-st.Credits, pa.Treasury.Credits);
-                    pa.Treasury.Credits -= take;
+                    using (MoneyScope.Enter(pa.Treasury, MoneyCat.UpkeepStation, () => st.Name)) pa.Treasury.Credits -= take;
                     st.Credits += take;
                 }
                 // Phase 22: das Grundeinkommen des Typs (Geldquelle) zählt nicht zur Rentabilität — eine Station, die nichts verkauft, trägt nur ihren Unterhalt

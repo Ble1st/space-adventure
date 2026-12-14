@@ -290,7 +290,7 @@ public sealed class RescueExecutor : IOrderExecutor
             {
                 var wallet = u.WalletOf(tgt);
                 if (wallet.Credits < u.Rules.TankerCallFee) return Finish(u, ship, c, tgt, "funds");
-                wallet.Credits -= u.Rules.TankerCallFee;
+                using (MoneyScope.Enter(wallet, MoneyCat.Fuel, () => "Tanker")) wallet.Credits -= u.Rules.TankerCallFee;
                 home0.Credits += u.Rules.TankerCallFee;
             }
             c = c with { Phase = 1, Since = (int)u.Tick };
@@ -311,7 +311,7 @@ public sealed class RescueExecutor : IOrderExecutor
             if (price > 0f) units = MathF.Min(units, MathF.Max(0f, wallet.Credits) / price);
             if (units < 0.001f) return Finish(u, ship, c, tgt, "funds");
             float cost = units * price;
-            wallet.Credits -= cost;
+            using (MoneyScope.Enter(wallet, MoneyCat.Fuel, () => "Tanker")) wallet.Credits -= cost;
             home.Credits += cost;
         }
         float moved = TankerRescue.Pump(ship, tgt, fuel.Value, units);

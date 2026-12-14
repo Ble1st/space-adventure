@@ -192,7 +192,7 @@ public sealed class ShipDealerService : IStationService
         // an dieselbe Werft zurückverkauft (ihr Regal ist durch den Kauf leerer, der Preis höher)
         foreach (var (m, b) in mats.Zip(before)) PlayerLedger.OnBought(u, ship, station, m.Good, m.Units, b.Price, b.Stock);
         station.Credits += q.Price;
-        wallet.Credits -= q.Price;
+        using (MoneyScope.Enter(wallet, MoneyCat.ShipBuy)) wallet.Credits -= q.Price;
         var id = u.NewShipId();
         var bought = ShipPurchase.Create(u, id, modelKey, quality.Slots, quality.Fit, ShipRole.Player, Controller.Player, u.PlayerActor, station, 0f, quality.Grade);
         bought.HomeBase = station.Id;   // Phase 12: Heimatbasis = Kaufort (Heimkehr, Verband)
@@ -227,7 +227,7 @@ public sealed class ShipDealerService : IStationService
         ShipPurchase.Consume(station, q.Materials);
         foreach (var (m, b) in q.Materials.Zip(before)) PlayerLedger.OnBought(u, ship, station, m.Good, m.Units, b.Price, b.Stock);
         station.Credits += q.Price;
-        wallet.Credits -= q.Price;
+        using (MoneyScope.Enter(wallet, MoneyCat.ShipBuy)) wallet.Credits -= q.Price;
         var id = u.NewShipId();
         var bought = ShipPurchase.Create(u, id, q.Model.Key, q.Class.Slots, q.Blueprint!.Fit, ShipRole.Player, Controller.Player, u.PlayerActor, station, 0f);
         bought.HomeBase = station.Id;

@@ -463,7 +463,7 @@ public sealed class SecuritySystem : ISimSystem
             float fine = Wanted.FineOf(u, w);
             var wallet = u.WalletOf(player);
             collected = asDebt ? fine : MathF.Min(fine, MathF.Max(0f, wallet.Credits));
-            wallet.Credits -= collected;
+            using (MoneyScope.Enter(wallet, MoneyCat.Fine, () => "Abgabe")) wallet.Credits -= collected;
             if (collected > 0f && u.Actors.TryGetValue(f, out var authority))
             {
                 authority.Treasury.Credits += collected;

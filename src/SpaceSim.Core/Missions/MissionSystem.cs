@@ -127,7 +127,7 @@ public static class MissionRules
         var client = u.Actors[offer.Client];
         float reward = MathF.Max(0f, offer.Reward);
         // buchen: Pfand halten, Belohnung reservieren
-        if (offer.Deposit > 0f) u.WalletOf(ship).Credits -= offer.Deposit;
+        if (offer.Deposit > 0f) using (MoneyScope.Enter(u.WalletOf(ship), MoneyCat.Mission, () => "Pfand")) u.WalletOf(ship).Credits -= offer.Deposit;
         if (reward > 0f)
         {
             client.Treasury.Credits -= reward;
@@ -224,10 +224,10 @@ public static class MissionRules
         var wallet = u.Player.Treasury;
         if (m.Reserved > 0f)
         {
-            wallet.Credits += m.Reserved;
+            using (MoneyScope.Enter(wallet, MoneyCat.Mission)) wallet.Credits += m.Reserved;
             u.Events.Publish(new MissionPaid(m.Id, m.Client, m.Reserved, $"Auftrag #{m.Id} erfüllt — Belohnung {m.Reserved:0} Cr."));
         }
-        if (m.Deposit > 0f) wallet.Credits += m.Deposit;   // Pfand zurück
+        if (m.Deposit > 0f) using (MoneyScope.Enter(wallet, MoneyCat.Mission, () => "Pfand zurück")) wallet.Credits += m.Deposit;   // Pfand zurück
         if (m.ReservedCash > 0f && u.Stations.TryGetValue(m.At, out var st0)) st0.Credits += m.ReservedCash;   // Kassen-Reservierung des Vertrags an die Station zurück
         if (u.FactionOf(m.Client) is { } f && u.IsNpcFaction(f)) PlayerStanding.Change(u, f, u.Rules.MissionRelationGain, "mission_ok");
         var type = Types.Get(m.Type);
@@ -259,7 +259,7 @@ public static class MissionRules
                 u.Events.Publish(new TreasuryIncome(client.Id, "mission_return", m.Reserved));
             }
         }
-        if (!penalty && m.Deposit > 0f) { u.Player.Treasury.Credits += m.Deposit; m.Deposit = 0f; }   // Welle A: Pfand zurück
+        if (!penalty && m.Deposit > 0f) { using (MoneyScope.Enter(u.Player.Treasury, MoneyCat.Mission, () => "Pfand zurück")) u.Player.Treasury.Credits += m.Deposit; m.Deposit = 0f; }   // Welle A: Pfand zurück
         if (u.Stations.TryGetValue(m.At, out var st))
         {
             if (m.Deposit > 0f)

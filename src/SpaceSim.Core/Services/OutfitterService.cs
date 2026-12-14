@@ -203,11 +203,11 @@ public sealed class OutfitterService : IStationService
         if (inGood is not null)
         {
             if (fromCargo) { ship.Cargo[inGood.Id] -= 1f; if (ship.Cargo[inGood.Id] <= 0.0001f) ship.Cargo.Remove(inGood.Id); }
-            else PlayerLedger.BookBuy(u, ship, station, inGood.Id, 1f, wallet);   // Runde 30/31: Einbau aus dem Stationslager = Kauf (die eine Buchung)
+            else PlayerLedger.BookBuy(u, ship, station, inGood.Id, 1f, wallet, cat: MoneyCat.Module);   // Runde 30/31: Einbau aus dem Stationslager = Kauf (die eine Buchung)
         }
         if (outGood is not null)
         {
-            if (sellOld) PlayerLedger.BookSale(u, ship, station, outGood.Id, 1f, wallet);   // Runde 30/31: Ausbau mit Verkauf an die Station = Verkauf
+            if (sellOld) PlayerLedger.BookSale(u, ship, station, outGood.Id, 1f, wallet, cat: MoneyCat.Module);   // Runde 30/31: Ausbau mit Verkauf an die Station = Verkauf
             else ship.Cargo[outGood.Id] = ship.Cargo.GetValueOrDefault(outGood.Id) + 1f;
         }
         ship.Fit[slot] = moduleKey;

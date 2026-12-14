@@ -252,7 +252,7 @@ public sealed class SubsidySystem : ISimSystem
                 if (st.Credits >= floor) continue;
                 float amount = MathF.Min(MathF.Min(floor - st.Credits, cap), budget);
                 if (amount <= 0f) continue;
-                actor.Treasury.Credits -= amount;
+                using (MoneyScope.Enter(actor.Treasury, MoneyCat.UpkeepStation, () => "Zuschuss")) actor.Treasury.Credits -= amount;
                 st.Credits += amount;
                 Profitability.Transfer(st.Profit, amount);   // Phase 22: Subvention ist kein Geschäftsergebnis
                 spent += amount;

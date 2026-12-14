@@ -81,7 +81,7 @@ public sealed class MoneyJournal
     /// <summary>Nicht gespeichert: Uhr (Tick).</summary>
     public Func<long> Clock = () => 0;
     /// <summary>Diagnose (Tests): bei „Sonstiges“ die buchende Stelle mitschreiben.</summary>
-    public static bool TraceOther = true;
+    public static bool TraceOther;
     /// <summary>Diagnose (Tests): bei jeder Buchung die buchende Stelle mitschreiben.</summary>
     public static bool TraceAll;
     /// <summary>Diagnose: Umgebungsvariable <c>SPACESIM_MONEY_TRACE</c> = Datei, in die jede „Sonstiges“-Buchung (buchende Stelle, Betrag) angehängt wird (ganzer Testlauf, Zuordnungstabelle prüfen).</summary>
@@ -96,9 +96,9 @@ public sealed class MoneyJournal
         if (amount == 0f || float.IsNaN(amount)) return;
         if (!Started) { Opening = balanceAfter - amount; Started = true; }
         long tick = Clock();
-        var (cat, text, source) = MoneyAttribution.Resolve(amount);
+        var (cat, text, source) = MoneyAttribution.Resolve(amount, TraceFile is not null || TraceAll || TraceOther);
         long minute = tick / MinuteTicks;
-        if (cat == MoneyCat.Other && TraceFile is not null) { try { File.AppendAllText(TraceFile, source + "\t" + amount.ToString("0.0") + "\n"); } catch (IOException) { } }
+        if (TraceFile is not null) { try { File.AppendAllText(TraceFile, source + "\t" + amount.ToString("0.0") + "\t" + cat + "\n"); } catch (IOException) { } }
         if (Entries.Count > 0 && MoneyAttribution.Mergeable(cat))
         {
             // Kleinbuchungen derselben Kategorie und Gegenstelle in derselben Spielminute: in die jüngste passende Buchung (nur Einträge derselben Minute)
@@ -168,7 +168,7 @@ public static class MoneyScope
     {
         if (wallet is not Treasury { Journal: not null }) return default;
         var t = new Token(_cat, _text, _sellCat);
-        _cat = cat; _text = text?.Invoke() ?? "";
+        _cat = cat; _text = text?.Invoke() ?? _text ?? "";
         return t;
     }
 
@@ -187,51 +187,42 @@ public static class MoneyScope
     internal static (string? Cat, string? Text, string? SellCat) Current => (_cat, _text, _sellCat);
 }
 
-/// <summary>Ordnet eine Kassenbewegung ohne Buchungsbereich der aufrufenden Stelle zu (Typ und Methode der Core-Regel, die gebucht hat).</summary>
+/// <summary>
+/// Kategorie einer Kassenbewegung: nur aus dem Buchungsbereich (<see cref="MoneyScope"/>), den die buchende Stelle setzt; ohne Bereich „Sonstiges“.
+/// Keine Laufzeit-Reflexion im Spiel. Nur mit der Umgebungsvariable <c>SPACESIM_MONEY_TRACE</c> (Test/Diagnose) wird die buchende Stelle aus dem Aufrufstapel
+/// ermittelt und in die Datei geschrieben — so findet ein langer Testlauf alle Buchungsstellen, die noch keinen Bereich haben.
+/// </summary>
 public static class MoneyAttribution
 {
     /// <summary>Kategorien, deren Buchungen je Spielminute zusammengefasst werden (Kleinbuchungen).</summary>
     public static bool Mergeable(string cat) => cat is MoneyCat.UpkeepShip or MoneyCat.UpkeepStation or MoneyCat.UpkeepGov or MoneyCat.Tax or MoneyCat.Berth
         or MoneyCat.Income or MoneyCat.Rent or MoneyCat.Fuel or MoneyCat.Transfer or MoneyCat.Other;
 
-    /// <summary>Typ (äußerste Klasse) → Kategorie; Eintrag „Typ.Methode“ hat Vorrang vor „Typ“.</summary>
-    internal static readonly Dictionary<string, string> Table = MoneyAttributionTable.Build();
-
     static readonly HashSet<string> Skip = new() { "Treasury", "Ship", "MoneyJournal", "MoneyScope", "MoneyAttribution", "Universe", "Actor", "EconomyRules" };
 
-    public static (string Cat, string Text, string? Source) Resolve(float amount)
+    public static (string Cat, string Text, string? Source) Resolve(float amount, bool diagnose)
     {
         var (sc, st, sell) = MoneyScope.Current;
-        if (sc is not null) return (sc, st ?? "", null);
-        string? first = null, fallback = null;
-        var frames = new StackTrace(2, false);
-        int n = Math.Min(frames.FrameCount, 16);
-        for (int i = 0; i < n; i++)
+        string? where = diagnose ? Caller() : null;
+        if (sc is not null) return (sc, st ?? "", where);
+        string cat = MoneyCat.Other;
+        if (sell is not null && amount > 0f) cat = sell;
+        return (cat, st ?? "", where);
+    }
+
+    /// <summary>Nur Diagnose: erste Core-Stelle außerhalb von Kasse und Journal („Typ.Methode“).</summary>
+    static string? Caller()
+    {
+        var frames = new StackTrace(1, false);
+        for (int i = 0; i < Math.Min(frames.FrameCount, 16); i++)
         {
             var m = frames.GetFrame(i)?.GetMethod();
             var t = m?.DeclaringType;
             if (t is null) continue;
             while (t.DeclaringType is not null) t = t.DeclaringType;
-            string tn = t.Name;
-            if (Skip.Contains(tn) || tn.StartsWith("<")) continue;
-            string mn = m!.Name;
-            int lt = mn.IndexOf('>');   // Lambda/Lokalfunktion: „<Methode>b__0“ → „Methode“
-            if (mn.StartsWith("<") && lt > 1) mn = mn.Substring(1, lt - 1);
-            first ??= tn + "." + mn;
-            if (fallback is null && Table.TryGetValue("~" + tn, out var fb)) fallback = fb;
-            if (Table.TryGetValue(tn + "." + mn, out var c) || Table.TryGetValue(tn, out c))
-            {
-                if (c == MoneyAttributionTable.BySign) c = amount < 0f ? MoneyCat.TradeBuy : MoneyCat.TradeSell;
-                if (c == MoneyCat.TradeSell && sell is not null) c = sell;
-                return (c, st ?? "", first);
-            }
+            if (Skip.Contains(t.Name) || t.Name.StartsWith("<")) continue;
+            return t.Name + "." + m!.Name;
         }
-        if (fallback is not null)
-        {
-            if (fallback == MoneyAttributionTable.BySign) fallback = amount < 0f ? MoneyCat.TradeBuy : MoneyCat.TradeSell;
-            if (fallback == MoneyCat.TradeSell && sell is not null) fallback = sell;
-            return (fallback, st ?? "", first);
-        }
-        return (MoneyCat.Other, st ?? "", first);
+        return null;
     }
 }

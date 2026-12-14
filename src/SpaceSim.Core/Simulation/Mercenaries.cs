@@ -99,7 +99,7 @@ public static class Mercenaries
     static void Pay(Universe u, MercContract c)
     {
         var wallet = u.Player.Treasury;
-        wallet.Credits -= c.FeePerDay;
+        using (MoneyScope.Enter(wallet, MoneyCat.Merc)) wallet.Credits -= c.FeePerDay;
         if (u.Actors.TryGetValue(c.Actor, out var a)) a.Treasury.Credits += c.FeePerDay;
         c.PaidDays++;
         u.Events.Publish(new TreasuryIncome(c.Actor, "mercenary", c.FeePerDay));

@@ -58,7 +58,7 @@ public static class Protection
     static void Pay(Universe u, ProtectionContract c)
     {
         float fee = u.Rules.ProtectionFeePerDay;
-        u.PlayerWallet.Credits -= fee;
+        using (MoneyScope.Enter(u.PlayerWallet, MoneyCat.Protection)) u.PlayerWallet.Credits -= fee;
         if (u.Actors.TryGetValue(new ActorId(c.Faction.Value), out var a)) a.Treasury.Credits += fee;
         c.PaidUntil += Math.Max(1, u.Rules.DayTicks);
         u.Events.Publish(new TreasuryIncome(new ActorId(c.Faction.Value), "protection", fee));

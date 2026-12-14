@@ -157,7 +157,7 @@ public static class Hangar
         if (SellIssue(u, st, ship) is { } issue) { message = issue; return false; }
         float price = SellPrice(u, ship);
         st.Credits -= price;
-        u.WalletOf(ship).Credits += price;
+        using (MoneyScope.Enter(u.WalletOf(ship), MoneyCat.ShipSale)) u.WalletOf(ship).Credits += price;
         if (ship.Command is not null) Commands.Cancel(u, ship, "verkauft");
         Departures.RemoveShip(u, ship, DepartureReason.Sold, "hangar");   // Phase 22: Entscheidung der Spielerperson, kein Verfall
         u.Events.Publish(new ShipSold(ship.Id, st.Id, price));
@@ -201,7 +201,7 @@ public static class Hangar
         var model = u.ShipModels[u.Rules.RentalModel];
         var cls = u.ShipClasses[model.ClassKey];
         var wallet = u.WalletOf(payer);
-        wallet.Credits -= RentalUpfront(u.Rules);
+        using (MoneyScope.Enter(wallet, MoneyCat.Rent)) wallet.Credits -= RentalUpfront(u.Rules);
         st.Credits += u.Rules.RentalFee + u.Rules.RentalPerDay;   // Runde 38a: erster Tag gleich bezahlt
         var ship = ShipPurchase.Create(u, u.NewShipId(), model.Key, cls.Slots, model.Fit, ShipRole.Player, Controller.Player, payer.Owner, st, 0f);
         ship.RentedFrom = st.Id;
@@ -248,7 +248,7 @@ public static class Hangar
         float rent = OpenRent(u, ship);   // Phase 26: bereits täglich abgerechnete Tage zählen nicht doppelt
         float deposit = ship.RentalDeposit;
         float fromWallet = MathF.Max(0f, rent - deposit);
-        wallet.Credits -= fromWallet;
+        using (MoneyScope.Enter(wallet, MoneyCat.Rent)) wallet.Credits -= fromWallet;
         if (u.Stations.TryGetValue(ship.RentedFrom, out var st)) st.Credits += deposit + fromWallet;
         ship.RentalDeposit = 0f;
         u.Events.Publish(new RentalLost(ship.Id, ship.RentedFrom, deposit, fromWallet));
@@ -276,7 +276,7 @@ public static class Hangar
         // Gratis-Kreislauf; reguläre Leihschiffe wie bisher, soweit die Kasse reicht
         float fromWallet = IsEmergencyRental(ship) ? rent - fromDeposit : MathF.Min(rent - fromDeposit, MathF.Max(0f, wallet.Credits));
         float refund = ship.RentalDeposit - fromDeposit;
-        wallet.Credits += refund - fromWallet;
+        using (MoneyScope.Enter(wallet, MoneyCat.Rent)) wallet.Credits += refund - fromWallet;
         st.Credits += fromDeposit + fromWallet;
         if (ship.Command is not null) Commands.Cancel(u, ship, "zurückgegeben");
         Departures.RemoveShip(u, ship, DepartureReason.Returned, "rental");   // Phase 22: Entscheidung der Spielerperson, kein Verfall

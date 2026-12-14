@@ -315,11 +315,11 @@ public static class PlayerLedger
     /// Geld aus einem Stationsmarkt kommt (Handel, Flottenhandel, Ausrüster, Munition, Raketen), buchen hierüber, damit keiner den Deckel vergisst.
     /// Wohin die Ware geht (Laderaum, Fit, Magazin), bleibt beim Aufrufer. Für NPC-Schiffe genau dieselbe Rechnung wie vorher (Menge × Preis).
     /// </summary>
-    public static Booking BookBuy(Universe u, Ship ship, Station st, GoodId good, float units, ICreditAccount payer, float? price = null)
+    public static Booking BookBuy(Universe u, Ship ship, Station st, GoodId good, float units, ICreditAccount payer, float? price = null, string? cat = null)
     {
         var e = st.Market[good];
         float p = price ?? e.Price;
-        using var _lbl = MoneyScope.Label(payer, () => $"{u.GoodOf(good).Name} bei {st.Name}");   // Geldverlauf: Gegenstelle
+        using var _lbl = payer is not Treasury { Journal: not null } ? default : MoneyScope.Enter(payer, cat ?? MoneyCat.TradeBuy, () => $"{u.GoodOf(good).Name} bei {st.Name}");   // Geldverlauf: Gegenstelle
         var (cost, floored, floorPrice) = BuyCost(u, ship, st, good, units, p);
         float before = e.Amount;
         e.Amount -= units;
@@ -336,11 +336,11 @@ public static class PlayerLedger
     /// Runde 31: EINE Buchung eines Verkaufs an den Markt einer Station; <paramref name="paidUnits"/> = bezahlte Menge, wenn die Station nicht alles zahlen kann
     /// (Flottenhändler liefern dann trotzdem alles ab). Wie <see cref="BookBuy"/> für alle Wege (Handel, Flottenhandel, Ausrüster-Ausbau).
     /// </summary>
-    public static Booking BookSale(Universe u, Ship ship, Station st, GoodId good, float units, ICreditAccount payee, float? paidUnits = null, float? price = null)
+    public static Booking BookSale(Universe u, Ship ship, Station st, GoodId good, float units, ICreditAccount payee, float? paidUnits = null, float? price = null, string? cat = null)
     {
         var e = st.Market[good];
         float p = price ?? e.Price;
-        using var _lbl = MoneyScope.Label(payee, () => $"{u.GoodOf(good).Name} an {st.Name}", u.GoodOf(good).Category == "ore" ? MoneyCat.Mining : null);   // Geldverlauf: Gegenstelle, Erz = Abbau
+        using var _lbl = payee is not Treasury { Journal: not null } ? default : MoneyScope.Enter(payee, cat ?? (u.GoodOf(good).Category == "ore" ? MoneyCat.Mining : MoneyCat.TradeSell), () => $"{u.GoodOf(good).Name} an {st.Name}");   // Geldverlauf: Gegenstelle, Erz = Abbau
         float paid = paidUnits ?? units;
         var (revenue, capped, capPrice) = SaleValue(u, ship, st, good, paid, p);
         float before = e.Amount;

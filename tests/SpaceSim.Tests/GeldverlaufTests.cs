@@ -1,5 +1,6 @@
 using System.Text;
 using SpaceSim.Core.Content;
+using SpaceSim.Core.Demo;
 using SpaceSim.Core.Model;
 using SpaceSim.Core.Diagnostics;
 using SpaceSim.Core.Model;
@@ -262,5 +263,92 @@ public class GeldverlaufTests
             _o.WriteLine($"{(withSat ? "MIT" : "OHNE")} Satellit: Kasse {before:0} → {u.PlayerWallet.Credits:0}; " + string.Join(", ", Journal(u).Entries.GroupBy(x => x.Cat + "/" + x.Source + "/" + x.Text).Select(g => $"{g.Key} {g.Sum(x => x.Amount):0.0}")));
             _o.WriteLine($"  Spielerfraktion: {u.PlayerFaction?.Value}, Sektoren im Besitz: {string.Join(",", u.Sectors.Values.Where(s => u.IsPlayerFaction(s.Owner)).Select(s => s.Name))}");
         }
+    }
+
+    // ───────── Kategorien an den Buchungsstellen (explizite Bereiche, keine Laufzeit-Zuordnung) ─────────
+
+    static MoneyEntry Last(Universe u) => Journal(u).Entries[^1];
+
+    static Universe Fresh(float credits = 200_000f)
+    {
+        var u = World();
+        u.PlayerWallet.Credits = credits;
+        Journal(u).Reset();
+        return u;
+    }
+
+    [Fact]
+    public void Kategorie_HandelKaufUndVerkauf_UndAbbauBeiErz()
+    {
+        var u = Fresh();
+        var me = u.Ships[u.PlayerShip];
+        var trade = new TradeService();
+        bool bought = false, sold = false, ore = false;
+        foreach (var st in u.StationsById().Where(s => s.Market.Count > 0 && !s.IsBuildSite))
+        {
+            DockAt(u, me, st);
+            foreach (var o in trade.Offers(u, st, me).Where(x => x.Key.StartsWith("buy:")))
+                if (!bought && trade.Execute(u, st, me, new ServiceRequest(o.Key, default, 2f)).Success && u.GoodOf(new GoodId(int.Parse(o.Key[4..]))).Category != "ore") { Assert.Equal(MoneyCat.TradeBuy, Last(u).Cat); bought = true; }
+            if (bought && !sold) { int n = Journal(u).Entries.Count; trade.Execute(u, st, me, new ServiceRequest("sell_all", default, 1f)); if (Journal(u).Entries.Count > n && Last(u).Amount > 0f && Last(u).Cat == MoneyCat.TradeSell) sold = true; }
+            if (!ore)
+            {
+                var iron = DemoUniverse.IronOre;
+                me.Cargo.Clear(); me.Cargo[iron] = 5f;
+                int n = Journal(u).Entries.Count;
+                if (st.Market.ContainsKey(iron)) { TradeActions.Sell(u, me, st, iron, 5f); if (Journal(u).Entries.Count > n) { Assert.Equal(MoneyCat.Mining, Last(u).Cat); ore = true; } }
+            }
+            if (bought && sold && ore) break;
+        }
+        Assert.True(bought && sold && ore, $"Kauf {bought}, Verkauf {sold}, Erz {ore}");
+    }
+
+    [Fact]
+    public void Kategorie_Treibstoff_Reparatur_Bau_Umbuchung_UnterhaltRegierung()
+    {
+        var u = Fresh();
+        var me = u.Ships[u.PlayerShip];
+        // Treibstoff (Notruf-Kauf)
+        var fuel = u.FindGood("propellant")!.Id;
+        Refuel.EmergencyBuy(u, me, fuel, 5f);
+        if (Journal(u).Entries.Count > 0) Assert.Equal(MoneyCat.Fuel, Last(u).Cat);
+        // Reparatur an einer Station mit dem Dienst
+        var rep = new RepairService();
+        var yard = u.StationsById().First(s => !s.IsBuildSite && rep.IsAvailable(u, s));
+        DockAt(u, me, yard);
+        me.Hull = me.MaxHull * 0.5f;
+        Journal(u).Reset();
+        var offer = rep.Offers(u, yard, me).First();
+        Assert.True(rep.Execute(u, yard, me, new ServiceRequest(offer.Key, default, 1f)).Success);
+        Assert.Equal(MoneyCat.Repair, Last(u).Cat);
+        // Bau: Baustelle anlegen (Treuhandgeld) und Umbuchung auf die Station
+        var type = u.StationTypes.Values.Where(t => PlayerBuilding.IsBuildableKind(u, t)).OrderBy(t => t.BuildCost).First();
+        var site = PlayerBuilding.Start(u, type, me.Position + new Vec2(60f, 60f), 0f);
+        Assert.Equal(MoneyCat.Build, Last(u).Cat);
+        PlayerBuilding.Transfer(u, site.Id, 100f);
+        Assert.Equal(MoneyCat.Transfer, Last(u).Cat);
+        // Unterhalt Regierung
+        var owner = u.Player;
+        var gov = u.StationsById().First(s => !s.IsBuildSite);
+        PlayerUpkeep.Charge(u, gov, owner, 3f);
+        Assert.Equal(MoneyCat.UpkeepGov, Last(u).Cat);
+        AssertExplained(u);
+    }
+
+    [Fact]
+    public void Kategorie_Liegegebuehr_Miete_Unterhalt_NichtImSpielZurueckgeschlossen()
+    {
+        var u = Fresh();
+        var me = u.Ships[u.PlayerShip];
+        var st = u.StationsById().First(s => !s.IsBuildSite && s.Dockable);
+        DockAt(u, me, st);
+        var own = Own(u, "mule", st);
+        own.DockedAt = st.Id;
+        Commands.Give(u, own, new HoldCommand(), out _);
+        var hs = new HangarSystem();
+        u.Tick += 5000;
+        hs.Step(u, 600);
+        var berth = Journal(u).Entries.Where(e => e.Cat == MoneyCat.Berth).ToList();
+        Assert.NotEmpty(berth);   // Liegegebühr des eigenen Schiffs
+        Assert.DoesNotContain(Journal(u).Entries, e => e.Cat == MoneyCat.Other);
     }
 }

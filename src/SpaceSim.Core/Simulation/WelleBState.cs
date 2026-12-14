@@ -75,7 +75,7 @@ public static class FleetLevy
             toFactions += part;
             u.Events.Publish(new TreasuryIncome(a.Id, "fleet_levy", part));
         }
-        u.Player.Treasury.Credits -= levy;
+        using (MoneyScope.Enter(u.Player.Treasury, MoneyCat.Tax, () => "Flottenabgabe")) u.Player.Treasury.Credits -= levy;
         s.FleetPending = carry;
         s.FleetSales.Clear();
         u.Events.Publish(new FleetLevyPaid(profit, levy, toFactions, levy - toFactions,
@@ -138,7 +138,7 @@ public static class Donations
     {
         float gain = GainFor(u, f, amount);
         var a = u.Actors[new ActorId(f.Value)];
-        u.Player.Treasury.Credits -= amount;
+        using (MoneyScope.Enter(u.Player.Treasury, MoneyCat.Donation)) u.Player.Treasury.Credits -= amount;
         a.Treasury.Credits += amount;
         u.Events.Publish(new TreasuryIncome(a.Id, "donation", amount));
         var s = WelleBState.Of(u);

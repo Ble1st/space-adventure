@@ -60,7 +60,7 @@ public static class Bars
         s.Sold++;
         s.Counter++;
         float price = u.Rules.BarTicketPrice;
-        u.WalletOf(ship).Credits -= price;
+        using (MoneyScope.Enter(u.WalletOf(ship), MoneyCat.Service, () => "Bar")) u.WalletOf(ship).Credits -= price;
         st.Credits += price;
         var t = new BarTicket { Station = st.Id, Bought = u.Tick, Price = price, Tier = tier, Prize = prize, Symbols = symbols };
         bar.Ticket = t;
@@ -89,7 +89,7 @@ public static class Bars
         if (!t.AllRevealed) { message = "Erst alle Felder aufdecken."; return -1f; }
         float pay = Payout(u, t);
         st.Credits -= pay;
-        u.WalletOf(ship).Credits += pay;
+        using (MoneyScope.Enter(u.WalletOf(ship), MoneyCat.Service, () => "Bar")) u.WalletOf(ship).Credits += pay;
         u.Bar!.Ticket = null;
         message = t.Prize <= 0 ? "Niete — leider kein Dreier."
             : pay + 0.001f < t.Prize ? $"Gewinn 3× {Scratchcard.SymbolName(t.Tier)}: die Bar zahlt nur {pay:0} von {t.Prize} Cr (Kasse leer)."
@@ -180,7 +180,7 @@ public static class Bars
     {
         if (RumourIssue(u, bar, ship, target) is { } issue) { message = issue; return false; }
         float fee = u.Rules.BarRumourFee;
-        u.WalletOf(ship).Credits -= fee;
+        using (MoneyScope.Enter(u.WalletOf(ship), MoneyCat.Service, () => "Bar")) u.WalletOf(ship).Credits -= fee;
         bar.Credits += fee;
         var st = u.Stations[target];
         Knowledge.Publish(u, st.Sector, Knowledge.RevealStation(u, target), "bar");

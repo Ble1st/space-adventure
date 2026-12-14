@@ -308,7 +308,7 @@ public static class Wars
     public static void PayTribute(Universe u, FactionId f, float amount, War? w = null)
     {
         w ??= PlayerWar(u, f);
-        u.Player.Treasury.Credits -= amount;
+        using (MoneyScope.Enter(u.Player.Treasury, MoneyCat.Diplomacy, () => "Tribut")) u.Player.Treasury.Credits -= amount;
         if (u.Actors.TryGetValue(f, out var authority))
         {
             authority.Treasury.Credits += amount;
@@ -361,7 +361,7 @@ public static class Wars
     static void TransferTribute(Universe u, War w, FactionId payer, FactionId to, float amount)
     {
         var from = u.Actors[payer];
-        from.Treasury.Credits -= amount;
+        using (MoneyScope.Enter(from.Treasury, MoneyCat.Diplomacy, () => "Tribut")) from.Treasury.Credits -= amount;
         u.Events.Publish(new TreasuryUpkeep(from.Id, "tribute", amount, 0f));
         if (u.Actors.TryGetValue(to, out var dest))
         {

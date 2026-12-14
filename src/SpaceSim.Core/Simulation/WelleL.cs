@@ -317,7 +317,7 @@ public sealed class WelleLSystem : ISimSystem
             float rent = u.Rules.OfficeRentPerDay;
             if (!u.Actors.TryGetValue(st.Owner, out var a) || a.Treasury.Credits < rent) { Offices.Close(u, st, "rent"); continue; }
             a.Treasury.Credits -= rent;
-            u.Player.Treasury.Credits += rent;
+            using (MoneyScope.Enter(u.Player.Treasury, MoneyCat.Income, () => "Büromiete")) u.Player.Treasury.Credits += rent;
             u.Events.Publish(new TreasuryUpkeep(a.Id, "office_rent", rent, 0f));
             u.Events.Publish(new TreasuryIncome(u.PlayerActor, "office_rent", rent));
             u.Events.Publish(new OfficeRentPaid(a.Id, st.Id, rent));

@@ -361,7 +361,7 @@ public static class TradeActions
                 float refund = RefundFor(u, ship, station, l);
                 me.Amount += l.Units;
                 station.Credits -= refund;
-                wallet.Credits += refund;
+                using (MoneyScope.Enter(wallet, MoneyCat.TradeBuy, () => "Kauf rückgängig")) wallet.Credits += refund;
                 float have = ship.Cargo.GetValueOrDefault(l.Good);
                 if (have - l.Units <= 0.0001f) ship.Cargo.Remove(l.Good); else ship.Cargo[l.Good] = have - l.Units;
                 amount += refund;
@@ -373,7 +373,7 @@ public static class TradeActions
                 float pay = PaymentFor(u, ship, station, l);
                 me.Amount -= l.Units;
                 station.Credits += pay;
-                wallet.Credits -= pay;
+                using (MoneyScope.Enter(wallet, MoneyCat.TradeSell, () => "Verkauf rückgängig")) wallet.Credits -= pay;
                 ship.Cargo[l.Good] = ship.Cargo.GetValueOrDefault(l.Good) + l.Units;
                 amount -= pay;
                 lines.Add(new UndoLine(l.Good, l.Units, -pay));

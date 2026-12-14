@@ -39,7 +39,7 @@ public static class Rearm
         if (units <= 0.001f) return 0f;
         if (Trading.PlayerLedger.BuyCost(u, ship, st, good.Id, units, price).Cost > payer.Credits + 0.001f)   // Runde 30: Rückkaufdeckel (Mindestpreis eigener Lieferung)
         { units = MathF.Floor(Trading.PlayerLedger.Affordable(u, ship, st, good.Id, MathF.Floor(units), price, payer.Credits)); if (units < 1f) return 0f; }
-        float cost = Trading.PlayerLedger.BookBuy(u, ship, st, good.Id, units, payer, price).Money;   // Runde 31: die eine Buchung
+        float cost = Trading.PlayerLedger.BookBuy(u, ship, st, good.Id, units, payer, price, cat: MoneyCat.Ammo).Money;   // Runde 31: die eine Buchung
         ship.Systems.AmmoMissing = MathF.Max(0f, ship.Systems.AmmoMissing - units);
         u.Events.Publish(new AmmoRearmed(ship.Id, st.Id, units, cost, payerActor, treasury));
         if (treasury && cost > 0f) u.Events.Publish(new TreasuryUpkeep(payerActor, Purpose, cost, 0f));
@@ -55,7 +55,7 @@ public static class Rearm
         float units = price > 0f ? MathF.Min(missing, MathF.Max(0f, payer.Credits) / price) : missing;
         if (units <= 0.001f) return 0f;
         float cost = units * price;
-        payer.Credits -= cost;
+        using (MoneyScope.Enter(payer, MoneyCat.Ammo)) payer.Credits -= cost;
         ship.Systems.AmmoMissing = MathF.Max(0f, ship.Systems.AmmoMissing - units);
         u.Events.Publish(new AmmoRearmed(ship.Id, default, units, cost, payerActor, treasury));
         if (treasury && cost > 0f) u.Events.Publish(new TreasuryUpkeep(payerActor, Purpose, cost, 0f));

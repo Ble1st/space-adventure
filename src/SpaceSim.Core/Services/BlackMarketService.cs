@@ -70,7 +70,7 @@ public sealed class BlackMarketService : IStationService
             if (left <= 0.0001f) ship.Cargo.Remove(good); else ship.Cargo[good] = left;
             BlackMarket.Add(u, station, good, units);
             fence.Treasury.Credits -= pay;
-            u.WalletOf(ship).Credits += pay;
+            using (MoneyScope.Enter(u.WalletOf(ship), MoneyCat.Service, () => "Schwarzmarkt")) u.WalletOf(ship).Credits += pay;
             u.Events.Publish(new TreasuryUpkeep(fence.Id, ServiceKey, pay, 0f));
             u.Events.Publish(new ServicePerformed(ship.Id, station.Id, Key, Sell, good, units, pay));
             return new ServiceResult(true, units, pay, $"An den Hehler verkauft: {units:0.##} {name} × {offer.Price:0.00} = {pay:0.00} Cr");
@@ -79,7 +79,7 @@ public sealed class BlackMarketService : IStationService
         float rest = station.BlackStock[good] - units;
         if (rest <= 0.0001f) station.BlackStock.Remove(good); else station.BlackStock[good] = rest;
         ship.Cargo[good] = ship.Cargo.GetValueOrDefault(good) + units;
-        u.WalletOf(ship).Credits -= cost;
+        using (MoneyScope.Enter(u.WalletOf(ship), MoneyCat.Service, () => "Schwarzmarkt")) u.WalletOf(ship).Credits -= cost;
         fence.Treasury.Credits += cost;
         u.Events.Publish(new TreasuryIncome(fence.Id, ServiceKey, cost));
         u.Events.Publish(new ServicePerformed(ship.Id, station.Id, Key, Buy, good, units, -cost));

@@ -82,7 +82,7 @@ public sealed class ResearchService : IStationService
             if (Research.Peek(u, state)?.Key == p.Key) return Fail($"{p.Name} läuft bereits.");
             float fee = u.Rules.ResearchCommissionFee;
             if (wallet.Credits < fee) return Fail($"Gebühr {fee:0} Cr — zu wenig Credits.");
-            wallet.Credits -= fee;
+            using (MoneyScope.Enter(wallet, MoneyCat.Research)) wallet.Credits -= fee;
             station.Credits += fee;
             state.Current = p.Key;
             state.Commissioned = true;
@@ -98,7 +98,7 @@ public sealed class ResearchService : IStationService
         if (Research.CurrentOf(u, faction) is not { } cur) return Fail("Hier gibt es nichts mehr zu erforschen.");
         if (wallet.Credits < amount) return Fail($"{amount:0} Cr — zu wenig Credits.");
         float pts = amount / MathF.Max(0.01f, u.Rules.ResearchCreditsPerPoint);
-        wallet.Credits -= amount;
+        using (MoneyScope.Enter(wallet, MoneyCat.Research)) wallet.Credits -= amount;
         station.Credits += amount;
         state.PlayerFunded += amount;
         u.Events.Publish(new ResearchFunded(f, cur.Key, amount, pts));
