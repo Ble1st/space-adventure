@@ -1037,42 +1037,61 @@ def swift(b):
     navl(b, 2.45, -2.0, 0.0)
 
 
-@ship("pelikan", "M", "Linienschiff (Pelikan): langer, schlanker Passagierrumpf mit Schnabelbug und Andockschleuse (Accent-Kragen, vier Leuchtpunkte), Bruecken-Fensterband, drei gegliederte Kabinensektionen (je ein Kabinenmodul M) mit je zwei Fensterreihen je Seite, Accent-Zierstreifen, Kabinenkuppel S auf dem Ruecken, Laserturm vorn, Heckfinne, zwei beringte Duesen", name="Pelikan", cargo=0, role="Handel")
+@ship("pelikan", "M", "Linienschiff (Pelikan): langer, schlanker Passagierrumpf mit Schnabelbug, erhoehter Bruecke mit warmem Fensterband und Laserturm auf hohem Sockel, deutlicher Andockschleuse (Accent-Kragen, Haltearme, vier Leuchtpunkte), drei gegliederte Kabinensektionen mit je zwei Reihen warm leuchtender Panoramafenster (Seite und Schulter), Accent-Zierstreifen, Salonkuppel auf dem Ruecken, Heckfinne, zwei beringte Duesen", name="Pelikan", cargo=0, role="Handel")
 def pelikan(b):
     S = [(9.7, 0.55, 0.45), (9.3, 0.75, 0.62), (8.4, 1.1, 0.9), (7.0, 1.5, 1.1), (-6.8, 1.5, 1.1),
          (-8.4, 1.3, 0.95), (-9.4, 1.1, 0.85), (-9.8, 0.95, 0.75)]
     b.loft(S, M("Hull"), c=0.28)
-    # drei Kabinensektionen: Spant am Anfang jeder Sektion, zwei Fensterreihen je Seite
+    # drei Kabinensektionen: Spant am Anfang jeder Sektion; je Seite zwei Reihen grosser warmer Panoramafenster
+    # (dunkler Rahmen + vier Fensterzellen je Reihe) und eine Reihe auf der Schulterfase (von oben sichtbar)
     sec_len = 4.5
     for k, y0 in enumerate((6.4, 1.9, -2.6)):
         band(b, S, y0, mat="HullDark", g=1.05, t=0.26, c=0.28)
+        yc = y0 - sec_len / 2 - 0.1
         for sd in (1, -1):
-            w, h, z = interp(S, y0 - sec_len / 2)
-            for zz in (0.34, -0.1):
-                for i in range(6):
-                    b.box(0.05, 0.38, 0.2, M("Window"), loc=(sd * (w + 0.02), y0 - 0.5 - i * 0.65, zz))
+            w, h, z = interp(S, yc)
+            b.box(0.05, 3.9, 0.9, M("HullDark"), loc=(sd * (w + 0.015), yc, 0.12))
+            for zz in (0.36, -0.1):
+                for i in range(3):
+                    b.box(0.06, 1.1, 0.3, M("WindowWarm"), loc=(sd * (w + 0.035), yc + 1.3 - i * 1.3, zz))
+            # Schulterfase (c = 0.28): Mitte (0.86 w, 0.86 h), Neigung ~54 Grad
+            for i in range(2):
+                b.box(0.05, 1.7, 0.3, M("WindowWarm"), loc=(sd * (w * 0.86 + 0.045), yc + 0.95 - i * 1.9, h * 0.86 + 0.05),
+                      rot=(0, -sd * 54, 0))
     band(b, S, -7.1, mat="HullDark", g=1.05, t=0.26, c=0.28)
     # Zierstreifen (Fraktionsfarbe): Rueckenstreifen und ein Band unter den Fenstern
-    stripe(b, S, 6.6, -6.6, width=0.5)
+    stripe(b, S, 5.0, -6.6, width=0.5)
     for sd in (1, -1):
         b.box(0.06, 12.6, 0.16, M("Accent"), loc=(sd * 1.52, 0.1, -0.62))
-    # Bug: Brueckenfenster, Andockschleuse (Kragen, Tunnelschatten, vier Leuchtpunkte)
-    visor(b, S, 8.7, width=0.9, length=0.7)
-    b.ring(0.62, 0.3, 0.55, M("Accent"), seg=12, loc=(0, 9.75, 0.0), rot=(90, 0, 0))
-    b.cyl(0.4, 0.55, M("HullDark"), seg=8, loc=(0, 10.05, 0.0), rot=(90, 0, 0))
-    for dx, dz in ((0.52, 0.0), (-0.52, 0.0), (0.0, 0.5), (0.0, -0.5)):
-        b.sphere(0.08, M("Light"), seg=5, rings=3, loc=(dx, 9.55, dz))
-    # Kabinenmodul S: Kuppel auf dem Ruecken hinten
-    w, h, z = interp(S, -5.2)
-    b.cyl(0.85, 0.12, M("HullDark"), seg=10, loc=(0, -5.2, z + h + 0.04))
-    b.canopy((0, -5.2, z + h + 0.1), 0.7, 1.1, 0.4)
-    # schwacher Laserturm vorn, Sensor, Heckfinne, Duesen
-    hp_turret(b, 2, (0, 7.4, 1.07), s=0.34, lift=0.07)
+    # Bug: Bruecke (erhoehter Aufbau mit warmem Fensterband vorn und an den Seiten), Andockschleuse
+    BR = [(8.0, 0.55, 0.28, 1.18), (7.5, 0.95, 0.5, 1.4), (6.0, 0.95, 0.5, 1.4), (5.4, 0.7, 0.34, 1.22)]
+    b.loft(BR, M("Hull"), c=0.3)
+    b.box(1.5, 0.06, 0.28, M("WindowWarm"), loc=(0, 7.72, 1.5), rot=(-18, 0, 0))
+    for sd in (1, -1):
+        for i in range(2):
+            b.box(0.05, 0.8, 0.26, M("WindowWarm"), loc=(sd * 0.97, 7.0 - i * 1.0, 1.5))
+    # Bugrampe und Schnabel: dunkle Kielkante, Accent-Kragen, Tunnel, Haltearme, vier Leuchtpunkte
+    b.ring(0.76, 0.3, 0.6, M("Accent"), seg=12, loc=(0, 9.7, 0.0), rot=(90, 0, 0))
+    b.cyl(0.46, 0.7, M("HullDark"), seg=8, loc=(0, 10.05, 0.0), rot=(90, 0, 0))
+    for sd in (1, -1):
+        b.box(0.14, 0.9, 0.5, M("HullDark"), loc=(sd * 0.72, 9.2, 0.0))
+        b.box(0.5, 0.4, 0.1, M("Hazard"), loc=(sd * 0.7, 9.65, 0.5), rot=(0, 0, sd * 18))
+    for dx, dz in ((0.6, 0.0), (-0.6, 0.0), (0.0, 0.56), (0.0, -0.56)):
+        b.sphere(0.1, M("Light"), seg=5, rings=3, loc=(dx, 9.45, dz))
+    # Salon: Trommel auf dem Ruecken hinten mit warmem Fensterring und flacher Kuppel
+    w, h, z = interp(S, -5.4)
+    b.cyl(0.95, 0.42, M("HullDark"), seg=10, loc=(0, -5.4, z + h + 0.12))
+    b.window_band(0.97, z + h + 0.12, 0.2, mat="WindowWarm", seg=16, n=8, gap=0.4, loc=(0, -5.4, 0.0))
+    b.canopy((0, -5.4, z + h + 0.33), 0.78, 0.78, 0.3)
+    # Laserturm vorn auf hohem Sockel (Turmnode = Schwenkachse), Sensor, Heckfinne, Duesen
+    b.cyl(0.62, 0.72, M("Hull"), seg=8, loc=(0, 8.75, 0.9 + 0.2))
+    b.ring(0.6, 0.2, 0.06, M("Accent"), seg=10, loc=(0, 8.75, 1.6))
+    hp_turret(b, 2, (0, 8.75, 1.62), s=0.4, lift=0.04)
     sensor(b, (0.75, -3.6, 1.1), r=0.26)
     fin(b, [(0.0, 0), (-1.7, 0), (-2.2, 1.1), (-1.0, 1.1)], 0.1, (0, -7.6, 1.05))
     for sd in (1, -1):
         engine(b, (sd * 0.5, -9.9, 0.0), 0.5)
-    vents(b, (0, -8.4, 1.0), n=4, length=1.0)
+    vents(b, (0, -8.4, 1.0), n=3, length=1.0)
     thrusters(b, [(1.7, 8.0, 0.0), (-1.7, 8.0, 0.0), (1.4, -8.4, 0.0), (-1.4, -8.4, 0.0)], s=0.42)
     navl(b, 1.6, 6.2, 0.2)
 

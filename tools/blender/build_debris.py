@@ -51,10 +51,10 @@ WRECK_SOURCES = {
     "xl": ["battlecruiser", "carrier", "battlecruiser"],
 }
 # Tote Systeme: keine Triebwerke, Lichter, Fenster; der Fraktionsanstrich ist verblichen
-DEAD = {"ShipHull": "ShipPanel", "ShipArmor": "ShipPanel", "Hull": "ShipPanel", "Engine": "HullDark", "Light": "Glass", "Window": "Glass", "LightRed": "Glass", "Glow": "Scorch",
+DEAD = {"ShipHull": "ShipPanel", "ShipArmor": "ShipPanel", "Hull": "ShipPanel", "Engine": "HullDark", "Light": "Glass", "Window": "Glass", "WindowWarm": "Glass", "LightRed": "Glass", "Glow": "Scorch",
         "Plasma": "Glass", "Accent": "Rust"}
 LOD_MAP = {"Accent": "Accent", "Engine": "Engine", "Hazard": "Accent",
-           "HullDark": "HullDark", "Glass": "HullDark", "Window": "HullDark", "Light": "HullDark",
+           "HullDark": "HullDark", "Glass": "HullDark", "Window": "HullDark", "Light": "HullDark", "WindowWarm": "WindowWarm",
            "LightRed": "HullDark", "Panel": "HullDark", "Glow": "Engine", "Plasma": "Engine"}
 LOD_TRIS = {"S": 360, "M": 480, "L": 700, "XL": 1000}   # Zieldreiecke je Groessenklasse
 
