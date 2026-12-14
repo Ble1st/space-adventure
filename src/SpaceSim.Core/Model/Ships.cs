@@ -276,6 +276,10 @@ public sealed class Ship : ICreditAccount
     public long JumpCooldownUntil;
     /// <summary>Tarnfeld: eingeschaltet (<see cref="Flight.Cloak"/>). Gespeichert, gehasht nur wenn gesetzt.</summary>
     public bool Cloaked;
+    /// <summary>Option „Immer tarnen“ (nur eigene Schiffe, <see cref="Simulation.CloakAuto"/>): das Schiff schaltet sein Tarnfeld selbst ein, sobald die Regeln es erlauben. Gespeichert, gehasht nur wenn gesetzt.</summary>
+    public bool AutoCloak;
+    /// <summary>Heimatbasis vom Spieler gewählt (<see cref="Simulation.ShipHome"/>): dann gelten Notfall und Auftragsende dort; sonst ist <see cref="HomeBase"/> der Kaufort. Gespeichert, gehasht nur wenn gesetzt.</summary>
+    public bool HomeChosen;
     /// <summary>Raketenlenkung: fehlende Täuschkörper im Magazin (0 = voll); siehe <see cref="Combat.Countermeasures"/>. Gespeichert, gehasht nur wenn gesetzt.</summary>
     public float FlaresMissing;
     /// <summary>Raketenlenkung: ausgestoßene Täuschkörper wirken bis zu diesem Tick (ausschließlich).</summary>

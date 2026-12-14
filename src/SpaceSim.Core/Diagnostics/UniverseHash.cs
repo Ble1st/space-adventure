@@ -86,6 +86,8 @@ public static class UniverseHash
             if (s.JumpTarget.Value != 0) { Mix(0x5A01UL); Mix((ulong)s.JumpTarget.Value); MixF(s.JumpCharge); MixF(s.JumpFrom.X); MixF(s.JumpFrom.Y); }   // Sprungantrieb lädt (nur wenn gesetzt)
             if (s.JumpCooldownUntil != 0) { Mix(0x5A02UL); Mix((ulong)s.JumpCooldownUntil); }   // Sprungantrieb kühlt ab
             if (s.Cloaked) Mix(0x5A03UL);   // Tarnfeld an
+            if (s.AutoCloak) Mix(0x5A04UL);   // Option „Immer tarnen“ (nur wenn gesetzt)
+            if (s.HomeChosen) Mix(0x5A05UL);   // vom Spieler gewählte Heimatbasis (nur wenn gesetzt)
             if (s.FlaresMissing != 0f) { Mix(0x6E01UL); MixF(s.FlaresMissing); }   // Raketenlenkung: Täuschkörpermagazin
             if (s.FlaresUntil != 0) { Mix(0x6E02UL); Mix((ulong)s.FlaresUntil); }
             if (s.JammerOn) Mix(0x6E03UL);   // Störsender an

@@ -978,6 +978,9 @@ public sealed class ShipSave
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Vec2? JumpFrom { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long JumpCooldownUntil { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Cloaked { get; set; }
+    /// <summary>Optionen je eigenem Schiff (additiv): „Immer tarnen“, vom Spieler gewählte Heimatbasis.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool AutoCloak { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool HomeChosen { get; set; }
     /// <summary>Gegenmaßnahmen (additiv): fehlende Täuschkörper, Täuschkörper aktiv bis Tick, Störsender an.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float FlaresMissing { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long FlaresUntil { get; set; }

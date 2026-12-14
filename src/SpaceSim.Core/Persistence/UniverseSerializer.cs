@@ -468,7 +468,7 @@ public static class UniverseSerializer
             MissionCargo = sh.MissionCargo,   // Runde 41
             Name = sh.CustomName.Length > 0 ? sh.CustomName : null,
             JumpTarget = sh.JumpTarget.Value, JumpCharge = sh.JumpCharge, JumpFrom = sh.JumpTarget.Value != 0 ? sh.JumpFrom : null,   // Sprungantrieb
-            JumpCooldownUntil = sh.JumpCooldownUntil, Cloaked = sh.Cloaked,   // Tarnfeld
+            JumpCooldownUntil = sh.JumpCooldownUntil, Cloaked = sh.Cloaked, AutoCloak = sh.AutoCloak, HomeChosen = sh.HomeChosen,   // Tarnfeld, Schiffsoptionen
             FlaresMissing = sh.FlaresMissing, FlaresUntil = sh.FlaresUntil, JammerOn = sh.JammerOn,   // Raketenlenkung: Gegenmaßnahmen
             Systems = ToSave(sh.Systems),
             CarrierHome = sh.CarrierHome.Value, CarrierReturnSince = sh.CarrierReturnSince < 0 ? null : sh.CarrierReturnSince, CarrierFought = sh.CarrierFought,   // Träger
@@ -504,7 +504,7 @@ public static class UniverseSerializer
             RentPaidDays = sh.RentPaidDays, MissionCargo = sh.MissionCargo, DerelictUntil = sh.DerelictUntil,   // Runde 41
             CustomName = sh.Name ?? "",
             JumpTarget = new SectorId(sh.JumpTarget), JumpCharge = sh.JumpCharge, JumpFrom = sh.JumpFrom ?? default,   // Sprungantrieb
-            JumpCooldownUntil = sh.JumpCooldownUntil, Cloaked = sh.Cloaked,   // Tarnfeld
+            JumpCooldownUntil = sh.JumpCooldownUntil, Cloaked = sh.Cloaked, AutoCloak = sh.AutoCloak, HomeChosen = sh.HomeChosen,   // Tarnfeld, Schiffsoptionen
             FlaresMissing = sh.FlaresMissing, FlaresUntil = sh.FlaresUntil, JammerOn = sh.JammerOn,   // Raketenlenkung: Gegenmaßnahmen
             Systems = FromSave(sh.Systems),
             CarrierHome = new ShipId(sh.CarrierHome), CarrierReturnSince = sh.CarrierReturnSince ?? -1, CarrierFought = sh.CarrierFought,   // Träger

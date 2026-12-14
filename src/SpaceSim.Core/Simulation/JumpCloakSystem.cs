@@ -16,12 +16,13 @@ public sealed class JumpCloakSystem : ISimSystem
     {
         _work.Clear();
         foreach (var s in u.Ships.Values)
-            if (s.Cloaked || s.JumpTarget.Value != 0) _work.Add(s);
+            if (s.Cloaked || s.JumpTarget.Value != 0 || s.AutoCloak) _work.Add(s);
         if (_work.Count == 0) return;
         _work.Sort((a, b) => a.Id.Value.CompareTo(b.Id.Value));
         foreach (var s in _work)
         {
             Cloak.Check(u, s);
+            CloakAuto.Step(u, s);   // Option „Immer tarnen“ (nur eigene Schiffe, nicht das selbst geflogene)
             if (s.JumpTarget.Value != 0 && s.Id != u.PlayerShip && s.IsPlayer) JumpDrive.Abort(u, s, "ship", "Schiffswechsel");
             JumpDrive.Step(u, s, dt);
         }
