@@ -30,6 +30,7 @@ public class WellePTests
     static Universe World(Action<EconomyRules>? tweak = null)
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
+        SektorgroesseTests.RevertSektorgroesse(def);   // Sektorgröße: auf die Welt davor kalibriert
         def.Rules!.InfluenceFullStations = 0;
         TuermeRaketenPolizeiTests.RevertTuermeRaketenPolizei(def);   // gesetzlose Ziele: diese Welle prüft die Fahndung der alten Regel (TuermeRaketenPolizeiTests: eigens an)
         WelleQTests.RevertWelleQ(def);   // Welle P für sich prüfen (Welle Q ändert Zuschussempfänger, Vertragsgröße, Ausbaukosten)

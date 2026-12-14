@@ -52,7 +52,7 @@ public class IdleShelfTests
         Assert.False(code.IdleShelfActive);
         Assert.Equal(20000, code.IdleShelfTicks);
         Assert.Equal(0.5f, code.IdleShelfPriceFactor);
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         Assert.True(u.Rules.IdleShelfActive);   // Standardwelt schaltet ein
         Assert.Equal(20000, u.Rules.IdleShelfTicks);
         Assert.Equal(0.5f, u.Rules.IdleShelfPriceFactor);
@@ -67,7 +67,7 @@ public class IdleShelfTests
     [Fact]
     public void UnberührtesRegal_WirdNachAblaufBilliger_ZielSinkt_EinmalJePeriode_Mindestens1()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         u.Rules.YardKeepConstructionKeys = new();   // Welle O (B3b): reactor_mk1 ist Bauschiff-Teil — hier die Leerlaufregel ohne Untergrenze
         Assert.True(u.Rules.IdleShelfActive);
         var (st, e, good) = Regal(u);
@@ -107,7 +107,7 @@ public class IdleShelfTests
     [Fact]
     public void KaufVomRegal_SetztZurück_PreisNormal_ZielBleibt_SenktErstNachErneutemAblauf()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         u.Rules.YardKeepConstructionKeys = new();   // Welle O (B3b): reactor_mk1 ist Bauschiff-Teil — hier die Leerlaufregel ohne Untergrenze
         var (st, e, good) = Regal(u);
         e.Amount = e.Target;
@@ -146,7 +146,7 @@ public class IdleShelfTests
     [Fact]
     public void LieferungAnsRegal_SetztZurück()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         var (st, e, good) = Regal(u);
         st.Credits = 1_000_000f;
         var ship = u.Ships[u.PlayerShip];
@@ -166,7 +166,7 @@ public class IdleShelfTests
     [Fact]
     public void SchalterAus_KeineÄnderung_LastMoveBleibtNull()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         u.Rules.IdleShelfActive = false;
         var (st, e, good) = Regal(u);
         e.Amount = e.Target;
@@ -188,7 +188,7 @@ public class IdleShelfTests
     [Fact]
     public void SpeichernLaden_Bitgleich_mitLastMoveUndGesunkenemZiel()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         var (st, e, good) = Regal(u);
         e.Amount = e.Target;
         u.Tick = 20000;
@@ -217,7 +217,7 @@ public class IdleShelfTests
     {
         // Regalverbrauch, der nicht über das Rückkaufbuch läuft (ShipPurchase.Consume: KI-Flotte, Polizei, Kriegsschiffe, Spielerkauf; Upgrades,
         // Reparatur …), setzt das Regal genauso zurück: das System vergleicht den Bestand alle 100 Ticks mit dem zuletzt beobachteten
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         var (st, e, good) = Regal(u);
         e.Amount = e.Target;
         var sys = new IdleShelfSystem();
@@ -239,7 +239,7 @@ public class IdleShelfTests
     [Fact]
     public void NurModulregale_AndereRegaleUndLeereRegaleBleibenUnberührt()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         var sys = new IdleShelfSystem();
         // alle stock-only Einträge, die keine Modulwaren sind (Export, Instandhaltung, Forschungslager, Lagerhaus, Munition), auf vollen Bestand
         var others = new List<(Station St, GoodId G, StockEntry E)>();
@@ -270,7 +270,7 @@ public class IdleShelfTests
     {
         // Ein unberührtes Modulregal ganz zum halben Preis leerkaufen und anderswo verkaufen: der Gewinn ist höchstens der Rabatt auf den Regalbestand
         // (Ziel klein, einmal je 20000 Ticks je Regal); an derselben Station deckelt das Rückkaufbuch den Rückverkauf auf den Kaufpreis (kein Kreislauf)
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         new SimulationRunner().Run(u, 20);
         var (st, e, good) = Regal(u);
         e.Amount = MathF.Max(1f, e.Target);

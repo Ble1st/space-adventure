@@ -35,12 +35,23 @@ public static class TestWorlds
         rules.RangeScaleV2 = false; rules.HitCurveV2 = false; rules.RoleDistances = false;
     }
 
+    /// <summary>
+    /// Die Standardwelt wie vor „Sektorgröße“ (Maßstäbe und Ausgleichswerte der Runde 44), sonst unverändert wie <c>DemoUniverse.Create()</c> —
+    /// für ältere Tests, die auf Regalwerte, Flottengrenzen oder Wege dieser Welt kalibriert sind.
+    /// </summary>
+    public static Universe Runde44(ulong? seed = null)
+    {
+        var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
+        SektorgroesseTests.RevertSektorgroesse(def);
+        return WorldBuilder.Build(def, seed);
+    }
+
     /// <summary>Weltbeschreibung der Standardwelt mit den angegebenen Schaltern.</summary>
-    public static WorldDef Def(bool fuel = true, bool research = true)
+    public static WorldDef Def(bool fuel = true, bool research = true, bool newSectors = false)
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         def.Rules ??= new EconomyRules();
-        if (Environment.GetEnvironmentVariable("SPACESIM_SECTORS") != "v2") SektorgroesseTests.RevertSektorgroesse(def);   // Sektorgröße ×2: ältere Tests sind auf die Maßstäbe und Ausgleichswerte der Runde 44 kalibriert (SektorgroesseTests: eigens die neuen)
+        if (!newSectors && Environment.GetEnvironmentVariable("SPACESIM_SECTORS") != "v2") SektorgroesseTests.RevertSektorgroesse(def);   // Sektorgröße ×2: ältere Tests sind auf die Maßstäbe und Ausgleichswerte der Runde 44 kalibriert (SektorgroesseTests: eigens die neuen)
         def.Rules.FuelActive = fuel;
         def.Rules.ResearchActive = research;
         def.RandomNames = false;   // Phase 29: Tests behalten die festen Fraktionsnamen der Weltdatei (gewürfelte Namen: Phase29NamesTests)

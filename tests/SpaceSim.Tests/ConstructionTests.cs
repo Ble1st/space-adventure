@@ -96,7 +96,7 @@ public class ConstructionTests
     /// <summary>Standardwelt nach einem Tick (Preise gesetzt); der Lebenszyklus legt keine eigenen Baustellen an (Obergrenze = jetziger Stand + Reserve).</summary>
     static Universe World(int reserve = 0)
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         new SimulationRunner().Run(u, 1);
         u.Rules.MaxStations = u.Stations.Count + reserve;
         return u;
@@ -133,7 +133,7 @@ public class ConstructionTests
     [Fact]
     public void Content_BaustelleLagerhausBauschiffBrecher_UndStartbestandJeFraktion()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         Assert.Empty(u.StationTypes["build_site"].Recipes);
         Assert.Equal(new[] { "trade" }, u.StationTypes["build_site"].Services);
         Assert.Equal(new[] { "trade", "storage", "hangar", "taxi" }, u.StationTypes["warehouse"].Services);   // Phase 12
@@ -170,7 +170,7 @@ public class ConstructionTests
     {
         // SCHIFFE.md Abschnitt 10, Punkt 3: Kein Typ verlangt eine Ware, die nur er selbst herstellt; jedes Material hat einen anderen Hersteller-Typ,
         // der in der Startwelt steht (sonst bleibt nur der Notbau). Gilt für die Regel-Stückliste wie für eigene Listen.
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         foreach (var t in u.StationTypes.Values.Where(t => t.Key != u.Rules.ConstructionSiteType))
         {
             var bill = ConstructionRules.Bill(u, t);
@@ -210,7 +210,7 @@ public class ConstructionTests
     [Fact]
     public void Lebenszyklus_LegtBaustelleAn_InvestorZahltTreuhand_HoechstensZweiGleichzeitig()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         foreach (var st in u.Stations.Values) foreach (var e in st.Market.Values) e.Amount = e.Target;
         foreach (var st in u.Stations.Values) if (st.Market.TryGetValue(DemoUniverse.Food, out var f)) f.Amount = 0f;
         // Phase 9: Der Investor kommt aus einer gewichteten Ziehung — hier ist das Schiff der einzige, der Baukosten plus Reserve aufbringt
@@ -261,7 +261,7 @@ public class ConstructionTests
         Assert.False(u.Stations[built.Station].IsBuildSite);
         Assert.DoesNotContain(u.Stations.Values, s => s.IsBuildSite);
         // Welt ohne Baustellen-Typ (alte Spielstände): ebenfalls Direktbau
-        var u2 = DemoUniverse.Create();
+        var u2 = TestWorlds.Runde44();
         u2.StationTypes.Remove("build_site");
         Assert.False(ConstructionRules.UsesSites(u2, u2.StationTypes["farm"]));
     }
@@ -495,7 +495,7 @@ public class ConstructionTests
     [Fact]
     public void BankruptcyProtected_JsonAliasEssential_UndAlterSaveFeldEssential()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         Assert.All(u.Stations.Values, s => Assert.True(s.BankruptcyProtected));   // Startwelt: essential = vor Pleite geschützt
         var json = SaveGameJson.Write(u, Now);
         Assert.Contains("\"BankruptcyProtected\":true", json);
@@ -680,7 +680,7 @@ public class ConstructionTests
         new SimulationRunner().Run(loaded, 2000);
         Assert.Equal(UniverseHash.Compute(u), UniverseHash.Compute(loaded));
         // gleicher Seed → gleicher Verlauf
-        var a = DemoUniverse.Create(); var b = DemoUniverse.Create();
+        var a = TestWorlds.Runde44(); var b = TestWorlds.Runde44();
         new SimulationRunner().Run(a, 3000); new SimulationRunner().Run(b, 3000);
         Assert.Equal(UniverseHash.Compute(a), UniverseHash.Compute(b));
     }

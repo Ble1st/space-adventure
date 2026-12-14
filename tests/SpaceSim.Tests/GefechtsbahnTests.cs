@@ -62,6 +62,7 @@ public class GefechtsbahnTests
     static Universe World(bool simple)
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
+        SektorgroesseTests.RevertSektorgroesse(def);   // Sektorgröße: die Bahnmessungen sind auf die Maßstäbe der Runde 44 kalibriert
         def.Rules!.SimpleCombat = simple;
         StationsabstandTests.RevertStationSpread(def);   // Stationsabstand/Begleiter-Abstand: die Bahnmessungen sind auf die alten Positionen und Abstände kalibriert
         ReichweiteTests.RevertReichweite(def);   // Reichweiten (danach): die Bahnmessungen sind auf die alten Reichweiten und Abstände kalibriert

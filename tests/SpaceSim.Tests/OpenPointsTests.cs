@@ -21,7 +21,7 @@ public class OpenPointsTests
 {
     static (Universe u, Ship ship, Station st, GoodId ore) SellSetup()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         new SimulationRunner().Run(u, 1);   // Preise und abgeleitete Annahmegrenzen
         var st = u.Stations[new StationId(1)];   // Stahlwerk Alpha: nimmt Eisenerz
         var ship = u.Ships[u.PlayerShip];
@@ -214,7 +214,7 @@ public class OpenPointsTests
     [Fact]
     public void Rollencache_FolgtGeaendertenRezepten()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         var st = u.Stations[new StationId(1)];
         var steel = u.FindGood("steel")!.Id;
         Assert.True(st.Produces(steel) && !st.Consumes(steel));
@@ -234,7 +234,7 @@ public class OpenPointsTests
     [Fact]
     public void Marktindex_UndSchnappschuesse_FolgenAenderungen()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         var runner = new SimulationRunner();
         runner.Run(u, 1);
         var luxury = u.FindGood("luxury_goods")!.Id;
@@ -259,7 +259,7 @@ public class OpenPointsTests
     [Fact]
     public void Routencache_UeberTicks_GeschlossenesGateWirktSofort()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         var runner = new SimulationRunner();
         runner.Run(u, 1);
         var gate = u.Gates.Values.OrderBy(g => g.Id.Value).First();
@@ -288,7 +288,7 @@ public class OpenPointsTests
     [Fact]
     public void Kassen_JeAkteurAusEreignissenErklaerbar_MitSicherheitInstandhaltungSubventionUndBremse_20000Ticks()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         Assert.True(u.Rules.SecurityActive && u.Rules.MaintenanceShare > 0f && u.Rules.SubsidyPerDay > 0f && u.Rules.TreasuryTargetShare > 0f);
         var start = u.Actors.Values.ToDictionary(a => a.Id, a => (double)a.Treasury.Credits);
         var flow = new Dictionary<ActorId, double>();
@@ -340,7 +340,7 @@ public class OpenPointsTests
     [InlineData(true, true, true)]     // Erz knapp, Filter aus → Hütte (alte Regel)
     public void Stationsbau_RohstoffFilter_KeineHuetteBeiKnappemErz(bool oreScarce, bool filterOff, bool expectSteelworks)
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         new MarketSystem().Step(u, 1);
         u.Rules.BuildChecksRawOre = !filterOff;
         u.LastStationBuildTick = -1_000_000;
@@ -363,7 +363,7 @@ public class OpenPointsTests
     [Fact]
     public void Exportgebot_JeWare_InhaltPruefungDeckelUndSpeichern()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         var gamma = u.Stations[new StationId(39)];
         var cfg = ExportRules.ConfigOf(u, gamma)!;
         var food = u.FindGood("food")!.Id; var cg = u.FindGood("consumer_goods")!.Id; var lux = u.FindGood("luxury_goods")!.Id;
