@@ -74,6 +74,7 @@ public partial class SelfTest
 			case 20:
 			{
 				var at = sec.TestStationScreen(_rtStation);
+				GD.Print($"[selftest] RT: vor dem langen Drücken Wisch={Ui.Kit.KitScroll.Swiping} Ziehen={Ui.Kit.KitScroll.Dragging} Menü={sec.PopupOpen} Stelle={at}");
 				if (at is null) { Fail("RT: Station nicht auf der Sektorkarte"); return true; }
 				LongPressAt(f, 20, at.Value);
 				return false;
