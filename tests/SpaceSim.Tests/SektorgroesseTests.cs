@@ -21,7 +21,8 @@ public class SektorgroesseTests
 
     // Die neuen Ausgleichswerte der Weltdatei (zum Erkennen beim Zurücknehmen; Werte aus der Messreihe, docs/STATIONEN.md „Sektorgröße ×2“)
     internal const int NeuMaxTraders = 180, NeuMaxMiners = 145, NeuExportDelay = 400, NeuEscortMin = 400, NeuFounderMin = 6;
-    internal const float NeuRaidReach = 700f, NeuPoliceRange = 1200f, NeuRecipeStock = 450f, NeuExportTarget = 7000f;
+    internal const float NeuOverstock = 3.5f, NeuExpandCredits = 9000f, NeuInputTarget = 70f;
+    internal const float NeuRaidReach = 700f, NeuPoliceRange = 1200f, NeuRecipeStock = 300f, NeuExportTarget = 7000f;
 
     /// <summary>
     /// Ältere, auf die Maßstäbe der Runde 44 kalibrierte Tests: Standardwelt wie vor der Runde „Sektorgröße ×2“ (Maßstäbe und alle Ausgleichswerte zurück).
@@ -40,6 +41,17 @@ public class SektorgroesseTests
         if (r.RecipeStockTarget == NeuRecipeStock) r.RecipeStockTarget = 150f;
         if (r.ExportDelayTicks == NeuExportDelay) r.ExportDelayTicks = 800;
         if (r.EscortMinRemainingTicks == NeuEscortMin) r.EscortMinRemainingTicks = 200;
+        if (r.OverstockFactor == NeuOverstock) r.OverstockFactor = 2.5f;
+        if (r.FleetExpandCredits == NeuExpandCredits) r.FleetExpandCredits = 4000f;
+        foreach (var t in def.StationTypes)
+        {
+            if (t.ModuleFactory is { } mf && mf.InputTarget == NeuInputTarget)
+            {
+                mf.InputTarget = 20f;
+                if (mf.Ticks == 12 && mf.Target == 8f) { mf.Ticks = 20; mf.Target = 5f; }
+            }
+            if (t.Key == "shipyard" && t.Stocks is { } ys && ys.TryGetValue("reactor_mk1", out var rs) && rs[0] == 12f) ys["reactor_mk1"] = new[] { 5f, 5f };
+        }
         foreach (var t in def.StationTypes) if (t.Export is { } ex && ex.TargetValue == NeuExportTarget) ex.TargetValue = 5000f;
         foreach (var g in def.Ships) if (g.Role is "trader" or "miner" && g.Count % 2 == 0 && g.Count >= NeuFounderMin) g.Count /= 2;
         // Treibstoffverbrauch je Strecke: in der neuen Weltdatei halbiert (Wege ×2,3 bei gleichem Tempo — der Spritpreis je Fahrt bleibt), hier wieder verdoppelt
@@ -91,7 +103,7 @@ public class SektorgroesseTests
         var neu = WorldBuilder.Build(NeueWelt(), 5);
         var altDef = NeueWelt(); RevertSektorgroesse(altDef);
         var alt = WorldBuilder.Build(altDef, 5);
-        float Mean(Universe u) => (float)u.Gates.Values.Average(g => Vec2.Distance(g.Position, u.Stations.Values.First(s => s.Sector == g.Sector).Position));
+        float Mean(Universe u) => (float)u.Gates.Values.Where(g => u.Stations.Values.Any(s => s.Sector == g.Sector)).Average(g => Vec2.Distance(g.Position, u.Stations.Values.First(s => s.Sector == g.Sector).Position));
         Assert.True(Mean(neu) > 1.8f * Mean(alt), $"{Mean(alt)} → {Mean(neu)}");
     }
 
@@ -114,7 +126,21 @@ public class SektorgroesseTests
         Assert.Equal(65, def.Rules.MaxMiners);
         Assert.Equal(350f, def.Rules.RaidReach);
         Assert.Equal(800, def.Rules.ExportDelayTicks);
+        Assert.Equal(2.5f, def.Rules.OverstockFactor);
+        Assert.Equal(20f, def.StationTypes.First(s => s.Key == "drive_works").ModuleFactory!.InputTarget);
+        Assert.Equal(20, def.StationTypes.First(s => s.Key == "drive_works").ModuleFactory!.Ticks);
+        Assert.Equal(5f, def.StationTypes.First(s => s.Key == "shipyard").Stocks!["reactor_mk1"][0]);
         Assert.Equal(51, def.Ships.Where(g => g.Role == "trader").Sum(g => g.Count));
+    }
+
+    [Fact]
+    public void Zuruecknehmen_Standardwelt20000_BitgleichMitDemStandVorDerRunde()
+    {
+        // Der Hash der Standardwelt (Balance-Werkzeug, 20 000 Ticks) vor „Sektorgröße ×2“ (Stand 05bcc53) — mit der Rücknahme wieder derselbe
+        var def = NeueWelt(); RevertSektorgroesse(def);
+        var u = WorldBuilder.Build(def);
+        new SimulationRunner().Run(u, 20000);
+        Assert.Equal(0x0688B23C048BF5EFUL, SpaceSim.Core.Diagnostics.UniverseHash.Compute(u));
     }
 
     public static IEnumerable<object[]> Seeds() => Enumerable.Range(1, 12).Select(i => new object[] { (ulong)(i * 104729 + 17) });

@@ -104,10 +104,11 @@
   "miningAnchors": true,
   "armedTraderBaseline": 6,
   "raidRatePerTick": 0.0065,
+  "fleetExpandCredits": 9000,
   "maxTraders": 180,
   "raidReach": 700,
   "policeResponseRange": 1200,
-  "recipeStockTarget": 450,
+  "recipeStockTarget": 300,
   "exportDelayTicks": 400,
   "missionTransportRewardPerMinute": 30,
   "missionPatrolRewardPerMinute": 30,
@@ -433,7 +434,7 @@
   "fleetFlexWeight": 0.75,
   "fuelActive": true,
   "consumerMaxBidFactor": 2,
-  "overstockFactor": 2.5,
+  "overstockFactor": 3.5,
   "exportOverstockFactor": 3,
   "maxBuilders": 6,
   "maxActiveSites": 3,
@@ -1188,8 +1189,8 @@
      5
     ],
     "reactor_mk1": [
-     5,
-     5
+     12,
+     12
     ],
     "chem_engine_s": [
      5,
@@ -1409,9 +1410,9 @@
      "cargo"
     ],
     "maxTier": 3,
-    "ticks": 20,
-    "target": 5,
-    "inputTarget": 20
+    "ticks": 12,
+    "target": 8,
+    "inputTarget": 70
    },
    "recipes": [],
    "stocks": {
@@ -1450,7 +1451,7 @@
     "maxTier": 2,
     "ticks": 20,
     "target": 5,
-    "inputTarget": 20
+    "inputTarget": 70
    },
    "recipes": [
     {
@@ -1490,9 +1491,9 @@
      "utility"
     ],
     "maxTier": 3,
-    "ticks": 20,
-    "target": 5,
-    "inputTarget": 20
+    "ticks": 12,
+    "target": 8,
+    "inputTarget": 70
    },
    "recipes": [],
    "stocks": {
