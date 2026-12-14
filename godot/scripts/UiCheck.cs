@@ -408,6 +408,19 @@ public partial class UiCheck : Node
 				var t = tab;
 				Add("schiffsmenue-" + t.ToString().ToLowerInvariant(), () => { _m.HudRef.Toast("", 0.01f); _m.TestOpenShipMenu(_m.Session.U.PlayerShip, t); }, 12);   // Welle K: ein Spielereignis-Hinweis (z. B. „Nebelmark gehört jetzt dir“ nach dem Sitz der Prüfung) gehört nicht zum Schiffsmenü
 			}
+			// Schiffsoptionen (FLOTTEN.md 23): Heimatbasis-Auswahl in Flotte, Mehrfachwahl und Schiffsmenü
+			Add("kz-flotte-heimat", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Fleet); var fl = _m.HudRef.CcFleet; if (FleetCheckShip() is { } fid) { fl.Select(fid); fl.TestOpenHomePick(); } }, 12);
+			Add("kz-besitz-mehrfach-heimat", () =>
+			{
+				var w = u();
+				if (_m.TestDocked) _m.TestUndock();
+				var ids = w.Ships.Values.Where(x => x.IsPlayer && x.Id != w.PlayerShip).Take(3).Select(x => x.Id).ToList();
+				_m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Assets);
+				var a = _m.HudRef.CcAssets;
+				a.TestSetMulti(true); a.TestMultiSelect(ids);
+				a.TestMultiButton("opthome")?.TestPress();
+			}, 12);
+			Add("schiffsmenue-befehl-heimat", () => { _m.HudRef.Toast("", 0.01f); _m.TestOpenShipMenu(_m.Session.U.PlayerShip, SpaceAdventure.Ui.Screens.ShipMenuScreen.Tab.Command); _m.HudRef.ShipMenu.TestOptionHome?.TestPress(); }, 12);
 			Add("kz-flotte-liefern", () => { _m.TestOpenCcArea(SpaceAdventure.Ui.Screens.CommandAreas.Fleet); var fl = _m.HudRef.CcFleet; if (FleetCheckShip() is { } fid) { fl.Select(fid); fl.TestChoose(SpaceSim.Core.Model.CommandKinds.Deliver); } }, 12);   // Nachtrag 1c: Liefern mit Verlustschutz-Schalter
 			// Ausbau Punkt 16: beschränktes Wissen — Universum mit „?“ und gewähltem unbekanntem Sektor, Comms-Diplomatie mit „Intel kaufen“, Behörde mit Intel
 			Add("kz-erkundung-universum", () =>

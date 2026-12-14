@@ -516,7 +516,7 @@ public sealed class Universe
         foreach (var ship in Ships.Values)
         {
             if (ship.DockedAt == id) ship.DockedAt = default;   // Phase 12: Liegeplatz weg
-            if (ship.HomeBase == id) ship.HomeBase = default;
+            if (ship.HomeBase == id) { ship.HomeBase = default; ship.HomeChosen = false; }
             bool affected = ship.Order switch
             {
                 TradeOrder o => o.Buy == id || o.Sell == id,

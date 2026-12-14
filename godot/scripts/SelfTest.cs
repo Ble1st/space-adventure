@@ -2903,6 +2903,7 @@ public partial class SelfTest : Node
 			case 222: if (HimmelWeltfestStage(_frame - _stageStart)) Next(); break;   // Himmel weltfest: Planet bleibt in der Weltrichtung, wandert bei Kurven durchs Bild (SelfTest.HimmelWeltfest.cs)
 			case 224: if (TuermeRaketenPolizeiStage(_frame - _stageStart)) Next(); break;   // Türme drehen sichtbar, Raketen erst geradeaus, Piratenangriff ohne Polizei (SelfTest.TuermeRaketenPolizei.cs)
 			case 230: if (RearCamStage(_frame - _stageStart)) Next(); break;   // Freie Kamera bleibt hinter dem Schiff, bis der Spieler sie wegdreht (SelfTest.RearCam.cs)
+			case 310: if (SchiffsoptionenStage(_frame - _stageStart)) Next(); break;   // Schiffsoptionen: Immer tarnen und Heimatbasis in Flotte, Mehrfachwahl, Schiffsmenü (SelfTest.Schiffsoptionen.cs)
 			case 280: if (BaustellenStage(_frame - _stageStart)) Next(); break;   // Baustellen-Paket: Gründung als Baustelle, Baustand (Schild, Zielkarte, Übersicht), Polier schwebt und klappt den Arm aus, Polizeiwache (SelfTest.Baustellen.cs)
 			case 270: if (SpalterStage(_frame - _stageStart)) Next(); break;   // Spalter nur nah: „zu weit“, Strahl/Riss/Bersten, NPC-Brecher (SelfTest.Spalter.cs)
 			case 271: if (GeldverlaufStage(_frame - _stageStart)) Next(); break;   // Geldverlauf: Tipp auf die Credits, Filter, Zeitraum, Kommandozentrale, Zurück (SelfTest.Geldverlauf.cs)
@@ -2955,7 +2956,7 @@ public partial class SelfTest : Node
 
 	void Next() { _stage++; _stageStart = _frame; Ui.Screens.CommandScreen.TestHoldRebuild = false; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
-	const int LastStage = 290;
+	const int LastStage = 310;
 	string _p25RaiderEnd = "";
 	int _p25RaiderFight;
 	List<SectorId> _p8Sectors = new(); readonly HashSet<string> _p8Types = new(); int _p8Over;

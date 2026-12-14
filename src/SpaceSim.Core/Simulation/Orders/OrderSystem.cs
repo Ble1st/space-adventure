@@ -77,6 +77,7 @@ public sealed class OrderSystem : ISimSystem
             ship.CommandStep = 0;
             if (ship.IsPlayer && ship.Role != ShipRole.Player && ship.Transit is null) ship.Role = ShipRole.Player;
             u.Events.Publish(new CommandEnded(ship.Id, cmd.Kind, status == CommandStatus.Done ? "done" : "failed", text));
+            ShipHome.AfterCommand(u, ship, cmd.Kind, status == CommandStatus.Done);   // gewählte Heimatbasis: nach einem Arbeitsbefehl heim
         }
     }
 
@@ -93,8 +94,9 @@ public sealed class OrderSystem : ISimSystem
     static bool StepEmergency(Universe u, Ship ship)
     {
         // Phase 27: Polizei und Piraten (Kasse des Besitzers) versorgen sich an ihrer Heimatbasis, nicht an der nächsten Reparaturstation
-        var target = u.Rules.FleetCombat && UnitSupport.IsServiceUnit(ship) && ReturnExecutor.Home(u, ship) is { } home ? home
-            : ReturnExecutor.NearestWith(u, ship, Services.RepairService.ServiceKey) ?? ReturnExecutor.Home(u, ship);
+        var target = ShipHome.EmergencyTarget(u, ship)   // gewählte Heimatbasis des Spielers, wenn sie Reparatur/Treibstoff bietet
+            ?? (u.Rules.FleetCombat && UnitSupport.IsServiceUnit(ship) && ReturnExecutor.Home(u, ship) is { } home ? home
+            : ReturnExecutor.NearestWith(u, ship, Services.RepairService.ServiceKey) ?? ReturnExecutor.Home(u, ship));
         if (target is null) return true;   // nirgends Hilfe erreichbar: Befehl weiter (die Hülle regeneriert langsam angedockt)
         var s = OrderMove.MoveTo(u, ship, target.Sector, target.DockPoint(ship.Id), target.Id, out bool there);
         if (there)

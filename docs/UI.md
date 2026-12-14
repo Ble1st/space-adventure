@@ -354,3 +354,7 @@ Datenquelle ist `SpaceSim.Core/Simulation/ConstructionInfo` (docs/STATIONEN.md �
   Wirtschaftsbauten stehen zusammen darin; die Liste „Bauen“ behält ihre Zeilen „Eigene Baustellen“.
 - **Prüfung:** Selbsttest-Stufe 280; `--ui-check` neue Zustände `flug-baustelle-ziel`, `kz-baustellen` (Umgebungsvariable `UICHECK_ONLY="a,b"` vermisst nur die genannten Zustände —
   die Einrichtung der übrigen läuft trotzdem).
+
+## Schiffsoptionen: Immer tarnen und Heimatbasis (Befehlsscreen)
+
+Je eigenem Schiff zwei Optionen, Regeln in docs/FLOTTEN.md Abschnitt 23. **Flotte** (Detail des gewählten Schiffs, Zeile „Optionen“ unter Verhalten/Verband): Schalter „Immer tarnen“ (190 × 56; Zeile darunter: `aus` / `an · getarnt` / `an · wartet: <Grund>` / `an · du steuerst selbst`; ohne Tarnmodul gesperrt mit „kein Tarnfeld eingebaut“) und „Heimatbasis: <Station> · gewählt/Kaufort · ändern“ (öffnet statt der Befehlsziele die Auswahlliste: „Automatisch“ plus mögliche Stationen, wie die Zielwahl). **Besitz → Schiffe → Mehrfachwahl** („Optionen für alle“): derselbe Schalter für die ganze Auswahl und eine Heimatbasis-Liste (Zeile je Station mit „m/n“ passenden Schiffen). **Schiffsmenü → Befehl**: beide Optionen mit Liste inline. Die Oberfläche ruft nur `CloakAuto`/`ShipHome` auf.

@@ -39,12 +39,12 @@ public static class Cloak
     public static bool Fitted(Universe u, Ship ship) => u.Rules.Cloaking && ship.HasModel && ship.Stats.Cloak > 0f;
 
     /// <summary>Warum lässt sich die Tarnung jetzt nicht einschalten? null = möglich.</summary>
-    public static string? ToggleIssue(Universe u, Ship ship)
+    public static string? ToggleIssue(Universe u, Ship ship, bool allowTransit = false)
     {
         if (!u.Rules.Cloaking) return "Tarnfeld abgeschaltet";
         if (!ship.HasModel || ship.Stats.Cloak <= 0f) return "kein Tarnfeld eingebaut";
         if (ship.DockedAt.Value != 0) return "angedockt";
-        if (ship.Transit is not null) return "unterwegs";
+        if (ship.Transit is not null && !allowTransit) return "unterwegs";   // allowTransit: Flottenschiffe fliegen ihre Befehle als Reise (Option „Immer tarnen“)
         if (u.Fights.IsEngaged(ship.Id)) return "im Gefecht";
         if (u.PendingEncounters.Any(e => e.Target == ship.Id)) return "Warnung läuft";
         float surplus = ship.Stats.PowerOutput - ship.Stats.PowerDraw;
@@ -53,13 +53,13 @@ public static class Cloak
     }
 
     /// <summary>Tarnung einschalten (prüft <see cref="ToggleIssue"/>); liefert den Grund der Ablehnung oder null.</summary>
-    public static string? TurnOn(Universe u, Ship ship)
+    public static string? TurnOn(Universe u, Ship ship, bool allowTransit = false, string reason = "on")
     {
         if (ship.Cloaked) return null;
-        if (ToggleIssue(u, ship) is { } issue) return issue;
+        if (ToggleIssue(u, ship, allowTransit) is { } issue) return issue;
         ship.Cloaked = true;
         ship.RecomputeStats(u);
-        u.Events.Publish(new CloakChanged(ship.Id, true, "on"));
+        u.Events.Publish(new CloakChanged(ship.Id, true, reason));
         return null;
     }
 
@@ -85,6 +85,7 @@ public static class Cloak
         "power" => "Strom fehlt",
         "ship" => "Schiffswechsel",
         "jump" => "Sprung",
+        "auto" => "automatisch („Immer tarnen“)",
         _ => reason,
     };
 
@@ -96,7 +97,7 @@ public static class Cloak
     {
         if (!ship.Cloaked) return;
         string? why = !u.Rules.Cloaking || ship.Stats.Cloak <= 0f ? "module"
-            : ship.IsPlayer && ship.Id != u.PlayerShip ? "ship"   // Ausbau Punkt 5: KI-Schmuggler tarnen sich selbst
+            : ship.IsPlayer && ship.Id != u.PlayerShip && !ship.AutoCloak ? "ship"   // Ausbau Punkt 5: KI-Schmuggler tarnen sich selbst
             : ship.DockedAt.Value != 0 ? "docked"
             : u.Fights.IsEngaged(ship.Id) ? "combat"
             : ship.AnchorRock != 0 ? "mining"

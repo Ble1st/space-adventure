@@ -201,7 +201,7 @@ public sealed partial class FleetScreen : CommandScreen, ISessionScreen
 		}
 
 		// Befehlsraster (aus der Registry, gesperrt nach Fähigkeit/Ziel); Touch-Ziele 56 px. Ausbau Punkt 1/1b: sechs Spalten, Höhe der Karte nach Inhalt
-		At(det, Text(_pending is null ? (isActive ? "Befehl geben (pausiert, solange du an Bord bist)" : "Befehl geben") : $"{CommandNames.Kind(_pending)}: Ziel wählen (oder Befehl erneut tippen)", 15, Cyan), 14, isActive ? 116 : 76, 590, 20);
+		At(det, Text(_pending is null ? (isActive ? "Befehl geben (pausiert, solange du an Bord bist)" : "Befehl geben") : _pending == HomePick ? "Heimatbasis wählen (oder „Heimatbasis“ erneut tippen)" : $"{CommandNames.Kind(_pending)}: Ziel wählen (oder Befehl erneut tippen)", 15, Cyan), 14, isActive ? 116 : 76, 590, 20);
 		_enabledCommands = 0;
 		_commandButtons.Clear();
 		var missing = new List<string>();
@@ -231,7 +231,7 @@ public sealed partial class FleetScreen : CommandScreen, ISessionScreen
 		}
 		// Zielwahl (Schritt 3) oder Grenzen der Automatik
 		float ty = (isActive ? 138f : 98f) + (i + 5) / 6 * 60f + 4f;
-		ty = _pending is { } pk ? BuildTargets(det, u, ship, pk, ty) : BuildLimits(det, u, ty);
+		ty = _pending == HomePick ? BuildHomePick(det, u, ship, ty) : _pending is { } pk ? BuildTargets(det, u, ship, pk, ty) : BuildLimits(det, u, ty);
 
 		// Verhalten (Regeln des Verbands, wenn das Schiff in einem ist)
 		At(det, Text("Verhalten", 14, Cyan), 14, ty + 18, 86, 20);
@@ -245,7 +245,8 @@ public sealed partial class FleetScreen : CommandScreen, ISessionScreen
 			rx += 128;
 		}
 		BuildSquadronRow(det, u, ship, ty + 62, cancel: true);
-		_messageY = ty + 126;
+		float oy = ty + 126;
+		_messageY = BuildShipOptions(det, u, ship, oy);   // Optionen: Immer tarnen, Heimatbasis
 		if (_message.Length == 0 && missing.Count > 0) { _message = "Gesperrt, Fähigkeit fehlt: " + string.Join(", ", missing); _msgOk = true; Message(det, dim: true); _message = ""; }
 		else Message(det);
 		FitCard(det, _messageY + 44f);
