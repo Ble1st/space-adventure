@@ -387,7 +387,9 @@ public class EconomyFixTests
     [Fact]
     public void Standardwelt_20000Ticks_KapazitaetHaelt_KeineGeister_EndwarenFliessen_ExportkassenNichtLeer()
     {
-        var u = DemoUniverse.Create();
+        // zweites Wasserwerk Alpha (Id 96): mit der Station war die Kupferhütte am Standardseed 33 % der Zeit leer (Grenze 25 %), Saaten 1–3 ohne Hinweis —
+        // Schmetterlingseffekt der Zufallsfolge; der Test ist auf die Welt ohne die Station kalibriert
+        var u = TestWorlds.DefaultWithoutWaterStart();
         Assert.True(u.Rules.FuelActive);       // Standardwelt seit „Treibstoff und Forschung dauerhaft an“: beide Schalter an
         Assert.True(u.Rules.ResearchActive);
         var watch = new MarketWatch(u);

@@ -411,7 +411,7 @@ Der Grundwert um 16 % liegt dicht an der Grenze 17 %, deshalb wurde die Wasserba
 - **Zweites Wasserwerk in Alpha** (Station 96 „Wasserwerk Alpha II“, Typ `water_plant`, geschützt, bei (−60, 105) nahe dem Eisgürtel (−80, 80); `maxStations` 79 → 80, Lebenszyklus-Spielraum wie vorher).
   Verworfen: größerer Wasserpuffer der Farmen (Ziel 150 / Bestand 300; Ø 15,6 %, Standardseed 21,3 %), weniger Linienschiffe (`maxLiners` 4, Standardseed 18,1 %), längere Kaufsperre (5000 Ticks, unverändert 18,0 %).
 - Zurücknahme für ältere Tests: `TestWorlds.RevertWaterStart` (entfernt Station 96, `maxStations` − 1) steht in `TestWorlds.Def` und als erste Zeile von `SchutzKonvoiTests.RevertSchutz`;
-  die Referenz-Hash-Tests und die älteren Kalibrierungen bleiben so unverändert. Der Wassertest misst jetzt **mit** Linien und mit dem zweiten Wasserwerk (der Notbehelf `RevertPassengers` ist entfernt, Grenze 17 % unverändert).
+  die Referenz-Hash-Tests und die älteren Kalibrierungen bleiben so unverändert. Tests, die die Standardwelt direkt bauen und auf die Zufallsfolge ohne die Station kalibriert sind (Bautests, Zu-Fuß-Schürfen, Welle A/P, Langlauf `EconomyFixTests` — dort war die Kupferhütte am Standardseed 33 % leer, Saaten 1–3 ohne Hinweis), nehmen sie mit `TestWorlds.DefaultWithoutWaterStart`/`RevertWaterStart` zurück; Tests mit `maxStations`-Rechnung zählen die Station mit. Der Wassertest misst jetzt **mit** Linien und mit dem zweiten Wasserwerk (der Notbehelf `RevertPassengers` ist entfernt, Grenze 17 % unverändert).
 
 | 20000 Ticks, Standardseed | Linien an, ein Wasserwerk (vorher) | Linien aus | Linien an, zweites Wasserwerk (jetzt) |
 |---|---|---|---|

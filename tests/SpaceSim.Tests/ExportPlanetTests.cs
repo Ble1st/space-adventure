@@ -308,7 +308,7 @@ public class ExportPlanetTests
         Assert.False(u.Stations.ContainsKey(new StationId(25)));   // Treibstoffraffinerien fehlen
         Assert.False(u.Stations.ContainsKey(new StationId(26)));
         Assert.DoesNotContain(u.Stations.Values, s => s.TypeKey == "fuel_refinery");
-        Assert.Equal(FileMaxStations() - 9, u.Rules.MaxStations);   // Bau-Spielraum bleibt gleich: −9 weggelassene Wirtschaftsstationen (fünf Treibstoffraffinerien, zwei Gasraffinerien, zwei Anreicherungsanlagen)
+        Assert.Equal(FileMaxStations() - 10, u.Rules.MaxStations);   // (−1: zweites Wasserwerk Alpha, das die Test-Welt nicht hat)   // Bau-Spielraum bleibt gleich: −9 weggelassene Wirtschaftsstationen (fünf Treibstoffraffinerien, zwei Gasraffinerien, zwei Anreicherungsanlagen)
         var reg = StationServices.Default();
         Assert.All(u.Stations.Values, s => Assert.False(reg.TryGet("refuel", out var r) && r.IsAvailable(u, s)));
         // Reise ohne Verbrauch, Spieler ohne Verbrauch und ohne Notantrieb, Notruf zwecklos, Planung ohne Tankstopp
@@ -341,7 +341,7 @@ public class ExportPlanetTests
         new SimulationRunner().Run(u, 1);
         Assert.True(u.Rules.FuelActive);
         Assert.True(u.Stations.ContainsKey(new StationId(25)) && u.Stations.ContainsKey(new StationId(26)));
-        Assert.Equal(FileMaxStations(), u.Rules.MaxStations);   // Treibstoff an: der Wert der Weltdatei gilt unverändert
+        Assert.Equal(FileMaxStations() - 1, u.Rules.MaxStations);   // (−1: zweites Wasserwerk Alpha, das die Test-Welt nicht hat) Treibstoff an: der Wert der Weltdatei gilt unverändert
         Assert.True(StationServices.Default().TryGet("refuel", out var refuel) && refuel.IsAvailable(u, u.Stations[new StationId(25)]));
         var trader = IdleTrader(u);
         float tank = trader.TotalFuel;
@@ -410,6 +410,7 @@ public class ExportPlanetTests
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         ForschungAusbauTests.RevertResearchExpansion(def);   // Ausbau Punkt 7 kam danach
         BanditenTests.RevertBandits(def);   // Ausbau Punkt 17 kam danach (Rücknahmekette: erst Banditen, dann Luxusexport-Start)
+        TestWorlds.RevertWaterStart(def);   // das zweite Wasserwerk Alpha kam noch später
         int maxBefore = def.Rules!.MaxStations;
         RevertLuxuryStart(def);
         Assert.Equal(maxBefore - 2, def.Rules!.MaxStations);

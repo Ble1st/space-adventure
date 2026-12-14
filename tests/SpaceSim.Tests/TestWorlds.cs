@@ -48,6 +48,14 @@ public static class TestWorlds
         if (removed > 0 && def.Rules is { } r) r.MaxStations -= removed;
     }
 
+    /// <summary>Standardwelt ohne das zweite Wasserwerk Alpha (Id 96) — für ältere Tests, die auf die Zufallsfolge der Welt ohne die Station kalibriert sind (<see cref="RevertWaterStart"/>).</summary>
+    public static Universe DefaultWithoutWaterStart()
+    {
+        var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
+        RevertWaterStart(def);
+        return WorldBuilder.Build(def, null, null);
+    }
+
     public static WorldDef Def(bool fuel = true, bool research = true)
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());

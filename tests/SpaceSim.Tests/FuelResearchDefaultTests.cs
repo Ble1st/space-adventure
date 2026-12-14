@@ -25,7 +25,7 @@ public class FuelResearchDefaultTests
         var off = TestWorlds.DefaultOff();
         int Free(Universe w) => w.Rules.MaxStations - StationProtection.CountEconomic(w);
         Assert.Equal(Free(off), Free(u));
-        Assert.Equal(off.Rules.MaxStations + 9, u.Rules.MaxStations);   // Gasernte: + zwei Gasraffinerien; Fusion: + zwei Anreicherungsanlagen (reine Treibstoffhersteller)
+        Assert.Equal(off.Rules.MaxStations + 10, u.Rules.MaxStations);   // + zweites Wasserwerk Alpha (Id 96, Def nimmt es zurück); Gasernte: + zwei Gasraffinerien; Fusion: + zwei Anreicherungsanlagen (reine Treibstoffhersteller)
     }
 
     [Theory]

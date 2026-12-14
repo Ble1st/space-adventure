@@ -96,7 +96,7 @@ public class ConstructionTests
     /// <summary>Standardwelt nach einem Tick (Preise gesetzt); der Lebenszyklus legt keine eigenen Baustellen an (Obergrenze = jetziger Stand + Reserve).</summary>
     static Universe World(int reserve = 0)
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.DefaultWithoutWaterStart();   // zweites Wasserwerk Alpha: die Bautests sind auf die Welt ohne die Station kalibriert
         new SimulationRunner().Run(u, 1);
         u.Rules.MaxStations = u.Stations.Count + reserve;
         return u;

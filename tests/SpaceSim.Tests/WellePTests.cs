@@ -31,6 +31,7 @@ public class WellePTests
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         def.Rules!.InfluenceFullStations = 0;
+        TestWorlds.RevertWaterStart(def);   // zweites Wasserwerk Alpha: die Gegenbehörden-Zählung ist auf die Welt ohne die Station kalibriert
         TuermeRaketenPolizeiTests.RevertTuermeRaketenPolizei(def);   // gesetzlose Ziele: diese Welle prüft die Fahndung der alten Regel (TuermeRaketenPolizeiTests: eigens an)
         WelleQTests.RevertWelleQ(def);   // Welle P für sich prüfen (Welle Q ändert Zuschussempfänger, Vertragsgröße, Ausbaukosten)
         tweak?.Invoke(def.Rules!);

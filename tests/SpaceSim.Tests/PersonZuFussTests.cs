@@ -20,7 +20,7 @@ public class PersonZuFussTests
 {
     static Universe World()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.DefaultWithoutWaterStart();   // zweites Wasserwerk Alpha: der Schürfer verkaufte sonst dort statt zu fliegen
         new SimulationRunner().Run(u, 1);
         u.PlayerWallet.Credits = 50_000f;
         return u;
