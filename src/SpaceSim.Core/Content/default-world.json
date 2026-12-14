@@ -451,7 +451,7 @@
   "shipSizeScales": [1, 1.8, 3.6, 6],
   "wormholes": true,
   "pilotRanks": true,
-  "maxStations": 79,
+  "maxStations": 80,
   "maxStationsPerSector": 10,
   "fleetFlexWeight": 0.75,
   "fuelActive": true,
@@ -2022,6 +2022,13 @@
       -10,
       35
      ],
+     "essential": true
+    },
+    {
+     "id": 96,
+     "type": "water_plant",
+     "name": "Wasserwerk Alpha II",
+     "pos": [-60, 105],
      "essential": true
     },
     {

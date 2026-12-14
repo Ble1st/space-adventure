@@ -36,10 +36,23 @@ public static class TestWorlds
     }
 
     /// <summary>Weltbeschreibung der Standardwelt mit den angegebenen Schaltern.</summary>
+    /// <summary>
+    /// Zweites Wasserwerk in Alpha (Id 96, „Wasserwerk Alpha II“, Wasserwerk-Nachtrag zu den Fahrgastlinien, docs/FLOTTEN.md Abschnitt 13) zurücknehmen:
+    /// Station entfernen, <c>maxStations</c> um 1 senken (Lebenszyklus-Spielraum wie vorher). Ältere Tests und die Referenz-Hash-Tests sind auf die Welt
+    /// ohne diese Station kalibriert (erste Zeile in <c>SchutzKonvoiTests.RevertSchutz</c> und in <see cref="Def"/>).
+    /// </summary>
+    internal static void RevertWaterStart(WorldDef def)
+    {
+        int removed = 0;
+        foreach (var s in def.Sectors) removed += s.Stations.RemoveAll(st => st.Type == "water_plant" && st.Id == 96);
+        if (removed > 0 && def.Rules is { } r) r.MaxStations -= removed;
+    }
+
     public static WorldDef Def(bool fuel = true, bool research = true)
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         def.Rules ??= new EconomyRules();
+        RevertWaterStart(def);   // zweites Wasserwerk Alpha: ältere Tests sind auf die Welt ohne die Station kalibriert (CargoWaterOreTests: eigens an)
         def.Rules.FuelActive = fuel;
         def.Rules.ResearchActive = research;
         def.RandomNames = false;   // Phase 29: Tests behalten die festen Fraktionsnamen der Weltdatei (gewürfelte Namen: Phase29NamesTests)

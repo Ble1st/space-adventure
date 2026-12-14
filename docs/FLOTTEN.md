@@ -398,6 +398,32 @@ Die Preise bleiben im Zielbereich (alle Waren Ø 0,3–2,3 × Basis wie ohne Lin
 verließen die Welt in 60000 Ticks nie (keine unrentable Linie). Der Hinweis „Passagierkabine M/S: 0 Fahrten“ des Balance-Tools entfällt (Kabinen gehen jetzt zu den Werften). Im 20000-Tick-Lauf
 stand einmal „Hüllenplatten 64 % am oberen Deckel“ am Hauptsitz einer Gilde (die Kabine M braucht 2 Hüllenplatten, drei je Pelikan) — im 60000-Tick-Lauf nicht mehr; beobachten. Der
 Regalzielwert der Kabine M an den Werften ist [3, 3] (drei je Pelikan; [1, 1] vorher), der einzige Eingriff in die NPC-Wirtschaft außer der Zahlung des Fahrgelds.
+
+**Nachtrag: trockene Farmen (Befund Test `Standardwelt_20000Ticks_WasserFuerBeideFarmen_…`, 18,0 % mit gegen 14,0 % ohne Linien, Grenze 17 %).**
+Gemessen mit einer Messsonde über 20000 Ticks (Proben ab Tick 2000 alle 20 Ticks, vier Farmen, Saaten 0 = Standard und 1–7; Ausgaben `/home/gerd/.cache/wasser/probe.txt`).
+Teilschalter am Standardseed: ohne Linien 14,0 %; `maxLiners` 0 (Taxis bleiben, kaufen aber ohne Linie nichts) = ohne Linien (bitgleich); `maxTaxis` 0 = 16,9 %; Regal Kabine M [1, 1] 15,4 %;
+Fahrgeld 0 (`passengerPayShare` 0) 23,7 % — also kein Ursachenpfad über Fahrgeld, Treibstoff (Treibstoffbestand je Station Ø 150,3–151,5 in allen Läufen) oder Kauf aus der
+Fraktionskasse. Die Streuung je Saat ist groß: trockene Proben je Saat 0–7 mit Linien 18,0/15,1/20,0/10,8/16,8/10,6/19,0/17,7 % (Ø 16,0), ohne Linien 14,0/12,0/19,6/11,5/17,0/16,9/23,8/15,7 % (Ø 16,3).
+**Ergebnis: die Linien haben keinen messbaren systematischen Einfluss auf das Wasser** (Ø 16,0 gegen 16,3 %); der Standardseed war mit 18,0 % ein Ausreißer der Zufallsfolge (Pelikane verschieben nur Zeitpunkte:
+die Eislieferungen an die Wasserwerke blieben ähnlich — Alpha 4675 gegen 3857, Borealis 4247 gegen 4457 —, aber bei den Wasserwerken Borealis/Aurelia war der Eisbestand in 175/250 statt 23/128 von 901 Proben leer).
+Der Grundwert um 16 % liegt dicht an der Grenze 17 %, deshalb wurde die Wasserbasis gestärkt statt die Grenze zu lockern:
+
+- **Zweites Wasserwerk in Alpha** (Station 96 „Wasserwerk Alpha II“, Typ `water_plant`, geschützt, bei (−60, 105) nahe dem Eisgürtel (−80, 80); `maxStations` 79 → 80, Lebenszyklus-Spielraum wie vorher).
+  Verworfen: größerer Wasserpuffer der Farmen (Ziel 150 / Bestand 300; Ø 15,6 %, Standardseed 21,3 %), weniger Linienschiffe (`maxLiners` 4, Standardseed 18,1 %), längere Kaufsperre (5000 Ticks, unverändert 18,0 %).
+- Zurücknahme für ältere Tests: `TestWorlds.RevertWaterStart` (entfernt Station 96, `maxStations` − 1) steht in `TestWorlds.Def` und als erste Zeile von `SchutzKonvoiTests.RevertSchutz`;
+  die Referenz-Hash-Tests und die älteren Kalibrierungen bleiben so unverändert. Der Wassertest misst jetzt **mit** Linien und mit dem zweiten Wasserwerk (der Notbehelf `RevertPassengers` ist entfernt, Grenze 17 % unverändert).
+
+| 20000 Ticks, Standardseed | Linien an, ein Wasserwerk (vorher) | Linien aus | Linien an, zweites Wasserwerk (jetzt) |
+|---|---|---|---|
+| trockene Farm-Proben | 650/3604 = 18,0 % | 506/3604 = 14,0 % | 472/3604 = 13,1 % |
+| trockene Proben Ø Saaten 0–7 | 16,0 % | 16,3 % | 13,9 % |
+| Nahrungsexport | 16570 | 16947 | 17427 |
+| Treibstoff im Markt (Ø je Station) | 151,5 | 151,1 | 151,2 |
+| Fahrgäste zugestiegen | 2183 | 0 | 1691 |
+| Fahrgeld gesamt (Cr) | 292665 | 0 | 247772 |
+
+Balance-Tool (Release, 20000 Ticks, Standardseed, `/home/gerd/.cache/wasser/bal_neu.txt`): „Preise im Zielbereich“, Karte zusammenhängend, keine Pleitewelle, Exportsenken wie vorher (nur Exportnachfrage-Hinweise).
+
 Lieferbarkeit des Pelikans je Werft: Messtest `FahrgastLinienTests.Inhalt_PelikanWirdImLaufBeiWerftenLieferbar_Messung` (Ausgabe im Testprotokoll). Mit 6 Linien und 20000 Ticks
 Laufzeit stehen 6 Linienschiffe und 3 Taxis (Standardwelt, Samen 11: nach 5000 Ticks 1, nach 10000 2, nach 15000 3 Linienschiffe, die übrigen folgen im Takt des Werftlagers). Im Balance-Lauf (anderer Samen und Namen) waren es nach 20000 Ticks 2/6 und nach 60000 Ticks 4/6 Linienschiffe: die Lieferbarkeit des Pelikans an den Werften begrenzt den Aufbau, nicht die Nachfrage.
 
