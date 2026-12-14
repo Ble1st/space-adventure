@@ -475,6 +475,13 @@ Seeds 1–3 bei 20 000 Ticks (4–11 gegen 3–8): alle sechs Läufe „Preise i
 (größere `raidReach`, längere Wege der Händler = mehr Gelegenheit), Gefechte laufen weiter; Polizeieingriffe 20 gegen 8. (3) Das Rechnerauslastungsproblem verhindert saubere ms/Tick-Werte (1,1–2,1 je nach Last, vorher 0,95–1,3).
 (4) Geräte-Test auf dem Handy steht aus (Beschriftungsgrößen bei Kilometer-Abständen, Zeitraffer über 4–5 km im größten Sektor). (5) Die Rücknahme `fuelUse` ist wie oben gemessen nicht ratsam.
 
+**Nebenbefunde beim Zusammenführen (alle behoben, kein Regelwechsel).** (1) `MissionRules.OfferStale` hielt bei Kopfgeldangeboten die Schiffsnummer in `target` für eine Station und erklärte das Angebot für abgelaufen, sobald es keine Station
+mit dieser Nummer gab — sichtbar erst, seit die doppelte Gründerflotte die Schiffsnummern erhöhte (Selbsttest 42, „kein annehmbares Kopfgeld-Angebot“); jetzt gilt die Station-Prüfung nicht für `bounty` (Test `Kopfgeldangebot_MitHoherSchiffsnummer_...`).
+(2) Die Rücknahme `RevertSektorgroesse` halbierte die Gründerflotte bei mehrfachem Aufruf (Ketten rufen sie zweimal) mehrfach — jetzt nur solange sie noch die doppelte ist; außerdem steht sie als erste Zeile in `RevertSchutz`, damit Tests, die die Standardwelt selbst parsen,
+die Referenz-Hashes wieder erreichen; auf Runde 44 kalibrierte Tests bauen mit `TestWorlds.Runde44()` bzw. `RevertSektorgroesse` (EconomyFix, OpenPoints, ModuleGoods, Construction, IdleShelf, WelleP, Gefechtsbahn, Begegnungsbewegung). (3) Selbsttest: Stufe 320 nahm einen Sektor ohne
+andockbare Station (Nebelmark, 10,4) und wartete nicht auf das Zeichnen der Maßstabsleiste; Sonne (Stufe 197) lief bei vollem Schub im selben Bild gegen den Sonnenkörper, in dem das Schiff verglühte (Rennen Aufprall/Hitze, jetzt halber Regler);
+Target-Lock (Stufe 25/26) übernahm ein altes Abbauziel (Fels hat Vorrang vor dem Autopilotziel). Die Stufen „Tipp 5 öffnet die getroffene Zeile“ und „MW“ (Mehrfachwahl) sind auch auf main (05bcc53) lastabhängig (dort schlug „MW“ im Vergleichslauf einmal fehl).
+
 **Rücknahme für ältere Tests.** `SektorgroesseTests.RevertSektorgroesse(def)` schreibt die Maßstäbe der Runde 44 und alle obigen Werte zurück (erste Zeile von `Runde44ScaleTests.RevertRunde44`, und `TestWorlds.Def` ruft sie auf, außer
 `SPACESIM_SECTORS=v2`); der zurückgenommene 20 000-Tick-Hash ist wieder 0688B23C048BF5EF (Test `Zuruecknehmen_Standardwelt20000_BitgleichMitDemStandVorDerRunde`). Tests: `SektorgroesseTests`, Selbsttest-Stufe 320 (`SelfTest.Sektorgroesse.cs`).
 Die Messläufe des Vorgängers bei 6–16 (alle Stufen des Ausgleichs, Messreihe: Flotten, Puffer, Annahmegrenze, Modulwerke, Treibstoff) stehen im Git-Verlauf (a8e54b7) dieses Abschnitts.
