@@ -100,14 +100,14 @@ def laser_s_mk2(b):
 @weapon("laser_m", "turret")
 def laser_m(b):
     housing(b, 1.12, "Steel")
-    b.box(1.0, 0.16, 0.06, M("HullDark"), loc=(0, -0.45, 0.85))
+    b.box(1.0, 0.16, 0.06, M("HullDark"), loc=(0, -0.45, 0.82))        # liegt auf dem Gehaeuse (Oberkante 0,8), schwebte vorher 0,02 darueber
     tips = []
     for o in (-0.27, 0.27):
         t = barrel(b, o, 0.45, 1.85, 0.11)
         brake(b, t, 0.11)
         b.sphere(0.075, M("Light"), seg=6, rings=4, loc=t + V(0, 0.03, 0))
         tips.append(t)
-    b.box(0.34, 0.5, 0.08, M("HullDark"), loc=(0, 0.1, 0.86))
+    b.box(0.34, 0.5, 0.08, M("HullDark"), loc=(0, 0.1, 0.83))
     return tips
 
 
@@ -116,7 +116,7 @@ def laser_l(b):
     """Schwere Laserkanone: breiter Aufbau, zwei dicke Rohre mit Kuehlmantel, leuchtende Linse am Rohrende."""
     housing(b, 1.3, "Steel")
     b.cyl(1.0, 0.14, M("HullDark"), seg=10, loc=(0, 0, 0.37))            # Schutzring um den Aufsatz
-    b.box(0.5, 0.9, 0.22, M("ShipArmor"), loc=(0, 0.1, 1.0))
+    b.box(0.5, 0.9, 0.22, M("ShipArmor"), loc=(0, 0.1, 0.9))           # Aufsatz sitzt auf dem Gehaeuse (Oberkante 0,8); stand 0,09 darueber
     tips = []
     for o in (-0.3, 0.3):
         a = V(o, 0.35, ZB + 0.08)

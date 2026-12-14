@@ -1,0 +1,94 @@
+{
+ "gates/gate_destroyed": [
+  {
+   "all": true,
+   "reason": "zerstoertes Tor: abgebrochene Ringsegmente und Truemmer driften absichtlich frei"
+  }
+ ],
+ "ships/prospector": [
+  {
+   "node": "Rotor_CoreDrill",
+   "maxdist": 0.012,
+   "reason": "drehender Kernbohrer: Spiel zum Gehaeuse"
+  }
+ ],
+ "ships/quarry": [
+  {
+   "node": "Rotor_Mill",
+   "maxdist": 0.012,
+   "reason": "drehende Fraeswalze: Spiel zum Gehaeuse"
+  }
+ ],
+ "debris/wreck_s_0": [
+  {
+   "all": true,
+   "reason": "Wrack: aufgerissene Huelle, abgesprengte Platten und Rippen schweben absichtlich"
+  }
+ ],
+ "debris/wreck_s_1": [
+  {
+   "all": true,
+   "reason": "Wrack: aufgerissene Huelle, abgesprengte Platten und Rippen schweben absichtlich"
+  }
+ ],
+ "debris/wreck_s_2": [
+  {
+   "all": true,
+   "reason": "Wrack: aufgerissene Huelle, abgesprengte Platten und Rippen schweben absichtlich"
+  }
+ ],
+ "debris/wreck_m_0": [
+  {
+   "all": true,
+   "reason": "Wrack: aufgerissene Huelle, abgesprengte Platten und Rippen schweben absichtlich"
+  }
+ ],
+ "debris/wreck_m_1": [
+  {
+   "all": true,
+   "reason": "Wrack: aufgerissene Huelle, abgesprengte Platten und Rippen schweben absichtlich"
+  }
+ ],
+ "debris/wreck_m_2": [
+  {
+   "all": true,
+   "reason": "Wrack: aufgerissene Huelle, abgesprengte Platten und Rippen schweben absichtlich"
+  }
+ ],
+ "debris/wreck_l_0": [
+  {
+   "all": true,
+   "reason": "Wrack: aufgerissene Huelle, abgesprengte Platten und Rippen schweben absichtlich"
+  }
+ ],
+ "debris/wreck_l_1": [
+  {
+   "all": true,
+   "reason": "Wrack: aufgerissene Huelle, abgesprengte Platten und Rippen schweben absichtlich"
+  }
+ ],
+ "debris/wreck_l_2": [
+  {
+   "all": true,
+   "reason": "Wrack: aufgerissene Huelle, abgesprengte Platten und Rippen schweben absichtlich"
+  }
+ ],
+ "debris/wreck_xl_0": [
+  {
+   "all": true,
+   "reason": "Wrack: aufgerissene Huelle, abgesprengte Platten und Rippen schweben absichtlich"
+  }
+ ],
+ "debris/wreck_xl_1": [
+  {
+   "all": true,
+   "reason": "Wrack: aufgerissene Huelle, abgesprengte Platten und Rippen schweben absichtlich"
+  }
+ ],
+ "debris/wreck_xl_2": [
+  {
+   "all": true,
+   "reason": "Wrack: aufgerissene Huelle, abgesprengte Platten und Rippen schweben absichtlich"
+  }
+ ]
+}

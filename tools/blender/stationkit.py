@@ -620,7 +620,7 @@ class Builder:
             v.co *= k
         return self._to_object(sharp_angle)
 
-    def _attach_floating(self, max_gap=0.25, overlap=0.004):
+    def _attach_floating(self, max_gap=0.25, overlap=0.0015):
         """Lose Teile (eigene Netzinseln) bis zur Beruehrung an den Hauptkoerper schieben: kein frei fliegendes Bauteil
         mehr. Abstand und Richtung kommen von den Flaechen (BVH), nicht von Eckpunkten oder Umgebungsboxen. Nur Luecken
         bis max_gap * Ausdehnung werden geschlossen; deterministisch, Reihenfolge nach Groesse."""
@@ -654,19 +654,20 @@ class Builder:
             faces = {f.index: f for v in vs for f in v.link_faces}
             polys = [tuple(idx[x.index] for x in f.verts) for f in faces.values()]
             if not polys:
-                return None, vs
-            return BVHTree.FromPolygons([v.co.copy() for v in vs], polys, epsilon=0.0), vs
+                return None, vs, None
+            coords = [v.co.copy() for v in vs]
+            return BVHTree.FromPolygons(coords, polys, epsilon=0.0), vs, (coords, polys)
 
         attached = [islands[0]]
         rest = islands[1:]
         while rest:
-            ta, va = tree(attached)
+            ta, va, ga = tree(attached)
             best = None
             for isl in rest:
-                ti, vi = tree([isl])
+                ti, vi, gi = tree([isl])
                 if ta is None or ti is None:
                     continue
-                if ta.overlap(ti):
+                if self._really_touch(ta, ga, ti, gi):
                     best = (0.0, isl, None)
                     break
                 for v in vi:                       # Inselpunkt -> Hauptflaeche
@@ -682,7 +683,7 @@ class Builder:
             d, isl, vec = best
             partner = self._mirror_partner(isl, rest)
             if vec is not None and overlap * ext < d <= max_gap * ext:
-                move = vec.normalized() * (d + 5.0 * overlap * ext)   # etwas einsinken, damit es sichtbar fest sitzt
+                move = vec.normalized() * (d + self._sink(isl, vec.normalized(), overlap, ext))   # etwas einsinken, damit es sichtbar fest sitzt
                 for v in isl:
                     v.co += move
                 if partner is not None:
@@ -694,6 +695,164 @@ class Builder:
             if partner is not None:
                 rest.remove(partner)
                 attached.append(partner)
+        self._attach_cleanup(ext, max_gap, overlap)
+
+    def _attach_cleanup(self, ext, max_gap, overlap, passes=6):
+        """Nachpruefung nach dem Ansetzen: Inseln, die sich beruehren/durchdringen/dicht beieinander liegen, bilden eine
+        Gruppe; die Gruppe mit den meisten Ecken ist der Rumpf. Jede andere Gruppe haengt noch frei und wird als Ganzes
+        bis zur Beruehrung an den Rumpf geschoben (Kleinteile, die nur aneinander haengen - z. B. ein Paar Sensorboxen
+        oder Spiegelinseln, die mit der Verschiebung ihres Partners an anderer Stelle landeten -, bleiben so nicht
+        schwebend). Mehrere Durchgaenge, weil das Verschieben weitere Beruehrungen ergibt."""
+        from mathutils.bvhtree import BVHTree
+        bm = self.bm
+        touch = overlap * ext
+        for _ in range(passes):
+            bm.verts.ensure_lookup_table()
+            seen, islands = set(), []
+            for v in bm.verts:
+                if v.index in seen:
+                    continue
+                stack, isl = [v], []
+                seen.add(v.index)
+                while stack:
+                    a = stack.pop()
+                    isl.append(a)
+                    for e in a.link_edges:
+                        o = e.other_vert(a)
+                        if o.index not in seen:
+                            seen.add(o.index)
+                            stack.append(o)
+                islands.append(isl)
+            n = len(islands)
+            if n < 2:
+                return
+            info = []
+            for isl in islands:
+                idx = {v.index: i for i, v in enumerate(isl)}
+                faces = {f.index: f for v in isl for f in v.link_faces}
+                polys = [tuple(idx[x.index] for x in f.verts) for f in faces.values()]
+                coords = [v.co.copy() for v in isl]
+                bvh = BVHTree.FromPolygons(coords, polys, epsilon=0.0) if polys else None
+                lo = Vector(tuple(min(c[i] for c in coords) for i in range(3)))
+                hi = Vector(tuple(max(c[i] for c in coords) for i in range(3)))
+                info.append((bvh, coords, polys, lo, hi))
+            group = list(range(n))
+
+            def find(a):
+                while group[a] != a:
+                    group[a] = group[group[a]]
+                    a = group[a]
+                return a
+
+            for i in range(n):
+                if info[i][0] is None:
+                    continue
+                for j in range(i + 1, n):
+                    if info[j][0] is None or find(i) == find(j):
+                        continue
+                    if any(info[i][3][k] > info[j][4][k] + touch or info[j][3][k] > info[i][4][k] + touch for k in range(3)):
+                        continue
+                    close = False
+                    for c in info[i][1]:
+                        if info[j][0].find_nearest(c, touch)[0] is not None:
+                            close = True
+                            break
+                    if not close:
+                        for c in info[j][1]:
+                            if info[i][0].find_nearest(c, touch)[0] is not None:
+                                close = True
+                                break
+                    if close or self._really_touch(info[i][0], (info[i][1], info[i][2]), info[j][0], (info[j][1], info[j][2])):
+                        group[find(j)] = find(i)
+            members = {}
+            for i in range(n):
+                members.setdefault(find(i), []).append(i)
+            if len(members) < 2:
+                return
+            size = {r: sum(len(islands[i]) for i in m) for r, m in members.items()}
+            main = max(size, key=lambda r: (size[r], -r))
+            main_ids = [i for i in members[main] if info[i][0] is not None]
+            # Rumpfbaum aus allen Inseln der Hauptgruppe
+            mv = [v for i in main_ids for v in islands[i]]
+            midx = {v.index: k for k, v in enumerate(mv)}
+            mfaces = {f.index: f for v in mv for f in v.link_faces}
+            mpoly = [tuple(midx[x.index] for x in f.verts) for f in mfaces.values()]
+            mco = [v.co.copy() for v in mv]
+            mtree = BVHTree.FromPolygons(mco, mpoly, epsilon=0.0)
+            moved = False
+            for r in sorted(members, key=lambda r: -size[r]):
+                if r == main:
+                    continue
+                gv = [v for i in members[r] for v in islands[i]]
+                gidx = {v.index: k for k, v in enumerate(gv)}
+                gfaces = {f.index: f for v in gv for f in v.link_faces}
+                gpoly = [tuple(gidx[x.index] for x in f.verts) for f in gfaces.values()]
+                if not gpoly:
+                    continue
+                gco = [v.co.copy() for v in gv]
+                gtree = BVHTree.FromPolygons(gco, gpoly, epsilon=0.0)
+                best = None
+                for v in gv:
+                    hit = mtree.find_nearest(v.co)
+                    if hit[0] is not None and (best is None or hit[3] < best[0]):
+                        best = (hit[3], hit[0] - v.co)
+                for v in mv:
+                    hit = gtree.find_nearest(v.co)
+                    if hit[0] is not None and (best is None or hit[3] < best[0]):
+                        best = (hit[3], v.co - hit[0])
+                if best is None:
+                    continue
+                d, vec = best
+                if touch < d <= max_gap * ext and vec.length > 1e-9:
+                    move = vec.normalized() * (d + self._sink(gv, vec.normalized(), overlap, ext))
+                    for v in gv:
+                        v.co += move
+                    moved = True
+            if not moved:
+                return
+
+    @staticmethod
+    def _really_touch(ta, geo_a, ti, geo_i, limit=600):
+        """BVH.overlap liefert nur Huellquader-Treffer (lange Dreiecke ueberlappen sich in der Box, ohne sich zu
+        beruehren): ein Paar zaehlt erst, wenn sich die Dreiecke wirklich durchdringen."""
+        from mathutils import geometry as geo
+
+        def tris(g, pi):
+            co, polys = g
+            p = polys[pi]
+            return [(co[p[0]], co[p[k]], co[p[k + 1]]) for k in range(1, len(p) - 1)]
+
+        def hit(t, u):
+            for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+                dv = b - a
+                ln = dv.length
+                if ln < 1e-9:
+                    continue
+                p = geo.intersect_ray_tri(u[0], u[1], u[2], dv / ln, a, True)
+                if p is not None and (p - a).length <= ln:
+                    return True
+            return False
+
+        for n, (pa, pi) in enumerate(ta.overlap(ti)):
+            if n >= limit:
+                break
+            for t in tris(geo_a, pa):
+                for u in tris(geo_i, pi):
+                    if hit(t, u) or hit(u, t):
+                        return True
+        return False
+
+    @staticmethod
+    def _sink(verts, dirn, overlap, ext):
+        """Einsinktiefe beim Ansetzen: 5 x Beruehrungstoleranz, aber hoechstens 40 % der Ausdehnung des Teils in
+        Schieberichtung - sonst wird ein kleiner Block durch duenne Rumpfteile hindurch auf die andere Seite gesetzt.
+        Flache Teile (Fenster, Leuchtflaechen: Dicke ~ 0) sinken nicht ein, sondern bleiben knapp ueber der Haut
+        (negative Einsinktiefe = 0.3 x Toleranz Abstand), damit sie nicht mit der Rumpffaeche z-fighten."""
+        proj = [v.co.dot(dirn) for v in verts]
+        thick = max(proj) - min(proj)
+        if thick < 0.5 * overlap * ext:
+            return -0.3 * overlap * ext
+        return min(5.0 * overlap * ext, 0.4 * thick)
 
     @staticmethod
     def _mirror_partner(isl, rest, tol=0.01):
@@ -739,6 +898,8 @@ class Builder:
                         sharp.data[ek[e]].value = True
         ob = bpy.data.objects.new(self.name, me)
         return ob
+
+
 
 
 def box_uv(objects, name="UVMap"):

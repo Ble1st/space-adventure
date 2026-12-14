@@ -160,11 +160,29 @@ def widen(b, f, parts=()):
             cx = sum(v.co.x for v in isl) / len(isl)
             for v in isl:
                 v.co.x += cx * (f - 1)
+    # Gelenkketten (Manipulator): jedes Glied wandert mit seinem Gelenk; liegt das naechste Gelenk bei anderem x, wird das Glied
+    # entlang seiner Laengsachse so geschert, dass sein Ende genau im naechsten Gelenk endet (sonst klafft zwischen Unterarm und Greifer
+    # eine Luecke, weil jedes Teil starr um den EIGENEN Gelenk-x verschoben wird).
+    arms = [rb for rb in parts if rb.kind == "arm"]
+    centers = {id(rb): rb.center.copy() for rb in parts}
+    nxt = {id(a): c for a, c in zip(arms, arms[1:])}
     for rb in parts:
-        dx = rb.center.x * (f - 1)
+        c0 = centers[id(rb)]
+        dx = c0.x * (f - 1)
+        shear = None
+        n = nxt.get(id(rb))
+        if n is not None:
+            e = centers[id(n)]
+            ln = e - c0
+            if ln.length_squared > 1e-9:
+                shear = (c0, ln, (e.x - c0.x) * (f - 1))
         rb.center.x += dx
         for v in rb.bm.verts:
             v.co.x += dx
+            if shear is not None:
+                a, ln, ddx = shear
+                t = max(0.0, min(1.0, (Vector((v.co.x - dx, v.co.y, v.co.z)) - a).dot(ln) / ln.length_squared))
+                v.co.x += ddx * t
 
 
 # ---------------------------------------------------------------- Steuerduesen (RCS) und Triebwerksduesen (Wenden und Steuerduesen)
@@ -354,6 +372,43 @@ def raise_turrets(b, key, parts):
         b.cyl(0.55 * getattr(rb, "tsize", 0.4), lift, M("HullDark"), seg=8, loc=base + ax * (lift / 2), rot=qdir(ax))
 
 
+def _hull_tree(ob):
+    from mathutils.bvhtree import BVHTree
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bm.transform(ob.matrix_world)
+    t = BVHTree.FromBMesh(bm)
+    bm.free()
+    return t
+
+
+def socket_foot(rb, tree, cen, q, tol=0.003, sink=0.012):
+    """Turm-/PD-Sockel schweben, wenn die Rumpfhaut unter ihnen tiefer liegt als die Sockelflaeche (Verbreiterung, schraege
+    Decks). Vom Sockelrand und der Mitte wird entlang der Drehachse abwaerts auf die Huelle gemessen und ein Fuss
+    (Zylinder, gleiche Achse, dreht mit) bis zur tiefsten Trefferstelle plus kleiner Einsinktiefe angesetzt. rb.bm ist
+    schon im lokalen Turmraum (Achse = +Z, Sockelboden bei z = 0), cen/q = Ort und Drehung des Nodes im Schiffsraum."""
+    low = min(v.co.z for v in rb.bm.verts)
+    base = [v for v in rb.bm.verts if v.co.z < low + 1e-4]
+    if not base:
+        return 0.0
+    r = max(math.hypot(v.co.x, v.co.y) for v in base)
+    ax = (q @ Vector((0, 0, 1))).normalized()
+    gap = 0.0
+    for lx, ly in ((0, 0), (0.8 * r, 0), (-0.8 * r, 0), (0, 0.8 * r), (0, -0.8 * r)):
+        p = cen + q @ Vector((lx, ly, low))
+        hit = tree.ray_cast(p + ax * 0.05, -ax, 0.5)
+        if hit[0] is None:
+            continue
+        g = hit[3] - 0.05 - 0.0
+        if g > tol:
+            gap = max(gap, g)
+    if gap <= 0.0:
+        return 0.0
+    h = gap + sink
+    rb.cyl(0.8 * r, h, M("HullDark"), seg=6, loc=(0, 0, low - h / 2 + sink * 0.5), caps=False)
+    return gap
+
+
 def build(key):
     fn = SHIPS[key][0]
     b = Builder(key)
@@ -389,6 +444,7 @@ def build(key):
         v.co = (v.co - c0) * k
     ob = b.finish(normalize="none")
     ob.name = "Hull"
+    hull_tree = _hull_tree(ob)
     info = {"rotors": [], "jaws": [], "contactRadius": 0.0, "hardpoints": [], "anchors": []}
     info["rcs"] = [{"pos": [round((p.x - c0.x) * k, 4), round((p.z - c0.z) * k, 4), round(-(p.y - c0.y) * k, 4)],
                     "dir": [round(d.x, 4), round(d.z, 4), round(-d.y, 4)], "kind": kd} for p, d, kd, _, _ in getattr(b, "rcs_out", [])]
@@ -408,6 +464,8 @@ def build(key):
             w = (v.co - c0) * k
             rmax = max(rmax, math.hypot(w.x - cen.x, w.z - cen.z))
             v.co = qi @ (w - cen)
+        if rb.kind in ("turret", "pd"):
+            socket_foot(rb, hull_tree, cen, q)
         po = rb.finish(normalize="none", attach=False)
         po.name = rb.name
         po.rotation_mode = "QUATERNION"

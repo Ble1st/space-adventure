@@ -381,7 +381,8 @@ def build_container(kind):
         b.cyl(0.14, 0.35, MAT("Steel"), seg=8, loc=(0, 0, 1.15))
         b.cyl(0.22, 0.08, MAT("Hazard"), seg=8, loc=(0, 0, 1.33))
         b.cyl(0.1, 0.4, MAT("Steel"), seg=8, loc=(0.6, 2.3, 0.85))
-        b.box(0.03, 1.2, 0.5, MAT("Accent"), loc=(W / 2 + 0.03, 0, 0.6))
+        # Kennschild auf dem Kessel (Normale 33,7 Grad nach oben), vorher frei neben dem Gitterrahmen
+        b.box(0.03, 1.2, 0.5, MAT("Accent"), loc=(0.907, 0, 0.605), rot=(0, -33.7, 0))
         b.sphere(0.13, MAT("LightRed"), seg=8, rings=4, loc=(W / 2 - 0.1, L / 2 - 0.1, H / 2 + 0.05))
     return b
 
@@ -398,8 +399,10 @@ def build_missile():
     for k in range(4):
         a = 45 + 90 * k
         d = Vector((math.cos(math.radians(a)), 0, math.sin(math.radians(a))))
-        b.box(0.02, 0.32, 0.17, MAT("HullDark"), loc=d * 0.19 + Vector((0, -0.8, 0)), rot=(0, -a, 0))
-        b.box(0.016, 0.16, 0.09, MAT("ShipPanel"), loc=d * 0.15 + Vector((0, 0.35, 0)), rot=(0, -a, 0))
+        # Flossen: Plattenebene enthaelt die Radialrichtung d (lokal Z = radial), Fuss 0,02 / 0,01 im Rumpf (r = 0,12);
+        # vorher lag die Platte tangential 0,07 ueber dem Koerper und schwebte
+        b.box(0.02, 0.32, 0.17, MAT("HullDark"), loc=d * (0.12 + 0.085 - 0.02) + Vector((0, -0.8, 0)), rot=(0, 90 - a, 0))
+        b.box(0.016, 0.16, 0.09, MAT("ShipPanel"), loc=d * (0.12 + 0.045 - 0.01) + Vector((0, 0.35, 0)), rot=(0, 90 - a, 0))
     return b
 
 
