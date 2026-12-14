@@ -1944,7 +1944,7 @@
    "name": "Sektor Alpha",
    "skybox": "white_local_star_no_nebulae",
    "sun": { "pos": [112, 271], "radius": 28, "color": "#f5f3ea", "kind": "white" },
-   "scale": 5.0,
+   "scale": 6.1,
    "owner": 1,
    "map": [
     0,
@@ -2112,7 +2112,7 @@
    "skybox": "desert_planet",
    "sun": { "pos": [121, -267], "radius": 28, "color": "#ffb565", "kind": "orange" },
    "skyboxYaw": 12,
-   "scale": 5.7,
+   "scale": 15.2,
    "owner": 1,
    "planet": { "name": "Korvan", "color": "#c79a6b", "radius": 420 },
    "map": [
@@ -2258,7 +2258,7 @@
    "skybox": "earthlike_planet",
    "sun": { "pos": [-141, -262], "radius": 30, "color": "#ffe08a", "kind": "yellow" },
    "skyboxYaw": 12,
-   "scale": 7.3,
+   "scale": 13.0,
    "owner": 2,
    "planet": { "name": "Thalassa", "color": "#3f86c9", "radius": 480 },
    "map": [
@@ -2425,7 +2425,7 @@
    "skybox": "blue_local_star_and_nebulae",
    "sun": { "pos": [122, 281], "radius": 34, "color": "#a8c8ff", "kind": "blue" },
    "skyboxYaw": 160,
-   "scale": 3.9,
+   "scale": 14.4,
    "owner": 2,
    "map": [
     1,
@@ -2593,7 +2593,7 @@
    "skybox": "blue_local_star_no_nebulae",
    "sun": { "pos": [-301, -59], "radius": 34, "color": "#a8c8ff", "kind": "blue" },
    "skyboxYaw": 70,
-   "scale": 4.1,
+   "scale": 11.9,
    "owner": 1,
    "map": [
     0,
@@ -2703,7 +2703,7 @@
    "skybox": "blue_local_star_and_nebulae",
    "sun": { "pos": [-137, -274], "radius": 34, "color": "#a8c8ff", "kind": "blue" },
    "skyboxYaw": -60,
-   "scale": 3.1,
+   "scale": 7.4,
    "owner": 1,
    "map": [
     1,
@@ -2841,7 +2841,7 @@
    "skybox": "red_local_star_and_nebulae",
    "sun": { "pos": [101, -304], "radius": 40, "color": "#ff6b4a", "kind": "red" },
    "skyboxYaw": 120,
-   "scale": 3.6,
+   "scale": 13.7,
    "owner": 3,
    "map": [
     2,
@@ -2978,7 +2978,7 @@
    "skybox": "earthlike_planet_close",
    "sun": { "pos": [-12, -298], "radius": 30, "color": "#ffe08a", "kind": "yellow" },
    "skyboxYaw": 16,
-   "scale": 3.0,
+   "scale": 8.8,
    "owner": 3,
    "map": [
     3,
@@ -3084,7 +3084,7 @@
    "name": "Sektor Nebelmark",
    "skybox": "white_local_star_and_nebulae",
    "sun": { "pos": [-259, -139], "radius": 28, "color": "#f5f3ea", "kind": "white" },
-   "scale": 3.8,
+   "scale": 9.3,
    "owner": 0,
    "map": [
     0,
@@ -3119,7 +3119,7 @@
    "skybox": "ice_planet",
    "sun": { "pos": [85, 281], "radius": 28, "color": "#e4ecff", "kind": "white" },
    "skyboxYaw": 12,
-   "scale": 5.6,
+   "scale": 14.7,
    "owner": 2,
    "map": [
     2,
@@ -3248,7 +3248,7 @@
    "skybox": "red_local_star_no_nebulae",
    "sun": { "pos": [8, 320], "radius": 40, "color": "#ff6b4a", "kind": "red" },
    "skyboxYaw": 200,
-   "scale": 7.9,
+   "scale": 14.5,
    "owner": 4,
    "map": [
     1,
@@ -3333,7 +3333,7 @@
    "skybox": "white_local_star_and_nebulae",
    "sun": { "pos": [-300, 40], "radius": 34, "color": "#e8eeff", "kind": "white" },
    "skyboxYaw": 250,
-   "scale": 4.4,
+   "scale": 6.7,
    "owner": 0,
    "map": [
     3,

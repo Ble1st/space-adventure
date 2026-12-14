@@ -948,9 +948,9 @@ public static class UniverseGenerator
             {
                 var t = c.Tpl!;
                 c.Name = c.JumpOnly ? Suffixed(jnames, ji++) : Suffixed(names, ni++);
-                c.Scale = c.JumpOnly ? MathF.Round(Range(3f, 5f), 1)
-                    : c.Role == "econ" && t.Scale > 0f ? MathF.Round(Math.Clamp(t.Scale + Range(-0.5f, 0.5f), 3f, 8f), 1)   // Maßstab der Vorlage (Wege wie in der Standardwelt)
-                    : MathF.Round(Range(3f, 8f), 1);
+                c.Scale = c.JumpOnly ? MathF.Round(Range(SectorScales.JumpMin, SectorScales.JumpMax), 1)
+                    : c.Role == "econ" && t.Scale > 0f ? MathF.Round(Math.Clamp(t.Scale + Range(-1f, 1f), SectorScales.Min, SectorScales.Max2), 1)   // Maßstab der Vorlage (Wege wie in der Standardwelt)
+                    : MathF.Round(Range(SectorScales.Min, SectorScales.Max2), 1);
                 var sd = new SectorDef
                 {
                     Id = c.Id, Name = "Sektor " + c.Name, Owner = c.Owner, Map = new float[] { c.X, c.Y }, Scale = c.Scale, Asteroids = t.Asteroids,
