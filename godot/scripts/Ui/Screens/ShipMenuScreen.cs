@@ -47,7 +47,7 @@ public sealed partial class ShipMenuScreen : Control, IScreen, ISessionScreen, I
 	}
 
 	public void ResetSession() { Current = Tab.Overview; ResetExtras(); foreach (var c in GetChildren()) { RemoveChild(c); c.QueueFree(); } }
-	public void Open() { Visible = true; _bpName = ""; _bpMsg = ""; Rebuild(); }   // Baupläne: Name/Meldung je Öffnen neu
+	public void Open() { Visible = true; _bpName = ""; _bpMsg = ""; _homePick = false; _optMsg = ""; Rebuild(); }   // Baupläne: Name/Meldung je Öffnen neu
 	public void Close() => Visible = false;
 
 	/// <summary>Neu aufbauen, wenn sich die angezeigten Werte geändert haben (nie bei gedrückter Taste oder laufendem Wisch).</summary>
@@ -76,7 +76,7 @@ public sealed partial class ShipMenuScreen : Control, IScreen, ISessionScreen, I
 		var u = Ctx.U;
 		if (!u.Ships.TryGetValue(Ship, out var s)) return "weg";
 		string cargo = string.Join(",", s.Cargo.Where(kv => kv.Value > 0.01f).OrderBy(kv => kv.Key.Value).Select(kv => $"{kv.Key.Value}:{kv.Value:0.0}"));
-		return $"{s.Sector.Value}|{s.DockedAt.Value}|{s.Transit is not null}|{(int)s.Hull}|{(int)s.ShieldNow}|{s.TotalFuel:0}|{cargo}|{Commands.Describe(u, s)}|{s.Squadron.Value}|{(int)u.WalletOf(s).Credits}|{u.PlayerShip.Value}|{u.PlayerOnFoot}|{Current}|{s.CustomName}|{TransferSig(u, s)}|{CarrierSig(u, s)}";
+		return $"{s.Sector.Value}|{s.DockedAt.Value}|{s.Transit is not null}|{(int)s.Hull}|{(int)s.ShieldNow}|{s.TotalFuel:0}|{cargo}|{Commands.Describe(u, s)}|{s.Squadron.Value}|{(int)u.WalletOf(s).Credits}|{u.PlayerShip.Value}|{u.PlayerOnFoot}|{Current}|{s.CustomName}|{TransferSig(u, s)}|{CarrierSig(u, s)}|{OptionsSig(s)}";
 	}
 
 	void Rebuild()
@@ -275,7 +275,7 @@ public sealed partial class ShipMenuScreen : Control, IScreen, ISessionScreen, I
 			var bSw = At(p, new KitButton("Übernehmen", new Vector2(200, 56)) { FontSize = 17 }, 552, y);
 			bSw.Pressed += () => SwitchRequested?.Invoke(sid);
 		}
-		return y + 64f;
+		return s.IsPlayer ? BuildOptions(p, u, s, w, y + 64f) : y + 64f;   // Schiffsoptionen: Immer tarnen, Heimatbasis
 	}
 
 	float BuildFleet(Control p, Universe u, Ship s, float w)

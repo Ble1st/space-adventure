@@ -128,7 +128,7 @@ public sealed partial class AssetsScreen
 		});
 		bForm.State = formIssue is null ? KitButtonState.Ready : KitButtonState.Disabled;
 
-		At(det, Text(_mPending is null ? "Befehl an die ganze Auswahl" : $"{CommandNames.Kind(_mPending)}: Ziel wählen (oder Befehl erneut tippen)", 15, Cyan), 14, 108, 590, 20);
+		At(det, Text(_mPending is null ? "Befehl an die ganze Auswahl" : _mPending == MultiHomePick ? "Heimatbasis für die Auswahl wählen" : $"{CommandNames.Kind(_mPending)}: Ziel wählen (oder Befehl erneut tippen)", 15, Cyan), 14, 108, 590, 20);
 		int i = 0;
 		foreach (var kind in FleetSelection.Kinds)
 		{
@@ -141,7 +141,9 @@ public sealed partial class AssetsScreen
 			i++;
 		}
 		float ty = 130 + (i + 5) / 6 * 62f + 4f;
-		if (_mPending is { } pk && sel.Count > 0) ty = BuildMultiTargets(det, u, sel, leader ?? sel[0], pk, ty);
+		ty = BuildMultiOptions(det, u, sel, ty);   // Optionen für alle: Immer tarnen, Heimatbasis
+		if (_mPending == MultiHomePick && sel.Count > 0) ty = BuildMultiHomePick(det, u, sel, ty);
+		else if (_mPending is { } pk && sel.Count > 0) ty = BuildMultiTargets(det, u, sel, leader ?? sel[0], pk, ty);
 		if (_mMsg.Length > 0)
 		{
 			var lines = Wrap(_mMsg, 13, 590);
