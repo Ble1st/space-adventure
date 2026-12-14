@@ -166,9 +166,22 @@ public partial class SelfTest
 			return false;
 		}
 		if (f >= s4 + 14 && f < s4 + 18) { FoTap(f, s4 + 14, () => FoTarget(_ => true), "Lieferroute"); return false; }
-		if (f == s4 + 19) { Check(u.Ships[_foM].Command is DeliverCommand, $"Liefern per Tipp ({fs.TestMessage})"); return false; }
+		// Im vollen Lauf ging der Tipp auf die Route mehrfach ins Leere (Ziele zwischen Hineinrollen und Drücken neu aufgebaut): bis zu zwei weitere echte Tipps,
+		// solange der Befehl noch nicht steht — mit Zustandszeile, damit ein bleibender Fehler die Ursache zeigt
+		for (int k = 1; k <= 2; k++)
+		{
+			int r0 = s4 + 14 + 5 * k;
+			if (f == r0) GD.Print($"[selftest] Liefern: nach Tipp {k} Befehl {u.Ships[_foM].Command?.Kind ?? "–"}, Taste {fs.TestCommandButton(CommandKinds.Deliver)?.State}, Ziele {string.Join(",", fs.TestTargetLabels)}");
+			if (f >= r0 && f < r0 + 4 && u.Ships[_foM].Command is not DeliverCommand)
+			{
+				if (f == r0 && fs.TestCommandButton(CommandKinds.Deliver)?.State != Ui.Kit.KitButtonState.On) FoTap(f, r0, () => fs.TestCommandButton(CommandKinds.Deliver), "Liefern (erneut)", quiet: true);
+				else FoTap(f, r0, () => FoTarget(_ => true), "Lieferroute (erneut)", quiet: true);
+				return false;
+			}
+		}
+		if (f == s4 + 29) { Check(u.Ships[_foM].Command is DeliverCommand, $"Liefern per Tipp ({fs.TestMessage}; Ziele {string.Join(",", fs.TestTargetLabels)})"); return false; }
 		// ── Sammelpunkt: C → „Sammeln“ → D „mit“ → Station ──
-		int s5 = s4 + 21;
+		int s5 = s4 + 31;
 		if (f >= s5 && f < s5 + 4) { FoTap(f, s5, () => FoRowButton(cc, FoRow(u, _foC)), "Schiff C"); return false; }
 		if (f >= s5 + 5 && f < s5 + 9) { FoTap(f, s5 + 5, () => fs.TestCommandButton(CommandKinds.Rally), "Sammeln"); return false; }
 		if (f >= s5 + 10 && f < s5 + 14) { FoTap(f, s5 + 10, () => fs.TestGroupButton(_foD), "„mit“ D"); return false; }
