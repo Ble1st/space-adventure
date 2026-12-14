@@ -53,7 +53,9 @@ public class SektorgroesseTests
             if (t.Key == "shipyard" && t.Stocks is { } ys && ys.TryGetValue("reactor_mk1", out var rs) && rs[0] == 12f) ys["reactor_mk1"] = new[] { 5f, 5f };
         }
         foreach (var t in def.StationTypes) if (t.Export is { } ex && ex.TargetValue == NeuExportTarget) ex.TargetValue = 5000f;
-        foreach (var g in def.Ships) if (g.Role is "trader" or "miner" && g.Count % 2 == 0 && g.Count >= NeuFounderMin) g.Count /= 2;
+        // Gründerflotte: nur halbieren, solange sie noch die verdoppelte ist (Händler 102 gegen 51) — der Aufruf ist von mehreren Ketten aus mehrfach möglich
+        if (def.Ships.Where(g => g.Role == "trader").Sum(g => g.Count) >= 100)
+            foreach (var g in def.Ships) if (g.Role is "trader" or "miner" && g.Count % 2 == 0 && g.Count >= NeuFounderMin) g.Count /= 2;
         // Treibstoffverbrauch je Strecke: in der neuen Weltdatei halbiert (Wege ×2,3 bei gleichem Tempo — der Spritpreis je Fahrt bleibt), hier wieder verdoppelt
         if (def.Modules.FirstOrDefault(m => m.Key == "chem_engine_s")?.Stats is { } cs && cs.TryGetValue("fuelUse", out var fu) && fu < 0.00075f)
             foreach (var m in def.Modules) if (m.Stats.TryGetValue("fuelUse", out var v)) m.Stats["fuelUse"] = v * 2f;
