@@ -341,6 +341,7 @@ Lücke gegenüber Interstellar Pilot 2, eigener Entwurf. Schalter `rules.carrier
 
 - **Inhalt:** Klasse `carrier` „Träger“ (XL, Hülle 1500, zwei schwere Bausätze, `hangarBays` 4) und Modell `carrier` „Albatros“ (zwei Reaktoren M, Fusionstriebwerk L, zwei Laser M, zwei Laser S, Schild M, Panzerung M, zwei Punktabwehr, Speicherbank). Alle Module liegen schon in den Werftregalen — **keine neuen Regale, keine neue Ware**: die NPC-Wirtschaft bleibt unberührt. Entscheidung: Hangarplätze sind ein Rumpfwert (`ShipClass.HangarBays`, JSON `hangarBays`); ein Modulwert `hangarBays` zählt in `ShipStats.HangarBays` mit, die Standardwelt hat aber kein Hangarmodul (ein neues Modul wäre eine neue Ware mit Fabrikrezept und Regal und hätte die KI-Wirtschaft verschoben).
 - **Bordjäger:** jedes bewaffnete eigene Schiff der Klasse S (Falke, Korsar, …). Eingeschleust liegt es in `Universe.Hangars` — außerhalb von `Universe.Ships`: nicht im Raum, nicht gezeichnet, kein System bewegt es, keine Liegegebühr. Im Hangar: Hülle +1 %/s, Schild, Munition, Raketen, Speicherbank, Täuschkörper sofort voll, Brände aus, Hitze ab (kostenlos, Bordversorgung).
+- **Bewusste Ausnahme von „keine kostenlose Reparatur“ (Phase 26, Entscheidung der Fehlerrunde nach der Prüfung):** Reparatur und Nachladen eigener Schiffe im Trägerhangar bleiben **umsonst**. Begründung: der Träger ist das teuerste Schiff (zwei schwere Bausätze, hoher Unterhalt), seine Hangarplätze sind knapp (4), die Versorgung dauert (Hülle nur +1 %/s, nur eingeschleust, also nicht kampfbereit) und funktioniert nur für eigene S-Schiffe — sie ist der Gegenwert für Kauf und Unterhalt des Trägers, kein Schlupfloch der Werftreparatur. Stationen, Werften und NPC-Reparatur bleiben kostenpflichtig; Schiffe größer als S passen nicht in den Hangar.
 - **Start/Rückruf:** Spieler: Taste „Jäger“ im Daumenbogen (starten bzw., wenn welche draußen sind, zurückrufen) und Schiffsmenü → „Verband“ → Abschnitt „Hangar“ („Jäger starten“, „Jäger zurück“, „Einschleusen: …“ für eigene S-Schiffe bis 40 m oder an derselben Station). Gestartete Jäger stehen im Kreis um den Träger und haben eine Eskorte zum Träger (`EscortCommand`): über die vorhandene Naht (`FleetGuards.Escorts`, `Reinforcements.JoinSide`) treten sie seinen Gefechten auf seiner Seite bei. Sie zählen nicht gegen die Befehlskapazität, nehmen keine anderen Befehle an und lassen sich nicht übernehmen.
 - **Selbststart:** KI-Träger und nicht aktive Spielerträger starten ihre Jäger beim Gefechtsbeginn von selbst; der Träger, den die Person fliegt, nur auf Tipp.
 - **Rückkehr und Landung:** nach einem Gefecht (Träger kämpft nicht mehr), im Notfall, unter der Rückzugsschwelle oder auf „Jäger zurück“ (bricht laufende Gefechte als Flucht ab) fliegt ein Jäger zum Träger und landet in 40 m Abstand, spätestens nach 160 Ticks.
@@ -742,7 +743,7 @@ Messung `DuellDauerTests` (Standardwelt, Seed 3; Dauer in s räumlich / Linie, Z
 
 Die Dauern sind nicht streng monoton (die Flucht bei ~30 % Hülle entscheidet über das Ende, kleine Änderungen verschieben die Treffer); ein Wert, der beide Ziele trifft, existiert nicht: Das Bollwerk (kleine Waffen) liegt ab 0,3 bei 4–5 min, der Leviathan erreicht 5 min erst ab ~0,6, dort dauert das Bollwerk 7 min. 0,5 ist der Kompromiss: Bollwerk ≈ 4,8 min (Ziel 2–4, knapp darüber), Leviathan ≈ 4,4–4,8 min (Ziel 5–8, knapp darunter), kein Patt (0,7 endete einmal als „stalemate“). Der neue Laser L verkürzt den Leviathan weiter, daher ist 0,5 für die jetzigen Ausstattungen gewählt, nicht höher.
 
-Weitere Messungen mit 0,5 (gegenüber 0): Kriegstest HQ Beta kapituliert nach **106 s** (vorher 127 s), Bollwerk 299/600 Hülle (vorher 255); `Testwelt_KriegLaeuftDurch…` endet der Krieg erst nach ~39 900 statt 26 000 Ticks (wirksamere Gefechte verlängern den Kriegsfortschritt) — die Schleife der Prüfung läuft deshalb bis 40 000. Balance-Werkzeug 20 000 Ticks: unverändert (Gefechte 63, Schüsse 1679, Treffer 53 %, Hülle 3137 → 3141, Urteil „Preise im Zielbereich“, Karte zusammenhängend). Tests: `PanzerAnteilTests`.
+Weitere Messungen mit 0,5 (gegenüber 0; **Korrektur der Fehlerrunde:** diese Kriegstest-Zahlen galten nur mit den damaligen Regeln bzw. später nur in `TestWorlds.Def` mit abgeschalteten Stellungen/Riesentürmen/Reichweiten — mit den ausgelieferten Regeln verlieren vier Bollwerke, siehe „Fehlerrunde: Kriegstest mit den ausgelieferten Regeln“): Kriegstest HQ Beta kapituliert nach **106 s** (vorher 127 s), Bollwerk 299/600 Hülle (vorher 255); `Testwelt_KriegLaeuftDurch…` endet der Krieg erst nach ~39 900 statt 26 000 Ticks (wirksamere Gefechte verlängern den Kriegsfortschritt) — die Schleife der Prüfung läuft deshalb bis 40 000. Balance-Werkzeug 20 000 Ticks: unverändert (Gefechte 63, Schüsse 1679, Treffer 53 %, Hülle 3137 → 3141, Urteil „Preise im Zielbereich“, Karte zusammenhängend). Tests: `PanzerAnteilTests`.
 
 **Offene Punkte nach der Prüfung (2026-12-11), erledigt:** Kriegstest und Wirtschaftstest laufen mit den Standardregeln (siehe oben). Weiterhin offen:
 - Selbsttest: Die alten Kampf-HUD-Stufen laufen mit `simpleCombat` aus (`GameSession.TestForceSimpleCombat`). Das neue Verhalten prüft Stufe 208.
@@ -782,7 +783,7 @@ Messen); Balance-Werkzeug `--turrets on|off`.
 | Duell Bollwerk Linie | 290, 351 | 364, 407 |
 | Duell Leviathan räumlich | 308, 721 | 293, 689 |
 | Duell Leviathan Linie | 306, 696 | 323, 726 |
-| Kriegstest mit 4 Bollwerken (HQ Beta kapituliert nach s; Hülle Bollwerk) | 64 s; 246/600 | 74 s; 181/600 |
+| Kriegstest mit 4 Bollwerken (HQ Beta kapituliert nach s; Hülle Bollwerk; nur `TestWorlds.Def`, ohne Stellungen/Riesentürme/neue Reichweiten) | 64 s; 246/600 | 74 s; 181/600 |
 | `GefechtsbahnTests` (alle 14) | Dauern 34 / 44 / 19 s | unverändert (kein Turm im Spiel) |
 | Falke gegen Leviathan (Falke zerstört nach Ticks; Schüsse/Treffer) | 11; 17/7 | 9; 13/6 |
 | Balance 20000 Ticks (Gefechte, Ø Dauer, Schüsse/Treffer, Schiffsverluste, Urteil) | 59, 106 Ticks, 1684/941 (56 %), 1, „Preise im Zielbereich“ | 58, 96 Ticks, 1702/892 (52 %), 0, „Preise im Zielbereich“ |
@@ -950,3 +951,31 @@ Tick-Klassifikation „Kreisen“ (Abstand ±5 %, Querbewegung) sinkt gegen den 
 Selbsttest-Stufe 350 (`godot/scripts/SelfTest.Kampfdynamik.cs`): Falke stellt Korsar im Spielersektor; über ~75 Ticks < 1,5 Netto-Umläufe, ≥ 2 Anläufe, Phasen Anflug und Ausbrechen, Höchsttempo > 0,7 × Reisetempo, angezeigter Marker weicht < 3 m von der Simulationsbahn ab.
 
 Offen: Linien-Gefechte (außerhalb des Spielersektors) rechnen ihren Abstand weiter mit der alten Tempo-Lesart (`CombatSystem.MoveOf`) — das ändert nur Dauern dort, nichts Sichtbares. Raketen, Stationen und Tore nehmen weiter das Gesamttempo in der Trefferregel.
+
+## Fehlerrunde: Kriegstest mit den ausgelieferten Regeln, Linienduell ohne Stationen
+
+**Befund (Prüfer).** Die Kriegstest-Zahlen („kapituliert nach 64–106 s“) kamen aus `TestWorlds.Def`, das feste Stellungen, Schusslinie, riesige Stationstürme, neue Reichweiten und Trefferkurve abschaltet. Mit der ausgelieferten Standardwelt starb das Bollwerk mit drei Bollwerk-Begleitern nach 115 s, das HQ Beta stand noch mit 373/1300 Hülle. Nutzerentscheidung: große Stationen bleiben stark (Stationswerte unverändert) — „große Stationen brauchen schon mehrere große Schiffe“.
+
+**Paket neu:** Bollwerk (Spieler) + **zwei Zerstörer + ein Bollwerk** (Regel „Angriff“), Beschreibung angepasst (riesige HQ-Geschütze ≈ 320 m ab Mitte, eigene Reichweiten Laser 250 / Massetreiber 200 / Raketen 600 m, keine alten Torzeiten mehr). Messung `KriegstestStandardTests` (ausgelieferte Regeln, Bot: Zielhilfe mit echter Drehrate, Türme richten aus, Dauerfeuer ab der ersten Sekunde, Anflug auf 0,7 × kürzeste Geschützreichweite ab Außenhaut — der Start liegt schon näher):
+
+| Spieler + Verband | Seeds | Ergebnis |
+|---|---|---|
+| Bollwerk + 3 Bollwerke (altes Paket) | Standard | Spieler tot nach 115 s, HQ 373/1300 |
+| Bollwerk + Schlachtkreuzer | Standard | Spieler tot nach 25 s |
+| Zerstörer allein / + Zerstörer | Standard | Spieler tot nach 38 / 81 s |
+| Zerstörer + Zerstörer + Bollwerk | Standard / 2 / 3 | kapituliert 93 s / 94 s / Spieler tot 104 s |
+| Zerstörer + 3 Bollwerke | Standard / 2 | 77 s (498/790) / 79 s |
+| Bollwerk + Zerstörer + 2 Bollwerke | 2–5 | 77–93 s (Seed 3: 173/600 Hülle) |
+| Schlachtkreuzer + 2 Zerstörer | Standard | 45 s |
+| **Bollwerk + 2 Zerstörer + Bollwerk (neu)** | Standard, 1–7 | **60–86 s**, Bollwerk 541–600/600, kein Begleiter verloren |
+
+Gewählt die robuste Variante (gewinnt auf allen acht Seeds mit ≥ 90 % Hülle). **Ehrlich:** der Bot mit sauberem Dauerfeuer ab Sekunde 0 braucht 60–86 s, also unter dem Ziel 2–5 min; mit Handbedienung (Angriff auslösen, Anflug, Ausweichen, Nachzielen, Raketen gezielt) dauert es entsprechend länger — am Gerät noch nicht gemessen. Knappere Verbände (2 Begleiter, nur Bollwerke) sind nicht verlässlich gewinnbar. Tests: `Ausgeliefert_HqBetaFaelltMitDemVerband_SpielerLebt` (3 Seeds, ≤ 300 s, Hülle ≥ 50 %), `Ausgeliefert_NurBollwerke_SindGegenDasHqAussichtslos`, `Ausgeliefert_PaketHatGrosseSchiffe_StationsregelnUnveraendert`. Ältere Tests (Phase 28/31, Runden 16–25, Türme, Stellungen, Wirtschaftsabwehr …) und die Selbsttest-Stufen bleiben auf das alte Paket kalibriert: `TestWorlds.Def` (`KriegstestStandardTests.RevertWarPackage`) und `Main.RevertRangesForChecks` setzen den Verband auf drei Bollwerke zurück.
+
+**Linienduell (`DuellDauerTests`).** Die Linie lief in Sektor 4 (Delta) — dort schossen die Werftgeschütze mit und entschieden das Duell. Jetzt im Sektor 12 „Leere“ (keine Station, kein Tor; der Test prüft das). Standardwelt, Seed 3, ausgelieferte Regeln:
+
+| Duell | Linie in Delta (verfälscht) | Linie in „Leere“ (neu) | räumlich (unverändert) |
+|---|---|---|---|
+| Bollwerk | 48 s, einer zerstört (535/600) | **332 s**, beide geflohen (179 / 230 von 600) | 457 s, einer zerstört |
+| Leviathan | 182 s, einer zerstört (1142/1520) | **558 s**, beide geflohen (439 / 158 von 1520) | 382 s, beide geflohen |
+
+Ohne die Werftgeschütze liegen Linie und Raum wieder in derselben Größenordnung (Bollwerk ≈ 5,5–7,5 min, Leviathan ≈ 6,5–9 min); die älteren Duell-Tabellen oben mit „Linie“ stammen aus Delta und sind entsprechend zu lesen.

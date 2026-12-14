@@ -16,6 +16,7 @@ public partial class SelfTest
 	StationId _bdSite;
 	GoodId _bdGood;
 	float _bdWallet, _bdEscrow, _bdStock;
+	int _bdSerial;
 
 	bool BaustellenAndockenStage(int f)
 	{
@@ -71,11 +72,12 @@ public partial class SelfTest
 				Check(_m.SiteFx.ActiveCount > 0 && _m.SiteFx.CrateCount >= 3, $"BA: Strahl und Kisten laufen ({_m.SiteFx.ActiveCount} Ströme, {_m.SiteFx.CrateCount} Kisten)");
 				Check(!_m.TestDocked && me.DockedAt.Value == 0, "BA: das Schiff liegt nicht angedockt");
 				Check(!u.Ships.Values.Any(s => s.DockedAt.Value != 0 && u.Stations.TryGetValue(s.DockedAt, out var st) && st.IsBuildSite), "BA: kein Schiff liegt an einer Baustelle");
+				_bdSerial = _m.SiteFx.Started;   // Fehlerrunde: nur die bis hier gestarteten Ströme prüfen (Polier-Pulse und NPC-Lieferungen danach zählen nicht)
 				return false;
 			}
 			case 40 + 60 * 5:
 			{
-				Check(_m.SiteFx.ActiveCount == 0, $"BA: der Materialstrom ist zu Ende ({_m.SiteFx.ActiveCount})");
+				Check(_m.SiteFx.ActiveStartedBefore(_bdSerial) == 0, $"BA: der Materialstrom ist zu Ende ({_m.SiteFx.ActiveStartedBefore(_bdSerial)} von {_m.SiteFx.ActiveCount})");   // Spielzeit 5 s > 2,6 s Dauer
 				Check(string.IsNullOrEmpty(hud.Flight.TestContextLabel) || !hud.Flight.TestContextLabel.StartsWith("Material"), "BA: ohne Fracht keine Übergabetaste");
 				return true;
 			}

@@ -66,11 +66,29 @@ public sealed class BountyMission : IMissionType
         if (u.Rules.BountyReachableTargets && !m.Args.ContainsKey("left") && !Sheltered(u, t)) m.Args["left"] = "1";
     }
 
-    /// <summary>Scheitern; nie aus dem Versteck gekommen (Welle A) = nur Rückgabe ohne Ansehensverlust.</summary>
-    static void FailBounty(Universe u, Mission m, string reason)
+    /// <summary>
+    /// Scheitern; nie aus dem Versteck gekommen (Welle A) = nur Rückgabe ohne Ansehensverlust. Fehlerrunde (<see cref="EconomyRules.BountyShelteredAtDeadline"/>): ebenso,
+    /// wenn das Ziel beim Fristende angedockt liegt oder im Schutz seines Verstecks steht — dann war es zuletzt nicht angreifbar, die Jagd also nicht verloren.
+    /// </summary>
+    static void FailBounty(Universe u, Mission m, string reason, Ship? target = null)
     {
         bool sheltered = u.Rules.BountyReachableTargets && !m.Args.ContainsKey("left");
-        MissionRules.Fail(u, m, sheltered ? reason + " (Ziel verließ das Versteck nie — kein Ansehensverlust)" : reason, penalty: !sheltered);
+        if (sheltered) { MissionRules.Fail(u, m, reason + " (Ziel verließ das Versteck nie — kein Ansehensverlust)", penalty: false); return; }
+        if (DeadlineExcuse(u, target) is { } excuse) { MissionRules.Fail(u, m, $"{reason} ({excuse} — kein Ansehensverlust, Pfand zurück)", penalty: false); return; }
+        MissionRules.Fail(u, m, reason, penalty: true);
+    }
+
+    /// <summary>
+    /// Fehlerrunde: warum das Fristende nicht dem Spieler anzulasten ist (null = es ist ihm anzulasten). Rein. Nur mit <see cref="EconomyRules.BountyShelteredAtDeadline"/>
+    /// und solange es das Ziel noch gibt: angedockt (an irgendeiner Station) oder im Schutzbereich des Verstecks (<see cref="Sheltered"/>).
+    /// </summary>
+    public static string? DeadlineExcuse(Universe u, Ship? target)
+    {
+        if (!u.Rules.BountyShelteredAtDeadline || target is null || !u.Ships.ContainsKey(target.Id)) return null;
+        if (target.DockedAt.Value != 0 && target.Transit is null)
+            return u.Stations.TryGetValue(target.DockedAt, out var st) ? $"Ziel lag zum Fristende angedockt an {st.Name}" : "Ziel lag zum Fristende angedockt";
+        if (Sheltered(u, target)) return "Ziel stand zum Fristende unter den Geschützen seines Verstecks";
+        return null;
     }
 
     public MissionOffer? Generate(Universe u, Station st, DeterministicRng rng, long bucket)
@@ -201,7 +219,7 @@ public sealed class BountyMission : IMissionType
     public void Check(Universe u, Mission m)
     {
         if (u.Ships.TryGetValue(TargetOf(m), out var seen)) NoteLeft(u, m, seen);
-        if (u.Tick >= m.Deadline) { FailBounty(u, m, "Frist abgelaufen"); return; }
+        if (u.Tick >= m.Deadline) { FailBounty(u, m, "Frist abgelaufen", u.Ships.TryGetValue(TargetOf(m), out var atEnd) ? atEnd : null); return; }
         if (!u.Ships.TryGetValue(TargetOf(m), out var t)) { FailBounty(u, m, "Ziel verschwunden"); return; }
         // letzte bekannte Position merken (Marker, falls das Ziel den Sektor verlässt)
         var (sec, pos) = ThreatMap.Where(u, t);

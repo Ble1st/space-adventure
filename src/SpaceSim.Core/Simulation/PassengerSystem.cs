@@ -70,6 +70,15 @@ public sealed class PassengerSystem : ISimSystem
     static SlotSize? LinerSize(Universe u) =>
         u.ShipModels.TryGetValue(Content.PassengerContent.LinerKey, out var m) && u.ShipClasses.TryGetValue(m.ClassKey, out var c) ? c.Size : SlotSize.M;
 
+    /// <summary>Stellt eine Linie ein: aus der Liste, ihre Schiffe linienlos (ein stehendes Schiff verliert seinen Fahrauftrag), Ereignis <see cref="PassengerLineClosed"/>.
+    /// Gemeinsam für die Linienpflege (alle <see cref="MaintainEvery"/> Ticks) und den Linienbetrieb, wenn eine Haltestelle dazwischen verschwindet.</summary>
+    static void CloseLine(Universe u, PassengerLine l, string reason)
+    {
+        if (!u.Lines.Remove(l)) return;
+        foreach (var s in u.ShipsById()) if (s.LineId == l.Id) { s.LineId = 0; s.LineStop = 0; if (s.Transit is null && s.Order is GoToOrder) { s.Order = null; s.MinePhase = MinePhase.Idle; } }
+        u.Events.Publish(new PassengerLineClosed(l.Id, l.Faction, reason));
+    }
+
     static void MaintainLines(Universe u)
     {
         var r = u.Rules;
@@ -89,9 +98,7 @@ public sealed class PassengerSystem : ISimSystem
                     if (Hops(u, st.Sector, nx.Sector, profile) < 0) bad = "unreachable";
                 }
             if (bad is null) continue;
-            u.Lines.RemoveAt(i);
-            foreach (var s in u.ShipsById()) if (s.LineId == l.Id) { s.LineId = 0; s.LineStop = 0; if (s.Transit is null && s.Order is GoToOrder) { s.Order = null; s.MinePhase = MinePhase.Idle; } }
-            u.Events.Publish(new PassengerLineClosed(l.Id, l.Faction, bad));
+            CloseLine(u, l, bad);
         }
         // 2) neue Linien (Fraktionen in Id-Reihenfolge, insgesamt höchstens MaxLiners)
         if (u.Lines.Count >= (int)MathF.Floor(r.MaxLiners) || r.LinesPerFaction <= 0) return;
@@ -192,7 +199,7 @@ public sealed class PassengerSystem : ISimSystem
                 bool served = false;
                 foreach (var s in u.Ships.Values) if (s.LineId == l.Id || (s.Role == ShipRole.Liner && s.Owner == actor.Id && s.LineId == 0)) { served = true; break; }
                 if (served) continue;
-                if (TryBuy(u, linerJob, actor, u.Stations[l.Stops[0]].Sector)) { l.LastBuyTick = u.Tick; break; }
+                if (u.Stations.TryGetValue(l.Stops[0], out var first) && TryBuy(u, linerJob, actor, first.Sector)) { l.LastBuyTick = u.Tick; break; }
             }
             // ein Taxi je Fraktion (höchstens MaxTaxis)
             bool hasTaxi = false;
@@ -302,7 +309,14 @@ public sealed class PassengerSystem : ISimSystem
             return;
         }
         // an der Haltestelle: zusteigen, auf Auslastung warten, weiterfahren
-        var next = u.Stations[line.Stops[(ship.LineStop + 1) % line.Stops.Count]];
+        if (!u.Stations.TryGetValue(line.Stops[(ship.LineStop + 1) % line.Stops.Count], out var next))
+        {
+            // die nächste Haltestelle verschwand zwischen zwei Linienpflegen (vorher KeyNotFoundException): Linie sofort einstellen; das Schiff liegt
+            // linienlos an der aktuellen Haltestelle und übernimmt bei der nächsten Pflege eine freie Linie seiner Fraktion
+            CloseLine(u, line, "stop");
+            ship.Order = null; ship.MinePhase = MinePhase.Idle; ship.Pax = 0; ship.IdleSince = u.Tick;
+            return;
+        }
         Board(u, ship, stop, next);
         long waited = u.Tick - Math.Max(0L, ship.IdleSince);
         bool full = ship.Pax >= Passengers.Seats(ship) * u.Rules.LinerBoardShare;

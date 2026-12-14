@@ -22,6 +22,7 @@ public class SchutzKonvoiTests
     internal static void RevertSchutz(WorldDef def)
     {
         KampfdynamikTests.RevertCombatDynamics(def);   // Dynamisches Gefecht (ganz zuerst): alte Bewegung, Tempo je Tick als Tempo je Sekunde, Gesamttempo in der Trefferregel
+        KopfgeldFristTests.RevertBountyShelter(def);   // Fehlerrunde (ganz zuerst): Kopfgeld beim Fristende angedockt/im Schutz = wie Welle A
         BaustellenAndockTests.RevertSiteNoDock(def);   // Baustelle ohne Liegeplatz (ganz zuerst): Ankunft an der Baustelle = angedockt wie vorher
         SektorgroesseTests.RevertSektorgroesse(def);   // Sektorgröße (ganz zuerst): Maßstäbe und Ausgleichswerte der Runde 44, die Referenz-Hashes stammen von davor
         TestWorlds.RevertWaterStart(def);   // zweites Wasserwerk Alpha (zuerst): Station 96 fehlt, maxStations wie vorher

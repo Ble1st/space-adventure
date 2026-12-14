@@ -352,6 +352,9 @@ Welt ist bitgleich (Balance 20000 Ticks 917C4D4C41D74797 und 60000 Ticks 1A81D2E
   Anker = die Station mit den wenigsten Linien (dann die größte, kleinste Id); Partner = beste andere Station in Reichweite höchstens `lineMaxHops` (3) Sprünge entfernt, Wert =
   Größe ÷ (1 + Sprünge), ein anderer Sektor zählt × 1,5 („gern über Tore“); die erste Linie einer Fraktion mit mindestens drei Stationen bekommt einen dritten Halt (Rundkurs).
   Fällt eine Haltestelle weg oder wird unerreichbar, wird die Linie eingestellt (`PassengerLineClosed`), ihr Schiff übernimmt später eine freie Linie der Fraktion.
+  Fehlerrunde: verschwand die *nächste* Haltestelle zwischen zwei Wartungsläufen (Intervall), während das Schiff an der aktuellen wartete, warf `StepLiner` beim Nachschlagen eine
+  `KeyNotFoundException`. Jetzt `TryGetValue`: die Linie wird sofort sauber eingestellt (`PassengerSystem.CloseLine`, gleicher Weg wie die Wartung), das Schiff wird frei (Auftrag weg,
+  Fahrgäste aus). Die Welt ändert sich nur, wenn der Fall eintritt (Test `Linien_NaechsteHaltestelleVerschwindetWaehrendDesWartens_…`).
 - **Linienschiff** (Rolle `Liner`, Modell **Pelikan**, Aufgabe „liner“): pendelt die Linie ab. An jeder Haltestelle steigen die Fahrgäste des Vorlaufs aus (`PassengersDelivered`),
   neue zu (`PassengersBoarded`); es wartet bis zur Auslastung `linerBoardShare` (0,75) höchstens `linerWaitTicks` (200) Ticks, danach fährt es weiter. Die Andock-Verweilzeit der Welt
   (`dockDwellTicks`) kommt dazu — im Spielersektor sieht man das Ein- und Aussteigen als Liegezeit am Andockpunkt. Tankstopps wie bei jedem KI-Schiff (`Refuel.PrepareTrip`).

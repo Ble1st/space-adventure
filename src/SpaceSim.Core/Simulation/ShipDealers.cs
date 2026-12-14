@@ -222,6 +222,7 @@ public static class ShipDealers
         if (!IsDealer(u, dealer)) return "Diese Station hat keine fertigen Schiffe.";
         if (item is null || item.Dealer != dealer.Id) return "Dieses Schiff steht hier nicht.";
         if (!buyer.IsPlayer) return "Nur der Spieler kauft hier Schiffe.";
+        if (Trading.TradeActions.PersonRefusal(u, buyer, dealer) is { } refused) return refused;   // Fehlerrunde: gesucht/Krieg → kein Verkauf
         if (!u.ShipModels.ContainsKey(item.ModelKey)) return "Modell unbekannt.";
         float price = PlayerPrice(u, dealer, item, buyer.Owner);
         if (u.WalletOf(buyer).Credits < price) return $"Nicht genügend Credits ({price:0} Cr nötig).";

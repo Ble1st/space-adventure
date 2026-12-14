@@ -47,6 +47,7 @@ public partial class Main : Node3D
 		def.Rules.ShipVariants = false;   // Abweichende KI-Ausruestung: Pruefstufen erwarten Werksfits (Stufe 260 schaltet eigens ein)
 		def.Rules.EncounterMotion = false;   // NPC-Bewegung bei Begegnungen: Startabstand und Bahnen der Prüfstufen sind auf die feste Bewegung kalibriert (Stufe 220 schaltet eigens ein)
 		def.Rules.CombatDynamics = false;   // Dynamisches Gefecht: ältere Prüfstufen sind auf die alte Bewegung kalibriert (Stufe 350 schaltet eigens ein)
+		if (def.Player?.StartOptions?.Find(o => o.Key == "war") is { Scenario: { } war }) war.Wingmen = new() { "bastion", "bastion", "bastion" };   // Fehlerrunde: Kriegstest-Verband mit Zerstörern gilt für die ausgelieferten Regeln; die Prüfstufen (85, 88, 140 …) sind auf vier Bollwerke mit den alten Gefechtswerten kalibriert (KriegstestStandardTests prüft das neue Paket)
 	}
 
 	/// <summary>Selbsttest-Stufe 220: das nächste neue Spiel behält die Regeln der Standardwelt (neue Reichweiten, NPC-Bewegung bei Begegnungen).</summary>
@@ -2500,6 +2501,7 @@ public partial class Main : Node3D
 		LastJumpMessage = check.Message;
 		if (check.Message.Length > 0) _hud.Toast(check.Message);
 		var far = u.Gates[u.Gates[gateId].Target];
+		if (TowCarries) TowGateCheck(u.Gates[gateId]);   // Fehlerrunde: das Schleppgut passiert den Kontrollpunkt wie jedes Schiff (abgewiesen = Strahl löst sich vor dem Tor)
 		if (!TowCarries) TowReleaseFor("jumped", "Sprung durchs Tor — der Strahl löst sich.");   // 15b: mit towCarry springt das Schleppgut mit (TowJumpWith unten)
 		JumpDrive.Abort(u, PlayerData, "moved", "Torsprung");   // Sprungantrieb: ein Torsprung beendet das Laden
 		u.MoveShip(PlayerData, far.Sector);

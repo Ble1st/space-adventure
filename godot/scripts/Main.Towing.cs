@@ -118,6 +118,18 @@ public partial class Main
 	/// <summary>Abschleppen (15b): bleibt der Strahl beim Torsprung bestehen (towCarry, manueller Schlepp, Schleppgut parkt frei)?</summary>
 	bool TowCarries => _session.U.Rules.TowCarry && CurrentTow is { Fleet: false } t && _session.U.Ships.TryGetValue(t.Towed, out var w) && w.Transit is null && w.DockedAt.Value == 0;
 
+	/// <summary>Vor dem Torsprung mit Schleppgut: Kontrollpunkt für das Schleppgut (Core <see cref="Towing.CarryGateIssue"/>); abgewiesen = der Strahl löst sich, Meldung.</summary>
+	void TowGateCheck(Gate gate)
+	{
+		var u = _session.U;
+		if (CurrentTow is not { Fleet: false } t || !u.Ships.TryGetValue(t.Towed, out var towed)) return;
+		SyncPlayerData();
+		if (Towing.CarryGateIssue(u, PlayerData, towed, gate) is not { } why) return;
+		TowReleaseFor("gate", why);
+		LastTowMessage = why;
+		_hud.Toast(why, 4f);
+	}
+
 	/// <summary>Nach dem Torsprung: das Schleppgut parkt hinter dem Schlepper am Austritt (Ruhelänge des Seils).</summary>
 	void TowJumpWith(Vec2 gate, Vec2 dir)
 	{

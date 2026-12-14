@@ -74,7 +74,10 @@ public sealed partial class ShipyardScreen : DockAreaScreen, ISessionScreen
 		// Welle B (7): Kaufwarnung über der Befehlskapazität (Hinweis, kein Verbot) — aus dem Core (ShipyardWarning)
 		float top = 42f;
 		_warning = ShipyardWarning.For(u, Ctx.Ship) ?? "";
-		if (_warning.Length > 0) top = WrappedText(inner, "Hinweis: " + _warning, 0, 42, w, 14, Orange, 18) + 4f;
+		// Fehlerrunde: gesucht/Krieg — die Station verkauft der Person keine Schiffe (Core TradeActions.PersonRefusal); Angebote bleiben sichtbar, Tasten erklären es
+		_refusal = SpaceSim.Core.Trading.TradeActions.PersonRefusal(u, Ctx.Ship, Ctx.Station) ?? "";
+		if (_refusal.Length > 0) top = WrappedText(inner, _refusal, 0, 42, w, 14, Red, 18) + 4f;
+		else if (_warning.Length > 0) top = WrappedText(inner, "Hinweis: " + _warning, 0, 42, w, 14, Orange, 18) + 4f;
 		_scroll = At(inner, new KitScroll { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }, 0, top, w, (inner.Size.Y > 0 ? inner.Size.Y : 520f) - top - 4);   // Runde 34: Höhe des Bereichs
 		var box = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
 		box.AddThemeConstantOverride("separation", 6);
@@ -149,11 +152,13 @@ public sealed partial class ShipyardScreen : DockAreaScreen, ISessionScreen
 		// Runde 37 (Handytest r35 n44/g54: „1× Kinetisches Geschütz“ lag auf dem Kartenrand): die Karte wächst mit der Materialliste
 		if (matEnd + 8f > 112f) row.CustomMinimumSize = new Vector2(w, matEnd + 8f);
 		At(row, Text(q.Affordable ? $"{o.Price:0} Cr" : $"zu teuer · {o.Price:0} Cr", 20, q.Affordable ? Orange : Red, HorizontalAlignment.Right), w - 316, 6, 300, 28);
-		var b = At(row, new KitButton(orderMode ? "In Auftrag geben" : "Kaufen", new Vector2(150, 56)) { FontSize = orderMode ? 15 : 18, State = can || canOrder ? KitButtonState.Ready : KitButtonState.Disabled }, w - 166, 44);
+		bool refused = _refusal.Length > 0 && q.Locked is null;   // Fehlerrunde: tippbar (Warnfarbe), der Dienst nennt den Grund
+		var b = At(row, new KitButton(refused ? "Verweigert" : orderMode ? "In Auftrag geben" : "Kaufen", new Vector2(150, 56)) { FontSize = orderMode && !refused ? 15 : 18, State = can || canOrder ? KitButtonState.Ready : refused ? KitButtonState.Warn : KitButtonState.Disabled }, w - 166, 44);
 		if (q.Locked is not null) _locked++;
 		string key = o.Key;
 		if (can) b.Pressed += () => Execute(key);
 		else if (canOrder) b.Pressed += () => Execute(ShipDealerService.OrderKeyFor(key));
+		else if (refused) b.Pressed += () => Execute(orderMode ? ShipDealerService.OrderKeyFor(key) : key);   // der Dienst verweigert mit dem Grund (Meldungszeile)
 		_buy[key] = b;
 		return row;
 	}
@@ -178,9 +183,10 @@ public sealed partial class ShipyardScreen : DockAreaScreen, ISessionScreen
 		WrappedText(row, $"Fertig im Hangar · Werftpreis + {u.Rules.DealerMarkup * 100f:0}\u00A0% Händleraufschlag", 84, 56, tw, 13, Green, 18);
 		bool affordable = u.WalletOf(Ctx.Ship).Credits >= o.Price;
 		At(row, Text(affordable ? $"{o.Price:0} Cr" : $"zu teuer · {o.Price:0} Cr", 20, affordable ? Orange : Red, HorizontalAlignment.Right), w - 316, 6, 300, 28);
-		var b = At(row, new KitButton("Kaufen", new Vector2(150, 56)) { FontSize = 18, State = can ? KitButtonState.Ready : KitButtonState.Disabled }, w - 166, 36);
+		var b = At(row, new KitButton(_refusal.Length > 0 ? "Verweigert" : "Kaufen", new Vector2(150, 56)) { FontSize = 18, State = can ? KitButtonState.Ready : _refusal.Length > 0 ? KitButtonState.Warn : KitButtonState.Disabled }, w - 166, 36);
 		string key = o.Key;
 		if (can) b.Pressed += () => Execute(key);
+		else if (_refusal.Length > 0) b.Pressed += () => Execute(key);   // Fehlerrunde: der Dienst verweigert mit dem Grund
 		_buy[key] = b;
 		_stockStatus[model.Key] = "";
 		return row;
@@ -284,6 +290,9 @@ public sealed partial class ShipyardScreen : DockAreaScreen, ISessionScreen
 	/// <summary>Selbsttest Schiffshändler: Zustand der Karte eines Vorratsmodells („“ = vorrätig, sonst „Ausverkauft – …“; null = keine Karte).</summary>
 	public string? TestStockStatus(string modelKey) => _stockStatus.TryGetValue(modelKey, out var s) ? s : null;
 	string _warning = "";
+	string _refusal = "";
+	/// <summary>Selbsttest Fehlerrunde: angezeigte Verweigerung (gesucht/Krieg; „“ = keine).</summary>
+	public string TestRefusal => _refusal;
 	/// <summary>Selbsttest Welle B: angezeigte Kaufwarnung („“ = keine).</summary>
 	public string TestWarning => _warning;
 }

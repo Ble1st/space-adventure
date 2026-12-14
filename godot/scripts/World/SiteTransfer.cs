@@ -14,6 +14,7 @@ public partial class SiteTransfer : Node3D
 	{
 		public Vector3 From, To;
 		public double T0, Dur;
+		public int Serial;
 		public MeshInstance3D Beam = null!;
 		public readonly List<MeshInstance3D> Crates = new();
 	}
@@ -22,11 +23,18 @@ public partial class SiteTransfer : Node3D
 	static CylinderMesh? _beamMesh;
 	static StandardMaterial3D? _beamMat, _crateMatA, _crateMatB;
 	readonly List<Stream> _streams = new();
+	/// <summary>
+	/// Spielzeit dieses Knotens (Summe der Bild-<c>delta</c>, Sekunden). Fehlerrunde: vorher Wanduhr — unter <c>--fixed-fps 60</c> laufen die Bilder schneller
+	/// als Echtzeit, die Übertragung dauerte dann im Bildtakt mal kürzer, mal länger (Selbsttest-Stufe 330 flackerte).
+	/// </summary>
+	double _clock;
 
 	/// <summary>Selbsttest: laufende Übertragungen.</summary>
 	public int ActiveCount => _streams.Count;
 	/// <summary>Selbsttest: Zahl der bisher gestarteten Übertragungen.</summary>
 	public int Started { get; private set; }
+	/// <summary>Selbsttest: laufende Übertragungen, die vor der <paramref name="serial"/>-ten gestartet wurden (spätere — etwa Polier-Pulse — zählen nicht).</summary>
+	public int ActiveStartedBefore(int serial) { int n = 0; foreach (var s in _streams) if (s.Serial < serial) n++; return n; }
 	/// <summary>Selbsttest: Zahl der Kisten, die in allen laufenden Übertragungen unterwegs sind.</summary>
 	public int CrateCount { get { int n = 0; foreach (var s in _streams) n += s.Crates.Count; return n; } }
 
@@ -43,7 +51,7 @@ public partial class SiteTransfer : Node3D
 		};
 		_crateMatA ??= Gfx.Mat(new Color(0.85f, 0.5f, 0.15f), 0.6f);
 		_crateMatB ??= Gfx.Mat(new Color(0.6f, 0.65f, 0.7f), 0.4f);
-		var st = new Stream { From = from, To = to, T0 = Time.GetTicksMsec() / 1000.0, Dur = seconds };
+		var st = new Stream { From = from, To = to, T0 = _clock, Dur = seconds, Serial = Started };
 		st.Beam = new MeshInstance3D { Mesh = _beamMesh, MaterialOverride = _beamMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
 		AddChild(st.Beam);
 		PlaceBeam(st.Beam, from, to, 1f);
@@ -72,7 +80,8 @@ public partial class SiteTransfer : Node3D
 
 	public override void _Process(double delta)
 	{
-		double now = Time.GetTicksMsec() / 1000.0;
+		_clock += delta;
+		double now = _clock;
 		for (int i = _streams.Count - 1; i >= 0; i--)
 		{
 			var s = _streams[i];
