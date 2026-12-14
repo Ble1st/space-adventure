@@ -62,7 +62,7 @@ public partial class SelfTest
 				var a = u.Ships[_soA];
 				Check(a.HomeChosen && u.Stations.ContainsKey(a.HomeBase), $"SO: Heimatbasis gewählt ({fs.TestMessage})");
 				Check(fs.TestHomeButton is { } hb && hb.Sub.Contains("gewählt"), "SO: Taste zeigt „gewählt“");
-				_m.TestFleetSelect(_soC);
+				fs.TestPickShip(_soC);
 				return false;
 			}
 			case 58:

@@ -24,6 +24,9 @@ public sealed partial class FleetScreen
 	/// <summary>Selbsttest: Heimatbasis-Auswahl öffnen (wie der Tipp).</summary>
 	public void TestOpenHomePick() { _pending = _pending == HomePick ? null : HomePick; _message = ""; _group.Clear(); Invalidate(); }
 
+	/// <summary>Selbsttest: anderes Schiff wählen wie ein Tipp auf die Listenzeile.</summary>
+	public void TestPickShip(ShipId id) { Select(id); Invalidate(); }
+
 	/// <summary>Zeile mit den beiden Optionen; liefert die Unterkante.</summary>
 	float BuildShipOptions(Control det, Universe u, Ship ship, float y)
 	{
