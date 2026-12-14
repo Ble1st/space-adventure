@@ -2,6 +2,7 @@ using SpaceSim.Core;
 using SpaceSim.Core.Content;
 using SpaceSim.Core.Model;
 using SpaceSim.Core.Persistence;
+using SpaceSim.Core.Missions;
 using SpaceSim.Core.Simulation;
 
 namespace SpaceSim.Tests;
@@ -192,5 +193,20 @@ public class SektorgroesseTests
         float[] S(ulong seed) => UniverseGenerator.Generate(new UniverseGeneratorOptions { Seed = seed, Sectors = 12 }).Sectors.Select(s => s.Scale).ToArray();
         Assert.Equal(S(5), S(5));
         Assert.NotEqual(S(5), S(6));
+    }
+
+    [Fact]
+    public void Kopfgeldangebot_MitHoherSchiffsnummer_GiltNichtAlsAbgelaufen()
+    {
+        // Befund aus dem Selbsttest 42: „target“ ist beim Kopfgeld eine Schiffsnummer; OfferStale hielt sie für eine Station und
+        // erklärte jedes Angebot für abgelaufen, sobald es keine Station mit dieser Nummer gab (mehr Schiffe → höhere Nummern).
+        var u = WorldBuilder.Build(NeueWelt(), 5);
+        var st = u.Stations.Values.First();
+        var o = new MissionOffer { Type = BountyMission.KeyId, At = st.Id };
+        o.Args["target"] = "99999";
+        Assert.False(SpaceSim.Core.Missions.MissionRules.OfferStale(u, o));
+        var d = new MissionOffer { Type = DeliveryMission.KeyId, At = st.Id };
+        d.Args["target"] = "99999";
+        Assert.True(SpaceSim.Core.Missions.MissionRules.OfferStale(u, d));   // Lieferung: das Ziel ist eine Station und fehlt
     }
 }

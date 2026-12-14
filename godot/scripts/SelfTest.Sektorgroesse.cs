@@ -28,22 +28,23 @@ public partial class SelfTest
 			var scales = u.Sectors.Values.Select(s => s.Scale).ToList();
 			Check(scales.All(s => s >= SectorScales.Min - 0.01f && s <= SectorScales.Max2 + 0.01f), "Sektorgröße: alle Maßstäbe in 4–11 (" + string.Join(" ", scales.Select(s => s.ToString("0.0"))) + ")");
 			Check(scales.Distinct().Count() >= scales.Count - 1, "Sektorgröße: praktisch jeder Sektor einen eigenen Maßstab (" + scales.Distinct().Count() + " von " + scales.Count + ")");
-			_sgBig = u.Sectors.Values.OrderByDescending(s => s.Scale).ThenBy(s => s.Id.Value).First().Id;
-			_sgSmall = u.Sectors.Values.Where(s => s.Stations.Count > 0).OrderBy(s => s.Scale).ThenBy(s => s.Id.Value).First().Id;
+			_sgBig = u.Sectors.Values.Where(s => s.Stations.Any(id => u.Stations[id].Dockable)).OrderByDescending(s => s.Scale).ThenBy(s => s.Id.Value).First().Id;   // der größte Sektor mit andockbarer Station (Nebelmark, 10,4, hat keine)
+			_sgSmall = u.Sectors.Values.Where(s => s.Stations.Any(id => u.Stations[id].Dockable)).OrderBy(s => s.Scale).ThenBy(s => s.Id.Value).First().Id;
 			_m.TestEnterSector(_sgBig);
 			return false;
 		}
 		if (f == 40) { CheckSektor(u, _sgBig, "größter"); _m.TestOpenCcArea(Ui.Screens.CommandAreas.Sector); return false; }
-		if (f == 70)
+		if (f == 100)
 		{
 			var sec = u.Sectors[_sgBig];
 			var bar = _m.HudRef.CcSector.TestScaleBar;
+			Log($"Sektorgröße: Maßstabsleiste Bild {f}, Karte sichtbar {_m.HudRef.CcSector.Visible}, Text „{bar.Text}“");
 			Check(bar.Text.Length > 0 && bar.Px > 20f && bar.Px <= 151f, $"Sektorgröße: Maßstabsleiste im größten Sektor „{bar.Text}“ ({bar.Px:0} px)");
-			_m.HudRef.CcUniverse.TestSelect(_sgBig);
+			_m.HudRef.CcUniverse.TestSelect(u.Sectors.Values.Where(x => x.Id != u.PlayerSector).OrderByDescending(x => x.Scale).ThenBy(x => x.Id.Value).First().Id);   // ein anderer Sektor als der eigene (nur dann steht „Flug ~“ in der Zeile)
 			_m.TestOpenCcArea(Ui.Screens.CommandAreas.Universe);
 			return false;
 		}
-		if (f == 90)
+		if (f == 130)
 		{
 			string line = _m.HudRef.CcUniverse.TestSizeLine;
 			Check(line.StartsWith("Ø ") && line.Contains("km") && line.Contains("Flug ~"), $"Sektorgröße: Universumkarte „{line}“");
@@ -55,21 +56,21 @@ public partial class SelfTest
 			if (_m.TestDocked) _m.TestUndock();
 			return false;
 		}
-		if (f == 110)
+		if (f == 150)
 		{
 			_m.TestSetStationTarget(_sgTarget);
 			_m.TestSetFast(true);
 			_sgHull = u.Ships[u.PlayerShip].Hull;
 			return false;
 		}
-		if (f > 110 && f < 110 + 60 * 90)
+		if (f > 150 && f < 150 + 60 * 90)
 		{
 			var me = u.Ships[u.PlayerShip];
 			_sgHull = Mathf.Min(_sgHull, me.Hull);
 			if (_m.TestDocked && _sgDock < 0) _sgDock = f;
 			if (_sgDock >= 0 && f >= _sgDock + 10)
 			{
-				Check(_m.TestDockedStation == _sgTarget, $"Sektorgröße: Autopilot im Zeitraffer im größten Sektor angedockt ({(_sgDock - 110) / 60f:0.0} s Echtzeit)");
+				Check(_m.TestDockedStation == _sgTarget, $"Sektorgröße: Autopilot im Zeitraffer im größten Sektor angedockt ({(_sgDock - 150) / 60f:0.0} s Echtzeit)");
 				_m.TestSetFast(false);
 				Check(_sgHull >= me.MaxHull - 0.01f, $"Sektorgröße: kein Aufprall auf dem langen Flug (Hülle min {_sgHull:0}/{me.MaxHull:0})");
 				_m.TestUndock();
@@ -79,7 +80,7 @@ public partial class SelfTest
 			}
 			return false;
 		}
-		if (f >= 110 + 60 * 90) { Check(false, "Sektorgröße: Autopilot-Flug im größten Sektor kam nicht an"); _m.TestSetFast(false); return true; }
+		if (f >= 150 + 60 * 90) { Check(false, "Sektorgröße: Autopilot-Flug im größten Sektor kam nicht an"); _m.TestSetFast(false); return true; }
 		return false;
 	}
 

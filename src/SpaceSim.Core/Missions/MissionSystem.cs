@@ -24,7 +24,8 @@ public static class MissionRules
     /// </summary>
     public static bool OfferStale(Universe u, MissionOffer o) =>
         !u.Stations.ContainsKey(o.At)
-        || (o.Args.TryGetValue("target", out var ts) && int.TryParse(ts, out var tv) && tv > 0 && !u.Stations.ContainsKey(new StationId(tv)));
+        || (o.Type != BountyMission.KeyId   // beim Kopfgeld ist „target“ die Schiffsnummer, keine Station (sonst galt jedes Angebot als abgelaufen, sobald es keine Station mit dieser Nummer gab)
+            && o.Args.TryGetValue("target", out var ts) && int.TryParse(ts, out var tv) && tv > 0 && !u.Stations.ContainsKey(new StationId(tv)));
 
     /// <summary>Ist der Auftraggeber eine KI-Fraktion, mit der der Spieler im Krieg steht, oder wird er dort gesucht (Stufe ≥ <see cref="EconomyRules.MissionWantedBlockLevel"/>)? Dann keine Aufträge.</summary>
     public static bool Forbidden(Universe u, ActorId client)
