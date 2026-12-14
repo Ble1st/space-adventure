@@ -94,7 +94,11 @@ public partial class SelfTest
 		Check(tiles.Count == 9 && tiles.Any(t => Mathf.Abs(t.Position.X - cam.X) <= 400.1f && Mathf.Abs(t.Position.Z - cam.Z) <= 400.1f), $"Sektorgröße ({was}): Sternkacheln um die Kamera ({tiles.Count})");
 		var list = _m.HudRef.StationScreenPositions?.Invoke();
 		Check(list is { Count: > 0 } && list.All(e => e.Name.Contains(" · ") && (e.Name.EndsWith(" km") || e.Name.EndsWith(" m"))), $"Sektorgröße ({was}): Randpfeile mit Entfernung");
-		if (sec.Scale >= 8f) Check(list is { Count: > 0 } && list.Any(e => e.Name.EndsWith(" km")), $"Sektorgröße ({was}): im großen Sektor Entfernungen in km");
+		// Entfernungen ab 1000 m stehen in km (die Liste enthält nur Randpfeile, also nicht jede Station; im Gesamtlauf liegt der Spieler je nach Stand anders)
+		float PlayerDist(int stationId) => _m.Player.Position.DistanceTo(new Vector3(u.Stations[new StationId(stationId)].Position.X, 0f, u.Stations[new StationId(stationId)].Position.Y));
+		var farOff = list?.Where(e => u.Stations.ContainsKey(new StationId(e.Id)) && PlayerDist(e.Id) >= 1000f).ToList() ?? new();
+		Log($"Sektorgröße ({was}): Randpfeile {list?.Count ?? 0}, davon ≥ 1 km entfernt {farOff.Count}");
+		if (farOff.Count > 0) Check(farOff.All(e => e.Name.EndsWith(" km")), $"Sektorgröße ({was}): Entfernungen ab 1 km in km ({string.Join(" | ", farOff.Take(3).Select(e => e.Name))})");
 		Check(sec.Extent > 60f * sec.Scale * 0.5f, $"Sektorgröße ({was}): Ausdehnung {sec.Extent:0} wächst mit dem Maßstab");
 	}
 }

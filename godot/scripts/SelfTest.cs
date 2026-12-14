@@ -571,6 +571,7 @@ public partial class SelfTest : Node
 				var uni = _m.Session.U;
 				var st = uni.Stations.Values.FirstOrDefault(x => x.Sector == uni.PlayerSector);
 				if (st == null) { Log("Target-Lock-Test übersprungen: keine Station im Sektor"); _m.TestCameraAction("cam_free"); Next(); break; }
+				_m.TestSetMineTarget(-1);   // Sektorgröße: ein Abbauziel aus einer früheren Stufe (Fels, Vorrang vor dem Autopilotziel) gehört nicht zu diesem Test
 				_m.TestSetStationTarget(st.Id);
 				Check(_m.TestHasLockTarget, "Target-Lock hat ein Ziel (Station)");
 				Next(); break;

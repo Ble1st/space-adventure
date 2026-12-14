@@ -90,7 +90,8 @@ public partial class SelfTest
 			_scHull0 = me.Hull;
 			return false;
 		}
-		if (f == 182) { var r = _m.HudRef.Flight.TestSliderRect; _scTap = r.Position + new Vector2(r.Size.X * 0.98f, r.Size.Y * 0.5f); Tap(_scTap, true); return false; }
+		// Sektorgröße: halber Regler — bei vollem Schub traf das Schiff den Sonnenkörper im selben Bild, in dem es verglühte (Rennen: Aufprall oder Hitze zuerst)
+		if (f == 182) { var r = _m.HudRef.Flight.TestSliderRect; _scTap = r.Position + new Vector2(r.Size.X * 0.5f, r.Size.Y * 0.5f); Tap(_scTap, true); return false; }
 		if (f == 184) { Tap(_scTap, false); return false; }
 		if (f < 185) return false;
 		var sunNow = Suns.Of(u, u.PlayerSector);
