@@ -38,4 +38,7 @@ public sealed partial class EconomyRules
     public List<float> EfficiencyCosts = new();
     /// <summary>S5: Unterhaltsminderung je Stufe (0,2 = −20 %, additiv).</summary>
     public float EfficiencyUpkeepCut = 0.2f;
+
+    /// <summary>S6 (Nutzerentscheidung): Unterhaltsfaktor des eigenen Hauptquartiers des Spielers (1 = alt, 0,667 = ein Drittel weniger); wirkt über <c>GovernmentCosts.Factor</c> auch auf die Instandhaltung (S1).</summary>
+    public float PlayerHqUpkeepFactor = 1f;
 }

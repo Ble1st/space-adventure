@@ -229,6 +229,7 @@
   "governmentDiscountPerExtra": 0.25,
   "governmentDiscountMax": 0.5,
   "policePairedFactor": 0.5,
+  "playerHqUpkeepFactor": 0.667,
   "governmentSaving": true,
   "savingUpkeepFactor": 0.5,
   "savingInfluenceFactor": 0.5,

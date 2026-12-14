@@ -1159,13 +1159,18 @@ Polizeiwache + Büro in Leere, freie Händler zahlen Sektorsteuern.
 
 | Variante | Steuern | Unterhalt | Instandhaltung | Steuern − Unterhalt − Instandh. |
 |---|---|---|---|---|
-| vorher (Welle F) | 16 059 | 37 260 | 2 594 | −23 795 |
-| nachher (S1–S4) | 18 339 | 28 755 | 1 512 | −11 928 |
-| nachher + Effizienz 2 auf allen | 15 839 | 17 253 | 1 512 | −2 926 |
-| nachher + Effizienz 3 auf allen | 24 862 | 11 502 | 1 512 | +11 848 |
+| vorher (Welle F) | 15 902 | 37 260 | 2 594 | −23 952 |
+| nachher (S1–S4, ohne HQ-Faktor) | 18 339 | 28 755 | 1 512 | −11 928 |
+| nachher (S1–S4 + S6: Hauptquartier ×0,667) | 17 779 | 23 576 | 1 512 | −7 309 |
+| + Effizienz 2 auf allen | 17 748 | 14 146 | 1 512 | +2 090 |
+| + Effizienz 3 auf allen | 13 799 | 9 430 | 1 512 | +2 857 |
 
-(Die Steuern schwanken je Lauf: Händler im Sektor. Das Hauptquartier macht 12 960 des Unterhalts aus und bekommt keinen Mengenrabatt — es spart nur über Effizienz/Sparbetrieb.
-„Kasse“ im Testprotokoll enthält zusätzlich die Welle-D-Umbuchungen in Munitions-/Raketenregale der Wachen; das sind keine Reichskosten.)
+(Die Steuern schwanken je Lauf: Händler im Sektor, 13,8–18,3 k. Zeile 2 ist die Messung vor dem Nutzerentscheid S6, Zeile 3 die aktuelle Standardwelt. Das Hauptquartier macht vor S6 12 960 des Unterhalts
+aus und bekommt keinen Mengenrabatt. „Kasse“ im Testprotokoll enthält zusätzlich die Welle-D-Umbuchungen in Munitions-/Raketenregale der Wachen; das sind keine Reichskosten.)
+
+**S6 (Nutzerentscheidung): Hauptquartier ein Drittel billiger** (`playerHqUpkeepFactor`, Code 1 = alt, Standardwelt 0,667; `GovernmentCosts.HqFactor`, nur Typen mit `GovernmentKind.Headquarters`; multipliziert sich in
+`GovernmentCosts.Factor`, also auch in Anzeige-Aufschlüsselung „Hauptquartier −33 %“). Ergebnis der Messung: ohne Effizienz-Ausbau bleibt das Reich bei −7,3 k Cr/h (Steuern 17,8 k gegen Unterhalt 23,6 k + Instandhaltung 1,5 k) —
+**nicht ganz ausgeglichen** (Lücke etwa 41 % der Steuern); mit Effizienz 2 auf allen Behörden dreht es ins Plus (+2,1 k). Der Faktor wurde bewusst nicht weiter gedrückt (Vorgabe: genau ein Drittel).
 
 1. **Instandhaltung** (`governmentMaintenanceLinked`): Spieler-Regierungsgebäude brauchen denselben Anteil wie ihr Unterhalt (`playerGovernmentUpkeepShare` 0,15) statt 0,25 (`FactionBudget.GovernmentShare`).
 2. **Steuern zahlen zuerst die Behörden** (`sectorTaxPaysAuthorities`, `sectorTaxPoolDays` 3): fremde Sektorsteuern fließen wie bisher in die Kasse und füllen zugleich einen Topf je Sektor
@@ -1178,4 +1183,4 @@ Polizeiwache + Büro in Leere, freie Händler zahlen Sektorsteuern.
 5. **Ausbaulinie Effizienz** (`efficiencyCosts` [0,5; 1,0; 1,5] × Baukosten der Station, `efficiencyUpkeepCut` 0,2 je Stufe, drei Stufen = −60 %; Comms `efficiency:<Station>`, Knopf mit Kosten und Bestätigung): für jede Spieler-Regierungsstation inklusive Hauptquartier.
    Rückzahlung: Hauptquartier Stufe 1 kostet 20 000 Cr und spart 2 592 Cr/h (≈ 8 h), Stufe 3 gesamt 120 000 Cr bei 7 776 Cr/h Ersparnis (≈ 15 h).
 
-Faktoren multiplizieren sich: Unterhalt = Typ × `playerGovernmentUpkeepShare` × Mengenrabatt × Polizeipaarung × Sparbetrieb × Effizienz (`GovernmentCosts.Factor`). Tests `RegierungsunterhaltTests` (Schalter, Hash, S1–S5, Speichern/Laden, Messung), Selbsttest-Stufe 300 (`SelfTest.Regierung.cs`).
+Faktoren multiplizieren sich: Unterhalt = Typ × `playerGovernmentUpkeepShare` × Mengenrabatt × Polizeipaarung × HQ-Faktor (nur Hauptquartier) × Sparbetrieb × Effizienz (`GovernmentCosts.Factor`). Tests `RegierungsunterhaltTests` (Schalter, Hash, S1–S5, Speichern/Laden, Messung), Selbsttest-Stufe 300 (`SelfTest.Regierung.cs`).

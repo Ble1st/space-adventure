@@ -374,6 +374,7 @@ Welt ist bitgleich (Balance 20000 Ticks 917C4D4C41D74797 und 60000 Ticks 1A81D2E
   `Passengers.DescribeOptions`); der Funk hat das Thema „Fahrplan erfragen“ bzw. „Ziel erfragen“ (`Hail` Schlüssel `schedule`: Linie, aktueller/nächster Halt, danach,
   Auslastung). Dabei zeigte sich ein Fehler im Funk: fremde Schiffe **unterwegs** wurden nach `Ship.Sector` (Abflugsektor) statt nach ihrer tatsächlichen Lage
   (`ThreatMap.Where`) beurteilt — ein durchfliegendes Linienschiff antwortete „Keine Verbindung“; behoben.
+- **Wartende Linienschiffe (Korrektur nach den Merges):** das Warten an der Haltestelle ist Zustand (`LineId` + Verweilzeit `linerWaitTicks`), kein Auftrag. Früher legte `Park` einen `GoToOrder` ohne Reise (Parkauftrag gegen den Leerlauf-Abgang) — das verletzte die Invariante „GoTo nie ohne Reise“ (Tests „Geister-GoTo“). Jetzt ist `Order` an der Haltestelle null, und `Departures.ShipBankrupt` nimmt Linienschiffe mit gültiger Linie aus (die Rentabilitätsregel `ShipUnprofitable` galt für Linien/Taxis schon eigenständig).
 - **Fahrgastbefehl des Spielers:** der Flottenbefehl „Taxi fahren“ heißt jetzt **„Fahrgäste befördern“** (`CommandNames`, Tastentext „Fahrgäste“) und steht für Schiffe mit Kabinen
   schon in den Hauptbefehlen des Flottenbildschirms (`FleetScreen.MainKindsFor`, ohne „Mehr …“); der Pelikan füllt damit seine 20 Plätze aus der echten Nachfrage (bestehende Taxi-Regel,
   Annahme von Fahrgastangeboten der Stände im Umkreis).

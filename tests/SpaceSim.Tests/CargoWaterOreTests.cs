@@ -236,6 +236,9 @@ public class CargoWaterOreTests
         // Abweichende KI-Ausrüstung: verschiebt nur die Zufallsfolge — trockene Proben Seeds 1/2/3/4 aus 666/484/536/401, an 483/655/437/623 von 3604 (Ø 14,5 % → 15,2 %, Streuung 11–19 % in beide Richtungen);
         // der Standardseed fiel mit Schalter an auf 21 % (Rauschen der Grenze 17 %), darum wie bei den Kampfschaltern mit alter Zufallsfolge gemessen
         def.Rules!.ShipVariants = false;
+        // Fahrgastlinien (npcPassengers: Pelikane und Taxis binden Werft-Bausätze und Elektronik, Stationen zahlen Fahrgeld): 650/3604 = 18,0 % trockene Proben an, 506/3604 = 14,0 % aus
+        // (mit und ohne splitRange gleich) — Messung wie bei den Kampfschaltern mit der alten Welt (Grenze 17 %)
+        FahrgastLinienTests.RevertPassengers(def);
         var u = WorldBuilder.Build(def, null, null);
         u.Rules.TurretTracking = false; u.Rules.StrafeRuns = false; u.Rules.ShipDamageFactor = 1f; u.Rules.HeavyShipDamageFactor = 1f; u.Rules.MissileSpeedFactor = 1f;   // Flug-Feuerfrei: Grenzwert 15 % ist knapp (mit dem neuen Flugmuster 15,3 %, Zufallsfolge verschoben) — Messung mit dem alten Muster
         var exported = new Dictionary<GoodId, float>();

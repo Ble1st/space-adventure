@@ -68,15 +68,20 @@ public static class GovernmentCosts
         return lv <= 0 ? 1f : MathF.Max(0f, 1f - lv * u.Rules.EfficiencyUpkeepCut);
     }
 
+    /// <summary>S6 (Nutzerentscheidung): Unterhaltsfaktor des eigenen Hauptquartiers (<see cref="EconomyRules.PlayerHqUpkeepFactor"/>, 1 = alt); andere Stationen 1.</summary>
+    public static float HqFactor(Universe u, StationType t) =>
+        t.Government == GovernmentKind.Headquarters ? MathF.Max(0f, u.Rules.PlayerHqUpkeepFactor) : 1f;
+
     /// <summary>Gesamtfaktor auf den Unterhalt einer Spieler-Regierungsstation (1 = unverändert).</summary>
     public static float Factor(Universe u, Station st, StationType t) =>
-        VolumeFactor(u, st, t) * PairFactor(u, st, t) * SavingFactor(u, st) * EfficiencyFactor(u, st);
+        VolumeFactor(u, st, t) * PairFactor(u, st, t) * HqFactor(u, t) * SavingFactor(u, st) * EfficiencyFactor(u, st);
 
     /// <summary>Kurze Aufschlüsselung für die Anzeige („Mengenrabatt −25 %, Sparbetrieb −50 %, Effizienz 2 −40 %“); leer ohne Wirkung.</summary>
     public static string Breakdown(Universe u, Station st, StationType t)
     {
         var parts = new List<string>();
         float v = VolumeFactor(u, st, t); if (v < 1f) parts.Add($"Mengenrabatt −{(1f - v) * 100f:0} %");
+        float h = HqFactor(u, t); if (h < 1f) parts.Add($"Hauptquartier −{(1f - h) * 100f:0} %");
         float p = PairFactor(u, st, t); if (p < 1f) parts.Add($"neben eigener Behörde −{(1f - p) * 100f:0} %");
         if (IsSaving(u, st)) parts.Add($"Sparbetrieb −{(1f - SavingFactor(u, st)) * 100f:0} %");
         int lv = EfficiencyLevel(u, st.Id); if (lv > 0 && u.Rules.EfficiencyCosts.Count > 0) parts.Add($"Effizienz {lv} −{(1f - EfficiencyFactor(u, st)) * 100f:0} %");

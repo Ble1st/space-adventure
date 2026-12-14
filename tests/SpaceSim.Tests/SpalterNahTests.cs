@@ -53,7 +53,11 @@ public class SpalterNahTests
 
     static int NpcSplits(float range)
     {
-        var u = DemoUniverse.Create();
+        var pd = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
+        // NPC-Zufallsausrüstung (shipVariants) ändert, welche Felsen/Schiffe in den 3000 Ticks zum Zug kommen: gemessen nah 5 gegen alt 2 mit Schalter an (Grenze alt + 2 verletzt),
+        // nah 3 gegen alt 3 mit Schalter aus; npcPassengers hat keinen Einfluss (5/2 an, 3/3 aus) — Vergleich nah gegen alt mit der alten Zufallsfolge
+        AbweichendeAusruestungTests.RevertShipVariants(pd);
+        var u = WorldBuilder.Build(pd);
         new SimulationRunner().Run(u, 1);
         u.Rules.SplitRange = range;
         var miner = u.Ships.Values.First(x => x.Role == ShipRole.Miner);

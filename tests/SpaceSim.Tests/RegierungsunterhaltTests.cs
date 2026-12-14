@@ -26,6 +26,7 @@ public class RegierungsunterhaltTests
         r.SectorTaxPaysAuthorities = false;
         r.GovernmentDiscountPerExtra = 0f;
         r.PolicePairedFactor = 1f;
+        r.PlayerHqUpkeepFactor = 1f;
         r.GovernmentSaving = false;
         r.EfficiencyCosts = new List<float>();
     }
@@ -155,7 +156,7 @@ public class RegierungsunterhaltTests
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         var r = def.Rules!;
         Assert.True(r.GovernmentMaintenanceLinked && r.SectorTaxPaysAuthorities && r.GovernmentSaving);
-        Assert.Equal(0.25f, r.GovernmentDiscountPerExtra); Assert.Equal(0.5f, r.GovernmentDiscountMax); Assert.Equal(0.5f, r.PolicePairedFactor);
+        Assert.Equal(0.25f, r.GovernmentDiscountPerExtra); Assert.Equal(0.5f, r.GovernmentDiscountMax); Assert.Equal(0.5f, r.PolicePairedFactor); Assert.Equal(0.667f, r.PlayerHqUpkeepFactor); Assert.Equal(1f, c.PlayerHqUpkeepFactor);
         Assert.Equal(3, r.EfficiencyCosts.Count);
         RevertWelleS(def);
         Assert.False(r.GovernmentMaintenanceLinked || r.SectorTaxPaysAuthorities || r.GovernmentSaving);
@@ -203,12 +204,12 @@ public class RegierungsunterhaltTests
         var a = Sec(u, "Nebelmark");
         var hq = Place(u, a, "headquarters");
         var seats = Enumerable.Range(0, 4).Select(_ => Place(u, a, "sector_hq")).ToList();
-        Assert.Equal(1f, Rel(u, hq), 4);
+        Assert.Equal(0.667f, Rel(u, hq), 3);   // Hauptquartier: Faktor playerHqUpkeepFactor, kein Mengenrabatt
         Assert.Equal(1f, Rel(u, seats[0]), 4);
         Assert.Equal(0.75f, Rel(u, seats[1]), 4);
         Assert.Equal(0.5f, Rel(u, seats[2]), 4);
         Assert.Equal(0.5f, Rel(u, seats[3]), 4);
-        u.Rules.GovernmentDiscountPerExtra = 0f;   // aus: alles voll
+        u.Rules.GovernmentDiscountPerExtra = 0f;   // aus: alle Behörden voll (das Hauptquartier behält seinen eigenen Faktor)
         Assert.Equal(1f, Rel(u, seats[3]), 4);
     }
 

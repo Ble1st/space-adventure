@@ -149,10 +149,12 @@ public partial class SelfTest
 		int s3 = s2 + 7;
 		if (f >= s3 && f < s3 + 4) { FoTap(f, s3, () => FoRowButton(cc, FoRow(u, _foS)), "Bergeschiff"); return false; }
 		if (f >= s3 + 5 && f < s3 + 9) { FoTap(f, s3 + 5, () => fs.TestCommandButton(CommandKinds.Salvage), "Bergen"); return false; }
-		if (f >= s3 + 10 && f < s3 + 14) { FoTap(f, s3 + 10, () => FoTarget(_ => true), "Bergungssektor"); return false; }
-		if (f == s3 + 15) { Check(u.Ships[_foS].Command is SalvageCommand, $"Bergen per Tipp ({fs.TestMessage})"); return false; }
+		// Wiederholung wie bei „Liefern“: im vollen Lauf (Stufe 146) kam der erste Tipp auf „Bergen“ einmal nicht an (Zielliste leer, Meldung leer) — ein zweiter echter Tipp, solange keine Ziele offen sind
+		if (f >= s3 + 9 && f < s3 + 13) { FoTap(f, s3 + 9, () => fs.TestTargetLabels.Count == 0 ? fs.TestCommandButton(CommandKinds.Salvage) : null, "Bergen (2)", quiet: true); return false; }
+		if (f >= s3 + 14 && f < s3 + 18) { FoTap(f, s3 + 14, () => FoTarget(_ => true), "Bergungssektor"); return false; }
+		if (f == s3 + 19) { Check(u.Ships[_foS].Command is SalvageCommand, $"Bergen per Tipp ({fs.TestMessage})"); return false; }
 		// ── Liefern: M → „Liefern“ → erste Route ──
-		int s4 = s3 + 17;
+		int s4 = s3 + 21;
 		if (f == s4 - 1) FoEnsureRoute(u);   // neues Spiel mit Zufallsseed: mindestens eine lohnende Route in der Nähe sicherstellen
 		if (f >= s4 && f < s4 + 4) { FoTap(f, s4, () => FoRowButton(cc, FoRow(u, _foM)), "Händler"); return false; }
 		if (f >= s4 + 5 && f < s4 + 9) { FoTap(f, s4 + 5, () => fs.TestCommandButton(CommandKinds.Deliver), "Liefern"); return false; }

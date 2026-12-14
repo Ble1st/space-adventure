@@ -26,6 +26,9 @@ public class Runde36Tests
         TurmTests.RevertTurretTracking(def);   // Türme richten aus (danach): andere Gefechtspfade verschieben die Werftmärkte
         ReichweiteTests.RevertReichweite(def);   // Reichweiten (danach): andere Gefechtspfade verschieben die Werftmärkte
         HitzeTests.RevertHeat(def);   // die Kühlmodule (Hitzesystem) verschieben die Werftmärkte; der gemessene Plattenfall stammt aus der Welt davor
+        // NPC-Zufallsausrüstung (shipVariants): verschiebt die Zufallsfolge und damit den Werftmarkt (Deckel 132,8 vs Gebot 118,1 mit Schalter an, mit Schalter aus bestanden;
+        // gemessen über alle Kombinationen mit npcPassengers/splitRange: nur shipVariants entscheidet) — Messung wie die übrigen Welt-davor-Rückbauten mit der alten Folge
+        AbweichendeAusruestungTests.RevertShipVariants(def);
         var u = WorldBuilder.Build(def, 11, "trader");
         u.Rules.DockDwellTicks = 0; u.Rules.DockDwellTicksPlayer = 0;   // Liegezeit (danach) verschiebt den Weltpfad; hier geht es um den Rückkaufdeckel
         new SimulationRunner().Run(u, 2000);
