@@ -221,6 +221,35 @@ public class FahrgastLinienTests
         Assert.DoesNotContain(u.Lines, l => l.Id == line.Id);
     }
 
+    [Fact]
+    public void Linien_NaechsteHaltestelleVerschwindetWaehrendDesWartens_KeinAbsturz_LinieEingestellt()
+    {
+        // Prüferfund: StepLiner las die nächste Haltestelle mit u.Stations[...] — verschwand sie zwischen zwei Linienpflegen (alle 100 Ticks), während das Schiff
+        // an der aktuellen wartete, warf das KeyNotFoundException.
+        var u = World(7);
+        var runner = new SimulationRunner();
+        runner.Run(u, 300);
+        var line = u.Lines.First();
+        foreach (var o in u.Ships.Values.Where(x => x.LineId == line.Id).ToList()) o.LineId = 0;
+        var stop = u.Stations[line.Stops[0]];
+        var ship = MakeLiner(u, stop, line.Faction);
+        ship.LineId = line.Id; ship.LineStop = 0; ship.MinePhase = MinePhase.Idle; ship.IdleSince = u.Tick; ship.Pax = 0;
+        Assert.Equal(stop.Id, ship.DockedAt);
+        var closed = new List<PassengerLineClosed>();
+        u.Events.Raised += e => { if (e is PassengerLineClosed c) closed.Add(c); };
+        u.RemoveStation(line.Stops[1], "test");
+        while (u.Tick % PassengerSystem.MaintainEvery < PassengerSystem.Interval) u.Tick++;   // zwischen zwei Linienpflegen
+        new PassengerSystem().Step(u, PassengerSystem.Interval);
+        Assert.Contains(closed, c => c.Line == line.Id && c.Reason == "stop");
+        Assert.DoesNotContain(u.Lines, l => l.Id == line.Id);
+        Assert.Equal(0, ship.LineId);
+        Assert.Null(ship.Transit);
+        Assert.Null(ship.Order);
+        Assert.Equal(stop.Id, ship.DockedAt);
+        runner.Run(u, 500);   // läuft weiter, das Schiff übernimmt ggf. eine andere Linie
+        Assert.True(u.Ships.ContainsKey(ship.Id));
+    }
+
     // ───── Betrieb, Geld ─────
 
     [Fact]

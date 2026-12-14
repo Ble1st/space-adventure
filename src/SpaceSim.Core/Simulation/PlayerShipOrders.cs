@@ -109,6 +109,7 @@ public static class PlayerShipOrders
     {
         if (!u.Rules.PlayerShipOrders) return "Bauaufträge gibt es hier nicht.";
         if (!buyer.IsPlayer) return "Nur der Spieler gibt Bauaufträge.";
+        if (Trading.TradeActions.PersonRefusal(u, buyer, yard) is { } refused) return refused;   // Fehlerrunde: gesucht/Krieg → keine Bauaufträge
         if (q.Locked is { } locked) return $"{q.Model.Name}: {locked}.";
         if (q.Missing.Count == 0) return "Alle Teile im Lager — sofort kaufen.";
         if (yard.IsBuildSite || yard.Condition is { Disabled: true }) return "Die Werft ist außer Betrieb.";
@@ -282,6 +283,7 @@ public static class PlayerShipOrders
         if (!u.Stations.TryGetValue(o.Yard, out var yard)) return "Die Werft gibt es nicht mehr.";
         if (yard.Condition is { Disabled: true }) return "Die Werft ist außer Gefecht.";
         if (!u.Actors.TryGetValue(o.Player, out var a)) return "Auftraggeber unbekannt.";
+        if (o.Player == u.PlayerActor && Trading.TradeActions.PlayerRefusal(u, yard) is { } refused) return refused;   // Fehlerrunde: gesucht/Krieg → keine Abholung (Storno bleibt erlaubt)
         float rest = Rest(o);
         if (a.Treasury.Credits < rest) return $"Restzahlung {rest:0} Cr nötig.";
         if (!inPerson && ShipyardWarning.OverCapacity(u, o.Player)) return "Über der Befehlskapazität — persönlich an der Werft abholen.";

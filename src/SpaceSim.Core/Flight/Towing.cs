@@ -197,11 +197,17 @@ public static partial class Towing
         return true;
     }
 
-    /// <summary>Ein Schiff wurde aus der Welt genommen: der Schlepp endet ohne Weiteres.</summary>
+    /// <summary>
+    /// Ein Schiff wurde aus der Welt genommen: der Schlepp endet. Verschwindet der Schlepper eines Flottenschlepps, hält das Schleppgut an Ort und Stelle an
+    /// (<see cref="ReleaseFleet"/>) — vorher behielt es die gespiegelte Reise, die niemand mehr beendete (Geisterreise: nie angekommen, keine Befehle möglich).
+    /// </summary>
     public static void OnShipRemoved(Universe u, ShipId id)
     {
         foreach (var t in u.Tows.ToList())
-            if (t.Tower == id || t.Towed == id) Release(u, t, "gone", "Das Schiff ist weg — der Strahl hängt im Leeren.");
+        {
+            if (t.Tower == id) ReleaseFleet(u, t, "gone", "Der Schlepper ist weg — das Schleppgut treibt, wo es ist.");
+            else if (t.Towed == id) Release(u, t, "gone", "Das Schiff ist weg — der Strahl hängt im Leeren.");
+        }
     }
 
     /// <summary>
@@ -297,7 +303,7 @@ public sealed class TowSystem : ISimSystem
         foreach (var t in u.Tows.ToList())
         {
             if (!u.Rules.Towing) { Towing.ReleaseFleet(u, t, "off", "Abschleppen ist ausgeschaltet."); continue; }
-            if (!u.Ships.TryGetValue(t.Tower, out var tower) || !u.Ships.TryGetValue(t.Towed, out var towed)) { Towing.Release(u, t, "gone", "Das Schiff ist weg."); continue; }
+            if (!u.Ships.TryGetValue(t.Tower, out var tower) || !u.Ships.TryGetValue(t.Towed, out var towed)) { Towing.ReleaseFleet(u, t, "gone", "Das Schiff ist weg."); continue; }
             if (t.Fleet) { StepFleet(u, t, tower, towed); continue; }
             if (t.Tower != u.PlayerShip || u.PlayerOnFoot) { Towing.Release(u, t, "ship_changed", "Schiffswechsel — der Strahl löst sich."); continue; }
             if (tower.Sector != towed.Sector) { Towing.Release(u, t, "jumped", "Sektorwechsel — der Strahl löst sich."); continue; }

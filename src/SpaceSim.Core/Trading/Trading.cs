@@ -166,10 +166,20 @@ public static class TradeActions
     /// Stationsbesitzers ab <see cref="EconomyRules.TradeRefusalWantedLevel"/> gesucht wird — Beute ist nur dort verkäuflich, wo man nicht gesucht wird.
     /// Liefert den Grund (null = Handel erlaubt). Rein.
     /// </summary>
-    public static string? Refusal(Universe u, Ship ship, Station station)
+    public static string? Refusal(Universe u, Ship ship, Station station) => ship.Id != u.PlayerShip ? null : PlayerRefusal(u, station);
+
+    /// <summary>
+    /// Fehlerrunde (Prüfer: gesuchte Spieler kauften Schiffe): dieselbe Verweigerung wie <see cref="Refusal"/> für Geschäfte, die die Person selbst abschließt,
+    /// gleich mit welchem eigenen Schiff — Schiffskauf an Werft und Händler, Bauauftrag und Abholung, Schiffsverkauf im Hangar, Ausrüster. KI-Schiffe nie (null).
+    /// </summary>
+    public static string? PersonRefusal(Universe u, Ship ship, Station station) =>
+        ship.IsPlayer || ship.Owner == u.PlayerActor ? PlayerRefusal(u, station) : null;
+
+    /// <summary>Kern von <see cref="Refusal"/>: verweigert die Station der Person (Spielerakteur) Geschäfte? Krieg mit der Stationsfraktion oder gesucht ab der Schwelle.</summary>
+    public static string? PlayerRefusal(Universe u, Station station)
     {
         int min = u.Rules.TradeRefusalWantedLevel;
-        if (ship.Id != u.PlayerShip || u.FactionOf(station) is not { } f) return null;
+        if (u.FactionOf(station) is not { } f) return null;
         if (u.Rules.OwnStationsAlwaysTrade && station.Owner == u.PlayerActor) return null;   // Welle G: an eigenen Stationen immer (auch ohne eigene Spielerfraktion)
         // Runde 40: im Krieg mit der Stationsfraktion verweigert die Station Handel (auch im Waffenstillstand — AtWar, nicht Hostile)
         if (Simulation.Wars.AtWar(u, u.PlayerActor, f))

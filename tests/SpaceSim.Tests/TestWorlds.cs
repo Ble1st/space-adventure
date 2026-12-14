@@ -73,6 +73,7 @@ public static class TestWorlds
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         def.Rules ??= new EconomyRules();
         if (!newSectors && Environment.GetEnvironmentVariable("SPACESIM_SECTORS") != "v2") SektorgroesseTests.RevertSektorgroesse(def);   // Sektorgröße ×2: ältere Tests sind auf die Maßstäbe und Ausgleichswerte der Runde 44 kalibriert (SektorgroesseTests: eigens die neuen)
+        KriegstestStandardTests.RevertWarPackage(def);   // Fehlerrunde: Kriegstest mit Zerstörern; ältere Kampftests sind auf vier Bollwerke kalibriert (KriegstestStandardTests: eigens das ausgelieferte Paket)
         RevertWaterStart(def);   // zweites Wasserwerk Alpha: ältere Tests sind auf die Welt ohne die Station kalibriert (CargoWaterOreTests: eigens an)
         def.Rules.FuelActive = fuel;
         def.Rules.ResearchActive = research;

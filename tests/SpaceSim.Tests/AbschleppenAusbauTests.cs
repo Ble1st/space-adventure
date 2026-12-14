@@ -506,4 +506,97 @@ public class AbschleppenAusbauTests
         var u3 = World();
         Assert.Contains(Enumerable.Range(0, 100), b => t.Generate(u3, u3.Stations[id], MissionRng.For(u3, id.Value, b), b) is not null);
     }
+
+    // ───── Fehlerrunde: Schlepper verschwindet, Schleppgut am Kontrollpunkt ─────
+
+    [Fact]
+    public void Befehl_SchlepperVerschwindetImFlug_SchleppgutHaeltAn_KeineGeisterreise()
+    {
+        var u = World();
+        var sim = new SimulationRunner();
+        var tower = Own(u, "salvager", u.PlayerSector, new Vec2(0, 0));
+        var stranded = Own(u, "pickaxe", u.PlayerSector, new Vec2(25, 0));
+        stranded.Command = new HoldCommand();
+        Assert.True(Commands.Give(u, tower, new TowCommand(stranded.Id, default, u.PlayerSector, new Vec2(-200, 150)), out _, ignoreCapacity: true));
+        for (int i = 0; i < 400 && Towing.OfTower(u, tower.Id) is null; i++) sim.Run(u, 5);
+        for (int i = 0; i < 6; i++) sim.Run(u, 5);
+        Assert.NotNull(stranded.Transit);   // gespiegelte Reise läuft
+        var rel = Capture<TowReleased>(u);
+        Departures.RemoveShip(u, tower, DepartureReason.Destroyed, "test");
+        Assert.Empty(u.Tows);
+        Assert.Contains(rel, e => e.Reason == "gone");
+        Assert.Null(stranded.Transit);   // vorher: Reise ohne Ende
+        AssertTracked(u);
+        sim.Run(u, 200);
+        Assert.Null(stranded.Transit);
+        // Befehle gehen wieder
+        var goal = stranded.Position + new Vec2(40, 0);
+        Assert.True(Commands.Give(u, stranded, new GoToCommand(stranded.Sector, goal, default), out var msg, ignoreCapacity: true), msg);
+        for (int i = 0; i < 400 && stranded.Command is not null; i++) sim.Run(u, 10);
+        Assert.True(Vec2.Distance(stranded.Position, goal) < 8f, $"{stranded.Position} statt {goal}");
+        AssertTracked(u);
+    }
+
+    /// <summary>Tor aus dem Spielersektor; der Zielsektor verlangt Einreisestufe 1 (Schmuggelkontrolle) mit „food“ als Schmuggelware.</summary>
+    static Gate ContrabandGate(Universe u, SectorId from)
+    {
+        var g = u.Gates[u.Sectors[from].Gates.OrderBy(x => x.Value).First()];
+        var far = u.Gates[g.Target];
+        var acc = u.Sectors[far.Sector].Access;
+        acc.EntryLevel = 1; acc.ExitLevel = 0; acc.Enforced = true; acc.SinceTick = u.Tick; acc.ExpiresTick = u.Tick + 100_000;
+        GateAccess.SyncRestricted(u);
+        u.TouchAccess();
+        u.Rules.Contraband.Add("food");
+        return g;
+    }
+
+    [Fact]
+    public void Manuell_Torsprung_SchleppgutMitSchmuggelware_WirdAbgewiesen_LeerZahltZoll()
+    {
+        var u = World();
+        var tower = ManualTower(u);
+        var d = Derelict(u, "pip", u.PlayerSector, new Vec2(20, 0));
+        var g = ContrabandGate(u, u.PlayerSector);
+        Assert.True(GateAccess.TryPlayerJump(u, tower, g).Allowed);   // der Schlepper selbst darf durch
+        // leer: darf mit, Zoll aus der Kasse des Schleppers
+        float before = u.WalletOf(tower).Credits;
+        var pass = Towing.CarryPassage(u, tower, d, g);
+        Assert.True(pass.Allowed);
+        Assert.Null(Towing.CarryGateIssue(u, tower, d, g));
+        Assert.Equal(before - pass.Toll, u.WalletOf(tower).Credits, 2);
+        // mit Schmuggelware: abgewiesen, das Verbrechen geht an den Schlepper
+        d.Cargo[u.FindGood("food")!.Id] = 5f;
+        var why = Towing.CarryGateIssue(u, tower, d, g);
+        Assert.NotNull(why);
+        Assert.Contains("Schmuggel", why);
+        Assert.Contains("vor dem Tor", why);
+        // Flottenschlepp: die Route über dieses Tor wird gar nicht erst angetreten
+        Assert.NotNull(Towing.CarryRouteIssue(u, tower, d, new[] { g.Id }));
+        d.Cargo.Clear();
+        Assert.Null(Towing.CarryRouteIssue(u, tower, d, new[] { g.Id }));
+    }
+
+    [Fact]
+    public void Befehl_SchleppgutMitSchmuggelware_ReiseStartetNicht_StrahlLoestSich()
+    {
+        var u = World();
+        var sim = new SimulationRunner();
+        var (yard, other) = YardAndNeighbour(u);
+        var tower = Own(u, "salvager", other, new Vec2(0, 0));
+        var d = Derelict(u, "pip", other, new Vec2(30, 20));
+        d.Cargo[u.FindGood("food")!.Id] = 5f;
+        // Einreise in den Werftsektor mit Schmuggelkontrolle
+        var acc = u.Sectors[yard.Sector].Access;
+        acc.EntryLevel = 1; acc.Enforced = true; acc.SinceTick = u.Tick; acc.ExpiresTick = u.Tick + 100_000;
+        GateAccess.SyncRestricted(u); u.TouchAccess();
+        u.Rules.Contraband.Add("food");
+        Assert.True(Commands.Give(u, tower, new TowCommand(d.Id, yard.Id), out var msg, ignoreCapacity: true), msg);
+        var ended = Capture<CommandEnded>(u);
+        RunUntilDone(u, sim, tower, 20000);
+        Assert.Equal("failed", ended.Last(e => e.Ship == tower.Id).Outcome);
+        Assert.Empty(u.Tows);
+        Assert.Equal(other, d.Sector);
+        Assert.Null(d.Transit);
+        AssertTracked(u);
+    }
 }
