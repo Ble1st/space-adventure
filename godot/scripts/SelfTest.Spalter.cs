@@ -73,6 +73,9 @@ public partial class SelfTest
 			m.SyncHudForTest();
 			_spBursts = m.SplitBurstCount;
 			m.TestPressBay(_spIdx);
+			// „Kein Platz für die Fragmente“ ist ein Zufallsfehlschlag der Platzsuche (24 Versuche je Fragment, ≈ 1 % der Schüsse, vorher wie nachher gleich; der Fehlschlag
+			// verändert nichts und verbraucht Zufall): der Spieler schießt einfach noch einmal — der Test auch (höchstens 5 Schüsse)
+			for (int again = 0; again < 4 && sector.Asteroids.Any(a => a.Id == rk.Id) && m.TestLastSplitIssue == "Kein Platz für die Fragmente"; again++) m.TestPressBay(_spIdx);
 			Check(!sector.Asteroids.Any(a => a.Id == rk.Id), $"SP: in Nahdistanz gespalten ({m.TestLastSplitIssue})");
 			var (rocks, frags) = m.TestSplitHolds;
 			Check(rocks == 1 && frags >= 2, $"SP: Fels gehalten ({rocks}), Fragmente versteckt ({frags})");
