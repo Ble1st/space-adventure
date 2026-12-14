@@ -428,3 +428,64 @@ Hash) liefert für ein zugeteiltes Bauschiff in Reichweite einen Arbeitspunkt am
 ## Kleinstationen: Geldquelle über den Debug-Bereich (Geldverlauf-Runde)
 Befund (Handytest „Spionagesatellit macht richtig Schotter“, gemessen mit dem Geldverlauf, `GeldverlaufTests.Satellit_*`): der Satellit (`satellite_sensor`, Außenposten, Einkommen 0, Unterhalt 0,1/Tick, keine Dienste, nicht eroberbar) ist **kein laufender Verdiener** — mit und ohne eigenen Satelliten bleibt die Kasse über 6000 Ticks gleich (mit: −90 Cr Unterhalt). Die Quelle ist **einmalig 10 000 Cr je Satellit**: Kleinstationen sind kein baubarer Typ (`PlayerBuilding.IsBuildableKind`), der Spieler bekommt sie nur im **Debug-Bereich** (`DebugSpawn.SpawnStation`), und jede mit `StationFactory.Create` erzeugte Station beginnt mit 10 000 Cr Stationskasse. `PlayerBuilding.TransferIssue` ließ das Abheben von jeder eigenen fertigen Station zu — „Umbuchen“ zog die 10 000 Cr in die Spielerkasse (Satellit 1 200 Cr Baukosten, im Debug-Bereich ganz ohne Kosten). Im Geldverlauf stand das als „Umbuchungen +10 000“. Nicht betroffen (geprüft): Zerstören/Erobern (Satelliten nicht eroberbar, Zerstörung zahlt nichts, Plünderung nur mit der Banditenwelle), Sektorsteuern (Einfluss 0), Intel (zahlt nur der Spieler), Kleinstationen der Fraktionen (`OutpostBuilderSystem` setzt die Kasse auf 0).
 Behoben mit Regel `playerStationNoMint` (Code aus = altes Verhalten, Standardwelt an; `EconomyRules.Geldverlauf.cs`): im Debug-Bereich erzeugte Stationen beginnen mit leerer Kasse („kein neues Geld“ wie Spielerbau und Hauptquartier), und aus Kleinstationen lässt sich nichts abheben. Schlüssel in der Strip-Liste der Migration, zurückgesetzt von `SpalterNahTests.RevertSplitRange` (erste Zeile von `RevertSchutz`).
+
+## Sektorgröße: Spanne 4–11 (Nutzerwunsch „Sektorgröße stark vergrößern und RNG pro Sektor“, dann Entscheidung „Kleiner: Spanne 4–11“)
+Erst gebaut als Spanne 6–16 (≈ ×2,3; Messung unten in „Vergleich“), dann auf Nutzerentscheidung **„Kleiner: Spanne 4–11“** (≈ ×1,5 gegenüber Runde 44 mit 3–8) umgestellt: weiter **jeder Sektor ein zufälliger Wert**,
+Standardwelt einmal fest ausgewürfelt, Zufallsuniversum je Seed. Die Bindungen der Runde 44 gelten weiter: Gürtel wandern mit dem Maßstab, behalten Größe und Dichte; Reisetempo **nicht** schneller (Ausgleich nur über Kapazität,
+Laderäume/Puffer, Zeitfenster, Flottengrenzen); Zeitraffer auch für den eigenen Flug.
+
+**Maßstäbe der Standardwelt (einmal ausgewürfelt, fest in `default-world.json`).** Würfel: Python `random.Random(4411)`, je Sektor in Dateireihenfolge `uniform(4, 11)` auf eine Nachkommastelle (`SectorScales`, Test
+`Standardwelt_WuerfelProtokoll_Reproduzierbar`). Alpha 4,9 (Runde 44: 5,0) · Beta 8,6 (5,7) · Gamma 7,3 (7,3) · Delta 5,1 (3,9) · Borealis 9,5 (4,1) · Vesta 5,3 (3,1) · Hephaistos 10,0 (3,6) · Aurelia 4,2 (3,0) ·
+Nebelmark 10,4 (3,8) · Kalypso 6,9 (5,6) · Abgrund 4,2 (7,9) · Leere (Sprungsektor) 9,7 (4,4). Mittel 7,2 (vorher 4,9, ×1,46); elf verschiedene Werte (Aurelia und Abgrund würfelten beide 4,2 — der Wurf bleibt, wie er ist).
+Inhaltsprüfung `scale` weiter 1–20 (`SectorScales.Max`, harte Grenze). **Zufallsuniversum:** jeder Sektor würfelt seinen Maßstab aus dem Seed (`DeterministicRng`, `SectorScales.Min/Max2` 4–11, Sprungsektoren ohne Tore 4–7); die
+Vorlagen-Vererbung der Wirtschaftssektoren (Herkunftsmaßstab ± 0,5) entfällt — jede Welt hat eigene Größenverhältnisse (docs/ZUFALLSKARTE.md).
+
+**Zusammenspiel mit dem Stationsabstand (`stationSpread`).** Die Lücken sind in Weltmetern fest (160/200/300). Auch bei 4–11 erreichen alle Sektoren der Standardwelt die Ziel-Lücke (Test
+`Standardwelt_StationsabstandZielLueckeErreicht_AuchInDichtenSektoren` grün).
+Neue Stationen (Lebenszyklus, Spielerbau) finden mehr Platz (`HalfArea` = 150 × Maßstab).
+
+**Ausgleich (nur soweit nötig, gemessen).** Die 6–16-Werte des Vorgängers wurden bei 4–11 auf die **Mitte zwischen Runde 44 und 6–16** gesetzt (das Maßstabsverhältnis ist 1,5 statt 2,3): zusammen mit unveränderten Gründerflotten ×2.
+Gemessen (Standardwelt, Release; 60 000 Ticks Standardseed): Vorgänger-Werte (180/145 …) 6,00 Mio Ausfuhr, aber Medizin nur 28 %; Mitte 5,76 Mio (89 %), Medizin 87 %, Luxus 80 %, Konsum 85 %, Nahrung 105 %.
+Werte alt (Runde 44) → neu (4–11): `maxTraders` 80 → 130, `maxMiners` 65 → 105 (Kapazitätseinheiten; beide Grenzen werden erreicht: 130,5/130 und 105,4/105), Gründerflotte Händler/Schürfer ×2 (51/39 → 102/78),
+`raidReach` 350 → 525, `policeResponseRange` 600 → 900, `recipeStockTarget` 150 → 225, `exportDelayTicks` 800 → 600, `escortMinRemainingTicks` 200 → 300, Exportsenken `targetValue` 5000 → 7000, `overstockFactor` 2,5 → 3,0,
+`fleetExpandCredits` (neu in der Datei, Code-Vorgabe 4000) 6500, `moduleFactory.inputTarget` 20 → 45 (drei Modulwerke), Antriebs-/Systemwerk `ticks` 20 → 12 und `target` 5 → 8, Werftregal `reactor_mk1` [5,5] → [12,12],
+`fuelUse` aller Antriebe **weiter halbiert** (chem. S 0,001 → 0,0005, M 0,0015 → 0,00075, Mk2, Ion S/M, Fusion L). Das Tempo der Schiffe ist unverändert.
+
+**Ist die Halbierung von `fuelUse` bei 4–11 noch nötig? (gemessen, ja)** Bei 60 000 Ticks Standardseed, Vorgänger-Ausgleich: unverändert (Faktor 1): zwei Händler-Pleiten, Treibstoffpreis 1,32 × Basis (3336 Tankkäufe, 2,25 Mio Cr statt 0,74 Mio),
+Medizin-Ausfuhr 137, Erlös 5,47 Mio; Faktor 0,7 (Sprit je Fahrt wie vorher): eine Pleite bei 5000 Ticks, Erlös 5,26 Mio (mit dem neuen Mittel-Ausgleich: 5,30 Mio gegen 5,76 Mio bei Faktor 0,5, keine Pleite); Faktor 0,5: keine Pleite, Preis 1,01 ×.
+Also bleibt die Halbierung (der Kraftstoff wird durch die längeren Wege und den Flottenzuwachs ohnehin teurer; eine Abschwächung auf 0,7 kostet rund 8 % Ausfuhr, Einzelläufe schwanken aber um ± 5 %).
+
+**Vergleich vorher / 6–16 (Vorgänger) / 4–11 (jetzt)** — Standardwelt Standardseed, Release, Balance-Werkzeug; 3–8 = main 05bcc53 neu gemessen, 6–16 = Messung des Vorgängers (docs-Stand a8e54b7):
+
+| Kennzahl | 3–8 · 20 000 | 6–16 · 20 000 | 4–11 · 20 000 | 3–8 · 60 000 | 6–16 · 60 000 | 4–11 · 60 000 |
+|---|---|---|---|---|---|---|
+| Hash | 0688B23C048BF5EF | A971630B0B188CC4 | 0BBCF73E327D5F51 | 72F13800B8BD5D6F | 5DFD92A4992BAE9A | FFAAA54070292C1D |
+| Urteil Preise / Karte | im Zielbereich / zusammenhängend | ebenso | ebenso | ebenso | ebenso | ebenso |
+| Fahrten Händler Ø / 90 % (Ticks) | 176 / 341 | 381 / 788 | 268 / 523 | 171 / 333 | 383 / 813 | 262 / 513 |
+| Fahrten Schürfer Ø / 90 % | 164 / 329 | 357 / 846 | 274 / 637 | 154 / 300 | 348 / 709 | 269 / 540 |
+| Kapazität Handel / Bergbau | 80,5 / 64,7 | 120 / 88 | 130,4 / 94,7 | 80,5 / 64,7 | 163 / 88 | 130,5 / 105,4 |
+| Händler/Schürfer pleite (Ø je 5000) | 0 | 0 | 0 | 0 | 0 | 0 |
+| Laderaum in Fahrt (Händler) | 27 % | 30 % | 25 % | 28 % | 31 % | 25 % |
+| Kassenanteil | 23 % | 17 % | 20 % | 29 % | 24 % | 28 % |
+| Ausfuhr Nahrung / Konsum / Luxus / Medizin | 15 931 / 2 543 / 660 / 1 041 | 14 469 / 449 / 28 / 56 | 19 165 / 1 649 / 173 / 373 | 68 238 / 13 779 / 3 623 / 5 495 | 73 274 / 8 335 / 1 398 / 790 | 71 960 / 11 700 / 2 909 / 4 775 |
+| Ausfuhr-Erlös gesamt | 1,29 Mio | 0,33 Mio | 0,78 Mio | 6,45 Mio | 3,81 Mio (59 %) | 5,76 Mio (89 %) |
+| Überfälle / Gefechte | 40 / 48 | 24 / 29 | 34 / 39 | 79 / 101 | 67 / 90 | 113 / 137 |
+| Hinweise (Deckel / ohne Fahrten) | 22 (2 / 18) | 34 (10 / 23) | 19 (3 / 15) | 14 (0 / 14) | 20 (1 / 19) | 16 (3 / 13) |
+
+Seeds 1–3 bei 20 000 Ticks (4–11 gegen 3–8): alle sechs Läufe „Preise im Zielbereich“, Karte zusammenhängend, keine Pleiten (3–8: Seeds 2 und 3 je eine Pleite). Händlerfahrten Ø 259–272 (3–8: 173–182); Ausfuhr Nahrung 19 305–20 783
+(15 497–18 383), Konsumgüter 1 536–1 786 (2 728–3 038), Luxus 157–186 (337–605), Medizin 241–606 (476–499); Erlös 0,77–0,84 Mio (1,14–1,29).
+
+**Ehrliche Grenzen.** (1) Beim Anlauf (20 000 Ticks) liegt der Ausfuhr-Erlös bei rund 60–70 % der Runde-44-Welt, bei 60 000 Ticks bei 89 % — längere Wege heißen längere Anlaufzeit der Ketten. (2) Überfälle: 113 gegen 79 bei 60 000 Ticks
+(größere `raidReach`, längere Wege der Händler = mehr Gelegenheit), Gefechte laufen weiter; Polizeieingriffe 20 gegen 8. (3) Das Rechnerauslastungsproblem verhindert saubere ms/Tick-Werte (1,1–2,1 je nach Last, vorher 0,95–1,3).
+(4) Geräte-Test auf dem Handy steht aus (Beschriftungsgrößen bei Kilometer-Abständen, Zeitraffer über 4–5 km im größten Sektor). (5) Die Rücknahme `fuelUse` ist wie oben gemessen nicht ratsam.
+
+**Nebenbefunde beim Zusammenführen (alle behoben, kein Regelwechsel).** (1) `MissionRules.OfferStale` hielt bei Kopfgeldangeboten die Schiffsnummer in `target` für eine Station und erklärte das Angebot für abgelaufen, sobald es keine Station
+mit dieser Nummer gab — sichtbar erst, seit die doppelte Gründerflotte die Schiffsnummern erhöhte (Selbsttest 42, „kein annehmbares Kopfgeld-Angebot“); jetzt gilt die Station-Prüfung nicht für `bounty` (Test `Kopfgeldangebot_MitHoherSchiffsnummer_...`).
+(2) Die Rücknahme `RevertSektorgroesse` halbierte die Gründerflotte bei mehrfachem Aufruf (Ketten rufen sie zweimal) mehrfach — jetzt nur solange sie noch die doppelte ist; außerdem steht sie als erste Zeile in `RevertSchutz`, damit Tests, die die Standardwelt selbst parsen,
+die Referenz-Hashes wieder erreichen; auf Runde 44 kalibrierte Tests bauen mit `TestWorlds.Runde44()` bzw. `RevertSektorgroesse` (EconomyFix, OpenPoints, ModuleGoods, Construction, IdleShelf, WelleP, Gefechtsbahn, Begegnungsbewegung). (3) Selbsttest: Stufe 320 nahm einen Sektor ohne
+andockbare Station (Nebelmark, 10,4) und wartete nicht auf das Zeichnen der Maßstabsleiste; Sonne (Stufe 197) lief bei vollem Schub im selben Bild gegen den Sonnenkörper, in dem das Schiff verglühte (Rennen Aufprall/Hitze, jetzt halber Regler);
+Target-Lock (Stufe 25/26) übernahm ein altes Abbauziel (Fels hat Vorrang vor dem Autopilotziel). Die Stufen „Tipp 5 öffnet die getroffene Zeile“ und „MW“ (Mehrfachwahl) sind auch auf main (05bcc53) lastabhängig (dort schlug „MW“ im Vergleichslauf einmal fehl).
+
+**Rücknahme für ältere Tests.** `SektorgroesseTests.RevertSektorgroesse(def)` schreibt die Maßstäbe der Runde 44 und alle obigen Werte zurück (erste Zeile von `Runde44ScaleTests.RevertRunde44`, und `TestWorlds.Def` ruft sie auf, außer
+`SPACESIM_SECTORS=v2`); der zurückgenommene 20 000-Tick-Hash ist wieder 0688B23C048BF5EF (Test `Zuruecknehmen_Standardwelt20000_BitgleichMitDemStandVorDerRunde`). Tests: `SektorgroesseTests`, Selbsttest-Stufe 320 (`SelfTest.Sektorgroesse.cs`).
+Die Messläufe des Vorgängers bei 6–16 (alle Stufen des Ausgleichs, Messreihe: Flotten, Puffer, Annahmegrenze, Modulwerke, Treibstoff) stehen im Git-Verlauf (a8e54b7) dieses Abschnitts.

@@ -30,6 +30,7 @@ public class WellePTests
     static Universe World(Action<EconomyRules>? tweak = null)
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
+        SektorgroesseTests.RevertSektorgroesse(def);   // Sektorgröße: auf die Welt davor kalibriert
         def.Rules!.InfluenceFullStations = 0;
         TestWorlds.RevertWaterStart(def);   // zweites Wasserwerk Alpha: die Gegenbehörden-Zählung ist auf die Welt ohne die Station kalibriert
         TuermeRaketenPolizeiTests.RevertTuermeRaketenPolizei(def);   // gesetzlose Ziele: diese Welle prüft die Fahndung der alten Regel (TuermeRaketenPolizeiTests: eigens an)

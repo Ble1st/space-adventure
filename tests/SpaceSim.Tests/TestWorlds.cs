@@ -35,6 +35,18 @@ public static class TestWorlds
         rules.RangeScaleV2 = false; rules.HitCurveV2 = false; rules.RoleDistances = false;
     }
 
+    /// <summary>
+    /// Die Standardwelt wie vor „Sektorgröße“ (Maßstäbe und Ausgleichswerte der Runde 44), sonst unverändert wie <c>DemoUniverse.Create()</c> —
+    /// für ältere Tests, die auf Regalwerte, Flottengrenzen oder Wege dieser Welt kalibriert sind.
+    /// </summary>
+    public static Universe Runde44(ulong? seed = null, Action<WorldDef>? tweak = null)
+    {
+        var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
+        SektorgroesseTests.RevertSektorgroesse(def);
+        tweak?.Invoke(def);
+        return WorldBuilder.Build(def, seed);
+    }
+
     /// <summary>Weltbeschreibung der Standardwelt mit den angegebenen Schaltern.</summary>
     /// <summary>
     /// Zweites Wasserwerk in Alpha (Id 96, „Wasserwerk Alpha II“, Wasserwerk-Nachtrag zu den Fahrgastlinien, docs/FLOTTEN.md Abschnitt 13) zurücknehmen:
@@ -56,10 +68,11 @@ public static class TestWorlds
         return WorldBuilder.Build(def, null, null);
     }
 
-    public static WorldDef Def(bool fuel = true, bool research = true)
+    public static WorldDef Def(bool fuel = true, bool research = true, bool newSectors = false)
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         def.Rules ??= new EconomyRules();
+        if (!newSectors && Environment.GetEnvironmentVariable("SPACESIM_SECTORS") != "v2") SektorgroesseTests.RevertSektorgroesse(def);   // Sektorgröße ×2: ältere Tests sind auf die Maßstäbe und Ausgleichswerte der Runde 44 kalibriert (SektorgroesseTests: eigens die neuen)
         RevertWaterStart(def);   // zweites Wasserwerk Alpha: ältere Tests sind auf die Welt ohne die Station kalibriert (CargoWaterOreTests: eigens an)
         def.Rules.FuelActive = fuel;
         def.Rules.ResearchActive = research;

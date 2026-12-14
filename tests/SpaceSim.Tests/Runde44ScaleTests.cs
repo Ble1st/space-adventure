@@ -19,6 +19,7 @@ public class Runde44ScaleTests
     internal static void RevertRunde44(WorldDef def)
     {
         def.Rules ??= new EconomyRules();
+        SektorgroesseTests.RevertSektorgroesse(def);   // Sektorgröße ×2 (zuerst): Maßstäbe und Ausgleichswerte der Runde 44, damit die Schritte darunter greifen
         BalanceFixTests.RevertBalanceFix(def);   // Ausgleich nach dem Bot-Test: neue Regeln aus, Jäger-Masse wie vorher (die Referenz-Hashes stammen von davor)
         SchwarzmarktTests.RevertSchwarzmarkt(def);   // Schwarzmarkt: Beute im Hehlerlager ist gespeicherter Zustand (die Referenz-Hashes stammen von davor)
         SprungTarnTests.RevertSprungTarn(def);   // Sprungantrieb/Tarnfeld: neue Modulwaren, Systemwerk-Rezepte und Werftregale (die Referenz-Hashes stammen von davor)
@@ -114,7 +115,7 @@ public class Runde44ScaleTests
 
     [Theory]
     [InlineData(0.5f)]
-    [InlineData(11f)]
+    [InlineData(21f)]   // harte Grenze seit „Sektorgröße“: 20
     [InlineData(float.NaN)]
     public void Massstab_Ungueltig_WirftMitSektorname(float scale)
     {

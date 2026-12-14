@@ -31,6 +31,7 @@ public class BegegnungsbewegungTests
     static Universe World(bool on, ulong seed = 3)
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
+        SektorgroesseTests.RevertSektorgroesse(def);   // Sektorgröße: die Bahnmessungen sind auf die Maßstäbe der Runde 44 kalibriert
         def.Rules!.EncounterMotion = on;
         var u = WorldBuilder.Build(def, seed);
         u.Rules.PlayerRaids = false;

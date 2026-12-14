@@ -309,7 +309,7 @@ public static class WorldBuilder
             Faction? faction = null;
             if (ownerId != 0 && !u.Factions.TryGetValue(owner, out faction)) throw new WorldFormatException($"Sektor {sd.Id}: unbekannte Fraktion {ownerId}");
             // Runde 44: Maßstab 1–10 (Koordinaten der Datei × Faktor)
-            if (!float.IsFinite(sd.Scale) || sd.Scale < 1f || sd.Scale > 10f) throw new WorldFormatException($"Sektor {sd.Id} ({sd.Name}): scale muss zwischen 1 und 10 liegen ({sd.Scale})");
+            if (!float.IsFinite(sd.Scale) || sd.Scale < 1f || sd.Scale > SectorScales.Max) throw new WorldFormatException($"Sektor {sd.Id} ({sd.Name}): scale muss zwischen 1 und 20 liegen ({sd.Scale})");
             var sector = new Sector { Id = new SectorId(sd.Id), Name = sd.Name, Owner = owner, MapPosition = V(sd.Map), Scale = sd.Scale };
             // Phase 14: Planet (Kulisse, Abnehmer der Exportsenke)
             if (sd.Planet is { } pd)

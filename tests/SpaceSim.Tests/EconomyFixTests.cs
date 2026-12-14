@@ -27,7 +27,7 @@ public class EconomyFixTests
     [Fact]
     public void MarketWatch_Deckel_LeereKasse_WareOhneFahrten()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         new MarketSystem().Step(u, 1);
         var yard = St(u, Yard);
         var reactor = G(u, "reactor_mk1");
@@ -60,7 +60,7 @@ public class EconomyFixTests
     [Fact]
     public void Produktion_OhneAbnehmer_PausiertBeimWunschbestand_MitAbnehmerBisZumUeberhang()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         var works = St(u, DriveWorks);
         FillInputs(works);
         var bank = G(u, "power_bank_s");     // Phase 25: die Werften lagern Speicherbanken (Jäger) — gesättigt = kein offener Bedarf
@@ -93,7 +93,7 @@ public class EconomyFixTests
     [Fact]
     public void Zutaten_NurFuerPausierteRezepte_NurBisZumWunschbestand()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         var smelter = St(u, SmelterAlpha);
         var copper = G(u, "copper");
         var ore = G(u, "copper_ore");
@@ -113,7 +113,7 @@ public class EconomyFixTests
     [Fact]
     public void Regal_NimmtNurBisZumWunschbestand_ExportwareBisZumUeberhang()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         var beta = St(u, TradeBeta);
         var reactor = G(u, "reactor_mk1");
         var food = G(u, "food");
@@ -134,7 +134,7 @@ public class EconomyFixTests
     [Fact]
     public void Hersteller_NimmtSeinReinesProduktNichtAn_VerbraucherSchon()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         var energy = G(u, "energy");
         foreach (var st in u.Stations.Values) if (st.Market.TryGetValue(energy, out var e)) e.Amount = 0f;
         new MarketSystem().Step(u, 1);
@@ -154,7 +154,7 @@ public class EconomyFixTests
     [Fact]
     public void Vermoegensabgabe_NurUeberDemBetriebskapital_SteuerbremseLeitetUeberschussAus()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         var st = St(u, SteelAlpha);
         var type = u.StationTypes[st.TypeKey];
         float w = WorkingCapital.Of(u, st);
@@ -188,7 +188,7 @@ public class EconomyFixTests
     [Fact]
     public void Instandhaltung_LegtEintraegeAn_VerbrauchtMaterial_KasseErstattet_OhneMaterialNurOffen()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         u.Rules.FactionKeepsReserve = false;   // Phase 22: Erstattung ohne Betriebsreserve geprüft (die Reserve testet Phase22Tests)
         var smelter = St(u, SmelterAlpha);
         var steel = G(u, "steel");
@@ -237,7 +237,7 @@ public class EconomyFixTests
     [Fact]
     public void Subvention_FuelltNotleidendeStationAuf_DeckelJeTag_Ruecklage_NichtFuerUngeschuetzte()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         u.Rules.FactionKeepsReserve = false;   // Phase 22: geprüft wird die Rücklage der Subventionsregel; die Betriebsreserve der Fraktion testet Phase22Tests
         var smelter = St(u, SmelterAlpha);   // geschützt (Startstation)
         var steel = St(u, SteelAlpha);
@@ -268,7 +268,7 @@ public class EconomyFixTests
     [Fact]
     public void Lebenszyklus_KnappesErz_BautKeineWeitereHuette_SonstDenHersteller()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         var copper = G(u, "copper");
         var ore = G(u, "copper_ore");
         var energy = G(u, "energy");
@@ -286,7 +286,7 @@ public class EconomyFixTests
     [Fact]
     public void LangeUntaetig_MitGeld_WirdAbgebaut_GeldAnBesitzer_BauschiffBleibt()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         u.Tick = 10_000;
         u.Rules.MaxTraders = 0; u.Rules.MaxMiners = 0;   // keine Nachkäufe in diesem Schritt
         var traders = u.Ships.Values.Where(s => s.Role == ShipRole.Trader && s.IsEconomyAi).OrderBy(s => s.Id.Value).Take(2).ToList();
@@ -325,8 +325,8 @@ public class EconomyFixTests
     [Fact]
     public void Gueteklasse_DieDieKapazitaetSprengt_FaelltAufStandardZurueck_Deterministisch()
     {
-        var a = DemoUniverse.Create();
-        var b = DemoUniverse.Create();
+        var a = TestWorlds.Runde44();
+        var b = TestWorlds.Runde44();
         var cls = a.ShipClasses["heavy_freighter"];
         var model = a.ShipModels.Values.First(m => m.ClassKey == cls.Key);
         a.Rules.QualityChances = b.Rules.QualityChances = new() { 0f, 0f, 0f, 1f };   // immer Meisterwerk gewürfelt
@@ -337,7 +337,7 @@ public class EconomyFixTests
         Assert.Equal(model.Fit, qa.Fit);
         Assert.NotEqual(ShipQuality.Standard, qb.Grade);         // ohne Prüfung: bessere Stufe
         // deterministisch: dieselbe Ablehnung in einer frischen Welt ergibt dieselbe Zufallsfolge
-        var c = DemoUniverse.Create();
+        var c = TestWorlds.Runde44();
         c.Rules.QualityChances = new() { 0f, 0f, 0f, 1f };
         ShipQualityRoll.Roll(c, c.ShipClasses[cls.Key], cls.Slots, model.Fit, null, null, accept: (_, _) => false);
         Assert.Equal(a.Rng.State, c.Rng.State);
@@ -369,7 +369,7 @@ public class EconomyFixTests
     [Fact]
     public void Roundtrip_MitInstandhaltungsRueckstand_BitGleich()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         new SimulationRunner().Run(u, 2000);
         Assert.Contains(u.Stations.Values, s => s.MaintenanceBacklog.Count > 0 || s.Market.Keys.Any(g => Maintenance.IsPureEntry(u, s, g)));
         var st = St(u, SmelterAlpha);
@@ -389,7 +389,7 @@ public class EconomyFixTests
     {
         // zweites Wasserwerk Alpha (Id 96): mit der Station war die Kupferhütte am Standardseed 33 % der Zeit leer (Grenze 25 %), Saaten 1–3 ohne Hinweis —
         // Schmetterlingseffekt der Zufallsfolge; der Test ist auf die Welt ohne die Station kalibriert
-        var u = TestWorlds.DefaultWithoutWaterStart();
+        var u = TestWorlds.Runde44(tweak: TestWorlds.RevertWaterStart);   // Sektorgröße: ebenso auf die Welt der Runde 44 kalibriert
         Assert.True(u.Rules.FuelActive);       // Standardwelt seit „Treibstoff und Forschung dauerhaft an“: beide Schalter an
         Assert.True(u.Rules.ResearchActive);
         var watch = new MarketWatch(u);

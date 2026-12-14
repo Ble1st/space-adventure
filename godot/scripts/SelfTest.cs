@@ -572,6 +572,7 @@ public partial class SelfTest : Node
 				var uni = _m.Session.U;
 				var st = uni.Stations.Values.FirstOrDefault(x => x.Sector == uni.PlayerSector);
 				if (st == null) { Log("Target-Lock-Test übersprungen: keine Station im Sektor"); _m.TestCameraAction("cam_free"); Next(); break; }
+				_m.TestSetMineTarget(-1);   // Sektorgröße: ein Abbauziel aus einer früheren Stufe (Fels, Vorrang vor dem Autopilotziel) gehört nicht zu diesem Test
 				_m.TestSetStationTarget(st.Id);
 				Check(_m.TestHasLockTarget, "Target-Lock hat ein Ziel (Station)");
 				Next(); break;
@@ -2905,6 +2906,7 @@ public partial class SelfTest : Node
 			case 224: if (TuermeRaketenPolizeiStage(_frame - _stageStart)) Next(); break;   // Türme drehen sichtbar, Raketen erst geradeaus, Piratenangriff ohne Polizei (SelfTest.TuermeRaketenPolizei.cs)
 			case 230: if (RearCamStage(_frame - _stageStart)) Next(); break;   // Freie Kamera bleibt hinter dem Schiff, bis der Spieler sie wegdreht (SelfTest.RearCam.cs)
 			case 310: if (SchiffsoptionenStage(_frame - _stageStart)) Next(); break;   // Schiffsoptionen: Immer tarnen und Heimatbasis in Flotte, Mehrfachwahl, Schiffsmenü (SelfTest.Schiffsoptionen.cs)
+			case 320: if (SektorgroesseStage(_frame - _stageStart)) Next(); break;   // Sektorgröße ×2: Maßstäbe 4–11 je Sektor, Sicht/Karten/Autopilot im größten und kleinsten Sektor (SelfTest.Sektorgroesse.cs)
 			case 280: if (BaustellenStage(_frame - _stageStart)) Next(); break;   // Baustellen-Paket: Gründung als Baustelle, Baustand (Schild, Zielkarte, Übersicht), Polier schwebt und klappt den Arm aus, Polizeiwache (SelfTest.Baustellen.cs)
 			case 270: if (SpalterStage(_frame - _stageStart)) Next(); break;   // Spalter nur nah: „zu weit“, Strahl/Riss/Bersten, NPC-Brecher (SelfTest.Spalter.cs)
 			case 271: if (GeldverlaufStage(_frame - _stageStart)) Next(); break;   // Geldverlauf: Tipp auf die Credits, Filter, Zeitraum, Kommandozentrale, Zurück (SelfTest.Geldverlauf.cs)
@@ -2957,7 +2959,7 @@ public partial class SelfTest : Node
 
 	void Next() { _stage++; _stageStart = _frame; Ui.Screens.CommandScreen.TestHoldRebuild = false; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
-	const int LastStage = 310;
+	const int LastStage = 320;
 	string _p25RaiderEnd = "";
 	int _p25RaiderFight;
 	List<SectorId> _p8Sectors = new(); readonly HashSet<string> _p8Types = new(); int _p8Over;

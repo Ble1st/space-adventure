@@ -51,7 +51,7 @@ public class ModuleGoodsTests
     [Fact]
     public void ModulWare_Eigenschaften_FormVolumenPreisFarbe()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         Assert.Equal(1.3f, u.Rules.ModuleMarkup);
         foreach (var m in u.Modules.Values)
         {
@@ -72,7 +72,7 @@ public class ModuleGoodsTests
     [Fact]
     public void ErsterModulsatz_Vollstaendig_TitanPlatinAlsEngpass()
     {
-        var u = AbweichendeAusruestungTests.DefaultWithoutVariants();
+        var u = TestWorlds.Runde44(tweak: d => d.Rules!.ShipVariants = false);   // Sektorgröße und abweichende KI-Ausrüstung: auf die Welt davor kalibriert
         var slots = u.Modules.Values.Select(m => m.Slot).ToHashSet();
         Assert.Superset(new HashSet<string> { "reactor", "storage", "engine", "cargo", "tool", "shield", "armor" }, slots);
         Assert.True(u.Modules["fuel_tank_s"].Stats["fuelCapacity"] > 0f);       // Tank
@@ -96,7 +96,7 @@ public class ModuleGoodsTests
     [Fact]
     public void Fabrikrezepte_StimmenMitModulCost_JedesModulGenauEineFabrik()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         var producedBy = new Dictionary<string, List<string>>();
         foreach (var key in Factories)
         {
@@ -129,7 +129,7 @@ public class ModuleGoodsTests
     [Fact]
     public void Startwelt_JeEineFabrik_MitAbstand_GuertelErreichenZielzahl()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         // Phase 21: jede Fabrik-Art mindestens einmal (die 11-Sektoren-Welt hat ein zweites Antriebs- und Systemwerk), jede mit Abstand
         foreach (var st in u.Stations.Values.Where(s => Factories.Contains(s.TypeKey)))
         {
@@ -156,7 +156,7 @@ public class ModuleGoodsTests
     [Fact]
     public void JedesModell_IstBaubar_ModuleUndBausatzHabenErreichbareKette()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         // erreichbar: Erze aus Asteroiden, dann alles, was ein Rezept aus erreichbaren Zutaten erzeugt (Fixpunkt)
         var reachable = u.AsteroidClasses.Values.SelectMany(c => c.Yields).Select(y => y.Good).ToHashSet();
         if (u.FindGood(u.Rules.GasGoodKey) is { } gas && u.Sectors.Values.Any(s => s.GasFields.Count > 0)) reachable.Add(gas.Id);   // Gasernte: Gas aus Gasfeldern
@@ -202,7 +202,7 @@ public class ModuleGoodsTests
     [Fact]
     public void Stocks_LegenMarkteintraegeAn_AuchBeimNeubauUeberStationFactory()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         var yard = u.Stations.Values.First(s => s.TypeKey == "shipyard");
         var reactor = GoodOf(u, "reactor_mk1").Id;
         Assert.Equal(5f, yard.Market[reactor].Amount);   // Runde 11: Werftregale starten voll (vorher 2 von 5)
@@ -230,7 +230,7 @@ public class ModuleGoodsTests
     [Fact]
     public void Stocks_HaendlerBeliefernLager_KaufenDortAberNicht()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         var yard = u.Stations.Values.First(s => s.TypeKey == "shipyard");
         var stocked = u.StationTypes["shipyard"].Stocks.Select(s => s.Good).Where(g => yard.IsStockOnly(g)).ToList();
         Assert.NotEmpty(stocked);
@@ -255,7 +255,7 @@ public class ModuleGoodsTests
     public void Zahlungsbereitschaft_HoechstesGebotUeberAlleRezepte()
     {
         // Werft: schwere Bausätze auf Halde (billig) dürfen das Gebot für Hüllenplatten (auch Zutat des leichten Bausatzes) nicht drücken
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         var yard = u.Stations.Values.First(s => s.TypeKey == "shipyard");
         yard.Stock(DemoUniverse.ShipKitHeavy).Amount = 100f;   // Halde → 0,25 × Basispreis
         yard.Stock(DemoUniverse.ShipKitMedium).Amount = 100f;  // Phase 15: mittlere Bausätze starten nicht mehr auf Halde — für den Vergleich auf Halde legen
@@ -272,7 +272,7 @@ public class ModuleGoodsTests
     [Fact]
     public void Lebenszyklus_WareOhneVerbrauchertyp_BlockiertKeinenVerbraucherbau()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         foreach (var st in u.Stations.Values) foreach (var e in st.Market.Values) e.Amount = e.Target;   // alles ausgeglichen
         foreach (var st in u.Stations.Values.Where(s => s.Market.ContainsKey(DemoUniverse.IronOre))) st.Market[DemoUniverse.IronOre].Amount *= 4f;   // Eisenerz-Überangebot
         var drive = u.Stations.Values.First(s => s.TypeKey == "drive_works");
@@ -291,7 +291,7 @@ public class ModuleGoodsTests
     [Fact]
     public void Bausatzstufen_KlasseNenntBausatz_FallbackAufRegel()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         Assert.Equal("ship_kit_light", u.Rules.ShipKitGoodKey);
         // Einheits- und Skiff-Klassen bauen aus dem leichten Bausatz; seit Phase 6 nutzt jede Bausatzstufe mindestens eine Klasse
         Assert.All(new[] { "unit_trader", "unit_miner", "skiff" }, k => Assert.Equal("ship_kit_light", u.ShipClasses[k].Kit));
@@ -310,7 +310,7 @@ public class ModuleGoodsTests
     [Fact]
     public void FleetSystem_VerbrauchtDenBausatzDerKlasse()
     {
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         u.ShipClasses["unit_trader"].Kit = "ship_kit_medium";
         u.Rules.FleetChoosesModels = false;   // geprüft wird die Kopierregel (Phase 5); die Modellwahl der Phase 6 hat eigene Tests
         var yard = u.Stations.Values.First(s => s.TypeKey == "shipyard");
@@ -339,7 +339,7 @@ public class ModuleGoodsTests
     public void SaveLoad_V6_Roundtrip_ContentUndFortsetzungBitIdentisch()
     {
         Assert.Equal(17, SaveGame.CurrentVersion);   // v17: Planeten/Exportsenke/Warenkategorien (Phase 14); v16: Forschung (Phase 13); v15: Befehle/Verbände/Hangar/Leihschiff (Phase 12); v14: Polizei/Fahndung/Piraten (Phase 11); v13: Gate-Zugang/Sektorkontrolle (Phase 10); v12: Akteure (Phase 9); v11: Bau/Baustellen/Lagerhaus (Phase 8); v10: Güteklassen/Upgrades (Phase 7); v9: Multirole (Phase 6); v8 (Phase 5c)
-        var u = DemoUniverse.Create();
+        var u = TestWorlds.Runde44();
         var runner = new SimulationRunner();
         runner.Run(u, 3_000);
         var (loaded, _) = SaveGameJson.Read(SaveGameJson.Write(u, Now));
