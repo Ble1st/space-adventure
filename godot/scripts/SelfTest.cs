@@ -597,6 +597,7 @@ public partial class SelfTest : Node
 				{
 					if (_m.Docked) _m.TestUndock();
 					var uni = _m.Session.U;
+					uni.Rules.SiteNoDock = false;   // dieser Strang prüft den alten Weg (Andocken + Handel an der Baustelle); ohne Liegeplatz: Stufe 330 (SelfTest.BaustellenAndocken.cs)
 					var sec = uni.Sectors[uni.PlayerSector];
 					var spot = SpaceSim.Core.Simulation.StationLifecycleSystem.FindFreeSpot(uni, sec);
 					Check(spot != null, "Bauplatz für eine Test-Baustelle gefunden");

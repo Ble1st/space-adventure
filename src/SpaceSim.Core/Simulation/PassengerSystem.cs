@@ -85,7 +85,7 @@ public sealed class PassengerSystem : ISimSystem
                 for (int k = 0; k < l.Stops.Count && bad is null; k++)
                 {
                     if (!u.Stations.TryGetValue(l.Stops[k], out var st) || !LineStopOk(u, st, size)) { bad = "stop"; break; }
-                    var nx = u.Stations[l.Stops[(k + 1) % l.Stops.Count]];
+                    if (!u.Stations.TryGetValue(l.Stops[(k + 1) % l.Stops.Count], out var nx)) { bad = "stop"; break; }   // nächster Halt weg (Station entfernt) — vorher KeyNotFoundException
                     if (Hops(u, st.Sector, nx.Sector, profile) < 0) bad = "unreachable";
                 }
             if (bad is null) continue;
