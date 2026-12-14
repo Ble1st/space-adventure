@@ -489,3 +489,26 @@ Target-Lock (Stufe 25/26) übernahm ein altes Abbauziel (Fels hat Vorrang vor de
 **Rücknahme für ältere Tests.** `SektorgroesseTests.RevertSektorgroesse(def)` schreibt die Maßstäbe der Runde 44 und alle obigen Werte zurück (erste Zeile von `Runde44ScaleTests.RevertRunde44`, und `TestWorlds.Def` ruft sie auf, außer
 `SPACESIM_SECTORS=v2`); der zurückgenommene 20 000-Tick-Hash ist wieder 0688B23C048BF5EF (Test `Zuruecknehmen_Standardwelt20000_BitgleichMitDemStandVorDerRunde`). Tests: `SektorgroesseTests`, Selbsttest-Stufe 320 (`SelfTest.Sektorgroesse.cs`).
 Die Messläufe des Vorgängers bei 6–16 (alle Stufen des Ausgleichs, Messreihe: Flotten, Puffer, Annahmegrenze, Modulwerke, Treibstoff) stehen im Git-Verlauf (a8e54b7) dieses Abschnitts.
+
+## Baustelle ohne Liegeplatz (Handytest: „Keine fertige Station – kein Andocken“)
+
+**Regel** `rules.siteNoDock` (Code aus = alter Ablauf bitgleich, Standardwelt an, `siteHandoverRange` 40). Eine Baustelle (`Station.Site`) ist kein Liegeplatz mehr.
+
+**Alter Ablauf (gemessen am Code).** `Universe.FinishTransit` setzte `Ship.DockedAt = StationAt(…)`; `StationAt` fand auch Baustellen. Händler und Bauschiffe liefen den `DockPoint` an, die Lieferung ging über `TradeActions.SellAll` → `ConstructionRules.OnDelivered`, der Spieler dockte an und handelte im Dock-Menü.
+
+**Neu.**
+- `StationAt` überspringt Baustellen: das Schiff parkt am Andockpunkt (Rand, außerhalb des Rumpfes, sichtbar), `DockedAt` bleibt leer. Die Liegezeit (`dockDwellTicks`) gilt auch dort (`Universe.SiteAt`), damit ein abladender Händler sichtbar bleibt. Die Planer (`Docking.Allows`) und die Wirtschaft (Lieferung, Treuhandzahlung, Bau) bleiben unverändert.
+- Spieler: `Docking.Issue` verweigert („Baustelle: kein Andocken — Material im Raum übergeben“); in 40 Einheiten Abstand zur Außenhaut bietet die Kontexttaste „Material übergeben“ (`ContextKind.Handover`), wenn die Fracht etwas enthält, das die Baustelle annimmt. `SiteHandover.Deliver` = `TradeActions.SellAll` an der Baustelle (gleiche Preis-, Annahme-, Rückkaufdeckel- und Treuhandregel wie im Dock-Handel), Meldung „Material übergeben: … — Treuhand zahlt … Cr.“. Der Autopilot meldet bei Ankunft nur „Baustelle erreicht“.
+- Anzeige bleibt: Schild mit Baustand, Zielkarte, Übersicht „Baustellen“.
+- **Materialstrom** (nur Ansicht, `World/SiteTransfer.cs`): ein Ladestrahl vom liefernden Schiff zum Rand der Baustelle, Frachtkisten wandern im Bogen (Menge ∝ gelieferte Einheiten, 3–10 Kisten, 2,6 s). Ausgelöst von `ConstructionDelivered` im Spielersektor (Händler, Bauschiff, Spieler) und – kleiner, alle 2,4 s – vom Greifer des Poliers, solange er montiert.
+
+**Messung** (Standardwelt, Seed 1, Balance-Tool `--sitedock on|off`; Ausgaben `/home/gerd/.cache/baustelle2/bal_*.txt`):
+
+| Lauf | Hash | Baustellen angelegt/fertig/verfallen | Hinweise | Urteil | Karte |
+|---|---|---|---|---|---|
+| 20 000 an | E24DE63F9322DD69 | 6 / 6 / 0 | 10 | Preise im Zielbereich | zusammenhängend |
+| 20 000 aus | B1894442C1444620 | 6 / 6 / 0 | 10 | Preise im Zielbereich | zusammenhängend |
+| 60 000 an | AC51EE4B5522BC48 | 6 / 6 / 0 | 9 | Preise im Zielbereich | zusammenhängend |
+| 60 000 aus | 76160A8D439128FD | 6 / 6 / 0 | 9 | Preise im Zielbereich | zusammenhängend |
+
+Die Hashes unterscheiden sich nur durch `DockedAt` an Baustellen (und die Liegezeit dort); Bauzeiten, fertige Baustellen und Preise sind gleich. Aus = der alte 20 000-Tick-Hash der Standardwelt (Test `SchutzKonvoiTests.SchalterAus_Standardwelt20000_BitgleichMitMain`). Tests `BaustellenAndockTests`, Selbsttest Stufe 330.

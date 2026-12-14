@@ -21,6 +21,7 @@ public class SchutzKonvoiTests
     /// <summary>Punkt 3 zurücknehmen (Referenz-Hash-Tests; erste Zeile in <see cref="BalanceFixTests.RevertBalanceFix"/> und <see cref="GasNebulaTests.RevertGas"/>).</summary>
     internal static void RevertSchutz(WorldDef def)
     {
+        BaustellenAndockTests.RevertSiteNoDock(def);   // Baustelle ohne Liegeplatz (ganz zuerst): Ankunft an der Baustelle = angedockt wie vorher
         SektorgroesseTests.RevertSektorgroesse(def);   // Sektorgröße (ganz zuerst): Maßstäbe und Ausgleichswerte der Runde 44, die Referenz-Hashes stammen von davor
         TestWorlds.RevertWaterStart(def);   // zweites Wasserwerk Alpha (zuerst): Station 96 fehlt, maxStations wie vorher
         RegierungsunterhaltTests.RevertWelleS(def);   // Welle S (zuerst): Regierungsunterhalt-Paket aus

@@ -163,7 +163,7 @@ public class SektorgroesseTests
         var def = NeueWelt(); RevertSektorgroesse(def);
         // seit 05bcc53 dazugekommene Regeln ebenfalls zurück (sonst misst der Test die anderen Pakete mit)
         TestWorlds.RevertWaterStart(def); AbweichendeAusruestungTests.RevertShipVariants(def); FahrgastLinienTests.RevertPassengers(def);
-        SpalterNahTests.RevertSplitRange(def); RegierungsunterhaltTests.RevertWelleS(def);
+        SpalterNahTests.RevertSplitRange(def); RegierungsunterhaltTests.RevertWelleS(def); BaustellenAndockTests.RevertSiteNoDock(def);
         var u = WorldBuilder.Build(def);
         new SimulationRunner().Run(u, 20000);
         Assert.Equal(0x0688B23C048BF5EFUL, SpaceSim.Core.Diagnostics.UniverseHash.Compute(u));

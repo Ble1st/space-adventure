@@ -423,7 +423,7 @@ public sealed class Universe
         {
             Tracker.RemoveParked(s.Sector, s.Id);
             // Liegezeit: wer gerade erst angedockt hat, legt erst nach der Frist ab — die Reise beginnt später (Lage bis dahin = Andockpunkt)
-            if (s.DockedAt.Value != 0 && s.DockedSince >= 0 && s.Sector == PlayerSector)   // nur wo die Person ist (dort sichtbar) — die übrige Wirtschaft läuft ungebremst
+            if ((s.DockedAt.Value != 0 || Rules.SiteNoDock) && s.DockedSince >= 0 && s.Sector == PlayerSector)   // nur wo die Person ist (dort sichtbar) — die übrige Wirtschaft läuft ungebremst
             {
                 int dwell = s.IsPlayer ? Rules.DockDwellTicksPlayer : Rules.DockDwellTicks;
                 long wait = s.DockedSince + dwell - Tick;
@@ -453,10 +453,20 @@ public sealed class Universe
         s.Sector = t.ToSector;
         s.Position = t.ToPosition;
         s.DockedAt = StationAt(s.Sector, s.Position);   // Phase 12: Ankunft am Andockpunkt = angedockt
-        if (s.DockedAt.Value != 0 && (Rules.DockDwellTicks > 0 || Rules.DockDwellTicksPlayer > 0)) s.DockedSince = Tick;   // Liegezeit beginnt
+        // Liegezeit beginnt; Baustelle ohne Liegeplatz (SiteNoDock): auch das Schiff, das im Raum an der Baustelle liefert, bleibt so lange sichtbar
+        if ((s.DockedAt.Value != 0 || (Rules.SiteNoDock && SiteAt(s.Sector, s.Position))) && (Rules.DockDwellTicks > 0 || Rules.DockDwellTicksPlayer > 0)) s.DockedSince = Tick;
         Tracker.AddParked(s.Sector, s.Id);
         Events.Publish(new ShipArrived(s.Id, s.Sector, s.Position));   // Runde 42: reine Meldung (z. B. Eskorte), nicht gespeichert/gehasht
         if (s.DockedAt != default) Events.Publish(new ShipDocked(s.Id, s.DockedAt));   // Runde 42b: Andocken an einer Station (z. B. Transport-Ablieferung)
+    }
+
+    /// <summary>Liegt die Position im Liegeplatzbereich einer Baustelle (Regel <see cref="EconomyRules.SiteNoDock"/>: dort wird nicht angedockt, aber geliefert)?</summary>
+    public bool SiteAt(SectorId sector, Vec2 pos)
+    {
+        if (!Sectors.TryGetValue(sector, out var sec)) return false;
+        foreach (var id in sec.Stations)
+            if (Stations.TryGetValue(id, out var st) && st.IsBuildSite && Vec2.Distance(pos, st.Position) - st.Radius <= DockRadius - Station.BodyRadius) return true;
+        return false;
     }
 
     /// <summary>Phase 12: Höchstabstand vom Stationszentrum, in dem ein liegendes Schiff als angedockt gilt (Andockpunkte liegen bei 22).</summary>
@@ -472,6 +482,7 @@ public sealed class Universe
         foreach (var id in sec.Stations.OrderBy(x => x.Value))
         {
             if (!Stations.TryGetValue(id, out var st) || !st.Dockable) continue;
+            if (st.IsBuildSite && Rules.SiteNoDock) continue;   // Baustelle: kein Liegeplatz, das Schiff parkt im Raum am Rand
             float d = Vec2.Distance(pos, st.Position) - st.Radius;
             if (d <= bestD && (best.Value == 0 || d < bestD)) { bestD = d; best = id; }
         }

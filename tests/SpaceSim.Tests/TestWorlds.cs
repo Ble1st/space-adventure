@@ -92,6 +92,7 @@ public static class TestWorlds
         RegierungsunterhaltTests.RevertWelleS(def);   // Welle S: ältere Tests sind auf den alten Regierungsunterhalt kalibriert (RegierungsunterhaltTests: eigens an)
         def.Rules.FoundingSites = false; def.Rules.PlayerPolice = false;   // Baustellen-Paket: ältere Tests gründen sofort fertig (GruendungsBaustellenTests: eigens an)
         def.Rules.NpcPassengers = Environment.GetEnvironmentVariable("SPACESIM_PAX") == "on";   // Fahrgastsystem: ältere Tests sind auf die Welt ohne Linienverkehr kalibriert (FahrgastLinienTests: eigens an)
+        def.Rules.SiteNoDock = Environment.GetEnvironmentVariable("SPACESIM_SITEDOCK") == "on";   // Baustelle ohne Liegeplatz: ältere Tests docken an Baustellen an (BaustellenAndockTests: eigens an)
         return def;
     }
 
