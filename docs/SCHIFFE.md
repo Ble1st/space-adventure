@@ -323,6 +323,14 @@ Plan „Fahrgastsystem mit sichtbaren Schiffen“ (Regeln: docs/FLOTTEN.md Absch
   Sensor, Heckfinne, zwei beringte Düsen (`engines`), vier Steuerdüsen (`rcs`), Navigationslichter. 2320 Dreiecke (M-Grenze 2400), 10 Materialien. Im Spiel trägt der Pelikan zusätzlich die
   beleuchteten Fensterreihen des gemeinsamen Detailsatzes (`hull_lights.png` auf den Rumpfmaterialien, `ShipModels.LitModels`, wie bewohnte Stationen). `verify_ships.py` und
   `verify_engine_symmetry.py` ohne Befund für `pelikan`/`shuttle` (der Mauersegler-Rumpf liegt mit 1620 Dreiecken schon vorher über der S-Grenze 1600).
+- **Nacharbeit nach dem Bilderbefund (Dezember 2026):** (1) Fenster: neues Palettenmaterial `WindowWarm` (warme Emission 2,0, `stationkit.PALETTE`) statt der kalten
+  `Window`-Kästchen; je Sektion und Seite ein dunkler Rahmen mit zwei Reihen aus je drei langen Panoramazellen, dazu zwei lange Zellen auf der Schulterfase (von oben
+  sichtbar); Salonkuppel mit warmem Fensterring; aus Spieldistanz lesen sich die Reihen als Lichtpunktbänder. Hinweis: Das blaue „Kuppelchen" war die Salonkuppel
+  (Glass), nicht der Laserturm; die Waffe selbst wird zur Laufzeit aufgesetzt. (2) Laserturm auf hohem Sockel (Trommel + Accent-Ring) am Bug vor der Brücke, Turmnode
+  `Turret_2` an der Sockelspitze: `verify_turret_sweep.py` 0 Durchdringungen, `verify_weapon_mount.py` ok. (3) Silhouette: erhöhte Brücke (Rumpfmaterial, warmes Fensterband
+  vorn und seitlich), Andockschleuse mit größerem Kragen, zwei Haltearmen, Warnklammern (Hazard) und vier Leuchtpunkten; Zierstreifen endet vor der Brücke.
+  2388 Dreiecke (M-Grenze 2400); Fern-LOD (`build_debris.py`, `LOD_MAP`/`DEAD` kennen `WindowWarm`, LOD behält das Fenstermaterial) 480 Dreiecke, 5 Materialien.
+  Vorher/Nachher-Bilder: `/home/gerd/.cache/pelikan/vorher` und `/nachher` (`--model-shots`).
   Dateien: `godot/assets/ships/pelikan.glb`, `shuttle.glb`, `ships.json` (Hardpoint Slot 2), Fern-LODs `godot/assets/ships_lod/pelikan.glb` (480 Dreiecke), `shuttle.glb` (360).
 
 ## Bergeschiff (Bergeschlepper) und Schatten – eigene Modelle
