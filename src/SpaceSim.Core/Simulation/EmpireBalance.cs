@@ -10,6 +10,8 @@ public sealed record SectorBalance(SectorId Sector, string Name, float Tax, floa
     /// <summary>Kosten je Stunde: Regierungsunterhalt, Instandhaltung (bei voller Versorgung), Netto-Unterhalt eigener Wirtschaftsstationen, Sperren.</summary>
     public float Costs => Government + Maintenance + StationUpkeep + Locks;
     public float Net => Income - Costs;
+    /// <summary>Welle S (S2): Sektorsteuern minus Kosten der Behörden dieses Sektors.</summary>
+    public float AuthorityNet => Tax - Government;
 }
 
 /// <summary>
@@ -73,5 +75,6 @@ public static class EmpireBalance
 
     /// <summary>Kurze Zeile für die Anzeige: „Vesta: +21 400 / −18 900 Cr/h (Steuer 15 200, Stationen 6 200 | Behörden 4 100, Instandhaltung 9 800, Betrieb 5 000)“.</summary>
     public static string Line(SectorBalance b) =>
-        $"{b.Name}: +{b.Income:0} / −{b.Costs:0} Cr/h (Steuer {b.Tax:0}, Stationen {b.StationIncome:0} | Behörden {b.Government:0}, Instandh. {b.Maintenance:0}, Betrieb {b.StationUpkeep:0}{(b.Locks > 0f ? $", Sperren {b.Locks:0}" : "")})";
+        $"{b.Name}: +{b.Income:0} / −{b.Costs:0} Cr/h (Steuer {b.Tax:0}, Stationen {b.StationIncome:0} | Behörden {b.Government:0}, Instandh. {b.Maintenance:0}, Betrieb {b.StationUpkeep:0}{(b.Locks > 0f ? $", Sperren {b.Locks:0}" : "")})"
+        + (b.Government > 0f ? $" · Steuern − Behörden: {b.AuthorityNet:+0;−0}" : "");
 }

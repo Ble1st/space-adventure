@@ -120,6 +120,8 @@ public sealed class CommsActions
         r.Register(new PrestigeAction());          // Welle O (B5a): Prestigebau
         r.Register(new ResearchBuyAction());       // Welle O (B5b): Forschung für Geld
         r.Register(new StationUpgradeAction());    // Welle O (B5c): Stationsausbau
+        r.Register(new SavingAction());            // Welle S (S4): Sparbetrieb
+        r.Register(new EfficiencyAction());        // Welle S (S5): Effizienzausbau
         r.Register(new TankerRescueAction());
         r.Register(new PoliceAction());            // Baustellen-Paket: eigene Polizeiwache bauen/aufgeben      // Tankerrettung: Tanker zu einem gestrandeten Flottenschiff schicken
         return r;

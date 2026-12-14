@@ -2871,6 +2871,7 @@ public partial class SelfTest : Node
 			case 174: if (WelleCStage(_frame - _stageStart)) Next(); break;   // Welle C: Vorwarnung Regierungsunterhalt, Behörde ruhen lassen / wieder an (SelfTest.WelleC.cs)
 			case 175: if (WelleDStage(_frame - _stageStart)) Next(); break;   // Welle D: Versorgen-Befehl per Tipp, Tanker betankt Bollwerk, Zeile Treibstoffkosten (SelfTest.WelleD.cs)
 			case 176: if (WelleEStage(_frame - _stageStart)) Next(); break;   // Welle E: Großkampfschiff-Auftrag, Stationsinfo-Zeile, Fertigmeldung, Schiff in Sicht (SelfTest.WelleE.cs)
+			case 300: if (RegierungStage(_frame - _stageStart)) Next(); break;   // Welle S: Regierungsunterhalt — Netto-Zeile, Sparbetrieb und Effizienz per Tipp (SelfTest.Regierung.cs)
 			case 177: if (WelleFStage(_frame - _stageStart)) Next(); break;   // Welle F: Reich je Sektor in „Meine Fraktion“, Ruhen per Tipp, Wartemeldung (SelfTest.WelleF.cs)
 			case 178: if (WelleGStage(_frame - _stageStart)) Next(); break;   // Welle G: „Verband greift an“ sammelt sich erst, greift dann gemeinsam an (SelfTest.WelleG.cs)
 			case 179: if (WelleHStage(_frame - _stageStart)) Next(); break;   // Welle H: Spende hebt die Beziehung über die Sperrschwelle, Alarm für eigene Behörde (SelfTest.WelleH.cs)

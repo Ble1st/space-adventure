@@ -287,7 +287,7 @@ public class WelleFTests
     [Fact]
     public void Instandhaltung_Spielerbehoerden_Anteil_KiUnveraendert()
     {
-        var u = World();
+        var u = World(r => r.GovernmentMaintenanceLinked = false);   // Welle S (S1) hat eigene Tests
         var hq = u.StationsById().First(s => s.TypeKey == "sector_hq");
         var t = u.StationTypes[hq.TypeKey];
         Assert.Equal(1f, Maintenance.StationFactor(u, hq, t));

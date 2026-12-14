@@ -398,19 +398,30 @@ public sealed partial class MyFactionScreen : CommandScreen
 			y += 26;
 			y = WrappedText(card, TestUpkeepLine, 20, y, width - 40, 13, PlayerUpkeepOrder.Warn(u) ? Orange : new Color(Dim, 0.95f), 18) + 6;
 			var order = PlayerUpkeepOrder.Order(u);
-			float bw = MathF.Min(200f, width - 40);
-			bool stacked = width - 40 - bw - 12 < 220f;   // schmal: Knopf unter den Text
+			float bw = MathF.Min(200f, (width - 40 - 16) / 3f);   // Welle S: bis zu drei Knöpfe je Behörde in einer Zeile
 			foreach (var st in PlayerUpkeepOrder.Governments(u))
 			{
 				int rank = order.FindIndex(s => s.Id == st.Id);
-				float perDay = u.StationTypes.TryGetValue(st.TypeKey, out var gt) ? PlayerUpkeep.PlayerPerTick(u, gt) * u.Rules.DayTicks : 0f;
-				string state = st.Dormant ? "ruht" : PlayerUpkeep.Unpaid(u, st) ? "unbezahlt" : "bezahlt";
-				string line = $"{(rank >= 0 ? $"{rank + 1}." : "–")} {st.Name} ({u.Sectors[st.Sector].Name}) · {perDay:0} Cr/Tag · {state}";
+				u.StationTypes.TryGetValue(st.TypeKey, out var gt);
+				float perDay = gt is not null ? PlayerUpkeep.GovernmentPerTick(u, st, gt) * u.Rules.DayTicks : 0f;   // Welle S: mit Rabatt, Sparbetrieb, Effizienz
+				string state = st.Dormant ? "ruht" : PlayerUpkeep.Unpaid(u, st) ? "unbezahlt" : GovernmentCosts.IsSaving(u, st) ? "Sparbetrieb" : "bezahlt";
+				string why = gt is not null ? GovernmentCosts.Breakdown(u, st, gt) : "";
+				string line = $"{(rank >= 0 ? $"{rank + 1}." : "–")} {st.Name} ({u.Sectors[st.Sector].Name}) · {perDay:0} Cr/Tag · {state}{(why.Length > 0 ? $" ({why})" : "")}";
 				var color = st.Dormant ? new Color(Dim, 0.9f) : state == "unbezahlt" ? Orange : White;
-				float ty = WrappedText(card, line, 20, y + (stacked ? 0 : 16), stacked ? width - 40 : width - 40 - bw - 12, 13, color, 18);
-				float by = stacked ? ty + 4 : y;
-				PolicyButton(card, $"rest:{(st.Dormant ? "off" : "on")}:{st.Id.Value}", st.Dormant ? "Wieder an" : "Ruhen lassen", stacked ? 20 : width - 20 - bw, by, bw, confirm: !st.Dormant);
-				y = MathF.Max(ty, by + 56f) + 8;
+				y = WrappedText(card, line, 20, y, width - 40, 13, color, 18) + 4;
+				PolicyButton(card, $"rest:{(st.Dormant ? "off" : "on")}:{st.Id.Value}", st.Dormant ? "Wieder an" : "Ruhen lassen", 20, y, bw, confirm: !st.Dormant);
+				float bx = 20 + bw + 8;
+				if (GovernmentSaving.Active(u))
+				{
+					PolicyButton(card, $"saving:{(GovernmentCosts.IsSaving(u, st) ? "off" : "on")}:{st.Id.Value}", GovernmentCosts.IsSaving(u, st) ? "Normalbetrieb" : "Sparbetrieb", bx, y, bw, confirm: false);
+					bx += bw + 8;
+				}
+				if (GovernmentEfficiency.MaxLevel(u) > 0)
+				{
+					int lv = GovernmentCosts.EfficiencyLevel(u, st.Id);
+					PolicyButton(card, $"efficiency:{st.Id.Value}", lv >= GovernmentEfficiency.MaxLevel(u) ? $"Effizienz {lv} (max)" : $"Effizienz {lv + 1}: {GovernmentEfficiency.Cost(u, st):0} Cr", bx, y, bw, confirm: true);
+				}
+				y += 64;
 			}
 		}
 		// Ausgleich (Punkt 2): Regierungsstationen, deren Unterhalt die Kasse nicht trägt, ruhen (kein Einfluss, keine Sperren, kein Gericht)

@@ -23,7 +23,7 @@ public sealed class UpkeepSystem : ISimSystem
         var factors = FiscalFactors(u);
         float playerBrake = PlayerFiscal.Factor(u);   // Welle K (2): Fiskalbremse der Spielerkasse (1 = keine)
         float FactorOf(FactionId? authority) => authority is { } fa && factors.TryGetValue(fa.Value, out var x) ? x : 1f;
-        void Route(FactionId? authority, float tax, bool foreign = false)
+        void Route(FactionId? authority, float tax, bool foreign = false, SectorId? where = null)
         {
             if (tax <= 0f) return;
             // Phase 15: Steuerbremse — eine volle Kasse nimmt nur noch einen Teil der Abgabe auf, der Rest verlässt die Welt (wie vor Phase 9)
@@ -44,7 +44,7 @@ public sealed class UpkeepSystem : ISimSystem
                 using (MoneyScope.Enter(actor.Treasury, MoneyCat.Tax, () => foreign ? "Sektorsteuer" : "Abgabe")) actor.Treasury.Credits += paid;   // Geldverlauf
                 collected[f.Value] = collected.GetValueOrDefault(f.Value) + paid;
                 sunk += tax - paid - toFund;
-                if (foreign && u.IsPlayerFaction(f)) playerForeign += paid;
+                if (foreign && u.IsPlayerFaction(f)) { playerForeign += paid; if (where is { } ws) SectorTaxPool.Add(u, ws, paid); }   // Welle S (S2): Steuertopf des Sektors
             }
             else sunk += tax - toFund;
         }
@@ -119,7 +119,7 @@ public sealed class UpkeepSystem : ISimSystem
                 if (tax <= 0f) continue;
                 st.Credits -= tax;
                 Profitability.Transfer(st.Profit, -tax);   // Phase 22: Vermögensabgabe zählt nicht zum Geschäftsergebnis (sie trifft Reichtum, nicht Verlust)
-                Route(StationTaxAuthority(u, st), tax, st.Owner != u.PlayerActor);
+                Route(StationTaxAuthority(u, st), tax, st.Owner != u.PlayerActor, st.Sector);
             }
 
         float upkeep = u.Rules.ShipUpkeepPerTick * dt;
@@ -132,7 +132,7 @@ public sealed class UpkeepSystem : ISimSystem
                     float tax = (ship.Credits - u.Rules.WealthTaxFree) * u.Rules.ShipWealthTax * dt;
                     ship.Credits -= tax;
                     Profitability.Transfer(ship.Profit, -tax);   // Phase 22: Rentabilität = Erlös − Einkauf − Unterhalt, ohne Vermögensabgabe
-                    Route(TaxAuthority(u, ship), tax, foreign: true);
+                    Route(TaxAuthority(u, ship), tax, foreign: true, where: ship.Sector);
                 }
             }
 

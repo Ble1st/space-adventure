@@ -265,6 +265,7 @@ public static class UniverseHash
         Simulation.WelleKCodec.Mix(u, includePlayerPolitics, Mix);   // Welle K: Revanchekriege (nur Spielerpolitik)
         Simulation.WelleNCodec.Mix(u, includePlayerPolitics, Mix);   // Welle N
         Simulation.WelleOCodec.Mix(u, Mix);   // Welle O
+        Simulation.WelleSCodec.Mix(u, Mix);   // Welle S
         Simulation.WelleQCodec.Mix(u, includePlayerPolitics, Mix);   // Welle Q: Schonfrist nach Vertrag (nur Spielerpolitik, nur wenn gesetzt)
         Simulation.WellePCodec.Mix(u, includePlayerPolitics, Mix);   // Welle P: Koalitions-Haltezeit (nur Spielerpolitik, nur wenn gesetzt)
         if (includePlayerPolitics) foreach (var tw in u.Tows) { Mix(0x7401u); Mix((ulong)tw.Tower.Value); Mix((ulong)tw.Towed.Value); Mix((ulong)tw.Since); if (tw.Fleet) Mix(0x7402u); }   // Abschleppen (nur wenn welche bestehen)

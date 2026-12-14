@@ -36,7 +36,7 @@ public sealed class RestAction : ICommsAction
         if (!Parse(offer, out bool rest, out var id)) return new(offer, "Behörde ruhen lassen", "", 0f, false, $"Unbekanntes Angebot '{offer}'.");
         string? issue = PlayerUpkeepOrder.RestIssue(u, id, rest);
         string name = u.Stations.TryGetValue(id, out var st) ? st.Name : "?";
-        float perDay = st is not null && u.StationTypes.TryGetValue(st.TypeKey, out var t) ? PlayerUpkeep.PlayerPerTick(u, t) * u.Rules.DayTicks : 0f;
+        float perDay = st is not null && u.StationTypes.TryGetValue(st.TypeKey, out var t) ? PlayerUpkeep.GovernmentPerTick(u, st, t) * u.Rules.DayTicks : 0f;   // Welle S: mit Rabatt/Sparbetrieb/Effizienz
         string text = rest ? $"Ruhen lassen – {name}" : $"Wieder anschalten – {name}";
         string pre = rest ? $"Spart {perDay:0} Cr/Tag; kein Einfluss, keine Sperren, kein Gericht, solange sie ruht — jederzeit wieder an."
                           : $"Unterhalt {perDay:0} Cr/Tag ab jetzt; Einfluss und Behörde laufen wieder, wenn die Kasse reicht.";

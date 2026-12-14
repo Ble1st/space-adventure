@@ -21,7 +21,7 @@ public static class PlayerUpkeep
 
     /// <summary>Unterhalt je Tick einer Regierungsstation (Spieler: × <see cref="EconomyRules.PlayerGovernmentUpkeepShare"/>).</summary>
     public static float GovernmentPerTick(Universe u, Station st, StationType t) =>
-        IsPlayerGovernment(u, st, t) ? PlayerPerTick(u, t) : t.UpkeepPerTick;
+        IsPlayerGovernment(u, st, t) ? PlayerPerTick(u, t) * GovernmentCosts.Factor(u, st, t) : t.UpkeepPerTick;   // Welle S: Mengenrabatt, Sparbetrieb, Effizienz
 
     /// <summary>Unterhalt je Tick, den der Spieler für eine Regierungsstation dieses Typs zahlen würde (Vorschau).</summary>
     public static float PlayerPerTick(Universe u, StationType t) => t.UpkeepPerTick * MathF.Max(0f, u.Rules.PlayerGovernmentUpkeepShare);
@@ -38,8 +38,13 @@ public static class PlayerUpkeep
         var r = u.Rules;
         // Welle C: reserve = Vorrat für die wichtigeren Stationen (PlayerUpkeepOrder), 0 = alte Regel
         float need = r.PlayerUpkeepFloor + reserve + (st.Unpaid ? MathF.Max(0f, r.PlayerUpkeepResumeBuffer) : 0f);
-        bool pay = owner.Treasury.Credits - cost >= need;
-        if (pay) using (MoneyScope.Enter(owner.Treasury, MoneyCat.UpkeepGov, () => st.Name)) owner.Treasury.Credits -= cost;
+        // Welle S (S2): der Steuertopf des Sektors zahlt den Unterhalt seiner Behörden zuerst — der gedeckte Teil zählt nicht gegen Untergrenze und
+        // Vorrat der wichtigeren Stationen, die Kasse selbst bleibt aber ≥ 0
+        float cover = r.SectorTaxPaysAuthorities ? SectorTaxPool.Cover(u, st, cost, owner.Treasury.Credits) : 0f;
+        bool pay = cover > 0f && cover >= cost
+            ? owner.Treasury.Credits - cost >= 0f   // ganz aus dem Topf gedeckt: nur die Kasse muss es hergeben
+            : owner.Treasury.Credits - cost >= need - cover && (cover <= 0f || owner.Treasury.Credits - cost >= 0f);
+        if (pay) { using (MoneyScope.Enter(owner.Treasury, MoneyCat.UpkeepGov, () => st.Name)) owner.Treasury.Credits -= cost; if (cover > 0f) SectorTaxPool.Take(u, st.Sector, cover); }
         if (st.Unpaid == pay)
         {
             st.Unpaid = !pay;
