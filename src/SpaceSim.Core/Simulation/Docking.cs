@@ -24,6 +24,7 @@ public static class Docking
     public static string? Issue(Universe u, Station st, Ship ship)
     {
         if (!st.Dockable) return "Keine Andockmöglichkeit (Kleinstation)";
+        if (st.IsBuildSite && u.Rules.SiteNoDock) return "Baustelle: kein Andocken — Material im Raum übergeben.";
         // Runde 40: im Krieg mit der Stationsfraktion verweigert sie das Andocken (auch im Waffenstillstand)
         if (ship.IsPlayer && u.FactionOf(st) is { } wf && Wars.AtWar(u, u.PlayerActor, wf))
             return $"Andocken verweigert: Krieg mit {(u.Factions.TryGetValue(wf, out var wfac) ? wfac.Name : "der Fraktion")}.";

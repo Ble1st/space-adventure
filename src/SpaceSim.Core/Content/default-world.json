@@ -253,6 +253,7 @@
   "tankerPriceCap": 1.8,
   "tankerNotrufFallback": true,
   "tankerFleetAutoCall": true,
+  "siteNoDock": true,
   "sizeTurnRates": true,
   "thrustByMass": true,
   "shipDealers": true,

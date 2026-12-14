@@ -472,6 +472,7 @@ public sealed class Universe
         foreach (var id in sec.Stations.OrderBy(x => x.Value))
         {
             if (!Stations.TryGetValue(id, out var st) || !st.Dockable) continue;
+            if (st.IsBuildSite && Rules.SiteNoDock) continue;   // Baustelle: kein Liegeplatz, das Schiff parkt im Raum am Rand
             float d = Vec2.Distance(pos, st.Position) - st.Radius;
             if (d <= bestD && (best.Value == 0 || d < bestD)) { bestD = d; best = id; }
         }
