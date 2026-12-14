@@ -20,6 +20,7 @@ public static class ThreatMap
     {
         float v = 0f;
         foreach (var (g, n) in s.Cargo.OrderBy(kv => kv.Key.Value)) if (n > 0f && u.Goods.TryGetValue(g, out var good)) v += n * good.BasePrice;
+        if (s.Pax > 0) v += Passengers.RansomOf(u, s);   // Fahrgastsystem: Fahrgäste an Bord sind Lösegeld wert (0 ohne Schalter)
         return v;
     }
 

@@ -3596,7 +3596,7 @@ public partial class Main : Node3D
 			// Fernkampf (AP 2): Trefferchance der besten Waffe in Farbstufe (ersetzt „feindlich“ — die Zeile ist nur 246 px breit; die rote Zielfarbe sagt es ohnehin)
 			if (TargetForecast() is { } tfc) { d.TargetInfo = $"Entfernung {d.TargetDistance:0} m · Treffer {tfc.PercentText}"; d.TargetChanceBand = tfc.Band; }
 			d.TargetCombat = CombatController.TargetLine(u, ts);
-			d.TargetCaptain = SpaceSim.Core.Pilots.PilotBook.CaptainLineOptions(u, ts);   // Piloten: Kapitän mit Rang
+			d.TargetCaptain = SpaceSim.Core.Simulation.Passengers.DescribeOptions(u, ts) is { Count: > 0 } paxOpts ? paxOpts : SpaceSim.Core.Pilots.PilotBook.CaptainLineOptions(u, ts);   // Piloten: Kapitän mit Rang; Fahrgastsystem: Linienschiff/Taxi zeigen Linie und Auslastung
 		}
 		else if (_target is { } t)
 		{

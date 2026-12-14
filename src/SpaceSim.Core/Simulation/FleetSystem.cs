@@ -195,22 +195,34 @@ public sealed class FleetSystem : ISimSystem
             // Phase 22: freiwillige Ausgabe — die Betriebsreserve der Fraktion bleibt (FactionViability)
             float budget = MathF.Min(actor.Treasury.Credits - rules.SubsidyReserve, FactionViability.Spendable(u, actor));
             if (budget <= rules.NewShipStartCredits) continue;
-            if (ChooseModel(u, job, home.Id, default, budget, null, MobilityProfile.For(actor.Id), used, limit) is not { } choice) continue;
-            var q = ShipQualityRoll.Roll(u, choice.Class, choice.Class.Slots, choice.Model.Fit, choice.Yard, choice.Materials, Fits(u, job, choice.Class, used, limit), variants: true);
-            ShipPurchase.Consume(choice.Yard, q.Materials ?? choice.Materials);
-            choice.Yard.Credits += choice.Price;
-            float cost = choice.Price + rules.NewShipStartCredits;
-            actor.Treasury.Credits -= cost;
-            u.Events.Publish(new TreasuryUpkeep(actor.Id, "fleet", cost, 0f));
-            u.Events.Publish(new InvestorChosen("ship", InvestorSource.Treasury, actor.Id, ActorRules.ClassOf(u, ActorRules.Index(u), actor.Id), cost, 1));
-            var bought = ShipPurchase.Create(u, u.NewShipId(), choice.Model.Key, q.Slots, q.Fit, job.Role, Controller.Ai, actor.Id, choice.Yard, rules.NewShipStartCredits, q.Grade);
-            bought.JobSince = u.Tick;
-            u.AddShip(bought);
-            u.Events.Publish(new FleetShipBuilt(bought.Id, choice.Yard.Id, true, choice.Price));
-            u.Events.Publish(new FleetModelChosen(bought.Id, choice.Model.Key, job.Role, choice.Price));
-            u.Events.Publish(new ShipQualityRolled(bought.Id, q.Rolled, q.Grade));
+            if (BuyForActor(u, job, actor, home.Id, budget, used, limit) is null) continue;
             return;   // höchstens ein Kauf je Schritt
         }
+    }
+
+    /// <summary>
+    /// Kauf eines Schiffs aus der Kasse eines Akteurs (Fraktionsnotkauf, Fahrgastlinien): gleiche Kaufwahl, Güteklasse, Materialbuchung und Startkapital wie
+    /// <see cref="BuyFromTreasury"/>; das Schiff gehört dem Akteur und arbeitet aus eigener Betriebskasse. <paramref name="budget"/> = was die Kasse ausgeben darf.
+    /// null = es gab keinen lieferbaren Kandidaten (nichts gebucht).
+    /// </summary>
+    public static Ship? BuyForActor(Universe u, IShipJob job, Actor actor, SectorId homeSector, float budget, float used, float limit)
+    {
+        var rules = u.Rules;
+        if (ChooseModel(u, job, homeSector, default, budget, null, MobilityProfile.For(actor.Id), used, limit) is not { } choice) return null;
+        var q = ShipQualityRoll.Roll(u, choice.Class, choice.Class.Slots, choice.Model.Fit, choice.Yard, choice.Materials, Fits(u, job, choice.Class, used, limit), variants: true);
+        ShipPurchase.Consume(choice.Yard, q.Materials ?? choice.Materials);
+        choice.Yard.Credits += choice.Price;
+        float cost = choice.Price + rules.NewShipStartCredits;
+        actor.Treasury.Credits -= cost;
+        u.Events.Publish(new TreasuryUpkeep(actor.Id, "fleet", cost, 0f));
+        u.Events.Publish(new InvestorChosen("ship", InvestorSource.Treasury, actor.Id, ActorRules.ClassOf(u, ActorRules.Index(u), actor.Id), cost, 1));
+        var bought = ShipPurchase.Create(u, u.NewShipId(), choice.Model.Key, q.Slots, q.Fit, job.Role, Controller.Ai, actor.Id, choice.Yard, rules.NewShipStartCredits, q.Grade);
+        bought.JobSince = u.Tick;
+        u.AddShip(bought);
+        u.Events.Publish(new FleetShipBuilt(bought.Id, choice.Yard.Id, true, choice.Price));
+        u.Events.Publish(new FleetModelChosen(bought.Id, choice.Model.Key, job.Role, choice.Price));
+        u.Events.Publish(new ShipQualityRolled(bought.Id, q.Rolled, q.Grade));
+        return bought;
     }
 
     /// <summary>
@@ -312,6 +324,8 @@ public sealed class FleetSystem : ISimSystem
     /// </summary>
     static void Expand(Universe u, IShipJob job)
     {
+        // Fahrgastsystem: Linienschiffe und Taxis kauft jede Fraktion für ihre Linien selbst (PassengerSystem, über BuyForActor) — nie ein zufälliger reicher Händler
+        if (job.Role is ShipRole.Liner or ShipRole.Taxi) return;
         var rules = u.Rules;
         // Phase 20: Bauschiffe sind Bestand der Fraktionen (FactionBuilderSystem: Mindestbestand, Nachkauf für blockierte Baustellen) — kein Zukauf aus
         // Bauschiff-Kassen mehr (sonst kaufte ein reiches Bauschiff ein weiteres, das die Fraktion als überzählig wieder ausmusterte)

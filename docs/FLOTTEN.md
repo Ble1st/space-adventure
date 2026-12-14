@@ -321,8 +321,8 @@ Bekannte Schwächen: Ein Schiffsangriff endet, sobald das Ziel den Sektor verlä
 
 - **Passagierkabine** S (Utility-Slot, 2 Plätze, Leistung 1, Masse 1; Stahl, Elektronik, Hüllenplatten — Systemwerk) und M (Frachtslot M, 6 Plätze, Leistung 2,
   Masse 3 — Antriebswerk); Werftregale [1, 1] (gemessen: [1, 2] zog so viel Stahl/Elektronik in die Modulwerke, dass die Farmen im 20000-Tick-Lauf 18–20 % statt 12 % der Zeit ohne Wasser waren). `ShipStats.Passengers` = Summe der Plätze.
-- **Mauersegler (Swift):** bekommt die Kabine S in seinen freien Utility-Slot (2 Plätze, Tempo bleibt über 10). Entscheidung: keine KI-Fahrgastaufgabe — die
-  NPC-Wirtschaft bleibt unberührt; die Rolle des Mauerseglers ist das schnelle Fahrgast- und Eilschiff des Spielers (Eilfahrten haben die Frist 1,5 × Flugzeit).
+- **Mauersegler (Swift):** bekommt die Kabine S in seinen freien Utility-Slot (2 Plätze, Tempo bleibt über 10). Entscheidung zunächst: keine KI-Fahrgastaufgabe (seit dem
+  „Linienverkehr der KI“ unten gibt es sie, mit eigenem Pendler-Modell statt des Mauerseglers); die Rolle des Mauerseglers ist das schnelle Fahrgast- und Eilschiff des Spielers (Eilfahrten haben die Frist 1,5 × Flugzeit).
 - **Auftragsart „Fahrgast“** (`PassengerMission`, Schalter `missionPassengers`) an Stationen mit Taxi oder Hangar, nur am Dock: 1–3 Fahrgäste (selten 4–6), Lohn
   (60 + 25 je Flugminute) × Fahrgäste × Art-Faktor; Arten: normal, **Eilfahrt** (× 1,5, knappe Frist), **VIP** (× 2, +0,02 Ansehen), **Flüchtling** (× 2,5, nur
   an Stationen ohne Staatsfraktion; Kontrolle wie Schmuggel → Verbrechen „smuggling“), **Diplomat** (× 1,5, Ziel bei einer anderen Fraktion; +0,04 Ansehen bei
@@ -335,6 +335,74 @@ Bekannte Schwächen: Ein Schiffsangriff endet, sobald das Ziel den Sektor verlä
   eine Mindeststrecke (`passengerMinDistance` 500 oder anderer Sektor), der Grundlohn je Fahrgast ist 20 (der Rest wächst mit der Flugzeit).
   Flottenaufträge zählen nicht gegen die Höchstzahl laufender Aufträge des Spielers. Erste Fassung (Fahrgeld als neues Geld, Grundpreis 20 je Platz,
   Ziel nach Fahrgeld je Zeit) brachte im Pendel zwischen zwei nahen Ständen 300–500 Cr/min je 6-Platz-Schiff — verworfen.
+
+### Linienverkehr der KI (Pelikan, Taxis) und Fahrgastbefehl
+
+Nutzerplan „Fahrgastsystem mit sichtbaren Schiffen“. Schalter `rules.npcPassengers` (Code aus = bitgleich, Standardwelt an; Werte in `Model/EconomyRules.Passengers.cs`,
+Inhalt `Content/PassengerContent.Strip`, Revert-Helfer `FahrgastLinienTests.RevertPassengers` als erste Zeile von `SchutzKonvoiTests.RevertSchutz`, `TestWorlds.Def` schaltet aus,
+Umgebungsvariable `SPACESIM_PAX=on` zum Messen; die Migrationsbasis entfernt die Regelschlüssel und die Inhalte `liner`/`pelikan`/`shuttle`). Aus: kein Zustand, kein Zufall, die
+Welt ist bitgleich (Balance 20000 Ticks 917C4D4C41D74797 und 60000 Ticks 1A81D2EF6572A719 = Stand vorher, `ab2d7e7`).
+
+- **Aufkommen** (`Station.Waiting`, gespeichert und gehasht nur wenn > 0): bewohnte Stationen (`Passengers.IsInhabited`: fertig, andockbar, in Betrieb, Typ in `passengerStationTypes` —
+  Hauptquartier, Sektor-HQ, Kolonie, Handelsstation, Planetenhandel, Werft, Forschung —, im Besitz einer KI-Fraktion vom Typ Staat/Gilde) sammeln Wartende nach ihrer Größe:
+  Rate je Tick S 0,004 · M 0,01 · L 0,02 · XL 0,03, Höchstzahl 20/40/60/80; XS erzeugt nichts. Das Aufkommen ist **getrennt vom Auftragsbrett des Spielers**
+  (`PassengerMission` liest `Waiting` nie): die NPC nehmen dem Spieler keine Aufträge weg (Test mit gleichen Angebotszahlen an/aus).
+- **Linien** (`Universe.Lines`, `Model/PassengerLine.cs`, gespeichert als `SaveGame.PassengerLines`, gehasht wenn vorhanden): jede Staats-/Gildenfraktion richtet 1…`linesPerFaction`
+  (3) feste Linien ein, nach Zahl ihrer bewohnten Stationen (`(n + 1) ÷ 3`, mindestens 1), insgesamt höchstens `maxLiners` (6). Entwurf (`PassengerSystem.Design`, reine Auswertung):
+  Anker = die Station mit den wenigsten Linien (dann die größte, kleinste Id); Partner = beste andere Station in Reichweite höchstens `lineMaxHops` (3) Sprünge entfernt, Wert =
+  Größe ÷ (1 + Sprünge), ein anderer Sektor zählt × 1,5 („gern über Tore“); die erste Linie einer Fraktion mit mindestens drei Stationen bekommt einen dritten Halt (Rundkurs).
+  Fällt eine Haltestelle weg oder wird unerreichbar, wird die Linie eingestellt (`PassengerLineClosed`), ihr Schiff übernimmt später eine freie Linie der Fraktion.
+- **Linienschiff** (Rolle `Liner`, Modell **Pelikan**, Aufgabe „liner“): pendelt die Linie ab. An jeder Haltestelle steigen die Fahrgäste des Vorlaufs aus (`PassengersDelivered`),
+  neue zu (`PassengersBoarded`); es wartet bis zur Auslastung `linerBoardShare` (0,75) höchstens `linerWaitTicks` (200) Ticks, danach fährt es weiter. Die Andock-Verweilzeit der Welt
+  (`dockDwellTicks`) kommt dazu — im Spielersektor sieht man das Ein- und Aussteigen als Liegezeit am Andockpunkt. Tankstopps wie bei jedem KI-Schiff (`Refuel.PrepareTrip`).
+- **Taxi** (Rolle `Taxi`, Modell **Pendler** = Mauersegler-Rumpf mit Kabine S, Aufgabe „taxi“): holt auf Abruf die beste wartende Gruppe ab (Wartende × Fahrpreis ÷ Zeit; mindestens
+  `taxiMinWaiting` 3, Anfahrt höchstens `taxiMaxTicks` 900) und fährt sie zur nächsten anderen bewohnten Station innerhalb derselben Dauer. Das Ziel steht in `Ship.HomeBase`.
+- **Fahrgeld ohne neues Geld:** `fare = passengerFareBase 10 + passengerFarePerTick 0,015 × Fahrzeit`; die **Abfahrtstation** zahlt es beim Zusteigen aus ihrer Kasse in die
+  Betriebskasse des Schiffs — aber nur aus Kasse über der Reserve `passengerStationReserve` (300) und je Abfahrt höchstens `passengerPayShare` (25 %) davon; die Zahl der Zusteigenden
+  richtet sich danach. Für die Station ist das ein Kapitalabfluss, kein Geschäftsverlust (`Profitability.Transfer`). Unterhalt, Steuer und Treibstoff zahlt der Betreiber wie jedes
+  KI-Schiff (`IsEconomyAi` zählt `Liner`/`Taxi` mit). Test: Zusteigen bucht nur um (Summe aller Konten unverändert).
+- **Flotte und Kauf:** Aufgaben `liner` (Grenze `maxLiners` 6) und `taxi` (`maxTaxis` 4) in `ShipJobs.Default`; `FleetSystem.Expand` überspringt beide, gekauft wird von der **Kasse der
+  Fraktion, der die Linie gehört** (`PassengerSystem.BuyShips` → `FleetSystem.BuyForActor`, aus `BuyFromTreasury` herausgelöst: dieselbe Kaufwahl, Bausatz mittel und Module vom
+  Werftlager, Güteklasse, `FactionViability.Spendable`; Mindestabstand `linerBuyCooldownTicks` 1500 je Linie; ein Taxi je Fraktion). Unrentable Schiffe laufen über die vorhandene
+  Abgangsregel (Grund c, `Departures.ShipUnprofitable` ohne die Prüfung „kein Auftrag“, nicht mit Fahrgästen an Bord); der Kaufsperre `IdleRetiredTick` folgt `CanGrow`.
+- **Überfall, Lösegeld, Verlust, Geleit:** Fahrgäste an Bord sind Beute (`ThreatMap.CargoValue` + `Passengers.RansomOf` = Fahrgäste × `passengerRansomPerPax` 30, höchstens die
+  Betriebskasse); gibt das Linienschiff auf (`CombatSystem.Surrender`), zahlt es das Lösegeld aus seiner Kasse (`PassengerRansomPaid`, das Geld verlässt das Schiff, kein neues
+  entsteht; die Täter bekommen es nur über die bekannte Hehlerei mit Deckel). Wird es zerstört, verliert die Betreiberfraktion `linerLossRelation` (0,05) Ansehen beim Täter
+  (`Engage.Destroy` → `Passengers.OnLost`, Ereignis `LinerLost`). Geleit: eine Streife im Überfallbereich hilft einem Linienschiff mit Fahrgästen ohne Zufallswurf, sobald die
+  Sektorgefahr (`ThreatMap.RiskOf`) `linerEscortRisk` (0,15) erreicht (`Passengers.PoliceAlways` in `Engage.StartRaid`).
+- **Anzeige:** Zielkarte (Kapitänszeile) und Scan zeigen „Linie Alpha – Delta · 14/20 Fahrgäste“ bzw. „Taxi · 2/2 Fahrgäste“ (kürzere Formen für die 306-px-Zeile:
+  `Passengers.DescribeOptions`); der Funk hat das Thema „Fahrplan erfragen“ bzw. „Ziel erfragen“ (`Hail` Schlüssel `schedule`: Linie, aktueller/nächster Halt, danach,
+  Auslastung). Dabei zeigte sich ein Fehler im Funk: fremde Schiffe **unterwegs** wurden nach `Ship.Sector` (Abflugsektor) statt nach ihrer tatsächlichen Lage
+  (`ThreatMap.Where`) beurteilt — ein durchfliegendes Linienschiff antwortete „Keine Verbindung“; behoben.
+- **Fahrgastbefehl des Spielers:** der Flottenbefehl „Taxi fahren“ heißt jetzt **„Fahrgäste befördern“** (`CommandNames`, Tastentext „Fahrgäste“) und steht für Schiffe mit Kabinen
+  schon in den Hauptbefehlen des Flottenbildschirms (`FleetScreen.MainKindsFor`, ohne „Mehr …“); der Pelikan füllt damit seine 20 Plätze aus der echten Nachfrage (bestehende Taxi-Regel,
+  Annahme von Fahrgastangeboten der Stände im Umkreis).
+
+Messung (Balance-Tool `--passengers on|off`, Standardwelt, Samen der Standardwelt; Ausgabe `/home/gerd/.cache/pax/bal_*.txt`):
+
+| | aus 20000 | an 20000 | aus 60000 | an 60000 |
+|---|---|---|---|---|
+| Hash | 917C4D4C41D74797 (= Stand vorher) | 5FCBA9EC3EA43496 | 1A81D2EF6572A719 (= Stand vorher) | 12F30FF49B4142AB |
+| Linien / Linienschiffe / Taxis jetzt | 0 / 0 / 0 | 6 / 2 / 3 | 0 / 0 / 0 | 6 / 4 / 3 |
+| Fahrgäste zugestiegen (Fahrgeld) | 0 | 2297 (28150 Cr) | 0 | 10400 (127873 Cr) |
+| Geldmenge Stationen + Schiffe + Kassen | 1 956 522 | 1 994 152 | 2 916 238 | 2 950 561 |
+| Kassenanteil an der Geldmenge | 23 % | 23 % | 29 % | 29 % |
+| Handel / Schürfen (Kapazität) | 80,5 / 65,3 | 80,5 / 64,7 | 80,5 / 65,3 | 80,5 / 65,3 |
+| Abgänge Händler/Schürfer je 5000 Ticks | Ø 0,25 | Ø 0,25 | Ø 0,08 | Ø 0,08 |
+| Ø Preis/Basis aller Waren (Mittel der Spalten) | 0,95 | 0,93 | 0,62 | 0,66 |
+| Passagierkabine S/M Preis/Basis | 0,9 / 0,9 | 0,9 / 0,8 | 0,6 / 0,6 | 0,6 / 0,7 |
+| „Plätze voll“ der Lifecycle | 0 % | 16 % | 0 % | 49 % |
+
+Die Preise bleiben im Zielbereich (alle Waren Ø 0,3–2,3 × Basis wie ohne Linien), keine Pleitewelle (Abgänge gleich), der Kassenanteil ist unverändert; Linienschiffe und Taxis
+verließen die Welt in 60000 Ticks nie (keine unrentable Linie). Der Hinweis „Passagierkabine M/S: 0 Fahrten“ des Balance-Tools entfällt (Kabinen gehen jetzt zu den Werften). Im 20000-Tick-Lauf
+stand einmal „Hüllenplatten 64 % am oberen Deckel“ am Hauptsitz einer Gilde (die Kabine M braucht 2 Hüllenplatten, drei je Pelikan) — im 60000-Tick-Lauf nicht mehr; beobachten. Der
+Regalzielwert der Kabine M an den Werften ist [3, 3] (drei je Pelikan; [1, 1] vorher), der einzige Eingriff in die NPC-Wirtschaft außer der Zahlung des Fahrgelds.
+Lieferbarkeit des Pelikans je Werft: Messtest `FahrgastLinienTests.Inhalt_PelikanWirdImLaufBeiWerftenLieferbar_Messung` (Ausgabe im Testprotokoll). Mit 6 Linien und 20000 Ticks
+Laufzeit stehen 6 Linienschiffe und 3 Taxis (Standardwelt, Samen 11: nach 5000 Ticks 1, nach 10000 2, nach 15000 3 Linienschiffe, die übrigen folgen im Takt des Werftlagers). Im Balance-Lauf (anderer Samen und Namen) waren es nach 20000 Ticks 2/6 und nach 60000 Ticks 4/6 Linienschiffe: die Lieferbarkeit des Pelikans an den Werften begrenzt den Aufbau, nicht die Nachfrage.
+
+Tests: `FahrgastLinienTests` (Inhalt/Fit/Tempo/Plätze, Werftregale, Aufkommen, Linien, Betrieb mit Taxis, Geldfluss ohne Schöpfung, Abgang, Lösegeld/Verlust/Geleit, Anzeige deutsch und
+englisch, Determinismus, Speichern/Laden bitgleich, Schalter aus bitgleich); Selbsttest-Stufe 290 (`SelfTest.PassengerLines.cs`: Pelikan unterwegs, Zielkarte/Scan/Funk, „Fahrgäste“ in den
+Hauptbefehlen, echter Tipp, Fahrgeld kommt an), `LastStage` 290; ui-check-Zustände `flug-linienschiff-ziel`, `kz-flotte-fahrgaeste`.
 
 ## 14. Lücken gegenüber Interstellar Pilot 2: Umladen, Umbenennen, Statistik
 

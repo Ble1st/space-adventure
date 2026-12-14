@@ -24,6 +24,7 @@ public class SchutzKonvoiTests
         FesteStellungenTests.RevertMounts(def);   // Feste Stellungen, Schusslinie, riesige Stationstürme (zuerst)
         GruendungsBaustellenTests.RevertFounding(def);   // Baustellen-Paket (zuerst): Gründungen sofort fertig, keine Spieler-Polizeiwache
         SpalterNahTests.RevertSplitRange(def);   // Spalter nur nah (zuerst): alte Reichweite 40
+        FahrgastLinienTests.RevertPassengers(def);   // Fahrgastsystem (zuerst): kein Linienverkehr, kein Pelikan
         StationsabstandTests.RevertStationSpread(def);   // Stationsabstand (zuerst): alte Positionen und Lücken
         AbweichendeAusruestungTests.RevertShipVariants(def);   // Abweichende KI-Ausrüstung (zuerst): Werksfits, kein Zufallswurf
         TuermeRaketenPolizeiTests.RevertTuermeRaketenPolizei(def);   // Raketen erst geradeaus, gesetzlose Ziele (zuerst): alte Flugbahn, altes Urteil

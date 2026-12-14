@@ -107,7 +107,7 @@ public static class Hail
             return new HailView(owner, $"Hier {st.Name}. Was können wir für Sie tun?", list);
         }
         // eigene Schiffe hören dich überall (Flottenfunk); fremde nur im selben Sektor
-        if (!u.Ships.TryGetValue(t.Ship, out var s) || s.Id == me.Id || (s.Sector != me.Sector && !(s.Owner == u.PlayerActor && s.IsPlayer)))
+        if (!u.Ships.TryGetValue(t.Ship, out var s) || s.Id == me.Id || (ThreatMap.Where(u, s).Sector != me.Sector && !(s.Owner == u.PlayerActor && s.IsPlayer)))
             return new HailView("—", "Keine Verbindung.", Array.Empty<HailTopic>());
         var topics = new List<HailTopic>();
         if (s.IsDerelict)   // herrenloses Schiff: niemand antwortet — nah genug heran und übernehmen
@@ -166,6 +166,12 @@ public static class Hail
             topics.Add(new HailTopic("news", "Lage erfragen", "Was meldet die Streife?", true, null));
             return new HailView(Name(u, s), control ? "Polizei! Halten Sie an und lassen Sie sich kontrollieren." : "Polizei. Alles ruhig?", topics);
         }
+        if (Passengers.Schedule(u, s) is { } schedule)   // Fahrgastsystem: Linienschiff und Taxi geben Fahrplan bzw. Ziel an
+        {
+            topics.Add(new HailTopic("schedule", s.Role == ShipRole.Taxi ? "Ziel erfragen" : "Fahrplan erfragen", schedule, true, null));
+            topics.Add(new HailTopic("news", "Lage erfragen", "Was gibt es Neues?", true, null));
+            return new HailView(Name(u, s), s.Role == ShipRole.Taxi ? "Taxi hier. Wohin soll es gehen?" : "Linienschiff hier. Fahrplan gefällig?", topics);
+        }
         topics.Add(new HailTopic("news", "Lage erfragen", "Was gibt es Neues?", true, null));
         return new HailView(Name(u, s), "Ja? Wir hören.", topics);
     }
@@ -200,6 +206,7 @@ public static class Hail
         {
             "news" => new HailResult(true, News(u, me)),
             "dock" => new HailResult(true, topic.Detail),
+            "schedule" => new HailResult(true, topic.Detail),
             "fine" => Fine(u, t),
             "menu" => new HailResult(true, "Schiffsmenü geöffnet.", true),
             "command" => new HailResult(true, "Befehlswahl geöffnet.", OpenCommands: true),

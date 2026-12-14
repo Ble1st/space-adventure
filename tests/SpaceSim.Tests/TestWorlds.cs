@@ -56,6 +56,7 @@ public static class TestWorlds
         def.Rules.EscortClearance = Environment.GetEnvironmentVariable("SPACESIM_STANDOFF") == "on";   // Begleiter-Abstand: ältere Tests sind auf Folgen bis zur Schiffsmitte kalibriert (Stationsabstand2Tests: eigens an)
         FesteStellungenTests.RevertMounts(def);   // Feste Stellungen / Schusslinie / riesige Stationstürme: ältere Kampftests sind auf die alten Werte kalibriert (FesteStellungenTests: eigens an)
         def.Rules.FoundingSites = false; def.Rules.PlayerPolice = false;   // Baustellen-Paket: ältere Tests gründen sofort fertig (GruendungsBaustellenTests: eigens an)
+        def.Rules.NpcPassengers = Environment.GetEnvironmentVariable("SPACESIM_PAX") == "on";   // Fahrgastsystem: ältere Tests sind auf die Welt ohne Linienverkehr kalibriert (FahrgastLinienTests: eigens an)
         return def;
     }
 

@@ -32,6 +32,10 @@
   "missionResearch": true,
   "missionPassengers": true,
   "passengerTaxi": true,
+  "npcPassengers": true,
+  "maxLiners": 6,
+  "maxTaxis": 4,
+  "passengerStationTypes": ["headquarters", "sector_hq", "colony", "trade_station", "trade_post", "shipyard", "research_station"],
   "firmSeatMinClass": 1,
   "playerFirmSeat": true,
   "offices": true,
@@ -1240,7 +1244,7 @@
      1
     ],
     "passenger_cabin_s": [1, 1],
-    "passenger_cabin_m": [1, 1],
+    "passenger_cabin_m": [3, 3],
     "gas_scoop_s": [1, 2],
     "ion_engine_s": [1, 2],
     "ion_engine_m": [1, 1],
@@ -5328,6 +5332,25 @@
    ],
    "kit": "ship_kit_heavy",
    "kitCount": 2
+  },
+  {
+   "key": "liner",
+   "name": "Linienschiff",
+   "size": "M",
+   "baseHull": 140,
+   "baseMass": 14,
+   "baseFuel": 260,
+   "slots": [
+    {"type": "reactor", "size": "S"},
+    {"type": "engine", "size": "M"},
+    {"type": "weapon", "size": "S"},
+    {"type": "cargo", "size": "M"},
+    {"type": "cargo", "size": "M"},
+    {"type": "cargo", "size": "M"},
+    {"type": "utility", "size": "S"},
+    {"type": "storage", "size": "S"}
+   ],
+   "kit": "ship_kit_medium"
   }
  ],
  "shipModels": [
@@ -5913,6 +5936,33 @@
     "point_defense_s",
     "point_defense_s",
     "power_bank_s"
+   ]
+  },
+  {
+   "key": "pelikan",
+   "class": "liner",
+   "name": "Pelikan",
+   "fit": [
+    "reactor_mk2",
+    "chem_engine_m",
+    "weapon_laser_s",
+    "passenger_cabin_m",
+    "passenger_cabin_m",
+    "passenger_cabin_m",
+    "passenger_cabin_s",
+    "power_bank_s"
+   ],
+   "jobs": [
+    "liner"
+   ]
+  },
+  {
+   "key": "shuttle",
+   "class": "courier",
+   "name": "Pendler",
+   "fit": ["reactor_mk1", "chem_engine_s", "cargo_solid_s", "passenger_cabin_s", "weapon_laser_s"],
+   "jobs": [
+    "taxi"
    ]
   }
  ],

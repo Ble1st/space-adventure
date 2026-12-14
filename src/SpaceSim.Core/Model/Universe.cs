@@ -268,6 +268,9 @@ public sealed class Universe
     public Simulation.WelleQState? WelleQ { get; set; }   // Welle Q
     /// <summary>Abschleppen per Traktorstrahl (<see cref="Flight.Towing"/>): höchstens ein Schlepp je ziehendem Schiff; leer = nie benutzt. Gespeichert (additiv) und gehasht nur, wenn welche bestehen.</summary>
     public List<Flight.Tow> Tows { get; } = new();
+    /// <summary>Fahrgastsystem (<see cref="EconomyRules.NpcPassengers"/>): feste Linien der Fraktionen; leer = nie benutzt. Gespeichert (additiv) und gehasht nur, wenn welche bestehen.</summary>
+    public List<PassengerLine> Lines { get; } = new();
+    public int NextLineId { get; set; } = 1;
     public int NextWormholeId { get; set; } = 1;
     /// <summary>Phase 28: laufende Kriege zwischen Fraktionen (Reihenfolge der Erklärung; gespeichert und gehasht, wenn welche laufen). Regeln in <see cref="Simulation.Wars"/>.</summary>
     public List<War> Wars { get; } = new();

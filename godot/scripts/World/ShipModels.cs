@@ -687,6 +687,8 @@ public sealed class ShipVisual
 public static class ShipModels
 {
 	public const string Dir = "res://assets/ships/";
+	/// <summary>Fahrgastsystem: Modelle mit beleuchteten Fensterreihen (<c>hull_lights.png</c> auf den Rumpfmaterialien, wie bewohnte Stationen).</summary>
+	public static readonly System.Collections.Generic.HashSet<string> LitModels = new() { "pelikan" };
 	public const string InfoPath = "res://assets/ships/ships.json";
 	public const string StationInfoPath = "res://assets/stations/stations.json";
 	/// <summary>Halblänge eines S-Schiffs im Spiel (Länge 4,8 ≈ der bisherige Grundkörper; Kollisionskreis bleibt 2,5).</summary>
@@ -894,7 +896,7 @@ public static class ShipModels
 		var node = scene.Instantiate<Node3D>();
 		node.Name = "ShipModel";
 		node.Scale = Vector3.One * ScaleOf(modelKey);
-		SurfaceDetail.Apply(node, ScaleOf(modelKey), SurfaceDetail.ShipTile, false);   // gemeinsame Oberflächen-Texturen (einmal je Modell)
+		SurfaceDetail.Apply(node, ScaleOf(modelKey), SurfaceDetail.ShipTile, LitModels.Contains(modelKey));   // gemeinsame Oberflächen-Texturen (einmal je Modell); Fahrgastsystem: das Linienschiff trägt zusätzlich die beleuchteten Fensterreihen (hull_lights)
 		var v = new ShipVisual { Root = node, Info = info };
 		void Walk(Node n)
 		{

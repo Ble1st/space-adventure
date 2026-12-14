@@ -2906,6 +2906,7 @@ public partial class SelfTest : Node
 			case 280: if (BaustellenStage(_frame - _stageStart)) Next(); break;   // Baustellen-Paket: Gründung als Baustelle, Baustand (Schild, Zielkarte, Übersicht), Polier schwebt und klappt den Arm aus, Polizeiwache (SelfTest.Baustellen.cs)
 			case 270: if (SpalterStage(_frame - _stageStart)) Next(); break;   // Spalter nur nah: „zu weit“, Strahl/Riss/Bersten, NPC-Brecher (SelfTest.Spalter.cs)
 			case 271: if (GeldverlaufStage(_frame - _stageStart)) Next(); break;   // Geldverlauf: Tipp auf die Credits, Filter, Zeitraum, Kommandozentrale, Zurück (SelfTest.Geldverlauf.cs)
+			case 290: if (PassengerLinesStage(_frame - _stageStart)) Next(); break;   // Fahrgastsystem der KI: Pelikan unterwegs, Zielkarte/Scan/Funk zeigen Linie und Fahrgäste, „Fahrgäste“ in den Hauptbefehlen (SelfTest.PassengerLines.cs)
 			case 232: if (SpracheStage(_frame - _stageStart)) Next(); break;   // Sprache Deutsch/English: Umschalten, Stichproben in Menue/Dock, zurueck (SelfTest.Sprache.cs)
 			case 250: if (BegleiterStage(_frame - _stageStart)) Next(); break;   // Begleiter: Modell sichtbar, kein Clippen in den Traeger (SelfTest.Begleiter.cs)
 			case 240: if (FesteStellungenStage(_frame - _stageStart)) Next(); break;   // Feste Stellungen drehen nicht, Schusslinie, riesige Stationstürme, Werfer sitzt am Rumpf (SelfTest.FesteStellungen.cs)
@@ -2954,7 +2955,7 @@ public partial class SelfTest : Node
 
 	void Next() { _stage++; _stageStart = _frame; Ui.Screens.CommandScreen.TestHoldRebuild = false; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
-	const int LastStage = 280;
+	const int LastStage = 290;
 	string _p25RaiderEnd = "";
 	int _p25RaiderFight;
 	List<SectorId> _p8Sectors = new(); readonly HashSet<string> _p8Types = new(); int _p8Over;

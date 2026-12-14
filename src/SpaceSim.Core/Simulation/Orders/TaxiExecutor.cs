@@ -20,7 +20,7 @@ public sealed class TaxiExecutor : IOrderExecutor
     public string? Check(Universe u, Ship ship, ShipCommand command)
     {
         if (!ship.IsPlayer) return "Nur für die eigene Flotte.";
-        if (!u.Rules.PassengerTaxi || !u.Rules.MissionPassengers) return "Taxi fahren ist abgeschaltet.";
+        if (!u.Rules.PassengerTaxi || !u.Rules.MissionPassengers) return "Fahrgäste befördern ist abgeschaltet.";
         if (ship.Stats.Passengers <= 0) return "Keine Passagierkabine eingebaut.";
         if (command is not TaxiCommand t) return "Befehl unbekannt.";
         return Stands(u, t.Limits).Count >= 2 ? null : "Weniger als zwei Taxistände im Umkreis.";
@@ -109,6 +109,6 @@ public sealed class TaxiExecutor : IOrderExecutor
     {
         var c = (TaxiCommand)command;
         string lim = AutoLimitRules.Describe(u, c.Limits, trade: false);
-        return c.Dest.Value != 0 ? $"Taxi: {c.Pax} Fahrgäste → {OrderMove.StationName(u, c.Dest)}{lim}" : $"Taxi fahren: sucht Fahrgäste{lim}";
+        return c.Dest.Value != 0 ? $"Taxi: {c.Pax} Fahrgäste → {OrderMove.StationName(u, c.Dest)}{lim}" : $"Fahrgäste befördern: sucht Fahrgäste{lim}";
     }
 }

@@ -21,6 +21,11 @@ public sealed partial class FleetScreen : CommandScreen, ISessionScreen
 {
 	/// <summary>UI-Umbau: die häufigen Befehle (Reihenfolge im Raster); alles andere hinter „Mehr …“.</summary>
 	static readonly string[] MainKinds = { CommandKinds.GoTo, CommandKinds.Trade, CommandKinds.Mine, CommandKinds.Escort, CommandKinds.Return };
+	/// <summary>Fahrgastsystem: Schiffe mit Passagierkabine bekommen „Fahrgäste befördern“ (der Flottenbefehl „Taxi fahren“) schon in den Hauptbefehlen — das Schiff füllt seine Plätze aus der echten Nachfrage (bestehende Taxi-Regel).</summary>
+	internal static string[] MainKindsFor(Universe u, Ship ship) =>
+		ship.Stats.Passengers > 0 && u.Rules.PassengerTaxi && u.Rules.MissionPassengers
+			? new[] { CommandKinds.GoTo, CommandKinds.Trade, CommandKinds.Mine, CommandKinds.Taxi, CommandKinds.Escort, CommandKinds.Return }
+			: MainKinds;
 	static bool _moreCommands;
 	/// <summary>Selbsttest: alle Befehle im Raster zeigen (ältere Stufen tippen seltene Befehle direkt an).</summary>
 	public static bool TestAllCommands;
@@ -56,6 +61,8 @@ public sealed partial class FleetScreen : CommandScreen, ISessionScreen
 	/// <summary>Wählt ein Schiff vor (Hangar „Befehle“, Besitz „Befehle“).</summary>
 	/// <summary>Selbsttest: gewähltes Schiff.</summary>
 	public ShipId TestSelected => _sel ?? default;
+	/// <summary>Prüfläufe (ui-check): Schiff wählen und sofort neu aufbauen (ohne Aktion wartet der Bereich auf den nächsten Tick-Neuaufbau).</summary>
+	public void TestShow(ShipId id) { Select(id); Invalidate(); }
 	public void Select(ShipId id) { _sel = id; _pending = null; _message = ""; _group.Clear(); }
 
 	// Ausbau Punkt 1b: Gruppenwahl (Sammelpunkt, Konvoi) und Menge je Fahrt (Liefern)
@@ -95,7 +102,7 @@ public sealed partial class FleetScreen : CommandScreen, ISessionScreen
 		CommandKinds.Patrol => "Streife",
 		CommandKinds.ExploreSector => "Erkunden",
 		CommandKinds.Tow => "Schleppen",
-		CommandKinds.Taxi => "Taxi",   // Ausbau Punkt 14   // Ausbau Punkt 16: Ziele „Universum“ und Sektoren
+		CommandKinds.Taxi => "Fahrgäste",   // Ausbau Punkt 14; Fahrgastsystem: Befehl „Fahrgäste befördern“   // Ausbau Punkt 16: Ziele „Universum“ und Sektoren
 		_ => CommandNames.Kind(kind),
 	};
 
@@ -200,11 +207,12 @@ public sealed partial class FleetScreen : CommandScreen, ISessionScreen
 		var missing = new List<string>();
 		int i = 0;
 		// UI-Umbau (genehmigt): fünf häufige Befehle plus „Mehr“ — die übrigen erst nach „Mehr“ (oder wenn einer davon läuft/gewählt ist)
-		bool showAll = _moreCommands || TestAllCommands || (_pending is { } pp && !MainKinds.Contains(pp)) || (ship.Command is { } sc && !MainKinds.Contains(sc.Kind));
-		foreach (var ex in OrderExecutors.Default.All.Where(e => e.ForPlayer && (e.Kind != CommandKinds.Tow || u.Rules.TowFleet)).OrderBy(e => MainKinds.Contains(e.Kind) ? Array.IndexOf(MainKinds, e.Kind) : 99))   // Phase 27: Lauern nur für Piraten
+		var mainKinds = MainKindsFor(u, ship);
+		bool showAll = _moreCommands || TestAllCommands || (_pending is { } pp && !mainKinds.Contains(pp)) || (ship.Command is { } sc && !mainKinds.Contains(sc.Kind));
+		foreach (var ex in OrderExecutors.Default.All.Where(e => e.ForPlayer && (e.Kind != CommandKinds.Tow || u.Rules.TowFleet)).OrderBy(e => mainKinds.Contains(e.Kind) ? Array.IndexOf(mainKinds, e.Kind) : 99))   // Phase 27: Lauern nur für Piraten
 		{
 			string kind = ex.Kind;
-			if (!showAll && !MainKinds.Contains(kind)) continue;
+			if (!showAll && !mainKinds.Contains(kind)) continue;
 			bool capable = ex.Capable(ship);
 			bool ok = capable && (kind != CommandKinds.Tow || ship.Stats.TractorRange > 0f) && (Targeted.Contains(kind) || Commands.Check(u, ship, Simple(u, ship, kind)!) is null);
 			if (ok) _enabledCommands++;

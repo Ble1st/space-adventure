@@ -121,6 +121,9 @@ public sealed class SaveGame
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<MercContractSave>? Mercenaries { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<long[]>? Convoys { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? NextConvoyId { get; set; }
+    /// <summary>Fahrgastsystem (additiv): Linien als [Id, Betreiberakteur, Fraktion, Gründung, befördert, letzter Kauf, Haltestellen…]; fehlt = keine.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<long[]>? PassengerLines { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? NextLineId { get; set; }
     /// <summary>Runde 40 (additiv, v17 bleibt): Posteingang des Spielers (reine Anzeige; gespeichert, aber nie gehasht); fehlt = leer.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<CommsMessageSave>? Inbox { get; set; }
     /// <summary>Runde 40: nächste Nachrichten-Id des Posteingangs; fehlt (alte Stände) = 1.</summary>
@@ -806,6 +809,8 @@ public sealed class StationSave
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public float? Integrity { get; set; }
     /// <summary>Tankerrettung (additiv): Zustand der Minizisterne dieser Raffinerie.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long TankerRespawnAt { get; set; }
+    /// <summary>Fahrgastsystem (additiv): wartende Fahrgäste; fehlt = 0.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float Waiting { get; set; }
     /// <summary>Eigene Stationen: Drehung des Modells in Grad (additiv), null = 0.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public float? Rotation { get; set; }
     /// <summary>Ausgleich (additiv): Kapitulationssperre bis Tick.</summary>
@@ -1031,6 +1036,10 @@ public sealed class ShipSave
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Name { get; set; }
     /// <summary>Herrenlose Schiffe (additiv): verfällt bei diesem Tick; fehlt = 0.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long DerelictUntil { get; set; }
+    /// <summary>Fahrgastsystem (additiv): Fahrgäste an Bord, Linie und nächste Haltestelle; fehlt = 0.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Pax { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int LineId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int LineStop { get; set; }
     /// <summary>Phase 23 (additiv): Laufzeitzustand der Bordsysteme; fehlt = voll, ausgeglichen, unbeschädigt.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public ShipSystemsSave? Systems { get; set; }
 }

@@ -512,3 +512,15 @@ public sealed record CargoTransferred(ShipId From, ShipId To, GoodId Good, float
 public sealed record ShipRenamed(ShipId Ship, string Name) : SimEvent;
 /// <summary>Lücken gegenüber IP2: eigene Fraktion umbenannt (Name und dreistelliges Kürzel).</summary>
 public sealed record PlayerFactionRenamed(string Name, string Tag) : SimEvent;
+/// <summary>Fahrgastsystem: Fahrgäste sind an einer Station zugestiegen (Fahrgeld aus der Stationskasse in die Betriebskasse des Schiffs).</summary>
+public sealed record PassengersBoarded(ShipId Ship, StationId Station, int Count, float Fare) : SimEvent;
+/// <summary>Fahrgastsystem: Fahrgäste sind an ihrer Zielstation ausgestiegen.</summary>
+public sealed record PassengersDelivered(ShipId Ship, StationId Station, int Count) : SimEvent;
+/// <summary>Fahrgastsystem: eine Fraktion hat eine Linie eingerichtet (Linien-Id, Fraktion, Zahl der Haltestellen).</summary>
+public sealed record PassengerLineOpened(int Line, FactionId Faction, int Stops) : SimEvent;
+/// <summary>Fahrgastsystem: eine Linie wurde eingestellt (Haltestelle weg oder unerreichbar).</summary>
+public sealed record PassengerLineClosed(int Line, FactionId Faction, string Reason) : SimEvent;
+/// <summary>Fahrgastsystem: Überfall auf ein Linienschiff mit Fahrgästen — Lösegeld aus der Betriebskasse an die Täter.</summary>
+public sealed record PassengerRansomPaid(ShipId Ship, ActorId Raider, float Amount) : SimEvent;
+/// <summary>Fahrgastsystem: ein Linienschiff mit Fahrgästen wurde zerstört; die Betreiberfraktion verliert Ansehen beim Täter.</summary>
+public sealed record LinerLost(ShipId Ship, ActorId Operator, ActorId Killer, int Passengers, float RelationLoss) : SimEvent;

@@ -7,7 +7,7 @@ namespace SpaceSim.Core.Model;
 /// </summary>
 /// <summary>Aufgabe (Etikett). Phase 28: <see cref="Warship"/> = Kriegsschiff einer Fraktion (nur im Krieg gekauft).</summary>
 /// <summary>Aufgabe/Etikett. <see cref="Ferry"/> (angehängt): Überführung eines fertigen Schiffs von der Werft zum Schiffshändler (<see cref="Simulation.ShipDealers"/>).</summary>
-public enum ShipRole { Trader, Miner, Fighter, Player, Builder, Police, Pirate, Warship, Collector, Salvager, Smuggler, Derelict, Ferry, Tanker }
+public enum ShipRole { Trader, Miner, Fighter, Player, Builder, Police, Pirate, Warship, Collector, Salvager, Smuggler, Derelict, Ferry, Tanker, Liner, Taxi }
 public enum TradePhase { Idle, GoingToBuy, GoingToSell }
 public enum MinePhase { Idle, GoingToField, Mining, GoingToStation }
 
@@ -183,7 +183,14 @@ public sealed class Ship : ICreditAccount
     public long DerelictUntil;
 
     /// <summary>Wirtschaftlich aktives KI-Schiff (Händler oder Miner): Fracht- oder Schürffähigkeit, von der KI gesteuert.</summary>
-    public bool IsEconomyAi => Controller == Controller.Ai && Role != ShipRole.Tanker && (Has(Capability.Cargo) || Has(Capability.Mining));
+    public bool IsEconomyAi => Controller == Controller.Ai && Role != ShipRole.Tanker && (Has(Capability.Cargo) || Has(Capability.Mining) || Role is ShipRole.Liner or ShipRole.Taxi);
+
+    /// <summary>Fahrgastsystem (<c>npcPassengers</c>): Fahrgäste an Bord eines Liniens-/Taxischiffs. Gespeichert, gehasht nur wenn &gt; 0.</summary>
+    public int Pax;
+    /// <summary>Fahrgastsystem: Linie, auf der das Schiff fährt (0 = keine, Taxis fahren nach Abruf). Gespeichert, gehasht nur wenn gesetzt.</summary>
+    public int LineId;
+    /// <summary>Fahrgastsystem: Index der Haltestelle, die das Schiff als nächste anfährt (Linie) bzw. 1 = Fahrgäste an Bord, Ziel im Auftrag (Taxi). Gespeichert, gehasht nur wenn <see cref="LineId"/> ≠ 0.</summary>
+    public int LineStop;
 
     /// <summary>Phase 8: von der KI gesteuertes Bauschiff (Etikett <see cref="ShipRole.Builder"/> und Fähigkeit <see cref="Capability.Construction"/>).</summary>
     public bool IsAiBuilder => Controller == Controller.Ai && Role == ShipRole.Builder && Has(Capability.Construction);

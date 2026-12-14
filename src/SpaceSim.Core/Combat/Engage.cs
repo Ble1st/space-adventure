@@ -117,6 +117,7 @@ public static class Engage
         p.Exit = CombatExit.Destroyed;
         u.Fights.Unmark(p.Ship);
         u.Events.Publish(new CombatExited(e.Id, p.Ship, ship.Role, CombatExit.Destroyed));
+        if (ship.Pax > 0) Simulation.Passengers.OnLost(u, e, ship);   // Fahrgastsystem: Verlust eines Linienschiffs kostet die Betreiberfraktion Ansehen
         Wars.OnShipLost(u, e, p, ship);   // Ausgleich (Punkt 7): Kriegsverlust für die Tributforderung
         NavalBattle.OnDestroyed(u, e, p, ship);   // Ausbau Punkt 2: Seeschlacht-Verlust zählt als Kriegsverlust
         string detail = e.Cause switch { EncounterCause.Raid => "raid", EncounterCause.Intercept => "intercept", EncounterCause.War => "war", EncounterCause.Naval => "naval", _ => "assault" };
@@ -190,7 +191,7 @@ public static class Engage
             if (!u.Fights.IsEngaged(esc.Id)) Join(u, e, esc, 1, CombatTactics.Escort, r.CombatStartDistance, e.Spatial ? CombatSpace.Around(vPos, esc.Position, 8f) : null);
         var police = PirateSystem.PoliceIn(u, sector.Id, vPos);   // Runde 44: nur Streifen in Reichweite des Opfers
         // Ausbau Punkt 3: Schutzvertrag — Streife im Sektor hilft sicher (kein Zufallswurf)
-        if (police.Count > 0 && (Protection.Covers(u, victim, sector.Id) || u.Rng.NextDouble() < MathF.Min(r.PoliceResponseMax, r.PoliceResponseChance * police.Count)))
+        if (police.Count > 0 && (Protection.Covers(u, victim, sector.Id) || Passengers.PoliceAlways(u, victim) || u.Rng.NextDouble() < MathF.Min(r.PoliceResponseMax, r.PoliceResponseChance * police.Count)))
         {
             e.Police = police[0].Id;
             Join(u, e, police[0], 1, CombatTactics.Police, r.CombatStartDistance + r.CombatHelperDistance,
