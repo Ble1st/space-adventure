@@ -20,12 +20,37 @@ public partial class SelfTest
 	int _rtT0 = -1, _rtDone = -1;
 	readonly System.Collections.Generic.HashSet<string> _rtSeen = new();
 
-	/// <summary>Langes Drücken: Finger an <paramref name="at"/> ab Bild <paramref name="from"/>, nach 45 Bildern (0,75 s) loslassen.</summary>
-	bool LongPressAt(int f, int from, Vector2 at)
+	System.Func<Vector2?>? _rtAgain;
+	System.Func<bool>? _rtDown;
+	int _rtFrom = -1, _rtLpRetries;
+	bool _rtRetry;
+
+	/// <summary>
+	/// Langes Drücken: Finger an <paramref name="at"/> ab Bild <paramref name="from"/>, nach 45 Bildern (0,75 s) loslassen. Mit <paramref name="again"/>/<paramref name="down"/>
+	/// prüft <see cref="LongPressTick"/> im Bild danach, ob die Karte das Drücken bekam; sonst (die Karte wurde in diesem Bild neu gebaut und war noch nicht ausgelegt, der
+	/// Bildpunkt lag dann um den Rand daneben) wird losgelassen und an der inzwischen gültigen Stelle neu gedrückt — wie ein Finger, der die fertige Karte trifft.
+	/// </summary>
+	bool LongPressAt(int f, int from, Vector2 at, System.Func<Vector2?>? again = null, System.Func<bool>? down = null)
 	{
-		if (f == from) { _rtAt = at; Tap(at, true); }
-		if (f == from + 45) Tap(_rtAt, false);
+		if (f == from) { _rtAt = at; _rtFrom = from; _rtAgain = again; _rtDown = down; _rtRetry = false; Tap(at, true); }
+		if (f == from + 45) { Tap(_rtAt, false); _rtFrom = -1; }
 		return f == from + 45;
+	}
+
+	void LongPressTick(int f)
+	{
+		if (_rtFrom < 0 || _rtDown is null) return;
+		if (f == _rtFrom + 1 && !_rtDown())
+		{
+			_rtRetry = true; _rtLpRetries++;
+			GD.Print($"[selftest] RT: Drücken auf der Karte kam nicht an (Bild {f}, Stelle {_rtAt}) — zweiter Anlauf, Wiederholungen bisher {_rtLpRetries}");
+			Tap(_rtAt, false);
+		}
+		else if (f == _rtFrom + 2 && _rtRetry)
+		{
+			_rtRetry = false;
+			if (_rtAgain?.Invoke() is { } p) { _rtAt = p; Tap(p, true); }
+		}
 	}
 
 	void TapPopup(Ui.Screens.IMapPopupHost host, string key, bool down)
@@ -54,6 +79,7 @@ public partial class SelfTest
 		var hud = _m.HudRef;
 		var sec = hud.CcSector;
 		var uni = hud.CcUniverse;
+		LongPressTick(f);
 		switch (f)
 		{
 			case 1: _m.TestMenu("new:trader"); return false;
@@ -76,7 +102,7 @@ public partial class SelfTest
 				var at = sec.TestStationScreen(_rtStation);
 				GD.Print($"[selftest] RT: vor dem langen Drücken Wisch={Ui.Kit.KitScroll.Swiping} Ziehen={Ui.Kit.KitScroll.Dragging} Menü={sec.PopupOpen} Stelle={at}");
 				if (at is null) { Fail("RT: Station nicht auf der Sektorkarte"); return true; }
-				LongPressAt(f, 20, at.Value);
+				LongPressAt(f, 20, at.Value, () => sec.TestStationScreen(_rtStation), () => sec.TestLpDown);
 				return false;
 			}
 			case 40: Check(!sec.PopupOpen, "RT: nach 20 Bildern noch kein Menü (langes Drücken braucht 0,5 s)"); return false;
@@ -94,7 +120,7 @@ public partial class SelfTest
 				Check(PlayerRoutes.Of(u)?.Stops.Count == 1 && PlayerRoutes.Of(u)!.Stops[0].Kind == RouteStopKind.Station, "RT: Halt 1 = Station");
 				var at = sec.TestGateScreen(_rtGate);
 				if (at is null) { Fail("RT: Tor nicht auf der Sektorkarte"); return true; }
-				LongPressAt(f, 78, at.Value);
+				LongPressAt(f, 78, at.Value, () => sec.TestGateScreen(_rtGate), () => sec.TestLpDown);
 				return false;
 			}
 			case 123: LongPressAt(f, 78, _rtAt); return false;
@@ -112,7 +138,7 @@ public partial class SelfTest
 			{
 				var at = uni.TestSectorScreen(_rtFar);
 				if (at is null) { Fail("RT: Nachbarsektor nicht auf der Universumskarte"); return true; }
-				LongPressAt(f, 146, at.Value);
+				LongPressAt(f, 146, at.Value, () => uni.TestSectorScreen(_rtFar), () => uni.TestLpDown);
 				return false;
 			}
 			case 191: LongPressAt(f, 146, _rtAt); return false;
@@ -125,7 +151,7 @@ public partial class SelfTest
 			case 204:
 				Check(PlayerRoutes.Of(u)?.Stops.Count == 3 && PlayerRoutes.Of(u)!.Stops[2].Kind == RouteStopKind.Sector, "RT: Halt 3 = Sektor");
 				Check(uni.TestRouteNumbers == 3, $"RT: Universumskarte zeichnet 3 Haltnummern ({uni.TestRouteNumbers})");
-				LongPressAt(f, 204, uni.TestSectorScreen(_rtFar)!.Value);
+				LongPressAt(f, 204, uni.TestSectorScreen(_rtFar)!.Value, () => uni.TestSectorScreen(_rtFar), () => uni.TestLpDown);
 				return false;
 			case 249: LongPressAt(f, 204, _rtAt); return false;
 			case 254:
@@ -135,7 +161,7 @@ public partial class SelfTest
 				Check(back == "kartenmenü" && !uni.PopupOpen && hud.Screens.Current == uni, $"RT: Zurück schließt nur das Kartenmenü ({back})");
 				return false;
 			}
-			case 258: LongPressAt(f, 258, uni.TestSectorScreen(_rtFar)!.Value); return false;
+			case 258: LongPressAt(f, 258, uni.TestSectorScreen(_rtFar)!.Value, () => uni.TestSectorScreen(_rtFar), () => uni.TestLpDown); return false;
 			case 303: LongPressAt(f, 258, _rtAt); return false;
 			case 308:
 			{
@@ -191,7 +217,7 @@ public partial class SelfTest
 		{
 			int g = f - _rtDone;
 			if (g == 6) { hud.HideAlert(); hud.Toast("", 0.01f); }   // eine Meldung vom Flug (Alarm über allem) darf das lange Drücken auf die Karte nicht schlucken
-			if (g == 8) LongPressAt(0, 0, sec.TestStationScreen(_rtFarStation) ?? Vector2.Zero);
+			if (g == 8) LongPressAt(f, f, sec.TestStationScreen(_rtFarStation) ?? Vector2.Zero, () => sec.TestStationScreen(_rtFarStation), () => sec.TestLpDown);
 			if (g == 53) Tap(_rtAt, false);
 			if (g == 58) { CheckPopup(sec, "Funk"); TapPopup(sec, "hail", true); }
 			if (g == 60) TapPopup(sec, "hail", false);
