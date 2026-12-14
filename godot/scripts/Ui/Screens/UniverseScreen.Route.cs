@@ -24,6 +24,8 @@ public sealed partial class UniverseScreen : IMapPopupHost
 	public MapPopup? Popup => PopupOpen ? _popup : null;
 	public bool PopupOpen => _popup is { } p && IsInstanceValid(p) && p.IsInsideTree() && p.Visible;
 	protected override bool HoldRebuild => _lp.Down || PopupOpen;
+	/// <summary>Selbsttest: Finger liegt auf der Karte (das Drücken kam an).</summary>
+	public bool TestLpDown => _lp.Down;
 	/// <summary>Selbsttest: Taste „Route“ und zuletzt gezeichnete Routennummern.</summary>
 	public KitButton? TestRouteButton { get; private set; }
 	public int TestRouteNumbers { get; internal set; }
