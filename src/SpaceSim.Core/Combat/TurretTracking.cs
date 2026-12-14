@@ -28,8 +28,20 @@ public static class TurretTracking
     /// <summary>Turmwaffe (richtet sich aus): Waffenmodul, das kein Werfer ist, nur mit eingeschaltetem Schalter.</summary>
     public static bool IsTurretModule(Universe u, Module m) => u.Rules.TurretTracking && m.IsWeapon && !(u.Rules.Warfare && Missiles.IsMissile(m));
 
-    /// <summary>Feste Stellung (Schalter <see cref="EconomyRules.FixedMounts"/>, Slotbogen &lt; 360): dreht nicht, feuert ohne Ausrichtzeit, sobald das Ziel im Bogen liegt.</summary>
-    public static bool IsFixedMount(Universe u, Ship ship, int slot) => u.Rules.FixedMounts && SlotArc(ship, slot) < 360f;
+    /// <summary>
+    /// Feste Stellung (Schalter <see cref="EconomyRules.FixedMounts"/>): dreht nicht, feuert ohne Ausrichtzeit, sobald das Ziel im Bogen liegt. Maßgeblich ist der
+    /// Bogen des KLASSEN-Slots (Bug-Geschütze der Jäger/Korvetten …) — nicht der je Modell enger gesetzte Schwenkbereich echter Türme (<c>slotArcs</c> gegen
+    /// Rumpf-Clipping): Handytest „Turrets drehen jetzt überhaupt nicht“ — mit dem Modellbogen galten fast alle Türme als fest.
+    /// </summary>
+    public static bool IsFixedMount(Universe u, Ship ship, int slot) => u.Rules.FixedMounts && ClassArc(u, ship, slot) < 360f;
+
+    /// <summary>Bogen des Slots laut Schiffsklasse (ohne Modell-Überschreibung); unbekannt/Bonus-Slot = Modell-/Schiffswert.</summary>
+    static float ClassArc(Universe u, Ship ship, int slot)
+    {
+        if (u.ShipModels.TryGetValue(ship.ModelKey, out var m) && u.ShipClasses.TryGetValue(m.ClassKey, out var cls) && slot >= 0 && slot < cls.Slots.Count)
+            return cls.Slots[slot].Arc ?? 360f;
+        return SlotArc(ship, slot);
+    }
 
     /// <summary>Wie <see cref="IsTurretModule"/>, aber ohne feste Stellungen (die drehen nicht).</summary>
     public static bool IsTurretAt(Universe u, Ship ship, int slot, Module m) => IsTurretModule(u, m) && !IsFixedMount(u, ship, slot);

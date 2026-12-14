@@ -255,8 +255,22 @@ public partial class CombatView : Node3D
 				{
 					Vector3? at = f.FromStation.Value != 0 ? StationMuzzleOf?.Invoke(f.FromStation, f.Slot) : MuzzleOf?.Invoke(f.Shooter, f.Slot);
 					Vector3? dir = f.FromStation.Value != 0 ? StationMuzzleDirOf?.Invoke(f.FromStation, f.Slot) : MuzzleDirOf?.Invoke(f.Shooter, f.Slot);
-					if (at is { } a0)
+					if (at is { } m0 && (f.Dir.X != 0f || f.Dir.Y != 0f))
 					{
+						var a0s = m0;
+						// Regel missileLaunchStraight (Handytest „Raketen fliegen nicht erst 10 m geradeaus“): kein Senkrechtstart — die Core-Bahn (erst geradeaus in
+						// Werferrichtung, dann zum Ziel) wird nur an die Werfermündung verschoben; der Versatz klingt über die Geradeaus-Strecke aus
+						float t = 1f - Mathf.Max(0f, f.Left - f.Speed * ahead) / f.Total;
+						float lead = Mathf.Max(1f, u.Rules.MissileStraightMeters + u.Rules.MissileTurnMeters);
+						float fade = Mathf.Clamp(t * f.Total / lead, 0f, 1f);
+						var from3 = new Vector3(f.From.X, a0s.Y, f.From.Y);
+						np = np + (a0s - from3) * (1f - Mathf.SmoothStep(0f, 1f, fade));
+						LastMissileStart = a0s; LastMissileSlot = (f.Shooter, f.Slot);
+						if (f.Shooter.Value != 0) MissileStarts[f.Shooter] = (f.Slot, a0s);
+					}
+					else if (at is { } a0b)
+					{
+						var a0 = a0b;
 						float t = 1f - Mathf.Max(0f, f.Left - f.Speed * ahead) / f.Total;
 						float rise = Mathf.Clamp(t / LaunchShare, 0f, 1f);
 						var early = a0 + (dir ?? Vector3.Up) * (LaunchRise * Mathf.Sin(rise * Mathf.Pi * 0.5f));

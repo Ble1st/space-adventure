@@ -62,6 +62,25 @@ public class FesteStellungenTests
     }
 
     [Fact]
+    public void Tuerme_MitModellSchwenkbereich_BleibenTuerme()
+    {
+        // Handytest „Turrets drehen jetzt überhaupt nicht“: echte Türme mit je Modell enger gesetztem Schwenkbereich (slotArcs) sind keine festen Stellungen
+        var def = TestWorlds.Def(fuel: false, research: false);
+        def.Rules!.TurretTracking = true; def.Rules.FixedMounts = true; def.Rules.ModelSlotArcs = true;
+        var u = WorldBuilder.Build(def, null, "war");
+        var model = u.ShipModels.Values.First(m => m.SlotArcs is { Count: > 0 } && m.SlotArcs.Keys.Any(i => i < u.ShipClasses[m.ClassKey].Slots.Count
+            && u.ShipClasses[m.ClassKey].Slots[i].Arc is null && m.Fit[i] is { } k && u.Modules[k].IsWeapon && !Missiles.IsMissile(u.Modules[k])));
+        var cls = u.ShipClasses[model.ClassKey];
+        int slot = model.SlotArcs.Keys.First(i => i < cls.Slots.Count && cls.Slots[i].Arc is null && model.Fit[i] is { } k && u.Modules[k].IsWeapon && !Missiles.IsMissile(u.Modules[k]));
+        var raid0 = u.ShipsById().First(ThreatMap.IsRaider);
+        var s = WorldBuilder.NewShip(u, u.NewShipId(), raid0.Role, raid0.Owner, raid0.Sector, 0f, 0f, model.Key);
+        u.AddShip(s);
+        Assert.True(TurretTracking.SlotArc(s, slot) < 360f, $"{model.Key} Slot {slot}: Modellbogen enger");
+        Assert.False(TurretTracking.IsFixedMount(u, s, slot));
+        Assert.True(TurretTracking.IsTurretAt(u, s, slot, u.Modules[model.Fit[slot]!]));
+    }
+
+    [Fact]
     public void Schusslinie_RandStellungSchiesstNichtInDenRumpf()
     {
         var r = new EconomyRules { LineOfFire = true };

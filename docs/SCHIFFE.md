@@ -692,6 +692,8 @@ flackernd) und ein dünner Strahl von der Greiferspitze zum Baustellenrand, Funk
 `--model-shots` mit `MODELSHOT_ARM=open` zeigt den ausgeklappten Arm. **Schweben:** siehe docs/STATIONEN.md „Bauschiff schwebt“ (nur Ansicht, `BuilderWork`). Selbsttest-Stufe 280 prüft
 Gelenkwinkel, Greiferspitze und Abstand zur Baustelle.
 
+**Handytest-Nachtrag:** Die Bauanimation war fast nie zu sehen, weil der Arm nur in der kurzen Montagephase (`ConstructionAssemblyTicks` 200 ≈ 50 s, erst bei vollständigem Material) arbeitete. Jetzt arbeitet er sichtbar, solange der Polier an seiner (nicht aufgegebenen) Baustelle steht (`BuilderWork.Of`: `Working = !Abandoned`) — nur Darstellung.
+
 ## Abweichende Ausrüstung der KI
 Nutzerwunsch: „NPC-Schiffe können per Zufall auch andere Module verbaut haben als normal.“ Schalter `rules.shipVariants` (Code aus = bitgleiche Welt, kein Zufallswurf;
 Standardwelt an; Werte in `Model/EconomyRules.ShipVariants.cs`: `shipVariantChance` 0,3 je Schiff, `shipVariantMaxSlots` 2, `shipVariantTierSpan` 1). Logik `Simulation/ShipVariants.cs`;

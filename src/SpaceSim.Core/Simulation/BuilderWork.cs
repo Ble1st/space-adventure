@@ -37,7 +37,9 @@ public static class BuilderWork
         float radius = site.Radius + Hover + 1.2f * MathF.Sin((float)tick / 38f + ship.Id.Value * 0.7f);
         var pos = site.Position + Vec2.FromAngle(angle) * radius;
         var dir = (site.Position - pos).Normalized();
-        bool working = bsite.Complete(site) && (bsite.Emergency || ConstructionRules.BuilderOnSite(u, site));
+        // Handytest „Bauanimation des Poliers wird nie gezeigt“: die Montage (ConstructionAssemblyTicks, ≈ 50 s) beginnt erst mit vollständigem Material — der Polier
+        // stand fast immer wartend mit eingeklapptem Arm daneben. Er arbeitet jetzt sichtbar, solange er an seiner Baustelle steht (Material einbauen).
+        bool working = !bsite.Abandoned;
         return new BuilderPose(pos, dir, working);
     }
 }
