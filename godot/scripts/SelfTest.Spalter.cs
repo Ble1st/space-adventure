@@ -24,6 +24,7 @@ public partial class SelfTest
 		var m = _m;
 		var u = m.Session.U;
 		var pl = m.Session.Player;
+		if (f == 1) { m.TestMenu("new:miner"); return false; }   // eigenes Bergbauschiff mit Werkzeug-Slot (vorher flog der Spieler je nach Vorstufe einen Träger ohne Werkzeug-Slot)
 		if (f == 3)
 		{
 			m.TestCloseCommand();
