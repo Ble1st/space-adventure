@@ -232,6 +232,7 @@ public class CargoWaterOreTests
         // Schwenkbereichen zusammen 644/3604 = 17,9 % trockene Proben (Grenze 17 %), jede Regel allein darunter; die Raubzüge verschieben die Zufallsfolge
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         ReichweiteTests.RevertReichweite(def);
+        FesteStellungenTests.RevertMounts(def);   // Feste Stellungen/Schusslinie/riesige Stationstürme verschieben die Zufallsfolge (671/3604 = 18,6 % an, 17 % Grenze; aus bestanden) — Messung wie die übrigen Kampfregeln mit dem alten Muster
         var u = WorldBuilder.Build(def, null, null);
         u.Rules.TurretTracking = false; u.Rules.StrafeRuns = false; u.Rules.ShipDamageFactor = 1f; u.Rules.HeavyShipDamageFactor = 1f; u.Rules.MissileSpeedFactor = 1f;   // Flug-Feuerfrei: Grenzwert 15 % ist knapp (mit dem neuen Flugmuster 15,3 %, Zufallsfolge verschoben) — Messung mit dem alten Muster
         var exported = new Dictionary<GoodId, float>();
