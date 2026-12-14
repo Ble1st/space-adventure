@@ -158,7 +158,7 @@ public sealed class CombatSystem : ISimSystem
             if (!p.Active || !u.Ships.TryGetValue(p.Ship, out var ship) || ship.Id == u.PlayerShip) { _steps.Add(default); continue; }
             if (u.Tick < p.CastOffUntil) { _steps.Add(new CombatPilotStep(p.Pos, p.Dir, 0f)); continue; }   // Phase 32: Trossen kappen
             var d = _decisions[i];
-            float speed = Travel.SpeedOf(ship) * ShipSystems.SpeedFactor(u, ship);
+            float speed = CombatDynamics.SpaceSpeed(u, e, ship);   // Dynamisches Gefecht: Tempo in echten Einheiten je Sekunde
             // Phase 27: ein Fliehender mit Zuflucht fliegt zu ihr (Station, Tor) statt nur geradeaus weg
             if (d.Move == CombatMove.Flee && p.RefugeId != 0)
             {
@@ -173,6 +173,17 @@ public sealed class CombatSystem : ISimSystem
             else { _steps.Add(new CombatPilotStep(p.Pos, p.Dir, 0f)); continue; }
             float bodyR = reference is null && !d.Siege.IsNone && SiegeTargets.Resolve(u, d.Siege) is { } stBody ? stBody.Radius : 0f;
             float arena = u.Sectors.TryGetValue(e.Sector, out var asec) ? MathF.Max(50f, asec.ArenaRadius(u.Rules)) : 0f;
+            if (CombatDynamics.Active(u, e) && u.Rules.DynManeuvers && reference is { InSpace: true } && reference.Ship != default
+                && (d.Move == CombatMove.Approach || (d.Move == CombatMove.Hold && CombatSense.MaxRange(u, ship) is var hr && hr > 0f && Vec2.Distance(p.Pos, refPos) > hr && d.Distance > 0f)))
+            {
+                // Dynamisches Gefecht: Angriffsläufe (leicht) bzw. Pendeln (groß) gegen Schiffsziele statt Folge-Flug und Kreisen
+                var dyn = new CombatPilotInput(p.Pos, p.Dir, speed, refPos, d.Move, d.Distance, CombatSense.MaxRange(u, ship), 1f, 0f, arena,
+                    TurnDeg: u.Rules.SizeTurnRates ? ShipHandling.TurnDeg(u.Rules, Docking.SizeOf(u, ship)) : 0f);
+                dyn = CombatPursuit.Prepare(u, dyn, ship, reference, 0f, seconds);
+                _steps.Add(CombatDynamics.Step(u, e, p, ship, dyn, reference, seconds));
+                continue;
+            }
+            if (p.Run != RunPhase.None) p.Run = RunPhase.None;   // Dynamisches Gefecht: außerhalb der Manöver (Halten, Belagerung) beginnt der nächste Anlauf neu
             bool lively = EncounterMotion.Applies(u, e, ship);   // NPC-Bewegung bei Begegnungen: atmender Abstand, Vorbeiflug, Ausweichen
             float wanted = lively && d.Move == CombatMove.Approach ? EncounterMotion.Breathe(u, ship, d.Distance) : d.Distance;
             var input = new CombatPilotInput(p.Pos, p.Dir, speed, refPos, d.Move, wanted, CombatSense.MaxRange(u, ship), (i % 2 == 0) ? 1f : -1f, bodyR, arena, TurnDeg: u.Rules.SizeTurnRates ? ShipHandling.TurnDeg(u.Rules, Docking.SizeOf(u, ship)) : 0f);   // Wenden nach Größenklasse
@@ -291,7 +302,7 @@ public sealed class CombatSystem : ISimSystem
                 factor = Hit.ArcFactor(r, slot < ship.Slots.Count ? ship.Slots[slot] : new ClassSlot());
                 if (p.Move == CombatMove.Flee && (slot < ship.Slots.Count ? ship.Slots[slot].Arc ?? 360f : 360f) < 180f) factor *= r.CombatFleeFireFactor;
             }
-            var tProfile = new TargetProfile(target.ShieldNow, target.Stats.Armor, tp.Speed, Gunnery.Signature(u, target), Gunnery.Radius(u, target));
+            var tProfile = new TargetProfile(target.ShieldNow, target.Stats.Armor, CombatDynamics.HitSpeed(u, e, p, tp, SimClock.TickInterval), Gunnery.Signature(u, target), Gunnery.Radius(u, target));   // Dynamisches Gefecht: Quertempo
             // Munition sparen: Waffen mit Munition schießen erst ab einer Mindest-Trefferchance (Regel, rein — kein Zufallszug)
             if ((w.AmmoPerShot > 0f || missile) && r.AmmoActive && Hit.Chance(w, tProfile, dist, factor, r) < r.AmmoMinHitChance) continue;
             if (r.RoleDistances && !missile && w.AmmoPerShot <= 0f && w.Type == DamageType.Energy && Hit.Chance(w, tProfile, dist, factor, r) < r.EnergyMinHitChance) continue;   // Energie: erst ab sinnvoller Chance

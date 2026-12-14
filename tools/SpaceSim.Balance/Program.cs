@@ -76,6 +76,8 @@ if (opts.TryGetValue("mounts", out var mountOpt)) { worldDef.Rules.FixedMounts =
 if (opts.TryGetValue("giantguns", out var giantOpt)) worldDef.Rules.StationGiantGuns = giantOpt == "on";
 // NPC-Bewegung bei Begegnungen: --motion on|off (aus = feste Bewegung und alter Startabstand im Spielersektor)
 if (opts.TryGetValue("motion", out var motionOpt)) worldDef.Rules.EncounterMotion = motionOpt == "on";
+// Dynamisches Gefecht: --dynamics on|off (aus = alte Bewegung, Reisetempo je Tick als Gefechtstempo je Sekunde, Gesamttempo in der Trefferregel)
+if (opts.TryGetValue("dynamics", out var dynOpt)) worldDef.Rules.CombatDynamics = dynOpt == "on";   // Dynamisches Gefecht (Messung vorher/nachher)
 // Schiffshändler: --shipdealers on|off (aus = kein Vorrat, keine Nachbestellung); --dealerbuys N = Testkauf eines Vorratsschiffs alle N Ticks
 if (opts.TryGetValue("shipdealers", out var sdOpt)) worldDef.Rules.ShipDealers = sdOpt == "on";
 // Wurmlöcher: --wormholes on|off (aus = keine stabilen Paare, keine instabilen; Welt bitgleich)

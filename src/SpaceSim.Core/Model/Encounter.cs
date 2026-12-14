@@ -79,6 +79,15 @@ public sealed class CombatParticipant
     public Vec2 RefugePos;
     /// <summary>Phase 28: Belagerungsziel des Takts (Station; Phase 31 auch Tor — aus der Taktik, jeden Takt neu, nicht gespeichert).</summary>
     public SiegeRef TargetSiege;
+    /// <summary>
+    /// Dynamisches Gefecht (<see cref="EconomyRules.CombatDynamics"/>): Manöverphase (<see cref="Combat.RunPhase"/>), Tick ihres Beginns und Flanke (±1; ±2 = nach dem
+    /// Absetzen, bis der Schild zurück ist). Gespeichert und gehasht nur, wenn gesetzt.
+    /// </summary>
+    public Combat.RunPhase Run;
+    public long RunSince;
+    public int RunSide;
+    /// <summary>Dynamisches Gefecht: fester Kurs des Ausbrechens (Peilung in Grad).</summary>
+    public float RunHeading;
     /// <summary>Phase 25: abgeleitet = <see cref="Encounter.Spatial"/> des Gefechts (Abstand aus <see cref="Pos"/> statt <see cref="X"/>); nicht gespeichert.</summary>
     public bool InSpace;
 

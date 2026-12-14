@@ -93,6 +93,7 @@ public static class TestWorlds
         def.Rules.FoundingSites = false; def.Rules.PlayerPolice = false;   // Baustellen-Paket: ältere Tests gründen sofort fertig (GruendungsBaustellenTests: eigens an)
         def.Rules.NpcPassengers = Environment.GetEnvironmentVariable("SPACESIM_PAX") == "on";   // Fahrgastsystem: ältere Tests sind auf die Welt ohne Linienverkehr kalibriert (FahrgastLinienTests: eigens an)
         def.Rules.SiteNoDock = Environment.GetEnvironmentVariable("SPACESIM_SITEDOCK") == "on";   // Baustelle ohne Liegeplatz: ältere Tests docken an Baustellen an (BaustellenAndockTests: eigens an)
+        def.Rules.CombatDynamics = Environment.GetEnvironmentVariable("SPACESIM_DYN") == "on";   // Dynamisches Gefecht: ältere Kampftests sind auf die alte Bewegung und Tempo-Lesart kalibriert (KampfdynamikTests: eigens an)
         return def;
     }
 

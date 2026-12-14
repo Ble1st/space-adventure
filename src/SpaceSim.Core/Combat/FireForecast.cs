@@ -1,3 +1,4 @@
+using SpaceSim.Core.Simulation;
 using SpaceSim.Core.Model;
 
 namespace SpaceSim.Core.Combat;
@@ -54,7 +55,9 @@ public static class FireForecast
         if (Gunnery.WeaponAt(u, ship, slot) is not { } m) return null;
         if (!u.Ships.TryGetValue(target, out var victim) || PlayerCombat.PositionOf(u, target) is not { } tp || tp.Sector != ship.Sector || target == ship.Id) return null;
         var w = WeaponProfile.Of(m);
-        var prof = ProfileOf(u, victim, tp.Speed);
+        float speed = u.Fights.Of(target) is { Spatial: true } fe && fe.Of(ship.Id) is { Active: true } mp && fe.Of(target) is { } vp
+            ? CombatDynamics.HitSpeed(u, fe, mp, vp, SimClock.TickInterval) : tp.Speed;   // Dynamisches Gefecht: Quertempo wie im Schuss
+        var prof = ProfileOf(u, victim, speed);
         float dist = Vec2.Distance(ship.Position, tp.Pos);
         float c = ChanceAt(u, w, prof, dist);
         return new ShotForecast(dist, w.Range, c, BandOf(c), EffectiveRange(u, w, prof));

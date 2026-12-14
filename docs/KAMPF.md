@@ -919,3 +919,34 @@ Banditensitz 14 → 150; M/XS-Stationen (Polizei 17, Versteck 10, Plattformen 7�
 Balance-Lauf 20000 Ticks, Standardwelt, alle drei Schalter aus → an: Gefechte 61 → 51 (Überfälle 54 → 44), Schüsse 1961 → 1287, Hüllenschaden 3747 → 2674, Stationsgeschütze 206 Schüsse/817 Schaden → 30 Schüsse/720 Schaden (Angreifer sterben schneller), Abgänge Piratenschiffe 0 → 5 (zerstört an starken Stationen), Polizeiverluste 1 → 0,
 keine Station gefallen (in der Standardwelt keine Belagerung, `Belagerungen 0`), Flottengrößen/Preise im selben Bereich, Rechenzeit 1,46 → 1,15 ms/Tick (Lauf-Schwankung). Zeit bis zum Fall einer belagerten Station: nicht gemessen (kein Krieg in der Standardwelt); die Belagerer-Verluste steigen etwa mit dem DPS-Verhältnis (7–12×).
 Offen: eigene Rohrgrößen je Stationsmodell; Tore haben keine Montagedaten; die Zeit-bis-Fall-Messung mit der feindlichen Testwelt von Phase 28.
+
+## Dynamisches Gefecht: Anflug, Vorbeiflug, Ausbrechen statt Kreisen (Handytest)
+
+Handytest: „Das Kampfsystem ist immer noch ein Umkreisen, ohne dynamische Bewegung oder Interaktion.“
+
+**Ursachen (gemessen, `tests/SpaceSim.Tests/KampfdynamikMessung.cs`, Standardwelt, Seed 3, Nebelmark).**
+1. *Tempo-Einheit falsch.* `Travel.SpeedOf` liefert Einheiten **je Tick** (Reise), `CombatSystem.MoveInSpace` rechnete damit aber als Einheiten **je Sekunde** (`speed × dt × 0,25`). NPC-Schiffe flogen im räumlichen Gefecht mit einem Viertel ihres Reisetempos: Falke höchstens 11 statt 40 m/s, Korvette 5,2 statt 18,8, Bastion 4,5 statt 16,4. Der Spieler fliegt 45 m/s — jeder NPC wirkte gegen ihn wie festgeklebt; wer geradeaus wegflog, war nach 5 s entkommen.
+2. *Codepfad.* Mit `simpleCombat` an läuft `CombatPursuit` (Platz hinter/neben dem Ziel, 35°-Flanke) plus `EncounterMotion.Strafe/Weave`; `CombatManeuvers.Step` wird nie gerufen. Ergebnis: Folgen auf einem Kreisbogen im Abstand 11–60 m. Falke gegen Korsar: 58 % der Ticks „Kreisen“ (Abstand fast fest, Querbewegung), ω 8°/s; gegen den stehenden Spieler stand der Kaperer 61 % der Zeit still.
+3. *Ansicht glättet nicht.* `Materializer` interpoliert `PrevPos → Pos`, `SectorView` begrenzt nur die Drehung, `Avoidance` ist ein kleiner kosmetischer Versatz. Die Ansicht zeigt das Kreisen, sie erzeugt es nicht (Stufe 350 misst die Abweichung Marker ↔ Bahn).
+
+**Konzept.** Kleine und mittlere Schiffe (bis M, Haltabstand ≤ 120 m) fliegen Angriffsläufe: *Anflug* mit Vorhalt auf einen Punkt seitlich neben dem Ziel → *Vorbeiflug* (Feuerfenster, geradeaus) → *Ausbrechen* auf festem Kurs schräg weg (Winkel und Auslauf je Schiff und Lauf leicht verschieden, Hash, kein Zufallszug) → *Wende* mit halbem Tempo → neuer Anflug von der anderen Flanke. Im Gegenanflug (beide greifen sich an) wird immer rechts vorbeigeflogen. Wer beschossen wird (Schild bricht/Trefferchance des Gegners ≥ 0,3), schlägt im Anflug, in der Wende und beim Absetzen Haken. Bei Hülle < 45 % und fast leerem Schild *setzt es sich ab* (Rückzug in Reichweite), bis der Schild wieder 60 % hat. Im Verband fliegen Flügelleute nach Rang versetzt (Rang gerade/ungerade = andere Flanke, ungerader Rang beginnt mit Ausbrechen, Seitenversatz wächst mit dem Rang). Große Schiffe (L/XL) und Langstrecken-Rollen *pendeln*: sie gleiten im Haltband seitlich hin und her, Bug zum Ziel bei Bugwaffen, sonst Breitseite, Flanke wechselt nach 40–240 Ticks. Nur NPCs; das aktive Spielerschiff wird nie bewegt.
+
+**Regeln** (`Model/EconomyRules.CombatDynamics.cs`, Code aus = altes Verhalten bitgleich, Standardwelt an; Logik `Combat/CombatDynamics.cs`). `combatDynamics` Hauptschalter; `dynSpeedShare` 1 (Gefechtstempo = Reisetempo je Sekunde); `dynManeuvers` (Angriffsläufe/Pendeln); `dynCrossSpeedHits` (Trefferregel V2 nimmt das Quertempo der Relativbewegung senkrecht zur Schusslinie statt des Gesamttempos des Ziels — wer frontal anfliegt, ist leichter zu treffen, wer quer vorbeizieht schwerer; gilt für NPC-Schüsse, Spielerschüsse und die Trefferanzeige); dazu die `dyn*`-Werte für Lauf-Größen, Vorbeiflug, Ausbrechen, Wende, Haken, Absetzen, Pendeln. Zustand je Teilnehmer `CombatParticipant.Run/RunSince/RunSide/RunHeading`, additiv gespeichert (`CombatParticipantSave.Run`, Spielstand bleibt v17), gehasht nur wenn gesetzt. Gilt nur für räumliche Gefechte (Spielersektor) gegen Schiffe; Linien-Gefechte, Stationen und Tore bleiben auf dem alten Pfad (Stationsangriffe bekommen nur das korrigierte Tempo). Rücknahme `KampfdynamikTests.RevertCombatDynamics` (erste Zeile von `SchutzKonvoiTests.RevertSchutz`), `TestWorlds.Def` aus außer `SPACESIM_DYN=on`, `Main.RevertRangesForChecks` aus, Migrationsbasis streicht die Schlüssel, Balance-Werkzeug `--dynamics on|off`.
+
+**Messung vorher/nachher** (KampfdynamikMessung, Netto-Umläufe = aufsummierter Peilwinkel um das Ziel):
+
+| Gefecht | Tempo max (Reise) vorher → nachher | Abstand vorher → nachher | Anläufe | Netto-Umläufe | Dauer vorher → nachher |
+|---|---|---|---|---|---|
+| Falke/Korsar | 11 (40) → 44 | 11–52 → 5–173 | 9 → 18 | 0,6 → 1,5 in 65 s | 38 → 66 s |
+| Korsar/Korsar | 9,5 (34,5) → 38 | 11–58 → 4–173 | 2 → 11 | 0,4 → 0,9 | 39 → 44 s |
+| Falke/Falke | 10 (40) → 46 | 13–50 → 1–147 | 4 → 14 | 0,6 → 1,0 | 25 → 59 s |
+| Korvette/Korvette | 5,2 (18,8) → 33 | 65–102 → 3–241 | 11 → 11 | 0,0 → 1,7 | 117 → 117 s |
+| Bastion/Bastion | 4,5 (16,4) → 18 | pendelt im Band 161–234 | – | 0,0 | 456 → 456 s |
+| Raid, Spieler steht | Stehen 61 % → 0 % | 11–58 → 9–96 | 3 → 15 | 0,5 → 0,2 | 40 → 86 s |
+| Raid, Spieler fliegt geradeaus | entkommt nach 5 s → Kaperer folgt (Korsar 23 s, Falke zerstört nach 69 s) | | | | |
+
+Tick-Klassifikation „Kreisen“ (Abstand ±5 %, Querbewegung) sinkt gegen den stehenden Spieler 61 % Stehen + Bögen → 13 %; zwischen zwei Jägern bleiben 23–54 %, weil jeder Vorbeiflug viel Querbewegung hat — das Bild ist aber eine Blume aus Anläufen aus allen Richtungen (Bahnbilder relativ zum Ziel), kein Kreis. Gefechte dauern länger, weil der Schild sich zwischen den Läufen erholt und die Feuerfenster kürzer sind. Balance (Standard-Seed): 20 000 Ticks bitgleich an/aus (E24DE63F9322DD69, bis dahin kein räumliches Gefecht im Spielersektor); 60 000 Ticks an/aus: Gefechte 130/135, Ø-Dauer 87/92 Ticks, Verlustquote 0,23 %/0,26 %, Piraten zerstört 14/13, Preise im Zielbereich in beiden.
+
+Selbsttest-Stufe 350 (`godot/scripts/SelfTest.Kampfdynamik.cs`): Falke stellt Korsar im Spielersektor; über ~75 Ticks < 1,5 Netto-Umläufe, ≥ 2 Anläufe, Phasen Anflug und Ausbrechen, Höchsttempo > 0,7 × Reisetempo, angezeigter Marker weicht < 3 m von der Simulationsbahn ab.
+
+Offen: Linien-Gefechte (außerhalb des Spielersektors) rechnen ihren Abstand weiter mit der alten Tempo-Lesart (`CombatSystem.MoveOf`) — das ändert nur Dauern dort, nichts Sichtbares. Raketen, Stationen und Tore nehmen weiter das Gesamttempo in der Trefferregel.

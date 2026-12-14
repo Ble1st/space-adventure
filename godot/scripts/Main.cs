@@ -46,6 +46,7 @@ public partial class Main : Node3D
 		def.Rules.FixedMounts = false; def.Rules.LineOfFire = false; def.Rules.StationGiantGuns = false;   // feste Stellungen/Schusslinie/riesige Stationstürme: ältere Prüfstufen sind auf die alten Gefechtswerte kalibriert (Stufe 240 schaltet eigens ein)
 		def.Rules.ShipVariants = false;   // Abweichende KI-Ausruestung: Pruefstufen erwarten Werksfits (Stufe 260 schaltet eigens ein)
 		def.Rules.EncounterMotion = false;   // NPC-Bewegung bei Begegnungen: Startabstand und Bahnen der Prüfstufen sind auf die feste Bewegung kalibriert (Stufe 220 schaltet eigens ein)
+		def.Rules.CombatDynamics = false;   // Dynamisches Gefecht: ältere Prüfstufen sind auf die alte Bewegung kalibriert (Stufe 350 schaltet eigens ein)
 	}
 
 	/// <summary>Selbsttest-Stufe 220: das nächste neue Spiel behält die Regeln der Standardwelt (neue Reichweiten, NPC-Bewegung bei Begegnungen).</summary>
