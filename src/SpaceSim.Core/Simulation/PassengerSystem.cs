@@ -234,7 +234,7 @@ public sealed class PassengerSystem : ISimSystem
 
     static void Park(Universe u, Ship ship, Station at)
     {
-        ship.Order = new GoToOrder(at.Id);   // Parkauftrag: kein Leerlauf-Abgang an der Haltestelle
+        ship.Order = null;   // Warten an der Haltestelle ist Zustand des Linienschiffs (LineId + Verweilzeit), kein Auftrag; der Leerlauf-Abgang erkennt es an der Linie (Departures.ShipBankrupt)
         ship.MinePhase = MinePhase.Idle;
         ship.IdleSince = u.Tick;
     }
