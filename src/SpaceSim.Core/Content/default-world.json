@@ -104,16 +104,16 @@
   "miningAnchors": true,
   "armedTraderBaseline": 6,
   "raidRatePerTick": 0.0065,
-  "maxTraders": 80,
-  "raidReach": 350,
-  "policeResponseRange": 600,
-  "recipeStockTarget": 150,
-  "exportDelayTicks": 800,
+  "maxTraders": 180,
+  "raidReach": 700,
+  "policeResponseRange": 1200,
+  "recipeStockTarget": 450,
+  "exportDelayTicks": 400,
   "missionTransportRewardPerMinute": 30,
   "missionPatrolRewardPerMinute": 30,
   "missionEscortRewardPerMinute": 20,
-  "escortMinRemainingTicks": 200,
-  "maxMiners": 65,
+  "escortMinRemainingTicks": 400,
+  "maxMiners": 145,
   "repairPlatesPerHull": 0.02,
   "pursuitCrossBorder": true,
   "protectionContracts": true,
@@ -1528,7 +1528,7 @@
    "services": ["trade", "outfitter", "shipdealer", "hangar", "taxi", "rental", "rearm"],
    "export": {
     "categories": ["end"],
-    "targetValue": 5000,
+    "targetValue": 7000,
     "bids": { "consumer_goods": 1.25, "luxury_goods": 1.25 }
    },
    "shipDealer": {
@@ -1596,7 +1596,7 @@
    "services": ["trade", "hangar", "taxi"],
    "export": {
     "categories": ["end"],
-    "targetValue": 5000,
+    "targetValue": 7000,
     "bids": { "consumer_goods": 1.25, "luxury_goods": 1.25 }
    },
    "recipes": []
@@ -3724,7 +3724,7 @@
    "tier": 1,
    "stats": {
     "thrust": 160,
-    "fuelUse": 0.001
+    "fuelUse": 0.0005
    },
    "fuel": [
     {
@@ -3963,7 +3963,7 @@
    "tier": 1,
    "stats": {
     "thrust": 240,
-    "fuelUse": 0.0015
+    "fuelUse": 0.00075
    },
    "fuel": [
     {
@@ -4077,7 +4077,7 @@
    "tier": 2,
    "stats": {
     "thrust": 190,
-    "fuelUse": 0.0009
+    "fuelUse": 0.00045
    },
    "fuel": [
     {
@@ -4408,9 +4408,9 @@
   {"key": "cutting_wheel_m", "name": "Schneidrad M", "slot": "tool", "size": "M", "tier": 3, "grants": ["Mining"], "stats": {"contactMining": 8.16}, "powerDraw": 4, "mass": 2, "cost": {"steel": 4, "titanium": 3, "electronics": 2}},
   {"key": "cutting_drum_l", "name": "Schneidwalze L", "slot": "tool", "size": "L", "tier": 3, "grants": ["Mining"], "stats": {"contactMining": 10.2}, "powerDraw": 5, "mass": 4, "cost": {"steel": 6, "titanium": 4, "electronics": 3}},
   {"key": "gas_scoop_s", "name": "Gassammler S", "slot": "tool", "size": "S", "tier": 1, "grants": ["GasHarvest"], "stats": {"gasCollect": 1.5}, "powerDraw": 2, "mass": 1, "cost": {"steel": 2, "electronics": 1, "copper": 1}},
-  {"key": "ion_engine_s", "name": "Ionentriebwerk S", "slot": "engine", "size": "S", "tier": 2, "stats": {"thrust": 128, "fuelUse": 0.001}, "fuel": [{"good": "ion_gas", "efficiency": 2.5}], "powerDraw": 4, "mass": 3, "cost": {"steel": 3, "electronics": 2, "wafers": 1}},
-  {"key": "fusion_drive_l", "name": "Fusionstriebwerk L", "slot": "engine", "size": "L", "tier": 2, "stats": {"thrust": 300, "fuelUse": 0.0015}, "fuel": [{"good": "fusion_fuel", "efficiency": 5}], "powerDraw": 4, "mass": 7, "cost": {"steel": 8, "electronics": 4, "titanium": 3, "platinum": 2}},
-  {"key": "ion_engine_m", "name": "Ionentriebwerk M", "slot": "engine", "size": "M", "tier": 2, "stats": {"thrust": 192, "fuelUse": 0.0015}, "fuel": [{"good": "ion_gas", "efficiency": 2.5}], "powerDraw": 5, "mass": 5, "cost": {"steel": 5, "electronics": 3, "wafers": 1, "titanium": 1}},
+  {"key": "ion_engine_s", "name": "Ionentriebwerk S", "slot": "engine", "size": "S", "tier": 2, "stats": {"thrust": 128, "fuelUse": 0.0005}, "fuel": [{"good": "ion_gas", "efficiency": 2.5}], "powerDraw": 4, "mass": 3, "cost": {"steel": 3, "electronics": 2, "wafers": 1}},
+  {"key": "fusion_drive_l", "name": "Fusionstriebwerk L", "slot": "engine", "size": "L", "tier": 2, "stats": {"thrust": 300, "fuelUse": 0.00075}, "fuel": [{"good": "fusion_fuel", "efficiency": 5}], "powerDraw": 4, "mass": 7, "cost": {"steel": 8, "electronics": 4, "titanium": 3, "platinum": 2}},
+  {"key": "ion_engine_m", "name": "Ionentriebwerk M", "slot": "engine", "size": "M", "tier": 2, "stats": {"thrust": 192, "fuelUse": 0.00075}, "fuel": [{"good": "ion_gas", "efficiency": 2.5}], "powerDraw": 5, "mass": 5, "cost": {"steel": 5, "electronics": 3, "wafers": 1, "titanium": 1}},
   {"key": "missile_launcher_optical_s", "name": "Optischer Raketenwerfer", "slot": "weapon", "size": "S", "tier": 1, "grants": ["Combat"], "stats": {"damage": 26, "reload": 7, "range": 450, "effectiveRange": 315, "accuracy": 0.88, "tracking": 0.7, "ammoPerShot": 0, "missileSpeed": 40, "missileCapacity": 6}, "damageType": "explosive", "guidance": "optical", "powerDraw": 1, "peakDraw": 1, "mass": 2, "cost": {"steel": 2, "electronics": 1}},
   {"key": "missile_launcher_radar_s", "name": "Radarwerfer (halbaktiv)", "slot": "weapon", "size": "S", "tier": 2, "grants": ["Combat"], "stats": {"damage": 36, "reload": 8, "range": 800, "effectiveRange": 560, "accuracy": 0.92, "tracking": 0.85, "ammoPerShot": 0, "missileSpeed": 45, "missileCapacity": 6}, "damageType": "explosive", "guidance": "radar_semi", "powerDraw": 3, "peakDraw": 1, "mass": 3, "cost": {"steel": 3, "electronics": 3, "wafers": 1}},
   {"key": "flare_launcher_s", "name": "Täuschkörperwerfer", "slot": "utility", "size": "S", "tier": 1, "stats": {"flareCapacity": 6}, "mass": 1, "cost": {"steel": 1, "electronics": 1}},
@@ -5918,7 +5918,7 @@
    "sector": 1,
    "credits": 1500,
    "cargo": 100,
-   "count": 6
+   "count": 12
   },
   {
    "role": "trader",
@@ -5927,7 +5927,7 @@
    "sector": 2,
    "credits": 1500,
    "cargo": 100,
-   "count": 9
+   "count": 18
   },
   {
    "role": "trader",
@@ -5936,7 +5936,7 @@
    "sector": 3,
    "credits": 1500,
    "cargo": 100,
-   "count": 6
+   "count": 12
   },
   {
    "role": "trader",
@@ -5945,7 +5945,7 @@
    "sector": 4,
    "credits": 1500,
    "cargo": 100,
-   "count": 6
+   "count": 12
   },
   {
    "role": "miner",
@@ -5954,7 +5954,7 @@
    "sector": 1,
    "credits": 1000,
    "cargo": 60,
-   "count": 6
+   "count": 12
   },
   {
    "role": "miner",
@@ -5963,7 +5963,7 @@
    "sector": 2,
    "credits": 1000,
    "cargo": 60,
-   "count": 3
+   "count": 6
   },
   {
    "role": "miner",
@@ -5972,7 +5972,7 @@
    "sector": 3,
    "credits": 1000,
    "cargo": 60,
-   "count": 3
+   "count": 6
   },
   {
    "role": "miner",
@@ -5981,7 +5981,7 @@
    "sector": 4,
    "credits": 1000,
    "cargo": 60,
-   "count": 6
+   "count": 12
   },
   {
    "role": "builder",
@@ -6032,7 +6032,7 @@
    "sector": 5,
    "credits": 1500,
    "cargo": 100,
-   "count": 3
+   "count": 6
   },
   {
    "role": "trader",
@@ -6041,7 +6041,7 @@
    "sector": 6,
    "credits": 1500,
    "cargo": 100,
-   "count": 6
+   "count": 12
   },
   {
    "role": "trader",
@@ -6050,7 +6050,7 @@
    "sector": 7,
    "credits": 1500,
    "cargo": 100,
-   "count": 6
+   "count": 12
   },
   {
    "role": "trader",
@@ -6059,7 +6059,7 @@
    "sector": 8,
    "credits": 1500,
    "cargo": 100,
-   "count": 3
+   "count": 6
   },
   {
    "role": "trader",
@@ -6068,7 +6068,7 @@
    "sector": 10,
    "credits": 1500,
    "cargo": 100,
-   "count": 6
+   "count": 12
   },
   {
    "role": "miner",
@@ -6077,7 +6077,7 @@
    "sector": 5,
    "credits": 1000,
    "cargo": 60,
-   "count": 6
+   "count": 12
   },
   {
    "role": "miner",
@@ -6086,7 +6086,7 @@
    "sector": 6,
    "credits": 1000,
    "cargo": 60,
-   "count": 3
+   "count": 6
   },
   {
    "role": "miner",
@@ -6095,7 +6095,7 @@
    "sector": 7,
    "credits": 1000,
    "cargo": 60,
-   "count": 6
+   "count": 12
   },
   {
    "role": "miner",
@@ -6104,7 +6104,7 @@
    "sector": 8,
    "credits": 1000,
    "cargo": 60,
-   "count": 3
+   "count": 6
   },
   {
    "role": "miner",
@@ -6113,7 +6113,7 @@
    "sector": 9,
    "credits": 1000,
    "cargo": 60,
-   "count": 3
+   "count": 6
   },
   {
    "role": "builder",

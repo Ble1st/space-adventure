@@ -1,0 +1,148 @@
+using SpaceSim.Core;
+using SpaceSim.Core.Content;
+using SpaceSim.Core.Model;
+using SpaceSim.Core.Persistence;
+using SpaceSim.Core.Simulation;
+
+namespace SpaceSim.Tests;
+
+/// <summary>
+/// Sektorgröße ×2 (Runde nach der Stationsabstand-Runde): jeder Sektor hat einen eigenen, festen Maßstab in <see cref="SectorScales.Min"/>…<see cref="SectorScales.Max2"/>
+/// (Runde 44: 3–8). Die Standardwelt hat die Werte einmal ausgewürfelt in der Weltdatei; das Zufallsuniversum würfelt sie je Welt aus dem Seed.
+/// Ausgleich der Wirtschaft nur über Kapazität/Puffer/Zeitfenster/Flottengrenzen (Tempo gleich) — Werte siehe default-world.json und docs/STATIONEN.md.
+/// </summary>
+public class SektorgroesseTests
+{
+    /// <summary>Die Maßstäbe der Runde 44 je Sektor-Id (Stand vor dieser Runde).</summary>
+    static readonly Dictionary<int, float> Runde44 = new()
+    {
+        [1] = 5.0f, [2] = 5.7f, [3] = 7.3f, [4] = 3.9f, [5] = 4.1f, [6] = 3.1f, [7] = 3.6f, [8] = 3.0f, [9] = 3.8f, [10] = 5.6f, [11] = 7.9f, [12] = 4.4f,
+    };
+
+    // Die neuen Ausgleichswerte der Weltdatei (zum Erkennen beim Zurücknehmen; Werte aus der Messreihe, docs/STATIONEN.md „Sektorgröße ×2“)
+    internal const int NeuMaxTraders = 180, NeuMaxMiners = 145, NeuExportDelay = 400, NeuEscortMin = 400, NeuFounderMin = 6;
+    internal const float NeuRaidReach = 700f, NeuPoliceRange = 1200f, NeuRecipeStock = 450f, NeuExportTarget = 7000f;
+
+    /// <summary>
+    /// Ältere, auf die Maßstäbe der Runde 44 kalibrierte Tests: Standardwelt wie vor der Runde „Sektorgröße ×2“ (Maßstäbe und alle Ausgleichswerte zurück).
+    /// Wird von <see cref="TestWorlds.Def"/> und als erste Zeile der Rücknahmekette (<see cref="Runde44ScaleTests.RevertRunde44"/>) aufgerufen; die Umgebungsvariable
+    /// <c>SPACESIM_SECTORS=v2</c> lässt <see cref="TestWorlds.Def"/> die neuen Werte behalten (Messhilfe).
+    /// </summary>
+    internal static void RevertSektorgroesse(WorldDef def)
+    {
+        def.Rules ??= new EconomyRules();
+        foreach (var sd in def.Sectors) if (Runde44.TryGetValue(sd.Id, out var s) && sd.Scale > 1f) sd.Scale = s;
+        var r = def.Rules;
+        if (r.MaxTraders == NeuMaxTraders) r.MaxTraders = 80;
+        if (r.MaxMiners == NeuMaxMiners) r.MaxMiners = 65;
+        if (r.RaidReach == NeuRaidReach) r.RaidReach = 350f;
+        if (r.PoliceResponseRange == NeuPoliceRange) r.PoliceResponseRange = 600f;
+        if (r.RecipeStockTarget == NeuRecipeStock) r.RecipeStockTarget = 150f;
+        if (r.ExportDelayTicks == NeuExportDelay) r.ExportDelayTicks = 800;
+        if (r.EscortMinRemainingTicks == NeuEscortMin) r.EscortMinRemainingTicks = 200;
+        foreach (var t in def.StationTypes) if (t.Export is { } ex && ex.TargetValue == NeuExportTarget) ex.TargetValue = 5000f;
+        foreach (var g in def.Ships) if (g.Role is "trader" or "miner" && g.Count % 2 == 0 && g.Count >= NeuFounderMin) g.Count /= 2;
+        // Treibstoffverbrauch je Strecke: in der neuen Weltdatei halbiert (Wege ×2,3 bei gleichem Tempo — der Spritpreis je Fahrt bleibt), hier wieder verdoppelt
+        if (def.Modules.FirstOrDefault(m => m.Key == "chem_engine_s")?.Stats is { } cs && cs.TryGetValue("fuelUse", out var fu) && fu < 0.00075f)
+            foreach (var m in def.Modules) if (m.Stats.TryGetValue("fuelUse", out var v)) m.Stats["fuelUse"] = v * 2f;
+    }
+
+    static WorldDef NeueWelt() => WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
+
+    [Fact]
+    public void Standardwelt_JederSektorEigenerMassstabInDerSpanne()
+    {
+        var def = NeueWelt();
+        Assert.Equal(12, def.Sectors.Count);
+        foreach (var sd in def.Sectors)
+            Assert.InRange(sd.Scale, SectorScales.Min, SectorScales.Max2);
+        Assert.Equal(def.Sectors.Count, def.Sectors.Select(s => s.Scale).Distinct().Count());   // alle verschieden
+        float mean = def.Sectors.Average(s => s.Scale);
+        Assert.InRange(mean, 9f, 13f);   // etwa doppelt so groß wie der Mittelwert 4,9 der Runde 44
+        // Die Spanne wird auch genutzt: kleinster und größter Sektor liegen weit auseinander
+        Assert.True(def.Sectors.Max(s => s.Scale) - def.Sectors.Min(s => s.Scale) > 6f);
+        // gegenüber Runde 44 im Mittel mindestens ×1,8
+        Assert.True(mean > 1.8f * Runde44.Values.Average());
+    }
+
+    [Fact]
+    public void Standardwelt_WuerfelProtokoll_Reproduzierbar()
+    {
+        // Dokumentiert in SectorScales: Python random.Random(6161).uniform(6, 16), eine Nachkommastelle, in Sektorreihenfolge — hier mit dem
+        // festen Ergebnis geprüft (der Wurf selbst ist ein einmaliges Werkzeug, keine Laufzeitregel).
+        var erwartet = new[] { 6.1f, 15.2f, 13.0f, 14.4f, 11.9f, 7.4f, 13.7f, 8.8f, 9.3f, 14.7f, 14.5f, 6.7f };
+        Assert.Equal(erwartet, NeueWelt().Sectors.OrderBy(s => s.Id).Select(s => s.Scale).ToArray());
+    }
+
+    [Fact]
+    public void Standardwelt_KarteZusammenhaengend_UndBautMitDenNeuenMassstaeben()
+    {
+        var u = WorldBuilder.Build(NeueWelt(), 5);
+        foreach (var s in u.Sectors.Values) Assert.True(s.Scale >= SectorScales.Min, s.Name);
+        var gated = u.Sectors.Values.Where(s => u.Gates.Values.Any(g => g.Sector == s.Id)).ToList();
+        Assert.True(gated.Count >= 11);
+        foreach (var a in gated) foreach (var b in gated) Assert.True(u.FindRoute(a.Id, b.Id) is not null, $"{a.Name} → {b.Name}");
+        foreach (var s in u.Sectors.Values) Assert.True(s.Extent > 60f);
+    }
+
+    [Fact]
+    public void Standardwelt_NeuerMassstab_MachtDieWegeLaenger()
+    {
+        var neu = WorldBuilder.Build(NeueWelt(), 5);
+        var altDef = NeueWelt(); RevertSektorgroesse(altDef);
+        var alt = WorldBuilder.Build(altDef, 5);
+        float Mean(Universe u) => (float)u.Gates.Values.Average(g => Vec2.Distance(g.Position, u.Stations.Values.First(s => s.Sector == g.Sector).Position));
+        Assert.True(Mean(neu) > 1.8f * Mean(alt), $"{Mean(alt)} → {Mean(neu)}");
+    }
+
+    [Fact]
+    public void Weltpruefung_MassstabBis20Erlaubt_DarueberFehler()
+    {
+        var def = NeueWelt(); def.Sectors[0].Scale = 20f;
+        WorldBuilder.Build(def, 1);
+        var bad = NeueWelt(); bad.Sectors[0].Scale = 20.1f;
+        var ex = Assert.Throws<WorldFormatException>(() => WorldBuilder.Build(bad, 1));
+        Assert.Contains("1 und 20", ex.Message);
+    }
+
+    [Fact]
+    public void Zuruecknehmen_GibtRunde44Zurueck()
+    {
+        var def = NeueWelt(); RevertSektorgroesse(def);
+        foreach (var sd in def.Sectors) Assert.Equal(Runde44[sd.Id], sd.Scale);
+        Assert.Equal(80, def.Rules!.MaxTraders);
+        Assert.Equal(65, def.Rules.MaxMiners);
+        Assert.Equal(350f, def.Rules.RaidReach);
+        Assert.Equal(800, def.Rules.ExportDelayTicks);
+        Assert.Equal(51, def.Ships.Where(g => g.Role == "trader").Sum(g => g.Count));
+    }
+
+    public static IEnumerable<object[]> Seeds() => Enumerable.Range(1, 12).Select(i => new object[] { (ulong)(i * 104729 + 17) });
+
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void Zufallsuniversum_MassstaebeInDerSpanne_Verschieden_BautUndZusammenhaengend(ulong seed)
+    {
+        var o = new UniverseGeneratorOptions { Seed = seed, Sectors = 16, JumpOnly = 2 };
+        var u = UniverseGenerator.Build(o);
+        var gated = u.Sectors.Values.Where(s => u.Gates.Values.Any(g => g.Sector == s.Id)).ToList();
+        Assert.NotEmpty(gated);
+        foreach (var s in u.Sectors.Values)
+        {
+            bool jump = !gated.Contains(s);
+            Assert.InRange(s.Scale, jump ? SectorScales.JumpMin : SectorScales.Min, jump ? SectorScales.JumpMax : SectorScales.Max2);
+        }
+        // „RNG pro Sektor“: die Werte unterscheiden sich (bei 16 Sektoren, eine Nachkommastelle, praktisch nie weniger als 12 verschiedene)
+        Assert.True(u.Sectors.Values.Select(s => s.Scale).Distinct().Count() >= 12, string.Join(",", u.Sectors.Values.Select(s => s.Scale)));
+        Assert.True(u.Sectors.Values.Max(s => s.Scale) - u.Sectors.Values.Min(s => s.Scale) > 4f);
+        foreach (var a in gated) foreach (var b in gated) Assert.True(u.FindRoute(a.Id, b.Id) is not null, $"{a.Name} → {b.Name}");
+    }
+
+    [Fact]
+    public void Zufallsuniversum_AnderesSeedAndereMassstaebe_GleichesSeedGleiche()
+    {
+        float[] S(ulong seed) => UniverseGenerator.Generate(new UniverseGeneratorOptions { Seed = seed, Sectors = 12 }).Sectors.Select(s => s.Scale).ToArray();
+        Assert.Equal(S(5), S(5));
+        Assert.NotEqual(S(5), S(6));
+    }
+}

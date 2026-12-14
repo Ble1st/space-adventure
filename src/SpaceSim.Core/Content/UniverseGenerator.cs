@@ -948,8 +948,8 @@ public static class UniverseGenerator
             {
                 var t = c.Tpl!;
                 c.Name = c.JumpOnly ? Suffixed(jnames, ji++) : Suffixed(names, ni++);
+                // Sektorgröße ×2: jeder Sektor würfelt seinen Maßstab aus dem Seed (verschiedene Größen je Welt); Sprungsektoren ohne Tore etwas kleiner
                 c.Scale = c.JumpOnly ? MathF.Round(Range(SectorScales.JumpMin, SectorScales.JumpMax), 1)
-                    : c.Role == "econ" && t.Scale > 0f ? MathF.Round(Math.Clamp(t.Scale + Range(-1f, 1f), SectorScales.Min, SectorScales.Max2), 1)   // Maßstab der Vorlage (Wege wie in der Standardwelt)
                     : MathF.Round(Range(SectorScales.Min, SectorScales.Max2), 1);
                 var sd = new SectorDef
                 {

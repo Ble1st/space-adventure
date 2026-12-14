@@ -40,6 +40,7 @@ public static class TestWorlds
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         def.Rules ??= new EconomyRules();
+        if (Environment.GetEnvironmentVariable("SPACESIM_SECTORS") != "v2") SektorgroesseTests.RevertSektorgroesse(def);   // Sektorgröße ×2: ältere Tests sind auf die Maßstäbe und Ausgleichswerte der Runde 44 kalibriert (SektorgroesseTests: eigens die neuen)
         def.Rules.FuelActive = fuel;
         def.Rules.ResearchActive = research;
         def.RandomNames = false;   // Phase 29: Tests behalten die festen Fraktionsnamen der Weltdatei (gewürfelte Namen: Phase29NamesTests)

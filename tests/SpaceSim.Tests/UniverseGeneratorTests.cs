@@ -403,9 +403,9 @@ public class UniverseGeneratorTests
         Assert.True(near / 2 <= 1.15, $"{ctx}: Zutaten im Mittel {near / 2:0.00} Sprünge entfernt");
         // Kettenausgleich: Elektronik (Herstellung ÷ Verbrauch nach Rezeptraten, ohne Werften und Modulwerke) mindestens wie in der Standardwelt
         Assert.True(Ratio(u, elec) >= Ratio(WorldBuilder.BuildDefault(), elec) - 0.01f, $"{ctx}: Elektronik {Ratio(u, elec):0.00}");
-        // Wirtschaftssektoren erben den Maßstab ihrer Vorlage (Standardwelt Ø ≈ 4,6) — im Mittel nicht größer als 5,3
+        // Sektorgröße ×2: jeder Wirtschaftssektor würfelt 6–16 (Mittel 11; Standardwelt Ø 11,2) — im Mittel nicht größer als 13
         var econSectors = u.Sectors.Values.Where(s => !JumpOnlySectors.Is(u, s) && s.Owner.Value > 0 && !Bandits.IsEstablished(u, s.Owner)).ToList();
-        Assert.True(econSectors.Average(s => s.Scale) <= 5.3f, $"{ctx}: Maßstab Ø {econSectors.Average(s => s.Scale):0.00}");
+        Assert.True(econSectors.Average(s => s.Scale) <= 13f, $"{ctx}: Maßstab Ø {econSectors.Average(s => s.Scale):0.00}");
     }
 
     static float Ratio(Universe u, GoodId good)
