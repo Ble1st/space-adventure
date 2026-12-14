@@ -115,7 +115,7 @@ public class Runde44ScaleTests
 
     [Theory]
     [InlineData(0.5f)]
-    [InlineData(11f)]
+    [InlineData(21f)]   // harte Grenze seit „Sektorgröße“: 20
     [InlineData(float.NaN)]
     public void Massstab_Ungueltig_WirftMitSektorname(float scale)
     {
