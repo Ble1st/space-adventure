@@ -202,7 +202,7 @@ public sealed partial class FlightHudLayout
         Set(HudItem.TopBar, x0, y0, barR - x0, StripH);
         float chipW = MathF.Min(240f, (barR - x0) * 0.28f);
         Set(HudItem.Chip, x0 + 8, y0 + 3, chipW, StripH - 6);
-        Set(HudItem.Credits, barR - 8 - 140, y0 + 9, 140, 30);
+        Set(HudItem.Credits, barR - 8 - 140, y0, 140, SlimTap);   // Geldverlauf: Tipp-Fläche in voller Tastenhöhe (die Zahl steht in den oberen StripH)
         float stX = x0 + 8 + chipW + 8, stW = MathF.Max(0f, _rects[HudItem.Credits].X - 8 - stX);
         // Tippfläche (Inventar) 64 hoch — die Balken stehen in den oberen 42 (der Leiste), darunter ist die Fläche durchsichtig
         Set(HudItem.Status, stX, y0, stW, SlimTap);

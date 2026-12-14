@@ -144,7 +144,7 @@ public static class Missiles
         if (units < 1f) return 0f;
         if (Trading.PlayerLedger.BuyCost(u, ship, st, good.Id, units, price).Cost > payer.Credits + 0.001f)   // Runde 30: Rückkaufdeckel (Mindestpreis eigener Lieferung)
         { units = MathF.Floor(Trading.PlayerLedger.Affordable(u, ship, st, good.Id, MathF.Floor(units), price, payer.Credits)); if (units < 1f) return 0f; }
-        float cost = Trading.PlayerLedger.BookBuy(u, ship, st, good.Id, units, payer, price).Money;   // Runde 31: die eine Buchung
+        float cost = Trading.PlayerLedger.BookBuy(u, ship, st, good.Id, units, payer, price, MoneyCat.Ammo).Money;   // Runde 31: die eine Buchung
         ship.Systems.MissilesMissing = MathF.Max(0f, ship.Systems.MissilesMissing - units);
         if (treasury && cost > 0f) u.Events.Publish(new TreasuryUpkeep(payerActor, "missiles", cost, 0f));
         return units;

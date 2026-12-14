@@ -197,7 +197,7 @@ public sealed class ResearchSystem : ISimSystem
                 float pay = MathF.Min(MathF.Min(cfg.FundTarget - st.Credits, cfg.FundPerTick * dt), spendable);
                 if (pay > 0f)
                 {
-                    owner.Treasury.Credits -= pay;
+                    using (MoneyScope.Enter(owner.Treasury, MoneyCat.Research)) owner.Treasury.Credits -= pay;
                     st.Credits += pay;
                     funded ??= new SortedDictionary<int, float>();
                     funded[owner.Id.Value] = funded.GetValueOrDefault(owner.Id.Value) + pay;

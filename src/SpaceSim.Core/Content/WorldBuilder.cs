@@ -526,6 +526,7 @@ public static class WorldBuilder
         u.AssignMissingTags();   // Phase 29: Kürzel aller Akteure
         // Ausbau Punkt 16: reguläre Startpakete beginnen mit beschränktem Wissen; Welten ohne Startpaket und Testszenarien (außer "knowAll": false) kennen alles
         if (u.Rules.PlayerIntel && chosen is not null && (chosen.Scenario is null || chosen.Scenario.KnowAll == false)) Intel.Knowledge.Init(u, u.PlayerSector);
+        u.PlayerWallet.Journal?.Reset();   // Geldverlauf: das Startkapital ist der Anfangsstand, keine Buchung
         return u;
     }
 

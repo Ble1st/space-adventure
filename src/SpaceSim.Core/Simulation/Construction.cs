@@ -638,7 +638,7 @@ public sealed class ConstructionSystem : ISimSystem
             if (units <= 0f) continue;
             e.Amount += units;
             st.Credits -= units * e.Price;
-            u.WalletOf(ship).Credits += units * e.Price;   // Phase 12: Spieler-Bauschiffe buchen auf die Spielerkasse
+            using (MoneyScope.Enter(u.WalletOf(ship), MoneyCat.Build, () => "Baumaterial geliefert")) u.WalletOf(ship).Credits += units * e.Price;   // Phase 12: Spieler-Bauschiffe buchen auf die Spielerkasse
             if (ship.Cargo[g] - units <= 0.0001f) ship.Cargo.Remove(g); else ship.Cargo[g] -= units;
             ConstructionRules.OnDelivered(u, st, ship, g, units, "builder");
         }

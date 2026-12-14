@@ -36,7 +36,7 @@ public static class PlayerFounding
     /// </summary>
     public static Station Start(Universe u, StationType t, SectorId sector, Vec2 spot, float cost)
     {
-        u.Player.Treasury.Credits -= cost;
+        using (MoneyScope.Enter(u.Player.Treasury, MoneyCat.Build, () => "Baustelle " + t.Name)) u.Player.Treasury.Credits -= cost;   // Geldverlauf: Kategorie Bau
         var site = ConstructionRules.StartSite(u, t, sector, spot, u.PlayerActor, cost, null, null, u.PlayerActor, reuseAbandoned: false);
         u.Events.Publish(new PlayerSiteStarted(site.Id, sector, t.Key, cost));
         return site;

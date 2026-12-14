@@ -60,7 +60,7 @@ public static class PlayerSeats
         var spot = Outposts.FreeSpot(u, sec, ship.Position, t.Radius, t.Radius + 18f, 90f)!.Value;
         float cost = Cost(u, t);
         if (PlayerFounding.Active(u, t)) return PlayerFounding.Start(u, t, sector, spot, cost);   // Baustellen-Paket: erst die fertige Behörde wirkt
-        u.Player.Treasury.Credits -= cost;
+        using (MoneyScope.Enter(u.Player.Treasury, MoneyCat.Build, () => "Firmensitz")) u.Player.Treasury.Credits -= cost;
         var id = u.NewStationId();
         var st = StationFactory.Create(u, id, t, StationFactory.BuiltName(u, t, sector), sector, spot, u.PlayerActor);
         st.Credits = 0f;

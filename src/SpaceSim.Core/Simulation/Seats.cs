@@ -465,7 +465,7 @@ public static class PlayerSeatsOffices
         var spot = NearShip(u, sec, u.Ships[u.PlayerShip], t)!.Value;
         float cost = FirmSeats.Cost(u, t);
         if (PlayerFounding.Active(u, t)) return PlayerFounding.Start(u, t, sector, spot, cost);   // Baustellen-Paket
-        u.Player.Treasury.Credits -= cost;
+        using (MoneyScope.Enter(u.Player.Treasury, MoneyCat.Build, () => "Büro")) u.Player.Treasury.Credits -= cost;
         return FirmSeats.Build(u, u.PlayerActor, t, sec, spot, cost);
     }
 
@@ -513,7 +513,7 @@ public static class PlayerSeatsOffices
         var spot = NearShip(u, sec, u.Ships[u.PlayerShip], t)!.Value;
         float cost = Offices.Cost(u, t);
         if (PlayerFounding.Active(u, t)) return PlayerFounding.Start(u, t, sector, spot, cost);   // Baustellen-Paket
-        u.Player.Treasury.Credits -= cost;
+        using (MoneyScope.Enter(u.Player.Treasury, MoneyCat.Build, () => "Büro")) u.Player.Treasury.Credits -= cost;
         return Offices.Build(u, u.PlayerActor, t, sec, spot, cost);
     }
 

@@ -18,5 +18,17 @@ public interface ICreditAccount
 /// </summary>
 public sealed class Treasury : ICreditAccount
 {
-    public float Credits { get; set; }
+    float _credits;
+    /// <summary>Nur beim Spielerakteur gesetzt (<see cref="Universe.EnsureCoreActors"/>): sieht jede Kassenbewegung (Geldverlauf).</summary>
+    public MoneyJournal? Journal;
+
+    public float Credits
+    {
+        get => _credits;
+        set
+        {
+            if (Journal is { } j && value != _credits) { float d = value - _credits; _credits = value; j.Moved(d, value); return; }
+            _credits = value;
+        }
+    }
 }

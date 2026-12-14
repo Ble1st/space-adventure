@@ -39,7 +39,7 @@ public static class PlayerUpkeep
         // Welle C: reserve = Vorrat für die wichtigeren Stationen (PlayerUpkeepOrder), 0 = alte Regel
         float need = r.PlayerUpkeepFloor + reserve + (st.Unpaid ? MathF.Max(0f, r.PlayerUpkeepResumeBuffer) : 0f);
         bool pay = owner.Treasury.Credits - cost >= need;
-        if (pay) owner.Treasury.Credits -= cost;
+        if (pay) using (MoneyScope.Enter(owner.Treasury, MoneyCat.UpkeepGov, () => st.Name)) owner.Treasury.Credits -= cost;
         if (st.Unpaid == pay)
         {
             st.Unpaid = !pay;

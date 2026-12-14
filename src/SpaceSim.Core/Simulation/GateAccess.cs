@@ -250,7 +250,7 @@ public static class GateAccess
         var wallet = u.WalletOf(ship);
         float paid = MathF.Min(MathF.Max(0f, wallet.Credits), passage.Toll);
         if (paid <= 0f) return 0f;
-        wallet.Credits -= paid;
+        using (MoneyScope.Enter(wallet, MoneyCat.Tax, () => "Zoll")) wallet.Credits -= paid;
         if (u.Actors.TryGetValue(to, out var authority)) authority.Treasury.Credits += paid;
         u.Events.Publish(new TollPaid(ship.Id, gateId, to, paid));
         return paid;

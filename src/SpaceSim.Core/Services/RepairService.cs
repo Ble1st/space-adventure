@@ -163,7 +163,7 @@ public sealed class RepairService : IStationService
         if (modulesFirst) { DoModules(); DoHull(); } else { DoHull(); DoModules(); }
         if (cost <= 0f && hullDone <= 0f && modulesDone == 0) return new RepairOutcome(0f, 0, 0f, 0f, 0f, true);
         st.Credits += cost;
-        wallet.Credits -= cost;   // Spieler: Spielerkasse, NPC: Schiff
+        using (MoneyScope.Enter(wallet, MoneyCat.Repair)) wallet.Credits -= cost;   // Spieler: Spielerkasse, NPC: Schiff
         // Runde 32: verbrauchtes Material zählt als Kauf hier (nur Spieler-Akteur) — sonst hebt die Reparatur den Plattenpreis und mitgebrachte Platten gingen teurer weg
         PlayerLedger.OnConsumed(u, ship, st, plates.Value, platesUsed, plPrice, plStock);
         if (elec is { } eg2) PlayerLedger.OnConsumed(u, ship, st, eg2, elecUsed, elPrice, elStock);
@@ -225,7 +225,7 @@ public sealed class RepairService : IStationService
         Combat.ModuleDamage.ExtinguishAll(u, ship, "repaired");
         foreach (var (slot, pts) in modules) Combat.ModuleDamage.SetCondition(u, ship, slot, ship.ConditionOf(slot) + pts);
         st.Credits += cost;
-        u.WalletOf(ship).Credits -= cost;   // darf ins Minus gehen (Schulden)
+        using (MoneyScope.Enter(u.WalletOf(ship), MoneyCat.Repair)) u.WalletOf(ship).Credits -= cost;   // darf ins Minus gehen (Schulden)
         u.Events.Publish(new ShipRepaired(ship.Id, st.Id, hull, modules.Count, cost, pUsed, eUsed, false));
         return new RepairOutcome(hull, modules.Count, pUsed, eUsed, cost, false);
     }

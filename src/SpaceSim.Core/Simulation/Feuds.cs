@@ -384,7 +384,7 @@ public static class Mediation
             float pay = FeeOf(u, x);
             if (pay <= 0f || !u.Actors.TryGetValue(x, out var actor)) continue;
             actor.Treasury.Credits -= pay;
-            u.Player.Treasury.Credits += pay;
+            using (MoneyScope.Enter(u.Player.Treasury, MoneyCat.Diplomacy, () => "Vermittlung")) u.Player.Treasury.Credits += pay;
             u.Events.Publish(new TreasuryUpkeep(x, "mediation", pay, 0f));
             fee += pay;
         }

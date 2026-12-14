@@ -154,7 +154,7 @@ public static class Refuel
         float cost = n * e.Price;
         e.Amount -= n;
         st.Credits += cost;
-        wallet.Credits -= cost;
+        using (MoneyScope.Enter(wallet, MoneyCat.Fuel)) wallet.Credits -= cost;
         ship.Fuel[good] = ship.FuelAmount(good) + n;
         u.Events.Publish(new FuelBought(ship.Id, st.Id, good, n, cost));
         return n;
@@ -210,7 +210,7 @@ public static class Refuel
         }
         if (n <= 0f) return 0f;
         float cost = n * price;
-        wallet.Credits -= cost;   // Geldsenke: keine Station erhält den Erlös
+        using (MoneyScope.Enter(wallet, MoneyCat.Fuel)) wallet.Credits -= cost;   // Geldsenke: keine Station erhält den Erlös
         ship.Fuel[good] = ship.FuelAmount(good) + n;
         u.Events.Publish(new EmergencyRefuel(ship.Id, good, n, cost));
         return n;

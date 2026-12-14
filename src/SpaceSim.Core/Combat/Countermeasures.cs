@@ -209,7 +209,7 @@ public static class Countermeasures
         if (units < 1f) return 0f;
         if (Trading.PlayerLedger.BuyCost(u, ship, st, good.Id, units, price).Cost > payer.Credits + 0.001f)
         { units = MathF.Floor(Trading.PlayerLedger.Affordable(u, ship, st, good.Id, units, price, payer.Credits)); if (units < 1f) return 0f; }
-        Trading.PlayerLedger.BookBuy(u, ship, st, good.Id, units, payer, price);
+        Trading.PlayerLedger.BookBuy(u, ship, st, good.Id, units, payer, price, MoneyCat.Ammo);
         ship.FlaresMissing = MathF.Max(0f, ship.FlaresMissing - units);
         return units;
     }

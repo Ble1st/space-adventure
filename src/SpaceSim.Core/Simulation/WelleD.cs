@@ -77,7 +77,7 @@ public static class PlayerStationFunding
             if (need <= 1f) continue;
             float amount = MathF.Min(MathF.Min(need, cap), wallet.Credits - keep);
             if (amount <= 1f) continue;
-            wallet.Credits -= amount;
+            using (MoneyScope.Enter(wallet, MoneyCat.Transfer, () => "Flottenversorgung")) wallet.Credits -= amount;
             st.Credits += amount;
             Profitability.Transfer(st.Profit, amount);   // Umbuchung, kein Geschäftsergebnis
             u.Events.Publish(new StationCashMoved(st.Id, amount));

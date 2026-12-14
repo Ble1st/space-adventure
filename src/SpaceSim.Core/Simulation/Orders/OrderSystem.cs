@@ -130,9 +130,10 @@ public sealed class HangarSystem : ISimSystem
             {
                 ship.RentPaidDays++;
                 var wallet = u.WalletOf(ship);
+                using var _lbl = MoneyScope.Label(wallet, () => ShipNames.Display(u, ship) + " bei " + (u.Stations.TryGetValue(ship.RentedFrom, out var rs) ? rs.Name : "?"));   // Geldverlauf
                 float rent = u.Rules.RentalPerDay;
                 float debt = MathF.Max(0f, rent - MathF.Max(0f, wallet.Credits));
-                wallet.Credits -= rent;
+                using (MoneyScope.Enter(wallet, MoneyCat.Rent)) wallet.Credits -= rent;
                 if (u.Stations.TryGetValue(ship.RentedFrom, out var st)) st.Credits += rent;
                 u.Events.Publish(new RentCharged(ship.Id, ship.RentedFrom, ship.RentPaidDays, rent, debt));
             }
@@ -149,8 +150,9 @@ public sealed class HangarSystem : ISimSystem
             float fee = Hangar.BerthFeePerDay(u, ship) * dt / u.Rules.DayTicks;
             if (fee <= 0f) continue;
             var wallet = u.WalletOf(ship);
+            using var _lbl = MoneyScope.Label(wallet, () => ShipNames.Display(u, ship) + " in " + st.Name);   // Geldverlauf
             float paid = MathF.Min(fee, MathF.Max(0f, wallet.Credits));
-            wallet.Credits -= paid;
+            using (MoneyScope.Enter(wallet, MoneyCat.Berth)) wallet.Credits -= paid;
             st.Credits += paid;
             u.Events.Publish(new BerthFeePaid(ship.Owner, ship.Id, st.Id, paid, fee - paid));
         }
@@ -160,7 +162,7 @@ public sealed class HangarSystem : ISimSystem
         {
             var wallet = u.WalletOf(ship);
             float due = MathF.Min(ShipPricing.FleetUpkeepPerTick(u, ship) * dt, MathF.Max(0f, wallet.Credits));   // Ausgleich (Punkt 6): nach Klassengröße
-            wallet.Credits -= due;
+            using (MoneyScope.Enter(wallet, MoneyCat.UpkeepShip, () => "Flottenunterhalt")) wallet.Credits -= due;
             total += due;
             owner = ship.Owner;
         }

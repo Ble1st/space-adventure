@@ -739,7 +739,12 @@ public partial class FlightHud : Control, IScreen
 		_fastBtn.Symbol = g => { IconOffset(g); UiKit.DrawText(g, 12, ThemeDB.FallbackFont, new Vector2(2, 34), _fastOn ? "×10" : "×1", 22, _fastOn ? UiKit.Green : UiKit.White, HorizontalAlignment.Center, 68);
 			IconLabel(g, "Zeit"); };
 		_fastBtn.Pressed += () => FastPressed?.Invoke();
-		_credits = At(this, _credits, 700, 14, 170, 42);
+		// Geldverlauf: ein Tipp auf die Credits öffnet den Verlauf — die Anzeige liegt als Kind in einer flachen Taste (wie die Statuskarte)
+		_creditsTap = At(this, new KitButton("", new Vector2(170, 42)) { Flat = true }, 700, 14, 170, 42);
+		_creditsTap.AddChild(_credits);
+		_creditsTap.Resized += () => { _credits.Position = Vector2.Zero; _credits.Size = new Vector2(_creditsTap.Size.X, Mathf.Min(_creditsTap.Size.Y, 48f)); };   // die Zahl steht in der oberen Leistenhöhe, die Tipp-Fläche darf höher sein
+		_credits.MouseFilter = Control.MouseFilterEnum.Ignore;
+		_creditsTap.Pressed += () => CreditsPressed?.Invoke();
 		_credits.VerticalAlignment = VerticalAlignment.Center;
 		// UI-Umbau: „☰ Sektor“ unten links — öffnet die Scanliste
 		_scanBtn = At(this, new KitButton("", new Vector2(84, 68)), 10, 642);
@@ -889,7 +894,7 @@ public partial class FlightHud : Control, IScreen
 			[HudItem.Power] = _power, [HudItem.ShieldFocus] = _shieldFocus, [HudItem.NextEnemy] = _nextEnemy, [HudItem.AimAssist] = _aimAssist, [HudItem.AutoFire] = _autoFire, [HudItem.Surrender] = _surrender,
 			[HudItem.Slider] = _slider, [HudItem.TurnLeft] = _turnL, [HudItem.TurnRight] = _turnR, [HudItem.Reverse] = _reverse, [HudItem.ReverseLabel] = _reverseLabel!,
 			[HudItem.FireBtn] = _allFire, [HudItem.Expand] = _expand, [HudItem.HitWarning] = _hitWarning, [HudItem.Escape] = _escape,
-			[HudItem.TopBar] = _topBar, [HudItem.Credits] = _credits, [HudItem.Comms] = _commsBtn, [HudItem.Command] = _commandBtn, [HudItem.Fast] = _fastBtn,
+			[HudItem.TopBar] = _topBar, [HudItem.Credits] = _creditsTap, [HudItem.Comms] = _commsBtn, [HudItem.Command] = _commandBtn, [HudItem.Fast] = _fastBtn,
 			[HudItem.Scan] = _scanBtn, [HudItem.ScanPanel] = _scanPanel,
 		};
 		for (int i = 0; i < _groupButtons.Count; i++) _items[HudItem.Group0 + i] = _groupButtons[i];
@@ -924,6 +929,10 @@ public partial class FlightHud : Control, IScreen
 	}
 
 	Control _status = null!, _chip = null!, _chipRow = null!, _topBar = null!;
+	KitButton _creditsTap = null!;
+	/// <summary>Geldverlauf: Tipp auf die Credits-Anzeige.</summary>
+	public event Action? CreditsPressed;
+	public KitButton TestCreditsTap => _creditsTap;
 	KitButton _commsBtn = null!, _commandBtn = null!, _fastBtn = null!, _scanBtn = null!, _cargoTap = null!;
 	CargoBar _cargoBar = null!;
 	Label _cargoVal = null!, _cargoText = null!;

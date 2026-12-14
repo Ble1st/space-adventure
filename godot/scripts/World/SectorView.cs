@@ -25,6 +25,21 @@ public partial class SectorView : Node3D
 	readonly List<MeshInstance3D> _gateRings = new();
 	sealed class RockNode { public MeshInstance3D Node = null!; public float Scale; public float Spin; public Vector3 Pos; public float Radius; public Color Col; public float Base = 1f; }
 	readonly Dictionary<int, RockNode> _rocks = new();
+	/// <summary>Spalter (docs/SCHIFFE.md „Spalter nur nah“): der gespaltene Fels bleibt noch <see cref="SplitBuildSeconds"/> stehen (Strahl baut sich auf, Riss glüht), seine Fragmente erscheinen erst beim Bersten.</summary>
+	readonly Dictionary<int, double> _holdRock = new(), _holdFrag = new();
+	public const double SplitBuildSeconds = 0.55;
+	/// <summary>Ein Fels ist geborsten (nach dem Spalten): Mitte und Radius für Staub und Ton.</summary>
+	public event System.Action<Vector3, float>? AsteroidSplitBurst;
+	/// <summary>Beginnt die Spaltdarstellung: Fels halten, Fragmente verstecken. Liefert Mitte und Radius des Felsens (null = nicht im Bild).</summary>
+	public (Vector3 Pos, float Radius)? BeginSplit(int rockId, IReadOnlyList<int> fragments, double now)
+	{
+		if (!_rocks.TryGetValue(rockId, out var r)) return null;
+		_holdRock[rockId] = now + SplitBuildSeconds;
+		foreach (var f in fragments) _holdFrag[f] = now + SplitBuildSeconds;
+		return (r.Pos, r.Radius);
+	}
+	/// <summary>Selbsttest: Zahl der gehaltenen Felsen und versteckten Fragmente.</summary>
+	public (int Rocks, int Fragments) TestSplitHolds => (_holdRock.Count, _holdFrag.Count);
 	/// <summary>Runde 43: Zerbrechen eines leer abgebauten Felsens — Trümmer fliegen auseinander und verblassen (~2 s), gepoolt.</summary>
 	sealed class Breakup { public float Age; public float Radius; public StandardMaterial3D Mat = null!; public readonly List<MeshInstance3D> Parts = new(); public Vector3[] Vel = System.Array.Empty<Vector3>(); public Vector3[] Spin = System.Array.Empty<Vector3>(); }
 	readonly List<Breakup> _breakups = new();
@@ -76,7 +91,7 @@ public partial class SectorView : Node3D
 		foreach (var b in _breakups) if (IsInstanceValid(b.Mat)) b.Mat.Dispose();
 		_breakups.Clear();
 		_debrisPool.Clear();
-		_gateRings.Clear(); _gateNodes.Clear(); _unstable.Clear(); _portals.Clear(); Unstable.Clear(); _gateStatus.Clear(); _rocks.Clear(); _markers.Clear(); _wrecks.Clear(); _wreckModels.Clear(); _stations.Clear(); Gates.Clear(); Targets.Clear();
+		_holdRock.Clear(); _holdFrag.Clear(); _gateRings.Clear(); _gateNodes.Clear(); _unstable.Clear(); _portals.Clear(); Unstable.Clear(); _gateStatus.Clear(); _rocks.Clear(); _markers.Clear(); _wrecks.Clear(); _wreckModels.Clear(); _stations.Clear(); Gates.Clear(); Targets.Clear();
 
 		var sector = u.Sectors[_sector];
 		foreach (var sid in sector.Stations) BuildStation(u.Stations[sid]);
@@ -225,6 +240,7 @@ public partial class SectorView : Node3D
 	{
 		var sector = u.Sectors[_sector];
 		var live = new HashSet<int>();
+		double nowS = Time.GetTicksMsec() / 1000.0;
 		foreach (var a in sector.Asteroids)
 		{
 			live.Add(a.Id);
@@ -242,8 +258,10 @@ public partial class SectorView : Node3D
 				node.Rotation = new Vector3(0, rng.Randf() * Mathf.Tau, 0);
 				rock = new RockNode { Node = node, Scale = instant ? a.Radius / a.BaseRadius : 0.05f, Spin = rng.RandfRange(0.03f, 0.12f) * (rng.Randf() < 0.5f ? -1f : 1f), Pos = node.Position, Radius = a.Radius, Col = color, Base = a.BaseRadius * RockFacetFactor };
 				node.Scale = Vector3.One * rock.Scale * rock.Base;
+				if (_holdFrag.TryGetValue(a.Id, out var hideUntil) && nowS < hideUntil) node.Visible = false;   // Fragment erscheint erst beim Bersten
 				_rocks[a.Id] = rock;
 			}
+			else if (!rock.Node.Visible && (!_holdFrag.TryGetValue(a.Id, out var showAt) || nowS >= showAt)) { rock.Node.Visible = true; _holdFrag.Remove(a.Id); }
 			// Runde 43: Asteroiden schrumpfen nicht mehr — die Skalierung bleibt 1 (Restvorrat steckt in abfallenden Brocken, nicht im Radius)
 			float target = a.Radius / a.BaseRadius;
 			rock.Scale = instant ? target : Mathf.Lerp(rock.Scale, target, 1f - Mathf.Exp(-4f * delta));
@@ -253,6 +271,9 @@ public partial class SectorView : Node3D
 		foreach (var id in _rocks.Keys.Where(id => !live.Contains(id)).ToList())
 		{
 			var r = _rocks[id];
+			bool split = false;
+			if (_holdRock.TryGetValue(id, out var holdUntil)) { if (nowS < holdUntil) continue; _holdRock.Remove(id); split = true; }   // gespaltener Fels: erst nach dem Aufbau bersten
+			if (split) AsteroidSplitBurst?.Invoke(r.Pos, r.Radius);
 			AsteroidGone?.Invoke(r.Pos, r.Radius);
 			SpawnBreakup(r.Pos, r.Radius, r.Col);   // Runde 43: leer abgebaut → zerbricht sichtbar
 			r.Node.QueueFree();

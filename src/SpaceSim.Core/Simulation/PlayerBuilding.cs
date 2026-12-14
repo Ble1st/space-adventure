@@ -147,7 +147,7 @@ public static class PlayerBuilding
     {
         var ship = u.Ships[u.PlayerShip];
         float cost = Cost(u, t);
-        u.Player.Treasury.Credits -= cost;
+        using (MoneyScope.Enter(u.Player.Treasury, MoneyCat.Build)) u.Player.Treasury.Credits -= cost;
         var site = ConstructionRules.StartSite(u, t, ship.Sector, pos, u.PlayerActor, cost, null, null, u.PlayerActor, reuseAbandoned: false);
         site.Rotation = NormalizeRotation(rotation);
         u.Events.Publish(new PlayerSiteStarted(site.Id, site.Sector, t.Key, cost));
@@ -164,7 +164,7 @@ public static class PlayerBuilding
         var st = u.Stations[id];
         float refund = MathF.Max(0f, st.Credits);
         st.Credits = 0f;
-        u.Player.Treasury.Credits += refund;
+        using (MoneyScope.Enter(u.Player.Treasury, MoneyCat.Build, () => "Baustelle aufgegeben")) u.Player.Treasury.Credits += refund;
         foreach (var s in u.ShipsById()) if (st.Site!.Builder == s.Id) st.Site.Builder = default;
         Departures.RemoveStation(u, st, DepartureReason.Sold, "cancelled");
         u.Events.Publish(new PlayerSiteCancelled(id, refund));
@@ -182,6 +182,7 @@ public static class PlayerBuilding
         if (amount == 0f || float.IsNaN(amount)) return "Kein Betrag.";
         if (amount > 0f && u.Player.Treasury.Credits < amount) return "Kasse reicht nicht.";
         if (amount < 0f && st.Credits < -amount) return "Stationskasse reicht nicht.";
+        if (amount < 0f && u.Rules.PlayerStationNoMint && u.StationTypes.TryGetValue(st.TypeKey, out var tt) && tt.Government == GovernmentKind.Outpost) return "Kleinstationen haben keine Kasse zum Abheben.";
         return null;
     }
 
@@ -189,7 +190,7 @@ public static class PlayerBuilding
     public static void Transfer(Universe u, StationId id, float amount)
     {
         var st = u.Stations[id];
-        u.Player.Treasury.Credits -= amount;
+        using (MoneyScope.Enter(u.Player.Treasury, MoneyCat.Transfer)) u.Player.Treasury.Credits -= amount;
         st.Credits += amount;
         Profitability.Transfer(st.Profit, amount);
         u.Events.Publish(new StationCashMoved(id, amount));

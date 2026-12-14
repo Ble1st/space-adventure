@@ -42,6 +42,7 @@ public partial class SelfTest : Node
 		_m = m; SpaceAdventure.Ui.Kit.KitConfirm.DebounceMs = 0;   // der Selbsttest tippt ohne Pause doppelt
 		SpaceAdventure.Ui.Kit.UiScale.PinnedFactor = 1f; SpaceAdventure.Ui.Kit.UiScale.Apply();   // Runde 33: Faktor 1 unabhängig von der DPI des Prüfrechners (Stufen 108/109 prüfen höhere Faktoren gezielt)
 		// Phase 27: „--selftest-from=67“ beginnt bei einer späteren, in sich geschlossenen Stufe (Entwicklungshilfe; der volle Lauf beginnt bei 0)
+		Ui.Screens.CommandScreen.TickRebuildMinMs = 0;   // Stufen zählen Bilder, keine Echtzeit (sonst scheitern IP/RT auf schneller Maschine)
 		foreach (var a in OS.GetCmdlineUserArgs())
 			if (a.StartsWith("--selftest-from=") && int.TryParse(a["--selftest-from=".Length..], out int from)) _stage = from;
 	}
@@ -2903,6 +2904,8 @@ public partial class SelfTest : Node
 			case 224: if (TuermeRaketenPolizeiStage(_frame - _stageStart)) Next(); break;   // Türme drehen sichtbar, Raketen erst geradeaus, Piratenangriff ohne Polizei (SelfTest.TuermeRaketenPolizei.cs)
 			case 230: if (RearCamStage(_frame - _stageStart)) Next(); break;   // Freie Kamera bleibt hinter dem Schiff, bis der Spieler sie wegdreht (SelfTest.RearCam.cs)
 			case 280: if (BaustellenStage(_frame - _stageStart)) Next(); break;   // Baustellen-Paket: Gründung als Baustelle, Baustand (Schild, Zielkarte, Übersicht), Polier schwebt und klappt den Arm aus, Polizeiwache (SelfTest.Baustellen.cs)
+			case 270: if (SpalterStage(_frame - _stageStart)) Next(); break;   // Spalter nur nah: „zu weit“, Strahl/Riss/Bersten, NPC-Brecher (SelfTest.Spalter.cs)
+			case 271: if (GeldverlaufStage(_frame - _stageStart)) Next(); break;   // Geldverlauf: Tipp auf die Credits, Filter, Zeitraum, Kommandozentrale, Zurück (SelfTest.Geldverlauf.cs)
 			case 232: if (SpracheStage(_frame - _stageStart)) Next(); break;   // Sprache Deutsch/English: Umschalten, Stichproben in Menue/Dock, zurueck (SelfTest.Sprache.cs)
 			case 250: if (BegleiterStage(_frame - _stageStart)) Next(); break;   // Begleiter: Modell sichtbar, kein Clippen in den Traeger (SelfTest.Begleiter.cs)
 			case 240: if (FesteStellungenStage(_frame - _stageStart)) Next(); break;   // Feste Stellungen drehen nicht, Schusslinie, riesige Stationstürme, Werfer sitzt am Rumpf (SelfTest.FesteStellungen.cs)

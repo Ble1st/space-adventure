@@ -140,7 +140,7 @@ public static class PlayerShipOrders
         var state = CapitalOrderState.Of(u);
         o.Id = state.NextId++;
         state.Orders.Add(o);
-        u.WalletOf(buyer).Credits -= dep;
+        using (MoneyScope.Enter(u.WalletOf(buyer), MoneyCat.Order)) u.WalletOf(buyer).Credits -= dep;
         u.Events.Publish(new PlayerShipOrderPlaced(o.Id, yard.Id, o.Label, o.Price, dep));
         Work(u, yard, o);
         return o;
@@ -253,7 +253,7 @@ public static class PlayerShipOrders
         if (back < 0f) back = -MathF.Min(-back, MathF.Max(0f, a?.Treasury.Credits ?? 0f));
         float toYard = o.Escrow - back;
         if (yard is not null) yard.Credits += toYard;
-        if (a is not null) a.Treasury.Credits += back;
+        if (a is not null) using (MoneyScope.Enter(a.Treasury, MoneyCat.Order)) a.Treasury.Credits += back;
         float refund = back;
         o.Escrow = 0f;
         u.CapitalOrders?.Orders.Remove(o);
@@ -297,7 +297,7 @@ public static class PlayerShipOrders
         if (!u.Stations.TryGetValue(o.Yard, out var yard) || !u.Actors.TryGetValue(o.Player, out var a)
             || !u.ShipModels.TryGetValue(o.ModelKey, out var model) || !u.ShipClasses.TryGetValue(model.ClassKey, out var cls)) return null;
         float rest = Rest(o);
-        a.Treasury.Credits -= rest;
+        using (MoneyScope.Enter(a.Treasury, MoneyCat.Order)) a.Treasury.Credits -= rest;
         yard.Credits += o.Escrow + rest;
         o.Escrow = 0f;
         u.CapitalOrders?.Orders.Remove(o);

@@ -66,6 +66,8 @@
   "shipVariantChance": 0.3,
   "shipVariantMaxSlots": 2,
   "shipVariantTierSpan": 1,
+  "splitRange": 12,
+  "playerStationNoMint": true,
   "stationSpread": true,
   "stationGapFactor": 8,
   "startStationGap": 200,

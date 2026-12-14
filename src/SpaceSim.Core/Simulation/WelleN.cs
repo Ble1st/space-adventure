@@ -394,7 +394,7 @@ public static class PlayerStationOperating
             if (need <= 1f) continue;
             float amount = MathF.Min(MathF.Min(need, cap), wallet.Credits - keep);
             if (amount <= 1f) return;
-            wallet.Credits -= amount;
+            using (MoneyScope.Enter(wallet, MoneyCat.Transfer, () => st.Name)) wallet.Credits -= amount;
             st.Credits += amount;
             Profitability.Transfer(st.Profit, amount);
             u.Events.Publish(new StationCashMoved(st.Id, amount));

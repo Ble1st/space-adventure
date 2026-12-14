@@ -76,7 +76,7 @@ public sealed class CourtService : IStationService
         float fine = Wanted.FineOf(u, w);
         var wallet = u.WalletOf(ship);
         if (wallet.Credits < fine) return new ServiceResult(false, 0f, 0f, $"Strafe {fine:0} Cr — zu wenig Credits.");
-        wallet.Credits -= fine;
+        using (MoneyScope.Enter(wallet, MoneyCat.Fine)) wallet.Credits -= fine;
         if (u.Actors.TryGetValue(faction, out var authority))
         {
             authority.Treasury.Credits += fine;
@@ -146,7 +146,7 @@ public sealed class BountyService : IStationService
         if (!u.Actors.TryGetValue(f, out var authority) || authority.Treasury.Credits < 1f) return new ServiceResult(false, 0f, 0f, "Die Kasse ist leer.");
         float pay = MathF.Min(claim, authority.Treasury.Credits);
         authority.Treasury.Credits -= pay;
-        u.WalletOf(ship).Credits += pay;
+        using (MoneyScope.Enter(u.WalletOf(ship), MoneyCat.Bounty)) u.WalletOf(ship).Credits += pay;
         if (claim - pay <= 0.01f) hunter.BountyClaims.Remove(f); else hunter.BountyClaims[f] = claim - pay;
         u.Events.Publish(new TreasuryUpkeep(authority.Id, "bounty", pay, 0f));
         u.Events.Publish(new BountyPaid(hunter.Id, f, pay));

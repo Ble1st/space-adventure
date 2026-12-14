@@ -312,7 +312,7 @@ public sealed class MinerSystem : ISimSystem
             if (crock is null || !u.AsteroidClasses.TryGetValue(crock.ClassKey, out var ccls)) return;
             if (ship.AnchorRock != 0 && ship.AnchorRock != crock.Id) MiningAnchor.Release(u, ship, sector.Id, "depleted");
             // Spaltzange (Felsbrecher II, Steinbruch) zerlegt große Brocken zuerst, wie beim Laser
-            if (ship.Stats.SplitPower > 0f && crock.Radius >= u.Rules.NpcSplitMinRadius && AsteroidSplitter.Split(u, sector, crock, ship.Id) is not null)
+            if (ship.Stats.SplitPower > 0f && crock.Radius >= u.Rules.NpcSplitMinRadius && AsteroidSplitter.InSplitRange(u, ship, crock) && AsteroidSplitter.Split(u, sector, crock, ship.Id) is not null)
             {
                 ship.MineAsteroid = 0;
                 return;
@@ -321,6 +321,12 @@ public sealed class MinerSystem : ISimSystem
             // Schiff noch nicht am Fels (Arbeitspunkt des Feldes, Wechsel zum nächsten Fels), fliegt es mit seinem Tempo an den Ansetzpunkt
             // (Schiffsmitte auf Radius + Werkzeugreichweite, auf der Linie Felsmitte → Schiff) — kein Sprung, und abgebaut wird nie aus der Ferne.
             if (!ApproachRock(u, ship, crock)) return;
+            // Spalter nur nah: erst am Fels (Berührung) ist die Spaltreichweite erfüllt
+            if (ship.Stats.SplitPower > 0f && crock.Radius >= u.Rules.NpcSplitMinRadius && u.Rules.SplitRange < MiningRules.LaserRange && AsteroidSplitter.Split(u, sector, crock, ship.Id) is not null)
+            {
+                ship.MineAsteroid = 0;
+                return;
+            }
             // Phase 32: erst verankern (abstrakt am Arbeitspunkt), dann abbauen — dieselbe Regel wie beim Spieler
             if (MiningAnchor.Active(u))
             {
@@ -341,7 +347,7 @@ public sealed class MinerSystem : ISimSystem
 
         ship.ShotTimer -= MiningRules.ShotInterval;
         // Phase 8: Brecher (Spaltlaser) zerlegen große Brocken zuerst, damit mehrere Miner parallel arbeiten können (gleiche Regel wie der Spieler)
-        if (ship.Stats.SplitPower > 0f && rock.Radius >= u.Rules.NpcSplitMinRadius && AsteroidSplitter.Split(u, sector, rock, ship.Id) is not null)
+        if (ship.Stats.SplitPower > 0f && rock.Radius >= u.Rules.NpcSplitMinRadius && AsteroidSplitter.InSplitRange(u, ship, rock) && AsteroidSplitter.Split(u, sector, rock, ship.Id) is not null)
         {
             ship.MineAsteroid = 0;
             return;
