@@ -65,6 +65,8 @@ if (opts.TryGetValue("nomint", out var nomintOpt)) worldDef.Rules.PlayerStationN
 if (opts.TryGetValue("passengers", out var paxOpt)) worldDef.Rules.NpcPassengers = paxOpt == "on";
 // Stationsabstand: --spread on|off (aus = alte Startpositionen und Lücken, Welt bitgleich)
 if (opts.TryGetValue("spread", out var spreadOpt)) worldDef.Rules.StationSpread = spreadOpt == "on";
+// Baustelle ohne Liegeplatz: --sitedock on|off (aus = Ankunft an der Baustelle ist angedockt wie vorher, Welt bitgleich)
+if (opts.TryGetValue("sitedock", out var siteDockOpt)) worldDef.Rules.SiteNoDock = siteDockOpt == "on";
 // Abweichende KI-Ausrüstung: --variants on|off (aus = Werksfits, Welt bitgleich)
 if (opts.TryGetValue("variants", out var variantsOpt)) worldDef.Rules.ShipVariants = variantsOpt == "on";
 // Türme richten aus: --turrets on|off (aus = Türme feuern ohne Ausrichtzeit, Welt bitgleich)
