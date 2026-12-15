@@ -178,6 +178,8 @@ public sealed partial class MyFactionScreen : CommandScreen
 	public string TestForeignOfficeLine { get; private set; } = "";
 	/// <summary>Eigenes Hauptquartier, Selbsttest: Zeile des Hauptquartiers (Name und Unterhalt, oder Vorschau bzw. Grund).</summary>
 	public string TestHqLine { get; private set; } = "";
+	/// <summary>Baustellen-Paket, Selbsttest: Zeile der Polizeiwache (Stationen, oder Vorschau bzw. Grund der Gründung).</summary>
+	public string TestPoliceLine { get; private set; } = "";
 	/// <summary>Welle I: Schlüssel des Knopfs „In Sektor-Behörde umwidmen“ (Selbsttest).</summary>
 	public string TestHqConvertKey { get; private set; } = "";
 	/// <summary>Ausbau Punkt 9, Selbsttest: Zeile des Firmensitzes (Name oder Vorschau bzw. Grund) und der Büros.</summary>
@@ -295,6 +297,38 @@ public sealed partial class MyFactionScreen : CommandScreen
 				y = WrappedText(card, cond + TestHqLine, 20, y, width - 40, 13, offer.Possible ? new Color(Dim, 0.95f) : Orange, 18) + 6;
 				PolicyButton(card, key, "Hauptquartier gründen", 20, y, MathF.Min(320f, width - 40), confirm: true);
 				y += 64;
+			}
+		}
+		// Baustellen-Paket (Handytest „Polizeistation bauen: bei mir nicht sichtbar“): die Wache gab es nur in der Comms-Registry („police:…“), kein Bildschiff bot sie an.
+		// Hier in der Sektorpolitik-Karte wie Behörde/HQ: Zeile je fertiger Wache, Gründen mit Vorschau/Grund (Voraussetzung: fertige eigene Behörde oder HQ im Sektor).
+		TestPoliceLine = "";
+		if (u.Rules.PlayerPolice && u.Rules.FoundingSites)
+		{
+			At(card, Text("Polizeiwache", 16, Cyan), 20, y, width - 40, 22);
+			y += 26;
+			foreach (var st in PlayerPolice.Stations(u))
+			{
+				float up = u.StationTypes.TryGetValue(st.TypeKey, out var ptype) ? PlayerHq.UpkeepPerMinute(u, ptype) : 0f;
+				string line = $"{st.Name} ({u.Sectors[st.Sector].Name}) · Unterhalt {up:0} Cr/min aus deiner Kasse";
+				TestPoliceLine = line;
+				y = WrappedText(card, line, 20, y, width - 40, 14, White, 19) + 4;
+				PolicyButton(card, $"police:close:{st.Id.Value}", "Wache aufgeben", 20, y, MathF.Min(260f, width - 40), confirm: true);
+				y += 64;
+			}
+			if (shipNow is not null && PlayerPolice.HasAuthority(u, shipNow.Sector))
+			{
+				string key = $"police:found:{shipNow.Sector.Value}";
+				var offer = Ctx.Comms.Preview(u, key);
+				TestPoliceLine = offer.Possible ? offer.Preview : offer.Reason ?? "";
+				y = WrappedText(card, "Eigene Wache im Sektor deiner Behörde: Einfluss und Sicherheit (Abdeckung für höhere Sperrstufen), Gericht, Kopfgeld, Reparatur, Hangar. " + TestPoliceLine,
+					20, y, width - 40, 13, offer.Possible ? new Color(Dim, 0.95f) : Orange, 18) + 6;
+				PolicyButton(card, key, "Polizeiwache bauen", 20, y, MathF.Min(320f, width - 40), confirm: true);
+				y += 64;
+			}
+			else if (TestPoliceLine.Length == 0)
+			{
+				TestPoliceLine = "Polizeiwache bauen: braucht eine fertige eigene Sektorbehörde oder ein Hauptquartier im Sektor (und dein Schiff dort).";
+				y = WrappedText(card, TestPoliceLine, 20, y, width - 40, 13, new Color(Dim, 0.95f), 18) + 6;
 			}
 		}
 		// Ausbau Punkt 9: Firmensitz (Befehlsstufe +1, Fehden) und Büros in fremden Sektoren — gründen/aufgeben über die Comms-Registry („firmseat:…“, „office:…“)

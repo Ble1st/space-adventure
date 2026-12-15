@@ -1143,6 +1143,10 @@ alter Weg: sofort fertig; Standardwelt **an**; `Model/EconomyRules.Founding.cs`;
   Spielerfraktion hat keine Polizei“: `Manage` läuft über `NpcFactionIds`, Kauf, Soll aus Territorium und Bedrohung, Zuständigkeit je Fraktion). Ein sauberer Weg wäre, die
   Spielerfraktion in `Manage`/`Desired` aufzunehmen und den Kauf über die Spielerkasse zu buchen — das berührt die Polizeilogik, die Fahndungsstufen des Spielers (er wäre
   sein eigener Verfolger) und die Kassenregeln und braucht eine eigene Entscheidung. Heute stehen dem Spieler Streife/Wache/Geleit als Befehle für seine Kampfschiffe zur Verfügung.
+  **Sichtbar (Handytest „Polizeistation bauen: bei mir nicht sichtbar“):** die Wache gab es nur in der Comms-Registry — kein Bildschirm bot `police:found` an. Jetzt zeigt die
+  Karte „Sektorpolitik“ in **Kommandozentrale → Meine Fraktion** (nach dem Hauptquartier) den Abschnitt „Polizeiwache“: je fertiger Wache eine Zeile mit Unterhalt und
+  „Wache aufgeben“, darunter (mit fertiger Behörde/HQ im Sektor des aktiven Schiffs) die Taste „Polizeiwache bauen“ mit Vorschau bzw. Grund, sonst der Hinweis auf die
+  Voraussetzung. Selbsttest-Stufe 280 prüft die Taste.
 - **Bedienung:** unverändert die Comms-Angebote (`seat:found`, `hq:found`, `firmseat:found`, `office:found`, neu `police:found`); Vorschau und Meldung nennen Stückliste und
   „Baustelle“. Fortschritt: siehe docs/UI.md „Baustellen sichtbar“. Tests `GruendungsBaustellenTests` (10), Selbsttest-Stufe 280 (`SelfTest.Baustellen.cs`). Ältere Selbsttest-Stufen,
   die die Wirkung der fertigen Behörde prüfen (Hauptquartier, Fehden, Welle C/F, Runde 45, ui-check „sitz“), schalten `foundingSites` im Test aus. Der Spielerbot

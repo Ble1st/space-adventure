@@ -118,6 +118,12 @@ public partial class SelfTest
 			}
 			case 300:
 			{
+				// Handytest „Polizeistation bauen: bei mir nicht sichtbar“: die Sektorpolitik-Karte zeigt die Taste (nicht nur die Comms-Registry)
+				_m.TestOpenCcArea(Ui.Screens.CommandAreas.MyFaction);
+				var pb = R45Button(hud.CcMyFaction, "Polizeiwache bauen");
+				Check(pb is not null && pb.State != Ui.Kit.KitButtonState.Disabled, $"BS: Taste „Polizeiwache bauen“ in der Sektorpolitik ({(pb is null ? "fehlt" : hud.CcMyFaction.TestPoliceLine)})");
+				Check(hud.CcMyFaction.TestPoliceLine.Length > 0, $"BS: Karte nennt die Polizeiwache ({hud.CcMyFaction.TestPoliceLine})");
+				_m.TestCloseCommand();
 				Check(PlayerSeats.Seats(u).Count == 1, $"BS: Behörde nach der Montage da ({PlayerSeats.Seats(u).Count})");
 				Check(u.Sectors[_bsNeb].Owner == u.PlayerFaction, "BS: der Sektor gehört jetzt dem Spieler");
 				Check(PlayerFounding.PendingSites(u).Count == 0, "BS: keine Gründungs-Baustelle mehr");
