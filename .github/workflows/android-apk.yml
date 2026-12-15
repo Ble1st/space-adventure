@@ -27,6 +27,11 @@ jobs:
       - name: dotnet build
         run: dotnet build -c Debug
 
+      # Der Loesung-Build prueft NICHT das Godot-Projekt (CLAUDE.md); ohne diesen Schritt brach der C#-Export
+      # im apk-Job still (Debug-Build 76: APK ohne Assemblies, halbe Groesse, Absturz auf dem Geraet) und der Lauf blieb gruen.
+      - name: dotnet build godot (C#-Projekt der Ansicht)
+        run: dotnet build godot -c Debug
+
   apk:
     needs: build
     runs-on: ubuntu-latest
@@ -98,6 +103,12 @@ jobs:
         run: |
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs build/space-adventure.apk | head -2
           "$ANDROID_HOME/build-tools/34.0.0/zipalign" -c 4 build/space-adventure.apk
+          # Godot bricht den Export bei gescheitertem C#-Publish NICHT ab (exit 0, "Failed to build project. Check MSBuild panel")
+          # und baut die APK dann ohne die .NET-Assemblies — halbe Groesse, Absturz beim ersten Bild. Diese Pruefung faengt das auf.
+          unzip -l build/space-adventure.apk | grep -q "assets/.godot/mono/publish/" \
+            || { echo "APK enthaelt keine .NET-Assemblies (dotnet publish im Export gescheitert)"; exit 1; }
+          unzip -l build/space-adventure.apk | grep -q "libmonosgen" \
+            || { echo "APK enthaelt keine Mono-Laufzeit"; exit 1; }
 
       # archive: false lädt die APK unverändert hoch (kein ZIP-Wrapper); der Artefaktname ist dann der Dateiname
       - uses: actions/upload-artifact@v7
