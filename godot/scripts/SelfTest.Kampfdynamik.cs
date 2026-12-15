@@ -19,7 +19,7 @@ public partial class SelfTest
 	ShipId _kdA, _kdB;
 	Encounter? _kdE;
 	long _kdTick = -1;
-	float _kdAngle, _kdPrevAng = float.NaN, _kdMaxSpeed, _kdLastD = float.NaN, _kdPrevD = float.NaN, _kdMarkerDev;
+	float _kdMarkerSum, _kdAngle, _kdPrevAng = float.NaN, _kdMaxSpeed, _kdLastD = float.NaN, _kdPrevD = float.NaN, _kdMarkerDev;
 	int _kdMinima, _kdTicks, _kdMarkerSamples;
 	readonly HashSet<RunPhase> _kdPhases = new();
 
@@ -46,7 +46,7 @@ public partial class SelfTest
 				// Marker liegt zwischen PrevPos und Pos (Interpolation im Tick): Abstand zur Strecke
 				var seg = pa.Pos - pa.PrevPos; float len2 = seg.X * seg.X + seg.Y * seg.Y;
 				float t = len2 < 1e-6f ? 0f : Mathf.Clamp(((mk.Pos - pa.PrevPos).X * seg.X + (mk.Pos - pa.PrevPos).Y * seg.Y) / len2, 0f, 1f);
-				_kdMarkerDev = Mathf.Max(_kdMarkerDev, Vec2.Distance(mk.Pos, pa.PrevPos + seg * t));
+				{ float dv = Vec2.Distance(mk.Pos, pa.PrevPos + seg * t); _kdMarkerDev = Mathf.Max(_kdMarkerDev, dv); _kdMarkerSum += dv; }
 				_kdMarkerSamples++;
 			}
 		}
@@ -92,7 +92,9 @@ public partial class SelfTest
 				Check(_kdMinima >= 2, $"Kampfdynamik: mehrere Anläufe ({_kdMinima} Abstandsminima)");
 				Check(_kdPhases.Contains(RunPhase.Attack) && _kdPhases.Contains(RunPhase.Break), $"Kampfdynamik: Anflug und Ausbrechen ({phases})");
 				Check(_kdMaxSpeed > travel * 0.7f, $"Kampfdynamik: Gefechtstempo nahe Reisetempo ({_kdMaxSpeed:0.0} von {travel:0.0} m/s)");
-				Check(_kdMarkerSamples > 100 && _kdMarkerDev < 3f, $"Kampfdynamik: Marker folgt der Bahn (Abweichung {_kdMarkerDev:0.00} m)");
+				// die Ansicht weicht sich nahe beieinander fliegende Schiffe rein optisch aus (Avoidance, bis ein paar Meter beim Vorbeiflug in 10 m): im Mittel auf der Bahn, höchstens wenige Meter daneben
+				float meanDev = _kdMarkerSamples > 0 ? _kdMarkerSum / _kdMarkerSamples : 99f;
+				Check(_kdMarkerSamples > 100 && meanDev < 1.5f && _kdMarkerDev < 6f, $"Kampfdynamik: Marker folgt der Bahn (Mittel {meanDev:0.00} m, höchstens {_kdMarkerDev:0.00} m)");
 				return true;
 			}
 		}

@@ -160,7 +160,7 @@ public class SektorgroesseTests
     public void Zuruecknehmen_Standardwelt20000_BitgleichMitDemStandVorDerRunde()
     {
         // Der Hash der Standardwelt (Balance-Werkzeug, 20 000 Ticks) vor „Sektorgröße ×2“ (Stand 05bcc53) — mit der Rücknahme wieder derselbe
-        var def = NeueWelt(); RevertSektorgroesse(def);
+        var def = NeueWelt(); RevertSektorgroesse(def); KampfdynamikTests.RevertCombatDynamics(def);
         // seit 05bcc53 dazugekommene Regeln ebenfalls zurück (sonst misst der Test die anderen Pakete mit)
         TestWorlds.RevertWaterStart(def); AbweichendeAusruestungTests.RevertShipVariants(def); FahrgastLinienTests.RevertPassengers(def);
         SpalterNahTests.RevertSplitRange(def); RegierungsunterhaltTests.RevertWelleS(def); BaustellenAndockTests.RevertSiteNoDock(def);

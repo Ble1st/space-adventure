@@ -116,8 +116,19 @@ public sealed class CombatSystem : ISimSystem
         {
             if (p.Active && CombatRefuge.Reached(u, p) && u.Ships.TryGetValue(p.Ship, out var refugee) && CombatRefuge.Escape(u, e, p, refugee)) continue;
             // Phase 25: das aktive Spielerschiff entkommt, sobald es außer Reichweite aller Gegner ist (es „flieht“ durch seine Steuerung)
+            if (p.ClearSince != 0 && (!p.Active || (p.Move != CombatMove.Flee && p.Ship != u.PlayerShip))) p.ClearSince = 0;   // Flucht dauert länger: wer nicht mehr flieht, beginnt neu
             if (!p.Active || (p.Move != CombatMove.Flee && p.Ship != u.PlayerShip)) continue;
             bool clear = CombatSense.EscapeBlock(u, e, p) is null;
+            if (r.FleeHoldTicks > 0)
+            {
+                // Flucht dauert länger: erst nach der Frist ununterbrochen außer Reichweite ist das Entkommen gelungen (Spieler und NPC gleich)
+                if (!clear) p.ClearSince = 0;
+                else
+                {
+                    if (p.ClearSince == 0) p.ClearSince = u.Tick + 1;
+                    clear = u.Tick + 1 - p.ClearSince >= r.FleeHoldTicks;
+                }
+            }
             if (clear)
             {
                 Engage.Leave(u, e, p, CombatExit.Fled);

@@ -42,6 +42,7 @@ public class WelleBTests
     static Universe World(Action<EconomyRules>? tweak = null)
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
+        def.Rules!.CombatDynamics = false; def.Rules.FleeHoldTicks = 0; def.Rules.PoliceHunt = false;   // Kampfdynamik 2: die Messung ist weltpfadabhängig (siehe unten) und auf die alte Bewegung ohne verlängerte Flucht/Polizeijagd kalibriert
         tweak?.Invoke(def.Rules!);
         var u = WorldBuilder.Build(def);
         new SimulationRunner().Run(u, 1);

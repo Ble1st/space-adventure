@@ -28,8 +28,10 @@ public sealed partial class EconomyRules
     public float DynPassShare = 0.35f;
     /// <summary>(2) Seitlicher Abstand des Vorbeiflugs in Mindestabständen (Summe der halben Längen).</summary>
     public float DynPassGapLengths = 3f;
-    /// <summary>(2) Vorhalt höchstens so viele Sekunden.</summary>
-    public float DynLeadSeconds = 1.5f;
+    /// <summary>(2) Gegenanflug: die gemeinsame Ausweichseite wechselt alle so viele Ticks (kein Umrunden in einer Drehrichtung).</summary>
+    public int DynHeadOnSideTicks = 36;
+    /// <summary>(2) Vorhalt: Abfangpunkt (Ziel mit seinem Tempo, eigenes Tempo), höchstens so viele Sekunden voraus.</summary>
+    public float DynLeadSeconds = 4f;
     /// <summary>(2) Anflug höchstens so viele Ticks in Gefechtsnähe (2 × Haltabstand), dann ausbrechen und neu ansetzen (kein Kurvenkampf).</summary>
     public int DynAttackMaxTicks = 24;
     /// <summary>(2) Ausbrechen: Kurs vom Ziel weg, um diesen Winkel zur Seite gedreht (Grad).</summary>
@@ -48,13 +50,29 @@ public sealed partial class EconomyRules
     public float DynJinkChance = 0.3f;
     public float DynJinkDeg = 25f;
     public int DynJinkTicks = 6;
+    /// <summary>(2) … und nur näher als dieses Vielfache des Haltabstands (weiter weg fliegt der Jäger geradeaus).</summary>
+    public float DynJinkRangeShare = 3f;
     /// <summary>(2)/(3) Absetzen bei Schaden: Hülle unter Anteil und Schild unter Anteil → weg vom Ziel (mit Haken), bis der Schild wieder über <see cref="DynRecoverShield"/> ist (höchstens <see cref="DynWithdrawMaxTicks"/>).</summary>
     public float DynWithdrawHull = 0.45f;
     public float DynWithdrawShield = 0.15f;
     public float DynRecoverShield = 0.6f;
     public int DynWithdrawMaxTicks = 80;
-    /// <summary>(3) Pendeln: Halbhub als Anteil des Haltabstands, Quertempo als Anteil des Höchsttempos, Abstandsband ±Anteil.</summary>
+    /// <summary>(3) Breitseite halten: Halbhub des Abstandswechsels als Anteil des Haltabstands, kleiner Quer-Drift als Anteil des Höchsttempos, Abstandsband ±Anteil.</summary>
     public float DynGlideShare = 0.3f;
     public float DynGlideSpeedShare = 0.6f;
+    /// <summary>(3) Abstandswechsel: Tempo als Anteil des Höchsttempos (der Halbhub <see cref="DynGlideShare"/> gilt radial: nah = 1 − Anteil, fern = 1 + Anteil).</summary>
+    /// <summary>Periode des Quer-Pendelns der Breitseiten-Stellung in Ticks (0 = je Strecke die andere Seite).</summary>
+    public int DynGlideWeaveTicks = 30;
+    /// <summary>Verfolgung eines weit entfernten Ziels (Breitseiten-Schiffe): Tempo × Faktor, damit ein gleich schneller Fliehender eingeholt wird.</summary>
+    public float DynPursuitBoost = 1.12f;
+    public float DynGlideRadialShare = 0.6f;
     public float DynGlideBand = 0.15f;
+
+    /// <summary>
+    /// Flucht dauert länger (docs/KAMPF.md „Entkommen dauert“): ein Fliehender gilt erst als entkommen, wenn er <see cref="FleeHoldTicks"/> Ticks lang ununterbrochen
+    /// außer Reichweite blieb (0 = sofort wie bisher), und „außer Reichweite“ heißt <see cref="FleeDistanceFactor"/> × die Reichweite des Verfolgers. Für Spieler und
+    /// NPC gleich; die Verfolger fliegen mit ihrem vollen Tempo hinterher.
+    /// </summary>
+    public int FleeHoldTicks;
+    public float FleeDistanceFactor = 1f;
 }

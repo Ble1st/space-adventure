@@ -78,6 +78,8 @@ if (opts.TryGetValue("giantguns", out var giantOpt)) worldDef.Rules.StationGiant
 if (opts.TryGetValue("motion", out var motionOpt)) worldDef.Rules.EncounterMotion = motionOpt == "on";
 // Dynamisches Gefecht: --dynamics on|off (aus = alte Bewegung, Reisetempo je Tick als Gefechtstempo je Sekunde, Gesamttempo in der Trefferregel)
 if (opts.TryGetValue("dynamics", out var dynOpt)) worldDef.Rules.CombatDynamics = dynOpt == "on";   // Dynamisches Gefecht (Messung vorher/nachher)
+if (opts.TryGetValue("fleehold", out var fhOpt)) worldDef.Rules.FleeHoldTicks = fhOpt == "off" ? 0 : int.TryParse(fhOpt, out var fh) ? fh : 40;   // Flucht dauert länger: --fleehold off|N
+if (opts.TryGetValue("policehunt", out var phOpt)) worldDef.Rules.PoliceHunt = phOpt == "on";   // Polizeijagd: --policehunt on|off
 // Schiffshändler: --shipdealers on|off (aus = kein Vorrat, keine Nachbestellung); --dealerbuys N = Testkauf eines Vorratsschiffs alle N Ticks
 if (opts.TryGetValue("shipdealers", out var sdOpt)) worldDef.Rules.ShipDealers = sdOpt == "on";
 // Wurmlöcher: --wormholes on|off (aus = keine stabilen Paare, keine instabilen; Welt bitgleich)

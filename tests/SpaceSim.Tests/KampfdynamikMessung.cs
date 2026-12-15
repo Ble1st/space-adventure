@@ -23,6 +23,10 @@ public class KampfdynamikMessung
     internal sealed class Track
     {
         public int[] Phases = new int[8];
+        public int[] OrbitPhases = new int[8];
+        public int CurPhase, RunNow, RunMax, OrbitOwn;
+        readonly List<(float Ang, float D)> _hist = new();
+        float _unwrapped;
         public int Ticks, Stand, Orbit, Approach, Retreat, Mixed, Passes, InReach;
         public float Min = float.MaxValue, Max, Swept, Net, SpeedSum, SpeedMax, OmegaSum;
         float _prevAng = float.NaN, _d1 = float.NaN, _d2 = float.NaN, _prevD = float.NaN;
@@ -39,6 +43,8 @@ public class KampfdynamikMessung
             float da = 0f;
             if (!float.IsNaN(_prevAng)) { da = ang - _prevAng; while (da > MathF.PI) da -= 2 * MathF.PI; while (da < -MathF.PI) da += 2 * MathF.PI; Swept += MathF.Abs(da); Net += da; }
             _prevAng = ang;
+            _unwrapped += da;
+            _hist.Add((_unwrapped, d));
             float sp = (pos - prev).Length / dtSec;
             SpeedSum += sp; SpeedMax = MathF.Max(SpeedMax, sp);
             // relative Bewegung zum Ziel: radial (Abstandsänderung) und quer (Winkel × Abstand)
@@ -46,14 +52,40 @@ public class KampfdynamikMessung
             float vt = MathF.Abs(da) * d / dtSec;
             OmegaSum += MathF.Abs(da) * 180f / MathF.PI / dtSec;
             _prevD = d;
+            // eigene Bahn: nur die eigene Bewegung gegen die Sichtlinie zum Ziel (ein querfliegendes Ziel zählt nicht mit)
+            if (d > 1e-3f && sp >= 0.1f * travelPerSec)
+            {
+                var ov = (pos - prev) * (1f / dtSec); var los = rel * (-1f / d);
+                float ot = MathF.Abs(ov.X * los.Y - ov.Y * los.X), orad = ov.X * los.X + ov.Y * los.Y;
+                if (ot > 2f * MathF.Abs(orad)) OrbitOwn++;
+            }
             float rel2 = MathF.Max(sp, (target - targetPrev).Length / dtSec);
             if (rel2 < 0.1f * travelPerSec && MathF.Abs(vr) < 0.1f * travelPerSec && vt < 0.1f * travelPerSec) Stand++;
-            else if (vt > 2f * MathF.Abs(vr)) Orbit++;
+            else if (vt > 2f * MathF.Abs(vr)) { Orbit++; OrbitPhases[CurPhase]++; RunNow++; RunMax = Math.Max(RunMax, RunNow); }
             else if (vr < 0f && -vr > 2f * vt) Approach++;
             else if (vr > 0f && vr > 2f * vt) Retreat++;
             else Mixed++;
+            if (!(rel2 >= 0.1f * travelPerSec || MathF.Abs(vr) >= 0.1f * travelPerSec || vt >= 0.1f * travelPerSec && vt > 2f * MathF.Abs(vr))) RunNow = 0;
+            else if (vt <= 2f * MathF.Abs(vr)) RunNow = 0;
             if (!float.IsNaN(_d2) && _d1 < _d2 && _d1 <= d) Passes++;
             _d2 = _d1; _d1 = d;
+        }
+
+        /// <summary>
+        /// Echtes Kreisen: Anteil der 10-s-Fenster, in denen das Schiff mindestens einen halben Umlauf (netto, eine Drehrichtung) um das Ziel flog und dabei den Abstand
+        /// nur um höchstens den Faktor 1,6 änderte (Verfolgen eines querfliegenden Ziels oder ein Vorbeiflug ist kein Kreisen).
+        /// </summary>
+        public float CircleShare(int window = 40)
+        {
+            int n = 0, total = 0;
+            for (int i = 0; i + window < _hist.Count; i++)
+            {
+                total++;
+                float dmin = float.MaxValue, dmax = 0f;
+                for (int k = i; k <= i + window; k++) { dmin = MathF.Min(dmin, _hist[k].D); dmax = MathF.Max(dmax, _hist[k].D); }
+                if (MathF.Abs(_hist[i + window].Ang - _hist[i].Ang) >= MathF.PI && dmax <= 1.6f * MathF.Max(1f, dmin)) n++;
+            }
+            return total == 0 ? 0f : n / (float)total;
         }
 
         public float Share(int n) => Ticks == 0 ? 0f : n / (float)Ticks;
@@ -65,7 +97,7 @@ public class KampfdynamikMessung
         public List<string> Trace = new();
 
         public string Line(string who, float travel) =>
-            $"{who,-30} {Ticks,5}T | d {Min,5:0}–{Max,5:0} | Winkel ges. {Revolutions,4:0.0} netto {NetRevolutions,4:0.0} U | ω {MeanOmega,5:0.0}°/s | Kreisen {Share(Orbit),4:P0} Anflug {Share(Approach),4:P0} Rückzug {Share(Retreat),4:P0} gemischt {Share(Mixed),4:P0} Stehen {Share(Stand),4:P0} | Annäh. {Passes,3} | v Ø {MeanSpeed,5:0.0} max {SpeedMax,5:0.0} E/s (Reise {travel,5:0.0}) | in Reichw. {Share(InReach),4:P0} | Phasen A/P/B/W/G/R {string.Join("/", Phases.Skip(1).Take(6).Select(n => (Ticks == 0 ? 0 : 100 * n / Ticks).ToString()))}";
+            $"{who,-30} {Ticks,5}T | d {Min,5:0}–{Max,5:0} | Winkel ges. {Revolutions,4:0.0} netto {NetRevolutions,4:0.0} U | ω {MeanOmega,5:0.0}°/s | Kreisen {Share(Orbit),4:P0} Anflug {Share(Approach),4:P0} Rückzug {Share(Retreat),4:P0} gemischt {Share(Mixed),4:P0} Stehen {Share(Stand),4:P0} | Annäh. {Passes,3} | v Ø {MeanSpeed,5:0.0} max {SpeedMax,5:0.0} E/s (Reise {travel,5:0.0}) | in Reichw. {Share(InReach),4:P0} | Phasen A/P/B/W/G/R {string.Join("/", Phases.Skip(1).Take(6).Select(n => (Ticks == 0 ? 0 : 100 * n / Ticks).ToString()))} | Kreisen eig. {Share(OrbitOwn),4:P0} | Kreisen echt {CircleShare(),4:P0} | längste Kreis-Serie {RunMax / 4f,4:0.0} s | Kreisen in {string.Join("/", OrbitPhases.Skip(1).Take(6).Select(n => (Ticks == 0 ? 0 : 100 * n / Ticks).ToString()))}";
     }
 
     internal static Universe World(bool? dynamic = null, ulong seed = 3)
@@ -122,7 +154,7 @@ public class KampfdynamikMessung
                 if (e.Of(id) is not { Active: true } p || p.Move == CombatMove.Flee) continue;
                 if (e.Of(p.Target) is not { Active: true } tp) continue;
                 var ship = u.Ships[id];
-                tr.Phases[(int)p.Run]++;
+                tr.Phases[(int)p.Run]++; tr.CurPhase = (int)p.Run;
                 tr.Trace.Add(FormattableString.Invariant($"{t},{p.Pos.X:0.00},{p.Pos.Y:0.00},{tp.Pos.X:0.00},{tp.Pos.Y:0.00},{(int)p.Run},{p.Dir.X:0.000},{p.Dir.Y:0.000}"));
                 tr.Add(p.Pos, p.PrevPos, tp.Pos, tp.PrevPos, Travel.SpeedOf(ship) / SimClock.TickInterval, CombatSense.MaxRange(u, ship), SimClock.TickInterval);
             }
@@ -190,7 +222,7 @@ public class KampfdynamikMessung
         bool? dyn = Environment.GetEnvironmentVariable("SPACESIM_DYN") switch { "on" => true, "off" => false, _ => null };
         _out.WriteLine($"Schalter combatDynamics: {(dyn?.ToString() ?? "Standardwelt")}");
         _out.WriteLine(Header);
-        foreach (var (a, b) in new[] { ("falcon", "corsair"), ("corsair", "corsair"), ("falcon", "falcon"), ("corvette", "corsair"), ("corvette", "corvette"), ("destroyer", "corsair"), ("bastion", "bastion") })
+        foreach (var (a, b) in new[] { ("falcon", "corsair"), ("corsair", "corsair"), ("falcon", "falcon"), ("corvette", "corsair"), ("corvette", "corvette"), ("destroyer", "corsair"), ("bastion", "bastion"), ("destroyer", "destroyer"), ("battlecruiser", "destroyer"), ("gunboat", "gunboat"), ("warden", "corsair"), ("missile_boat", "falcon") })
         {
             var u = World(dyn);
             var r = Duel(u, a, b);

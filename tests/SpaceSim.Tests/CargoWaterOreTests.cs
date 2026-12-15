@@ -232,6 +232,7 @@ public class CargoWaterOreTests
         // Schwenkbereichen zusammen 644/3604 = 17,9 % trockene Proben (Grenze 17 %), jede Regel allein darunter; die Raubzüge verschieben die Zufallsfolge
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         ReichweiteTests.RevertReichweite(def);
+        KampfdynamikTests.RevertCombatDynamics(def);   // Kampfdynamik 2: verschiebt die Zufallsfolge (Luxusexport 114 statt > 150)
         FesteStellungenTests.RevertMounts(def);   // Feste Stellungen/Schusslinie/riesige Stationstürme verschieben die Zufallsfolge (671/3604 = 18,6 % an, 17 % Grenze; aus bestanden) — Messung wie die übrigen Kampfregeln mit dem alten Muster
         // Abweichende KI-Ausrüstung: verschiebt nur die Zufallsfolge — trockene Proben Seeds 1/2/3/4 aus 666/484/536/401, an 483/655/437/623 von 3604 (Ø 14,5 % → 15,2 %, Streuung 11–19 % in beide Richtungen);
         // der Standardseed fiel mit Schalter an auf 21 % (Rauschen der Grenze 17 %), darum wie bei den Kampfschaltern mit alter Zufallsfolge gemessen

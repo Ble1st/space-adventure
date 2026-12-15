@@ -88,6 +88,8 @@ public sealed class CombatParticipant
     public int RunSide;
     /// <summary>Dynamisches Gefecht: fester Kurs des Ausbrechens (Peilung in Grad).</summary>
     public float RunHeading;
+    /// <summary>Flucht dauert länger (<see cref="EconomyRules.FleeHoldTicks"/>): Tick + 1, seit dem der Fliehende ununterbrochen außer Reichweite ist (0 = nicht). Gespeichert und gehasht nur, wenn gesetzt.</summary>
+    public long ClearSince;
     /// <summary>Phase 25: abgeleitet = <see cref="Encounter.Spatial"/> des Gefechts (Abstand aus <see cref="Pos"/> statt <see cref="X"/>); nicht gespeichert.</summary>
     public bool InSpace;
 

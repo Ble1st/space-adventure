@@ -41,6 +41,7 @@ public static class PoliceCommands
             return;
         }
         if (p.Command is PursueCommand) return;
+        if (PoliceHunt.Holding(u, p)) return;   // Polizeijagd: herbeigerufen, wartet auf den Verband
         // Wirtschaftsstationen halten stand: Alarm einer eigenen oder verbündeten Wirtschaftsstation in Reichweite geht vor Geleit und Streife
         if (Combat.EconomicHoldout.AlarmSectorFor(u, p) is { } alarm)
         {

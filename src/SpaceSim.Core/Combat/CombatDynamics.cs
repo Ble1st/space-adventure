@@ -150,17 +150,23 @@ public static class CombatDynamics
             }
             case RunPhase.Glide:
             {
-                // Abstand halten (radial), quer pendeln (Flanke wechselt nach der Strecke), Bug zum Ziel (Bugwaffen) oder Breitseite (quer zur Ziellinie)
+                // Breitseiten-Stellung halten: der Abstand wechselt zwischen nah und fern (radial, je Strecke die andere Seite des Bandes), quer nur ein kleiner Drift —
+                // kein Umrunden. Bug zum Ziel (Bugwaffen) oder Breitseite (quer zur Ziellinie).
                 int legs = GlideTicks(r, i, wanted);
                 if (inPhase >= legs) { p.RunSide = -side; side = -side; p.RunSince = now; }
                 var perp = new Vec2(-toward.Y, toward.X);
-                float err = dist - wanted;
-                float band = wanted * r.DynGlideBand;
-                float radial = MathF.Abs(err) <= band * 0.25f ? 0f : Math.Clamp(err / MathF.Max(1f, wanted * 0.5f), -1f, 1f) * full;
-                bool far = err > wanted * 0.4f || (i.Reach > 0f && dist > i.Reach);
-                var v = toward * radial + perp * (far ? 0f : side * full * r.DynGlideSpeedShare);
+                float want = wanted * (1f - side * r.DynGlideShare);
+                if (i.Reach > 0f) want = MathF.Min(want, i.Reach * 0.9f);
+                want = MathF.Max(want, minGapFor(i) * 3f);
+                float err = dist - want;
+                float radial = MathF.Abs(err) <= wanted * r.DynGlideBand * 0.25f ? 0f : Math.Clamp(err / MathF.Max(1f, wanted * 0.25f), -1f, 1f) * full * r.DynGlideRadialShare;
+                // Quertempo pendelt sinusförmig hin und her (Netto-Weg ≈ 0, kein Umrunden), schwächt aber die Trefferchance (Quertempo-Term) wie ein Ausweichen
+                float weave = r.DynGlideWeaveTicks > 0 ? MathF.Sin(2f * MathF.PI * (now + (ship.Id.Value % 7) * 9) / r.DynGlideWeaveTicks) : side;
+                bool far = dist > wanted * 1.6f || (i.Reach > 0f && dist > i.Reach);
+                var v = toward * (far ? full * r.DynPursuitBoost : radial) + perp * (far ? 0f : weave * full * r.DynGlideSpeedShare);
                 float vl = v.Length;
-                if (vl > full && vl > 1e-6f) v = v * (full / vl);
+                float vmax = far ? full * r.DynPursuitBoost : full;
+                if (vl > vmax && vl > 1e-6f) v = v * (vmax / vl);
                 slide = v;
                 face = far || HasBowGuns(u, ship) ? toward : perp * (float)(((ship.Id.Value & 1) == 0) ? 1 : -1);
                 break;
@@ -169,21 +175,21 @@ public static class CombatDynamics
             {
                 float pass = MathF.Max(wanted * r.DynPassShare, minGap * 3f);
                 // Vorbeiflug an der Flanke des Anlaufs (wechselt je Anlauf: kein Umrunden in eine Richtung); greift das Ziel selbst gerade mich an (Gegenanflug), immer
-                // rechts vorbei — feste Regel für beide, damit sie zu verschiedenen Seiten ausweichen statt aufeinander zu. Rotten mit wachsendem Seitenabstand.
+                // dieselbe Seite (relativ zum eigenen Kurs) für beide, damit sie zu verschiedenen Seiten ausweichen statt aufeinander zu; die Seite wechselt im gemeinsamen Takt (<see cref="EconomyRules.DynHeadOnSideTicks"/>), sonst umrunden sich zwei Gegner Pass für Pass in einer Drehrichtung. Rotten mit wachsendem Seitenabstand.
                 bool headOn = target.Run is RunPhase.Attack or RunPhase.Pass && target.Target == p.Ship;
-                float gap = (headOn ? 1f : side) * minGap * MathF.Max(1f, r.DynPassGapLengths) * (1f + 0.5f * MathF.Min(3, Rank(e, p)));
+                float gap = (headOn ? HeadOnSide(u, now) : side) * minGap * MathF.Max(1f, r.DynPassGapLengths) * (1f + 0.5f * MathF.Min(3, Rank(e, p)));
                 if (p.Run == RunPhase.Attack)
                 {
                     // Vorhalt: wohin das Ziel fliegt, seitlich versetzt auf die Vorbeiflug-Bahn der eigenen Flanke
                     var tv = float.IsNaN(target.PrevPos.X) ? default : (target.Pos - target.PrevPos) * (1f / tick);
-                    float lead = Math.Clamp(dist / MathF.Max(1f, full), 0f, r.DynLeadSeconds);
+                    float lead = InterceptSeconds(i.Target - i.Pos, tv, full * 0.9f, r.DynLeadSeconds);
                     var aimC = i.Target + tv * lead;
                     var la = aimC - i.Pos;
                     float ll = la.Length;
                     var ln = ll > 1e-4f ? la * (1f / ll) : toward;
                     var aim = aimC + new Vec2(-ln.Y, ln.X) * gap - i.Pos;
                     face = aim.Length > 1e-4f ? aim.Normalized() : toward;
-                    if (dist > pass * 1.6f) face = Rotate(face, jink);
+                    if (dist > pass * 1.6f && dist < wanted * r.DynJinkRangeShare) face = Rotate(face, jink);   // Haken nur im Gefechtsbereich, nicht beim Nachsetzen auf ein fliehendes Ziel (Zickzack kostet Tempo)
                     if (dist < pass) Set(p, RunPhase.Pass, now);
                     else if (dist < wanted && Angle(i.Dir, toward) > 100f) StartBreak(u, p, ship, toward, side, now);   // Ziel ist hinter mir
                     // Kurvenkampf vermeiden: kommt der Bug nicht auf die Anflugbahn (beide drehen umeinander) oder dauert der Anflug zu lange → ausbrechen, neu ansetzen
@@ -229,6 +235,27 @@ public static class CombatDynamics
         return new CombatPilotStep(pos, dir, (pos - i.Pos).Length / seconds);
     }
 
+    /// <summary>Gemeinsame Ausweichseite im Gegenanflug (aus dem Tick, damit beide dieselbe wählen): wechselt alle <see cref="EconomyRules.DynHeadOnSideTicks"/> Ticks.</summary>
+    static float HeadOnSide(Universe u, long now) => (now / Math.Max(1, u.Rules.DynHeadOnSideTicks)) % 2 == 0 ? 1f : -1f;
+
+    static float minGapFor(in CombatPilotInput i) => MathF.Max(0.5f, i.MinGap);
+
+    /// <summary>Abfangzeit: kleinste positive Zeit t mit |r + v·t| = s·t (Vorhalt auf ein querfliegendes Ziel statt Verfolgungskurve), höchstens <paramref name="cap"/>; 0 = kein Abfangen möglich.</summary>
+    internal static float InterceptSeconds(Vec2 r, Vec2 v, float s, float cap)
+    {
+        float a = v.Dot(v) - s * s, b = 2f * r.Dot(v), c = r.Dot(r);
+        float t;
+        if (MathF.Abs(a) < 1e-4f) t = b < -1e-6f ? -c / b : 0f;
+        else
+        {
+            float disc = b * b - 4f * a * c;
+            if (disc < 0f) return MathF.Min(cap, MathF.Sqrt(c) / MathF.Max(1f, s));
+            float sq = MathF.Sqrt(disc), t1 = (-b - sq) / (2f * a), t2 = (-b + sq) / (2f * a);
+            t = t1 > 0f && t2 > 0f ? MathF.Min(t1, t2) : MathF.Max(t1, t2);
+        }
+        return Math.Clamp(t, 0f, cap);
+    }
+
     /// <summary>Feste Zahl 0..1 aus zwei Werten (kein Zufallszug).</summary>
     static float Hash01(int a, long b)
     {
@@ -240,8 +267,8 @@ public static class CombatDynamics
     /// <summary>Ticks je Pendelstrecke: 2 × Halbhub (Anteil × Haltabstand) bei Quertempo, 40 … 240.</summary>
     static int GlideTicks(EconomyRules r, in CombatPilotInput i, float wanted)
     {
-        float v = MathF.Max(0.5f, i.MaxSpeed * MathF.Max(0.05f, r.DynGlideSpeedShare));
+        float v = MathF.Max(0.5f, i.MaxSpeed * MathF.Max(0.05f, r.DynGlideRadialShare));
         float seconds = 2f * r.DynGlideShare * wanted / v;
-        return Math.Clamp((int)MathF.Ceiling(seconds / SimClock.TickInterval), 40, 240);
+        return Math.Clamp((int)MathF.Ceiling(seconds / SimClock.TickInterval) + 20, 40, 260);
     }
 }

@@ -43,6 +43,7 @@ public static class TestWorlds
     {
         var def = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson());
         SektorgroesseTests.RevertSektorgroesse(def);
+        def.Rules!.FleeHoldTicks = 0; def.Rules.PoliceHunt = false;   // Kampfdynamik 2: die Runde-44-Kalibrierung kennt weder verlängerte Flucht noch Polizeijagd
         tweak?.Invoke(def);
         return WorldBuilder.Build(def, seed);
     }
@@ -95,6 +96,8 @@ public static class TestWorlds
         def.Rules.NpcPassengers = Environment.GetEnvironmentVariable("SPACESIM_PAX") == "on";   // Fahrgastsystem: ältere Tests sind auf die Welt ohne Linienverkehr kalibriert (FahrgastLinienTests: eigens an)
         def.Rules.SiteNoDock = Environment.GetEnvironmentVariable("SPACESIM_SITEDOCK") == "on";   // Baustelle ohne Liegeplatz: ältere Tests docken an Baustellen an (BaustellenAndockTests: eigens an)
         def.Rules.CombatDynamics = Environment.GetEnvironmentVariable("SPACESIM_DYN") == "on";   // Dynamisches Gefecht: ältere Kampftests sind auf die alte Bewegung und Tempo-Lesart kalibriert (KampfdynamikTests: eigens an)
+        def.Rules.FleeHoldTicks = 0;   // Flucht dauert länger: ältere Tests erwarten das sofortige Entkommen (Kampfdynamik-Tests schalten eigens ein)
+        def.Rules.PoliceHunt = Environment.GetEnvironmentVariable("SPACESIM_HUNT") == "on";   // Polizeijagd: ältere Tests erwarten die alte Festnahme
         return def;
     }
 

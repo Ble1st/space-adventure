@@ -46,6 +46,7 @@ public partial class Main : Node3D
 		def.Rules.FixedMounts = false; def.Rules.LineOfFire = false; def.Rules.StationGiantGuns = false;   // feste Stellungen/Schusslinie/riesige Stationstürme: ältere Prüfstufen sind auf die alten Gefechtswerte kalibriert (Stufe 240 schaltet eigens ein)
 		def.Rules.ShipVariants = false;   // Abweichende KI-Ausruestung: Pruefstufen erwarten Werksfits (Stufe 260 schaltet eigens ein)
 		def.Rules.EncounterMotion = false;   // NPC-Bewegung bei Begegnungen: Startabstand und Bahnen der Prüfstufen sind auf die feste Bewegung kalibriert (Stufe 220 schaltet eigens ein)
+		def.Rules.FleeHoldTicks = 0; def.Rules.PoliceHunt = false;   // Flucht dauert länger / Polizeijagd: ältere Prüfstufen erwarten das sofortige Entkommen und die alte Festnahme (Stufe 350/351 schalten eigens ein)
 		def.Rules.CombatDynamics = false;   // Dynamisches Gefecht: ältere Prüfstufen sind auf die alte Bewegung kalibriert (Stufe 350 schaltet eigens ein)
 		if (def.Player?.StartOptions?.Find(o => o.Key == "war") is { Scenario: { } war }) war.Wingmen = new() { "bastion", "bastion", "bastion" };   // Fehlerrunde: Kriegstest-Verband mit Zerstörern gilt für die ausgelieferten Regeln; die Prüfstufen (85, 88, 140 …) sind auf vier Bollwerke mit den alten Gefechtswerten kalibriert (KriegstestStandardTests prüft das neue Paket)
 	}

@@ -122,6 +122,7 @@ public static class CombatSense
         {
             var qShip = u.Ships[q.Ship];
             float theirs = MathF.Max(r.CombatMinEscapeDistance, r.RoleDistances ? SafeDistance(u, qShip, u.Ships.GetValueOrDefault(p.Ship)) : MaxRange(u, qShip));   // Rolle: gelungen, sobald die Gegnerchance unter RetreatChance fällt
+            if (r.FleeHoldTicks > 0) theirs *= MathF.Max(1f, r.FleeDistanceFactor);   // Flucht dauert länger: weiter weg als die Reichweite des Verfolgers
             float d = Distance(p, q);
             if (d <= MathF.Max(theirs, own))
                 return d <= theirs ? $"{Who(u, u.Ships[q.Ship])} in Reichweite ({d:0} von {theirs:0} m)" : $"eigene Waffen feuern noch ({d:0} m)";
@@ -304,7 +305,7 @@ public sealed class PoliceTactic : ICombatTactic
     {
         var nearest = CombatSense.Nearest(u, e, self);
         if (nearest is null) return new TacticDecision(default, CombatMove.Hold, 0f, PowerMode.Balanced, false, false);
-        if (ship.Hull < u.Rules.PoliceRetreatHull * ship.MaxHull) return new TacticDecision(nearest.Ship, CombatMove.Flee, 0f, PowerMode.Engine, true, false);
+        if (ship.Hull < u.Rules.PoliceRetreatHull * ship.MaxHull || PoliceHunt.ShouldRetreat(u, e, self)) return new TacticDecision(nearest.Ship, CombatMove.Flee, 0f, PowerMode.Engine, true, false);   // Polizeijagd: auch bei Unterlegenheit
         var target = CombatSense.Focus(u, e, self, ship, null) ?? CombatSense.KeepTarget(u, e, self, nearest)!;   // Phase 27: Fokusfeuer
         float preferred = CombatSense.Preferred(u, ship);
         var mode = CombatSense.Distance(self, target) > preferred * 1.15f ? PowerMode.Engine : PowerMode.Weapons;   // verfolgt, solange der Gegner in Reichweite ist

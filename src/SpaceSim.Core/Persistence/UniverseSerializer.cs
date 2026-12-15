@@ -295,7 +295,7 @@ public static class UniverseSerializer
                     LastShotTick = p.LastShotTick != 0 ? p.LastShotTick : null,   // Runde 6
                     CastOffUntil = p.CastOffUntil != 0 ? p.CastOffUntil : null,   // Phase 32
                     AimTarget = p.AimTarget.Value,   // Türme richten aus (Linien-Gefecht)
-                    Run = p.Run != 0 ? new[] { (long)p.Run, p.RunSince, p.RunSide, BitConverter.SingleToInt32Bits(p.RunHeading) } : null,   // Dynamisches Gefecht
+                    Run = p.Run != 0 || p.ClearSince != 0 ? new[] { (long)p.Run, p.RunSince, p.RunSide, BitConverter.SingleToInt32Bits(p.RunHeading), p.ClearSince } : null,   // Dynamisches Gefecht
                 }).ToList(),
             }).ToList();
         foreach (var g in u.Goods.Values.OrderBy(g => g.Id.Value))
@@ -767,6 +767,7 @@ public static class UniverseSerializer
                         AimTarget = new ShipId(p.AimTarget),
                         Run = p.Run is { Length: >= 3 } rn ? (Combat.RunPhase)rn[0] : Combat.RunPhase.None, RunSince = p.Run is { Length: >= 3 } rs ? rs[1] : 0, RunSide = p.Run is { Length: >= 3 } rd ? (int)rd[2] : 0,
                         RunHeading = p.Run is { Length: >= 4 } rh ? BitConverter.Int32BitsToSingle((int)rh[3]) : 0f,
+                        ClearSince = p.Run is { Length: >= 5 } rc ? rc[4] : 0,
                     }).ToList(),
                 });
         // Phase 25: abgeleitete Raumkennung, Zwischenbild = Position — außer das Vorbild war gespeichert (Zieltempo des Folge-Flugs, sonst nach dem Laden nicht bitgleich)

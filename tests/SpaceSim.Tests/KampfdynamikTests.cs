@@ -24,6 +24,8 @@ public class KampfdynamikTests
     {
         var r = def.Rules ??= new EconomyRules();
         r.CombatDynamics = false;
+        r.FleeHoldTicks = 0; r.FleeDistanceFactor = 1f;
+        r.PoliceHunt = false;
     }
 
     [Fact]
@@ -90,17 +92,75 @@ public class KampfdynamikTests
         }
     }
 
-    [Fact]
-    public void Grossschiff_pendelt_quer_und_haelt_Abstand()
+    [Theory]
+    [InlineData("bastion", "bastion")]
+    [InlineData("destroyer", "destroyer")]
+    [InlineData("gunboat", "gunboat")]
+    public void Grossschiff_haelt_Breitseite_und_wechselt_den_Abstand_statt_zu_kreisen(string a, string b)
     {
         var u = World(true);
-        var r = Duel(u, "bastion", "bastion", 1200);
+        var r = Duel(u, a, b, 1200);
         var tr = r.Tracks.First().Value;
-        _out.WriteLine(tr.Line("Bollwerk", 16.4f));
-        Assert.True(tr.Phases[(int)RunPhase.Glide] > tr.Ticks / 2, "pendelt");
+        _out.WriteLine(tr.Line(a, 16.4f));
+        Assert.True(tr.Phases[(int)RunPhase.Glide] > tr.Ticks / 2, "hält Stellung");
         Assert.Equal(0, tr.Phases[(int)RunPhase.Attack] + tr.Phases[(int)RunPhase.Pass]);
         Assert.True(tr.NetRevolutions < 0.3f, $"kreist: {tr.NetRevolutions:0.00} Umläufe");
-        Assert.True(tr.Min > 100f, $"zu nah: {tr.Min:0}");
+        // (das Quer-Pendeln der Breitseite zählt als Quertempo, aber nicht als Umrunden: netto 0 und kein halber Umlauf in 10 s, siehe unten)
+        Assert.True(tr.CircleShare() < 0.02f, "kein halber Umlauf in 10 s");
+        Assert.True(tr.Max - tr.Min > 25f, $"Abstand wechselt nicht ({tr.Min:0}–{tr.Max:0})");
+        Assert.True(tr.Min > 60f, $"zu nah: {tr.Min:0}");
+    }
+
+    [Theory]
+    [InlineData("falcon", "corsair")]
+    [InlineData("corsair", "corsair")]
+    [InlineData("falcon", "falcon")]
+    public void Jaeger_umrunden_sich_nicht_in_eine_Drehrichtung(string a, string b)
+    {
+        var u = World(true);
+        var r = Duel(u, a, b);
+        foreach (var tr in r.Tracks.Values.Where(t => t.Ticks > 120))
+        {
+            Assert.True(tr.CircleShare() < 0.02f, $"{a}/{b}: halber Umlauf in 10 s bei gleichem Abstand ({tr.CircleShare():P0})");
+            Assert.True(tr.NetRevolutions / (tr.Ticks / 240f) < 1.2f, $"{a}/{b}: netto {tr.NetRevolutions:0.0} Umläufe");
+        }
+    }
+
+    [Fact]
+    public void Flucht_dauert_laenger_als_ohne_Schalter()
+    {
+        int Time(int hold, out string outcome)
+        {
+            var u = World(true);
+            u.Rules.FleeHoldTicks = hold; u.Rules.FleeDistanceFactor = hold > 0 ? 1.3f : 1f;
+            var r = Duel(u, "corvette", "corsair");
+            outcome = r.Outcome;
+            return r.Ticks;
+        }
+        int off = Time(0, out var o0), on = Time(40, out var o1);
+        _out.WriteLine($"Flucht Korsar vor Korvette: aus {off / 4f:0} s ({o0}), an {on / 4f:0} s ({o1})");
+        Assert.Equal("fled", o0); Assert.Equal("fled", o1);
+        Assert.True(on >= off + 40, $"Flucht nicht länger: {off} → {on} Ticks");
+    }
+
+    [Fact]
+    public void Flucht_Frist_wird_gespeichert_und_gehasht()
+    {
+        var u = World(true);
+        var me = u.Ships[u.PlayerShip];
+        Place(u, me, Nebelmark, new Vec2(-900f, -900f));
+        u.PlayerSector = Nebelmark;
+        var (sa, sb) = Pair(u, "corvette", "corsair", new Vec2(60f, 0f), new Vec2(-60f, 0f));
+        var e = Engage.StartIntercept(u, sa, sb);
+        var runner = new SimulationRunner();
+        for (int t = 0; t < 120 && !e.Participants.Any(p => p.ClearSince != 0); t++) runner.Step(u);
+        Assert.Contains(e.Participants, p => p.ClearSince != 0);
+        var h0 = UniverseHash.Compute(u);
+        var (v, _) = SaveGameJson.Read(SaveGameJson.Write(u, DateTimeOffset.UnixEpoch));
+        Assert.Equal(h0, UniverseHash.Compute(v));
+        var runner2 = new SimulationRunner();
+        for (int t = 0; t < 120; t++) { runner.Step(u); runner2.Step(v); }
+        Assert.Equal(UniverseHash.Compute(u), UniverseHash.Compute(v));
     }
 
     [Fact]
