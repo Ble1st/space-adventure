@@ -18,13 +18,28 @@ Exitcode 0 = inhaltlich gleich (innerhalb der Toleranz), 1 = echte Aenderung, 2 
 """
 
 import json
+import os
+import re
 import struct
 import subprocess
 import sys
 import difflib
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
+GIT_REV = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
+
 COMP = {5120: ("b", 1), 5121: ("B", 1), 5122: ("h", 2), 5123: ("H", 2), 5125: ("I", 4), 5126: ("f", 4)}
 NCOMP = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT2": 4, "MAT3": 9, "MAT4": 16}
+
+
+def repo_path(spec):
+    """Loest einen Pfad auf und erzwingt, dass er im Repository liegt (kein Path Traversal)."""
+    p = os.path.realpath(spec if os.path.isabs(spec) else os.path.join(REPO, spec))
+    if p != REPO and not p.startswith(REPO + os.sep):
+        print(f"Pfad liegt ausserhalb des Repos: {spec}", file=sys.stderr)
+        sys.exit(2)
+    return p
 
 
 def read_glb(data):
@@ -87,9 +102,14 @@ def structure(js):
 
 
 def load(spec, git_rev):
+    p = repo_path(spec)
+    rel = os.path.relpath(p, REPO)
     if git_rev:
-        return subprocess.run(["git", "show", f"{git_rev}:{spec}"], check=True, capture_output=True).stdout
-    with open(spec, "rb") as f:
+        if not GIT_REV.fullmatch(git_rev):
+            print(f"Ungueltige Git-Revision: {git_rev}", file=sys.stderr)
+            sys.exit(2)
+        return subprocess.run(["git", "show", f"{git_rev}:{rel}"], check=True, capture_output=True).stdout
+    with open(p, "rb") as f:
         return f.read()
 
 

@@ -251,11 +251,20 @@ def analyse(path, tol, want_sunk=False):
     return verts, infos, res
 
 
+def repo_file(p):
+    """Loest einen Pfad auf und erzwingt, dass er im Repository liegt (kein Path Traversal)."""
+    q = os.path.realpath(p if os.path.isabs(p) else os.path.join(REPO, p))
+    if q != REPO and not q.startswith(REPO + os.sep):
+        sys.exit(f"Pfad liegt ausserhalb des Repos: {p}")
+    return q
+
+
 def main():
     opt = parse_args()
+    allow_path = repo_file(opt["allow"])
     allow = {}
-    if os.path.isfile(opt["allow"]):
-        allow = json.load(open(opt["allow"], encoding="utf-8"))
+    if os.path.isfile(allow_path):
+        allow = json.load(open(allow_path, encoding="utf-8"))
     total_bad = 0
     out_lines = []
     for d in opt["dirs"]:
@@ -292,7 +301,7 @@ def main():
                     total_bad += 1
     print(f"\nSchwebende Teile gesamt (nicht erlaubt): {total_bad}")
     if opt["report"]:
-        open(opt["report"], "w", encoding="utf-8").write("\n".join(out_lines))
+        open(repo_file(opt["report"]), "w", encoding="utf-8").write("\n".join(out_lines))
     sys.exit(1 if total_bad else 0)
 
 

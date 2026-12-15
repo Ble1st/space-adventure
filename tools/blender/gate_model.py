@@ -78,32 +78,32 @@ def field_material(f, simple):
     if simple:  # fuer den glTF-Export: Konstanten
         b.inputs["Emission Color"].default_value = (*c0, 1)
         b.inputs["Alpha"].default_value = max(al, 0.05) * 0.7
-        return m
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
-    comb = nt.nodes.new("ShaderNodeCombineXYZ")
-    ln = nt.nodes.new("ShaderNodeVectorMath"); ln.operation = "LENGTH"
-    mul = nt.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"
-    mul.inputs[1].default_value = 1.0 / R_OPEN
-    ramp = nt.nodes.new("ShaderNodeValToRGB")
-    wave = nt.nodes.new("ShaderNodeTexWave"); wave.wave_type = "RINGS"
-    wave.inputs["Scale"].default_value = 0.9
-    wave.inputs["Distortion"].default_value = 2.0
-    mw = nt.nodes.new("ShaderNodeMath"); mw.operation = "MULTIPLY_ADD"
-    mw.inputs[1].default_value = 0.8; mw.inputs[2].default_value = 0.55
-    ak = nt.nodes.new("ShaderNodeMath"); ak.operation = "MULTIPLY"; ak.inputs[1].default_value = al
-    L = nt.links
-    L.new(tc.outputs["Object"], sep.inputs[0])
-    L.new(sep.outputs["X"], comb.inputs["X"]); L.new(sep.outputs["Z"], comb.inputs["Z"])
-    L.new(comb.outputs[0], ln.inputs[0]); L.new(ln.outputs["Value"], mul.inputs[0])
-    e = ramp.color_ramp.elements
-    e[0].position, e[0].color = 0.0, (*c0, 1)
-    e[1].position, e[1].color = 1.0, (*c1, 1)
-    L.new(mul.outputs[0], ramp.inputs["Fac"])
-    L.new(ramp.outputs["Color"], b.inputs["Emission Color"])
-    L.new(tc.outputs["Object"], wave.inputs["Vector"])
-    L.new(wave.outputs["Fac"], mw.inputs[0]); L.new(mw.outputs[0], ak.inputs[0])
-    L.new(ak.outputs[0], b.inputs["Alpha"])
+    else:
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        comb = nt.nodes.new("ShaderNodeCombineXYZ")
+        ln = nt.nodes.new("ShaderNodeVectorMath"); ln.operation = "LENGTH"
+        mul = nt.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"
+        mul.inputs[1].default_value = 1.0 / R_OPEN
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        wave = nt.nodes.new("ShaderNodeTexWave"); wave.wave_type = "RINGS"
+        wave.inputs["Scale"].default_value = 0.9
+        wave.inputs["Distortion"].default_value = 2.0
+        mw = nt.nodes.new("ShaderNodeMath"); mw.operation = "MULTIPLY_ADD"
+        mw.inputs[1].default_value = 0.8; mw.inputs[2].default_value = 0.55
+        ak = nt.nodes.new("ShaderNodeMath"); ak.operation = "MULTIPLY"; ak.inputs[1].default_value = al
+        L = nt.links
+        L.new(tc.outputs["Object"], sep.inputs[0])
+        L.new(sep.outputs["X"], comb.inputs["X"]); L.new(sep.outputs["Z"], comb.inputs["Z"])
+        L.new(comb.outputs[0], ln.inputs[0]); L.new(ln.outputs["Value"], mul.inputs[0])
+        e = ramp.color_ramp.elements
+        e[0].position, e[0].color = 0.0, (*c0, 1)
+        e[1].position, e[1].color = 1.0, (*c1, 1)
+        L.new(mul.outputs[0], ramp.inputs["Fac"])
+        L.new(ramp.outputs["Color"], b.inputs["Emission Color"])
+        L.new(tc.outputs["Object"], wave.inputs["Vector"])
+        L.new(wave.outputs["Fac"], mw.inputs[0]); L.new(mw.outputs[0], ak.inputs[0])
+        L.new(ak.outputs[0], b.inputs["Alpha"])
     return m
 
 # ------------------------------------------------------------------ Mesh-Baukasten

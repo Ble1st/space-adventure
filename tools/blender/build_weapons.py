@@ -315,7 +315,10 @@ def args():
     a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     out = GLB_DIR
     if "--glbdir" in a:
-        out = a[a.index("--glbdir") + 1]
+        p = os.path.realpath(os.path.join(REPO, a[a.index("--glbdir") + 1]))
+        if p != REPO and not p.startswith(REPO + os.sep):
+            sys.exit(f"--glbdir liegt ausserhalb des Repos: {a[a.index('--glbdir') + 1]}")
+        out = p
     return out
 
 
