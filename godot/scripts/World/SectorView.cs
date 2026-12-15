@@ -687,7 +687,6 @@ public partial class SectorView : Node3D
 	float _sparkClock;
 	/// <summary>Materialstrom vom Greifer zur Baustelle (von, nach, Zahl der noch fehlenden Waren); Main zeigt ihn über <see cref="SiteTransfer"/>.</summary>
 	public event System.Action<Vector3, Vector3, int>? MaterialPulse;
-	float _sparkClock;
 
 	/// <summary>
 	/// Baustellen-Paket: der Manipulator klappt aus, wenn die Montage läuft (<see cref="ShipSnapshot.Working"/>), schwenkt zur Baustelle, Schweißlicht und Funken am
