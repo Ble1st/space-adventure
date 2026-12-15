@@ -25,62 +25,62 @@
   "models": {
     "wreck_s_0": {
       "source": "unit_trader_100",
-      "tris": 3250,
+      "tris": 3460,
       "materials": 5
     },
     "wreck_s_1": {
       "source": "corsair",
-      "tris": 824,
+      "tris": 852,
       "materials": 5
     },
     "wreck_s_2": {
       "source": "pickaxe",
-      "tris": 3354,
+      "tris": 3782,
       "materials": 6
     },
     "wreck_m_0": {
       "source": "hauler",
-      "tris": 4282,
+      "tris": 4258,
       "materials": 6
     },
     "wreck_m_1": {
       "source": "warden",
-      "tris": 1042,
+      "tris": 954,
       "materials": 5
     },
     "wreck_m_2": {
       "source": "mule",
-      "tris": 5138,
+      "tris": 5088,
       "materials": 5
     },
     "wreck_l_0": {
       "source": "behemoth",
-      "tris": 6274,
+      "tris": 6406,
       "materials": 5
     },
     "wreck_l_1": {
       "source": "bastion",
-      "tris": 1844,
+      "tris": 1440,
       "materials": 5
     },
     "wreck_l_2": {
       "source": "destroyer",
-      "tris": 5334,
+      "tris": 4720,
       "materials": 5
     },
     "wreck_xl_0": {
       "source": "battlecruiser",
-      "tris": 8720,
+      "tris": 7198,
       "materials": 5
     },
     "wreck_xl_1": {
       "source": "carrier",
-      "tris": 1448,
+      "tris": 1282,
       "materials": 5
     },
     "wreck_xl_2": {
       "source": "battlecruiser",
-      "tris": 9090,
+      "tris": 7238,
       "materials": 5
     },
     "container_box": {

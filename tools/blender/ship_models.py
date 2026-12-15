@@ -160,11 +160,29 @@ def widen(b, f, parts=()):
             cx = sum(v.co.x for v in isl) / len(isl)
             for v in isl:
                 v.co.x += cx * (f - 1)
+    # Gelenkketten (Manipulator): jedes Glied wandert mit seinem Gelenk; liegt das naechste Gelenk bei anderem x, wird das Glied
+    # entlang seiner Laengsachse so geschert, dass sein Ende genau im naechsten Gelenk endet (sonst klafft zwischen Unterarm und Greifer
+    # eine Luecke, weil jedes Teil starr um den EIGENEN Gelenk-x verschoben wird).
+    arms = [rb for rb in parts if rb.kind == "arm"]
+    centers = {id(rb): rb.center.copy() for rb in parts}
+    nxt = {id(a): c for a, c in zip(arms, arms[1:])}
     for rb in parts:
-        dx = rb.center.x * (f - 1)
+        c0 = centers[id(rb)]
+        dx = c0.x * (f - 1)
+        shear = None
+        n = nxt.get(id(rb))
+        if n is not None:
+            e = centers[id(n)]
+            ln = e - c0
+            if ln.length_squared > 1e-9:
+                shear = (c0, ln, (e.x - c0.x) * (f - 1))
         rb.center.x += dx
         for v in rb.bm.verts:
             v.co.x += dx
+            if shear is not None:
+                a, ln, ddx = shear
+                t = max(0.0, min(1.0, (Vector((v.co.x - dx, v.co.y, v.co.z)) - a).dot(ln) / ln.length_squared))
+                v.co.x += ddx * t
 
 
 # ---------------------------------------------------------------- Steuerduesen (RCS) und Triebwerksduesen (Wenden und Steuerduesen)
@@ -354,6 +372,43 @@ def raise_turrets(b, key, parts):
         b.cyl(0.55 * getattr(rb, "tsize", 0.4), lift, M("HullDark"), seg=8, loc=base + ax * (lift / 2), rot=qdir(ax))
 
 
+def _hull_tree(ob):
+    from mathutils.bvhtree import BVHTree
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bm.transform(ob.matrix_world)
+    t = BVHTree.FromBMesh(bm)
+    bm.free()
+    return t
+
+
+def socket_foot(rb, tree, cen, q, tol=0.003, sink=0.012):
+    """Turm-/PD-Sockel schweben, wenn die Rumpfhaut unter ihnen tiefer liegt als die Sockelflaeche (Verbreiterung, schraege
+    Decks). Vom Sockelrand und der Mitte wird entlang der Drehachse abwaerts auf die Huelle gemessen und ein Fuss
+    (Zylinder, gleiche Achse, dreht mit) bis zur tiefsten Trefferstelle plus kleiner Einsinktiefe angesetzt. rb.bm ist
+    schon im lokalen Turmraum (Achse = +Z, Sockelboden bei z = 0), cen/q = Ort und Drehung des Nodes im Schiffsraum."""
+    low = min(v.co.z for v in rb.bm.verts)
+    base = [v for v in rb.bm.verts if v.co.z < low + 1e-4]
+    if not base:
+        return 0.0
+    r = max(math.hypot(v.co.x, v.co.y) for v in base)
+    ax = (q @ Vector((0, 0, 1))).normalized()
+    gap = 0.0
+    for lx, ly in ((0, 0), (0.8 * r, 0), (-0.8 * r, 0), (0, 0.8 * r), (0, -0.8 * r)):
+        p = cen + q @ Vector((lx, ly, low))
+        hit = tree.ray_cast(p + ax * 0.05, -ax, 0.5)
+        if hit[0] is None:
+            continue
+        g = hit[3] - 0.05 - 0.0
+        if g > tol:
+            gap = max(gap, g)
+    if gap <= 0.0:
+        return 0.0
+    h = gap + sink
+    rb.cyl(0.8 * r, h, M("HullDark"), seg=6, loc=(0, 0, low - h / 2 + sink * 0.5), caps=False)
+    return gap
+
+
 def build(key):
     fn = SHIPS[key][0]
     b = Builder(key)
@@ -389,6 +444,7 @@ def build(key):
         v.co = (v.co - c0) * k
     ob = b.finish(normalize="none")
     ob.name = "Hull"
+    hull_tree = _hull_tree(ob)
     info = {"rotors": [], "jaws": [], "contactRadius": 0.0, "hardpoints": [], "anchors": []}
     info["rcs"] = [{"pos": [round((p.x - c0.x) * k, 4), round((p.z - c0.z) * k, 4), round(-(p.y - c0.y) * k, 4)],
                     "dir": [round(d.x, 4), round(d.z, 4), round(-d.y, 4)], "kind": kd} for p, d, kd, _, _ in getattr(b, "rcs_out", [])]
@@ -408,6 +464,8 @@ def build(key):
             w = (v.co - c0) * k
             rmax = max(rmax, math.hypot(w.x - cen.x, w.z - cen.z))
             v.co = qi @ (w - cen)
+        if rb.kind in ("turret", "pd"):
+            socket_foot(rb, hull_tree, cen, q)
         po = rb.finish(normalize="none", attach=False)
         po.name = rb.name
         po.rotation_mode = "QUATERNION"
@@ -462,6 +520,45 @@ def _hp(b, slot, kind, pos, d, ax, node=None, empty=False, size=None):
                          "node": node, "empty": empty, "size": size})
 
 
+def _burned_gun(rb, kind, s, length, twin, empty, heavy):
+    """Eingebranntes Geschuetz (Optik vor "Geschuetze je Modul"): Stationen bekommen ihre Waffen nicht zur Laufzeit
+    aufgesetzt (SectorView bindet nur die Stellungen), ihre Tuerme muessen die Rohre also im Modell tragen.
+    Gibt die Muendung im Turm-Raum zurueck."""
+    if kind == "pd":
+        rb.cyl(0.45 * s, 0.3 * s, M("HullDark"), seg=6, loc=(0, 0, 0.15 * s))
+        rb.sphere(0.42 * s, M("Steel"), seg=6, rings=4, loc=(0, 0, 0.3 * s), half=True)
+        p0 = V(0, 0.2 * s, 0.55 * s)
+        tip = p0 + V(0, length * s, 0)
+        rb.strut(p0, tip, 0.06 * s, M("HullDark"), seg=4)
+        rb.box(0.14 * s, 0.14 * s, 0.1 * s, M("LightRed"), loc=(0, -0.25 * s, 0.6 * s))
+        return tip
+    rb.cyl(0.78 * s, 0.3 * s, M("HullDark"), seg=8, loc=(0, 0, 0.15 * s))
+    hx = [(-0.62, -0.7), (0.62, -0.7), (0.78, 0.15), (0.4, 0.62), (-0.4, 0.62), (-0.78, 0.15)]
+    rb.prism([(x * s, y * s) for x, y in hx], 0.5 * s, M("Steel"), loc=(0, 0, 0.55 * s), top_scale=0.82)
+    rb.box(0.9 * s, 0.14 * s, 0.05 * s, M("Accent"), loc=(0, -0.38 * s, 0.81 * s))
+    zb = 0.55 * s
+    if heavy:
+        rb.cyl(1.0 * s, 0.14 * s, M("HullDark"), seg=10, loc=(0, 0, 0.07 * s))
+        rb.box(0.5 * s, 0.9 * s, 0.22 * s, M("Armor"), loc=(0, 0.1 * s, 0.9 * s))   # sitzt auf dem Sockel (Oberkante 0,8 s)
+        for o in (-0.3, 0.3):
+            a = V(o * s, 0.35 * s, zb + 0.08 * s)
+            bb = a + V(0, length * s, 0)
+            rb.strut(a, bb, 0.15 * s, M("HullDark"), seg=6)
+            rb.strut(a, a + V(0, 0.55 * length * s, 0), 0.2 * s, M("Steel"), seg=6)
+            rb.cyl(0.19 * s, 0.28 * s, M("Steel"), seg=6, loc=bb - V(0, 0.14 * s, 0), rot=(-90, 0, 0))
+            rb.sphere(0.12 * s, M("Light"), seg=6, rings=4, loc=bb + V(0, 0.02 * s, 0))
+        return V(0, 0.35 * s + length * s, zb + 0.08 * s)
+    if empty:
+        rb.box(0.5 * s, 0.5 * s, 0.06 * s, M("HullDark"), loc=(0, 0, 0.8 * s))
+        return V(0, 0.0, 0.81 * s)
+    for o in ((-0.22, 0.22) if twin else (0.0,)):
+        a = V(o * s, 0.45 * s, zb)
+        bb = a + V(0, length * s, 0)
+        rb.strut(a, bb, 0.09 * s, M("HullDark"), seg=5)
+        rb.cyl(0.13 * s, 0.2 * s, M("HullDark"), seg=5, loc=bb - V(0, 0.1 * s, 0), rot=(-90, 0, 0))
+    return V(0, 0.45 * s + length * s, zb)
+
+
 def hp_turret(b, slot, base, s=0.5, twin=False, up=True, side=0, length=1.6, kind="turret", empty=False,
               node=None, heavy=False, lift=0.0):
     """Drehturm-SOCKEL als eigener Node Turret_<slot>: Ursprung auf der Drehachse (Sockelmitte), Drehachse nach
@@ -481,7 +578,9 @@ def hp_turret(b, slot, base, s=0.5, twin=False, up=True, side=0, length=1.6, kin
     rb = Builder(name)
     rb.kind, rb.q, rb.center, rb.axis, rb.spin = kind, q, Vector(base), q @ Vector((0, 0, 1)), ""
     rb.tsize = s
-    if kind == "pd":
+    if getattr(b, "burn_guns", False):
+        tip = _burned_gun(rb, kind, s, length, twin, empty, heavy)   # Stationen: Geschuetz eingebrannt (kein Laufzeit-Aufsatz)
+    elif kind == "pd":
         rb.cyl(0.45 * s, 0.3 * s, M("HullDark"), seg=6, loc=(0, 0, 0.15 * s))
         tip = V(0, 0.2 * s + length * s, 0.55 * s)
     else:

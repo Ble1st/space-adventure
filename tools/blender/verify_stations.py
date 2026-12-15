@@ -19,7 +19,7 @@ from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
-GLB_DIR = os.path.join(REPO, "godot", "assets", "stations")
+GLB_DIR = os.environ.get("STATIONS_DIR") or os.path.join(REPO, "godot", "assets", "stations")
 
 
 META, GUNS = {}, {}
@@ -80,10 +80,21 @@ def main():
             if any(p.normal.length < 0.5 for p in me.polygons):
                 problems.append("Nullnormale")
         allv = [o.matrix_world @ v.co for o in meshes for v in o.data.vertices]
+        # Abstand zur Oberflaeche (BVH ueber alle Meshes), nicht zum naechsten Eckpunkt: flache Platten (Schachtfelder)
+        # haben ihre Eckpunkte weit von der Mitte, die Oeffnung liegt aber auf der Flaeche.
+        from mathutils.bvhtree import BVHTree
+        vi, polys = [], []
+        for o in meshes:
+            o.data.calc_loop_triangles()
+            base = len(vi)
+            vi += [o.matrix_world @ v.co for v in o.data.vertices]
+            polys += [tuple(base + i for i in t.vertices) for t in o.data.loop_triangles]
+        tree = BVHTree.FromPolygons(vi, polys)
         for h in hps:
             gx, gy, gz = h["pos"]
             pb = Vector((gx, -gz, gy))
-            dmin = min((pb - v).length for v in allv)
+            hit = tree.find_nearest(pb)
+            dmin = hit[3] if hit[0] is not None else 9.9
             if dmin > 0.04:
                 problems.append(f"Geschuetz {h['gun']}: pos {dmin:.3f} neben der Geometrie")
         if len(mats) > 10:

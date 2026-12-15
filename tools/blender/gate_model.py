@@ -415,6 +415,10 @@ def rails(b, y0, y1):
         b.box(P(4.2, a, c), (0.2, L - 1.0, 0.2), "Trim", ry=-a)
         for y in (YS[1], YS[2]):
             b.box(P(4.2, a, y), (0.26, 0.4, 0.26), "Glow", ry=-a)
+            # Speiche Innenring -> Schiene: die Innenringe (r 3,5) endeten 0,4 vor den Schienen (r >= 3,74) und hingen nur ueber den
+            # Zollgang am Tunnel (im Export ein Spalt von 0,1 = 1 Spieleinheit); die Speiche liegt in der Luecke zwischen zwei
+            # Ringsegmenten (45 Grad) und greift in die leuchtende Innenkante (r <= 2,98) und die Schiene.
+            b.box(P(3.45, a, y), (1.1, 0.34, 0.3), "Dark", ry=-a)
 
 
 def station(b):

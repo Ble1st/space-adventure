@@ -741,3 +741,47 @@ Flottengröße und Kapazität unverändert, Gefechtszahl und Trefferquote gleich
 der Kerntests bleiben grün (Wurf entfällt).
 **Tests.** `AbweichendeAusruestungTests` (alle Modelle × viele Würfe gültig und rollentreu, Gründerflotte über 12 Seeds, Spielerschiff unverändert, Schalter aus = Chance 0 bitgleich,
 Determinismus und Speichern → Laden → Fortsetzen, Werftkauf bucht die Tauschmodule, Lager ohne Ersatz bleibt Standard, Laufzeit-Schiffe gültig), Selbsttest-Stufe 260 (`SelfTest.Ausruestung.cs`).
+
+## Modellprüfung: schwebende Teile
+
+Anlass: „Einige Modelle haben die Fenster vom Modell fliegend getrennt und andere Punkte.“ Werkzeug `tools/blender/verify_attached.py`
+(bpy/Blender 5.x, `…/bin/python tools/blender/verify_attached.py [--dir …] [--only …] [--lodtol …]`): je GLB werden die Dreiecke
+über gleiche Eckpunktpositionen zu Inseln gruppiert; eine Insel (bzw. Gruppe aneinanderhängender Kleinteile) gilt als schwebend, wenn
+ihr Oberflächenabstand (BVH) zum Hauptkörper > 0,004 Modelleinheiten ist und sie ihn nicht berührt/durchdringt. Gemeldet werden
+Material, Größe, Lage, Abstand. Absichtliche Ausnahmen stehen mit Begründung in `tools/blender/attached_allow.json` (Wracks:
+abgesprengte Teile; zerstörtes Tor; drehende Fräs-/Bohrwalzen `Rotor_*` mit Spiel zum Gehäuse bis 0,012). Exitcode 1 bei Befunden.
+Fern-LODs (`ships_lod`) sind nicht Teil des Standardlaufs: die Dezimierung löst Kleinteile um bis 0,06 vom Rumpf (sichtbar erst ab
+220+ Einheiten Kamerabstand); der Lauf geht mit `--dir godot/assets/ships_lod` (Toleranz `--lodtol` 0,03).
+
+**Befunde vorher (Stand main 2531364): 320 schwebende Teile in 68 Modellen**, davon 62 `Window`-Flächen (Panoramafenster, Fensterbänder
+der Stationen), 143 `HullDark` (Sensorboxen, Antennen, Turmsockel, Streben), 55 `Light`/20 `LightRed` (Baken, Positionslichter),
+Accent-/Hull-/Panel-Platten, Rotoren. Betroffen u. a. alle Schiffe außer Skiff/Wasserwerke-Gruppe: bastion, battlecruiser (13),
+carrier, destroyer, gunboat (11), warden, foreman, salvager, skimmer, pelikan, unit_*; Stationen: police_station (20), solar_plant (26),
+titanium_works (14), electrolysis (13), trade_post (11), gas_refinery, platform_heavy (8, darunter 4 Fenster), headquarters, sector_hq,
+build_site …; Tor `gate` (Innenring-Speichen hingen nur über den Zollgang, Spalt 0,1); Trümmer `container_tank` (Kennschild frei neben dem Gitter),
+`missile` (Flossen 0,07 über dem Körper, 9 Teile); Waffen `laser_m`/`laser_l` (Aufsätze 0,02/0,09 über dem Gehäuse).
+Jetzt: **0 Befunde** (Schiffe, Stationen, Tor, Trümmer, Waffen; nur die begründeten Ausnahmen oben).
+
+Behoben an der Quelle:
+- `stationkit.Builder._attach_floating`: Berührung nur noch bei echter Dreiecksdurchdringung (`_really_touch`, vorher zählte die
+  Hüllquader-Überlappung langer Dreiecke), Einsinktiefe `_sink` (5 × Toleranz, höchstens 40 % der Teildicke; flache Teile wie Fenster/
+  Leuchtflächen bleiben knapp über der Haut statt z-zu-fighten) und `_attach_cleanup` (Gruppen, die erst durch das Verschieben anderer
+  Teile frei hängen, werden nachgezogen; Spiegelinseln bewegen sich weiterhin gleich). Das hat die meisten Fenster-/Lichter-/Sensorbefunde
+  an allen Schiffen und Stationen erledigt (alle Schiffe, Stationen, Tor, Wracks, Waffen neu exportiert; Fern-LODs neu).
+- `ship_models.socket_foot`: Turm-/PD-Sockel, unter denen die Rumpfhaut tiefer liegt (Verbreiterung, schräge Decks), bekommen einen Fuß bis auf
+  die Haut; Manipulatorarm (`foreman`): Gelenkglieder werden so geschert, dass jedes Glied im nächsten Gelenk endet (Lücke zwischen Unterarm und Greifer).
+- `station_models.police_station`: Türme auf den Zacken statt in den Tälern; `pirate_hideout`: Aufsätze der Flickplatten im Koordinatensystem
+  der gedrehten Platte; `gate_model.rails`: Speichen Innenring → Schiene; `build_debris`: Kennschild und Raketenflossen sitzen am Körper;
+  `build_weapons`: Aufsätze von `laser_m`/`laser_l` liegen auf dem Gehäuse.
+- **Stationsgeschütze bleiben eingebrannt** (`hp_turret` mit `b.burn_guns`, `_burned_gun`): seit „Geschütze je Modul“ trägt `hp_turret` nur
+  noch den Sockel, die Waffe kommt zur Laufzeit — aber nur für Schiffe (`SectorView` bindet bei Stationen bloß die Stellungen). Ein reiner
+  Neuexport der Stationen hätte alle Rohre der Stationen (shipyard, headquarters, sector_hq, police_station, pirate_hideout, platform_*,
+  bandit_seat) entfernt; mit der Option entsteht dieselbe Optik wie im alten Export, nur ohne die schwebenden Teile.
+- `verify_stations.py` misst `pos` jetzt als Abstand zur Oberfläche (BVH), nicht zum nächsten Eckpunkt (Schachtfelder = flache Platten;
+  Umgebungsvariable `STATIONS_DIR` für andere Verzeichnisse); verbleibende vier Befunde (Radius bandit_seat/sector_hq, Stellungszahl platform_heavy/shipyard) sind älter.
+- Folge: durch das flachere Einsinken wurde der Falke 0,03 breiter (halbe Breite 0,658 → 0,685, `mounts.json` neu); der Schusslinien-Test
+  `Schusslinie_AndereStellungUebernimmt` lag mit 40° genau an der Schwelle und prüft jetzt bei 45°. `mounts.json` enthält jetzt auch pelikan/shuttle.
+
+Offen: Rotoren (`Rotor_*` bei prospector/quarry/rockbreaker_ii) haben absichtlich 0,004–0,012 Spiel; die Tor-Sektionen und Wracks
+bleiben begründete Ausnahmen. Neu exportieren braucht Blender 5.x (bpy-Modul): `build_stations.py` wird mit `python … -- --only a,b …`
+aufgerufen (nach dem `--` stehen die Optionen; `write_meta` baut zusätzlich alle übrigen Typen, daher ~30 min für alle Stationen).

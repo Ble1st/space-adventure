@@ -124,6 +124,7 @@ def build(key):
     fn, _ = MODELS[key]
     b = Builder(key)
     b.hardpoints = []
+    b.burn_guns = True      # Stationen tragen ihre Rohre im Modell (nur Schiffe bekommen die Waffe zur Laufzeit)
     fn(b)
     if key not in DARK_KEEP:
         if key not in RADIUS:          # Kleinstationen bringen ihre Details selbst mit
@@ -1044,7 +1045,7 @@ def police_station(b):
     b.ring(2.0, 0.2, 0.3, M("Accent"), seg=12, loc=(0, 0, 3.4))
     b.box(0.6, 0.3, 0.3, M("Light"), loc=(0.4, 0, 5.4))
     b.box(0.6, 0.3, 0.3, M("LightRed"), loc=(-0.4, 0, 5.4))
-    for i, (x, y, a) in enumerate(polar(3, 5.6, 30)):
+    for i, (x, y, a) in enumerate(polar(3, 5.2, 0)):   # auf den Zacken (0/120/240 Grad), nicht in den Taelern (30/150/270 Grad: dort schwebten die Tuerme im Leeren)
         hp_turret(b, i, (x, y, 0.75), s=0.95, length=2.0 if i == 2 else 1.6)
     b.lathe([(0, -4.4), (1.0, -4.2), (1.8, -3.6), (1.8, -2.4), (2.6, -1.8), (2.8, -1.0)], M("Hull"), seg=12)
     b.window_band(1.85, -3.0, 0.3, n=6, seg=12)
@@ -1053,6 +1054,12 @@ def police_station(b):
     for x, y, a in polar(3, 3.4, 30):
         b.hangar_slit(V(x, y, 0.0), (x, y, 0), w=1.6, h=0.6)
     b.insignia(V(0, -2.85, 1.8), (0, -1, 0.2), s=0.55)
+
+
+def _plate_off(rot_deg, x, y, z):
+    """Offset im Koordinatensystem der gedrehten Platte (sonst schwebt der Aufsatz)."""
+    import mathutils
+    return mathutils.Euler([math.radians(a) for a in rot_deg], "XYZ").to_matrix() @ V(x, y, z)
 
 
 @model("pirate_hideout", "Bedrohliche, zusammengeflickte Piratenfestung in einem ausgehoehlten, zerklueften Asteroiden: rot gluehendes Hangarmaul, eingeschweisste erbeutete Rumpfteile, Flickpanzer in ungleichen Farben, Rammsporne, grobe Geschuetze oben und unten, Trossen zu kleineren Brocken, Warn- und Feuerlichter, schiefe Antennen")
@@ -1149,7 +1156,7 @@ def pirate_hideout(b):
     for k, (p, r) in enumerate((((4.8, 2.4, 2.4), (20, -40, 60)), ((-4.6, 2.0, -1.6), (-30, 50, 10)),
                                 ((1.6, 4.6, -2.6), (60, 10, -20)), ((-1.0, -2.8, 4.6), (10, 20, 40)))):
         b.box(2.4, 1.6, 0.3, M(("Rust", "Steel", "Armor", "Hull")[k]), loc=p, rot=r)
-        b.box(0.5, 0.5, 0.35, M("HullDark"), loc=V(*p) + V(0.6, 0.3, 0.1), rot=r)
+        b.box(0.5, 0.5, 0.35, M("HullDark"), loc=V(*p) + _plate_off(r, 0.6, 0.3, 0.1), rot=r)
     d = V(-0.6, -0.8, 0.08).normalized()
     b.lathe([(3.0, 0), (0, 0)], M("Glow"), 7, loc=d * 5.75, rot=qdir(d))
 

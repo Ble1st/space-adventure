@@ -8,6 +8,7 @@ ausschließlich mit eigenen Python-Skripten im lokal installierten Blender (kein
 | `stationkit.py` | Materialpalette (u. a. `Accent` für die Fraktionsfarbe), `Builder` mit Primitiven (Rotationskörper, Prismen, Kästen, Streben, Gitterträger, Geschütztürme, Schüsseln, Fels, Druckmodule, Kernspindel, Andockstutzen, Radiator-/Solarflügel, Manövrierdüsen, Greifer), Abschluss: zentrieren, auf Radius 1 in der Spielebene normieren, scharfe Kanten ab 33° |
 | `station_models.py` | eine Bau-Funktion je Typ-Key (`MODELS`), Kurzbeschreibung der Modellidee im Dekorator |
 | `build_stations.py` | baut alle Typen, exportiert GLB, rendert Vorschaubilder (Eevee) und den Kontaktbogen |
+| `verify_attached.py` | schwebende/abgetrennte Teile (Fenster, Lichter, Sensoren …) aller GLBs; Ausnahmen in `attached_allow.json` |
 | `verify_stations.py` | Re-Import aller GLBs: Dreiecke, Materialien, Radius, Höhe, Größe |
 
 ## Aufruf (im Repo-Wurzelverzeichnis)

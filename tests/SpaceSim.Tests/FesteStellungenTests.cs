@@ -97,13 +97,13 @@ public class FesteStellungenTests
         var u = World(true, lof: true); var f = Falcon(u);
         var laser = f.Fit.IndexOf("weapon_laser_s"); var md = f.Fit.IndexOf("weapon_massdriver_s");
         var mL = u.Modules["weapon_laser_s"]; var mM = u.Modules["weapon_massdriver_s"];
-        // Slots 2 (Backbord, x < 0) und 3 (Steuerbord): ein Ziel 40° an Steuerbord liegt im Bogen beider — nur das Steuerbord-Rohr hat freie Linie
-        var to = f.Position + At(-40f) * 100f;
+        // Slots 2 (Backbord, x < 0) und 3 (Steuerbord): ein Ziel 45° an Steuerbord (40° lag nach der Modellprüfung genau an der Schwelle: der Falke wurde 0,03 breiter) liegt im Bogen beider — nur das Steuerbord-Rohr hat freie Linie
+        var to = f.Position + At(-45f) * 100f;
         Assert.True(Gunnery.InArc(u, f, md, mM, 0f, f.Position, to));
         bool port = Gunnery.InArc(u, f, laser, mL, 0f, f.Position, to);
         Assert.False(port);
         var off = World(true, lof: false); var f2 = Falcon(off);
-        Assert.True(Gunnery.InArc(off, f2, laser, off.Modules["weapon_laser_s"], 0f, f2.Position, f2.Position + At(-40f) * 100f));
+        Assert.True(Gunnery.InArc(off, f2, laser, off.Modules["weapon_laser_s"], 0f, f2.Position, f2.Position + At(-45f) * 100f));
     }
 
     [Fact]
