@@ -704,7 +704,7 @@ public partial class SectorView : Node3D
 			var edge = st.Position - toC * (st.Radius * 0.96f);
 			site = new Vector3(edge.X, 0.5f, edge.Y);
 			if (st.Site is { Abandoned: false } bs)
-				missing = bs.Required.Count(g => bs.Missing(st, g) > 0.001f);   // Stückliste: so viele Waren fehlen noch
+				missing = bs.Required.Keys.Count(g => bs.Missing(st, g) > 0.001f);   // Stückliste: so viele Waren fehlen noch
 		}
 		double now = Time.GetTicksMsec() / 1000.0;
 		vis.WeldFx(s.Working, site, (float)now);

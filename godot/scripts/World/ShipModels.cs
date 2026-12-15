@@ -287,7 +287,7 @@ public sealed class HardpointSet
 		foreach (var (i, b) in _byIndex)
 		{
 			if (!b.Turret || !b.Aims || !b.Anchor.IsInsideTree()) continue;
-			float deg = delta is not null && i < delta.Count ? delta[i] : 0f;
+			float deg = delta is not null && i < delta.Length ? delta[i] : 0f;
 			float facing = SpaceSim.Core.Combat.TurretTracking.FacingOf(ship, i) - RestBearingDeg(b);
 			ShowTurret(b, deg + facing, facing);
 		}
