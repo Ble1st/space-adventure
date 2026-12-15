@@ -74,7 +74,6 @@ def fetch_sonar_issues():
         params["severities"] = SONAR_SEVERITIES
     issues = []
     while True:
-        params["p"] = params["p"]
         url = f"{SONAR_HOST}/api/issues/search?{urllib.parse.urlencode(params)}"
         data = http_json(url, {"Authorization": f"Bearer {SONAR_TOKEN}"})
         issues.extend(data.get("issues", []))
@@ -89,7 +88,8 @@ def fetch_rule_metadata(rule_keys):
     rules = {}
     for chunk_start in range(0, len(rule_keys), 10):
         chunk = rule_keys[chunk_start : chunk_start + 10]
-        url = f"{SONAR_HOST}/api/rules/search?{urllib.parse.urlencode({'rules': ','.join(chunk)})}"
+        params = {"rules": ",".join(chunk), "organization": SONAR_ORG}
+        url = f"{SONAR_HOST}/api/rules/search?{urllib.parse.urlencode(params)}"
         data = http_json(url, {"Authorization": f"Bearer {SONAR_TOKEN}"})
         for r in data.get("rules", []):
             rules[r["key"]] = {"name": r.get("name", ""), "desc": r.get("htmlDesc", "")}
