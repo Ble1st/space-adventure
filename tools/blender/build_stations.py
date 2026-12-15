@@ -325,8 +325,8 @@ def overview(types, path):
         pos = right * ((c - (cols - 1) / 2) * cw) - up * (r * ch + g - yc)
         ob = station_models.build(key)
         bpy.context.scene.collection.objects.link(ob)
-        for c in ob.children:
-            bpy.context.scene.collection.objects.link(c)
+        for child in ob.children:
+            bpy.context.scene.collection.objects.link(child)
         ob.location = pos + up * 0.25
         for txt, size, off in ((name, 0.30, -1.32), (key, 0.17, -1.62)):
             cu = bpy.data.curves.new("t_" + key, "FONT")
