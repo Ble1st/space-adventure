@@ -301,6 +301,7 @@ public sealed partial class MyFactionScreen : CommandScreen
 		}
 		// Baustellen-Paket (Handytest „Polizeistation bauen: bei mir nicht sichtbar“): die Wache gab es nur in der Comms-Registry („police:…“), kein Bildschiff bot sie an.
 		// Hier in der Sektorpolitik-Karte wie Behörde/HQ: Zeile je fertiger Wache, Gründen mit Vorschau/Grund (Voraussetzung: fertige eigene Behörde oder HQ im Sektor).
+		var shipNow = u.Ships.TryGetValue(u.PlayerShip, out var psNow) ? psNow : null;
 		TestPoliceLine = "";
 		if (u.Rules.PlayerPolice && u.Rules.FoundingSites)
 		{
@@ -333,7 +334,6 @@ public sealed partial class MyFactionScreen : CommandScreen
 		}
 		// Ausbau Punkt 9: Firmensitz (Befehlsstufe +1, Fehden) und Büros in fremden Sektoren — gründen/aufgeben über die Comms-Registry („firmseat:…“, „office:…“)
 		TestFirmSeatLine = ""; TestOfficeLine = "";
-		var shipNow = u.Ships.TryGetValue(u.PlayerShip, out var psNow) ? psNow : null;
 		if (u.Rules.PlayerFirmSeat)
 		{
 			At(card, Text("Firmensitz", 16, Cyan), 20, y, width - 40, 22);
