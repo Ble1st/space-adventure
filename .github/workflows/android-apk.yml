@@ -6,6 +6,11 @@ on:
       - main
       - "vibe/**"
   workflow_dispatch:
+    inputs:
+      upload_apk:
+        description: "APK als Artefakt hochladen (Build läuft immer)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -111,7 +116,9 @@ jobs:
             || { echo "APK enthaelt keine Mono-Laufzeit"; exit 1; }
 
       # archive: false lädt die APK unverändert hoch (kein ZIP-Wrapper); der Artefaktname ist dann der Dateiname
+      # Manuelle Läufe laden nur hoch, wenn upload_apk gesetzt ist; Push-Läufe immer.
       - uses: actions/upload-artifact@v7
+        if: github.event_name != 'workflow_dispatch' || inputs.upload_apk
         with:
           path: build/space-adventure.apk
           archive: false
@@ -119,7 +126,7 @@ jobs:
 
       # Auf main: jede APK als Vorab-Release auf GitHub (Tag debug-<Laufnummer>), damit sie sich am Handy direkt laden lässt.
       - name: Publish debug release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.upload_apk)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
