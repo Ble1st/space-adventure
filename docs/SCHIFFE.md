@@ -697,6 +697,8 @@ Gelenkwinkel, Greiferspitze und Abstand zur Baustelle.
 
 **Handytest-Nachtrag:** Die Bauanimation war fast nie zu sehen, weil der Arm nur in der kurzen Montagephase (`ConstructionAssemblyTicks` 200 ≈ 50 s, erst bei vollständigem Material) arbeitete. Jetzt arbeitet er sichtbar, solange der Polier an seiner (nicht aufgegebenen) Baustelle steht (`BuilderWork.Of`: `Working = !Abandoned`) — nur Darstellung.
 
+**Handytest-Nachtrag 2 („Polier-Arm bewegt sich nicht beim Bauen“):** Auch ausgeklappt stand der Arm praktisch still — das ±4°-Zittern ist auf dem Handy unsichtbar, und der Materialstrom flog alle 2,4 s allein vom Greifer zur Baustelle („rübergeworfen“). Jetzt arbeitet der Arm die ganze Zeit durch: Schulter/Ellbogen/Greifer schwingen im Takt von `ArmWorkPeriod` (1,2 s) zur Baustelle und zurück (greifen und setzen, plus Zittern), und der Materialstrom (`SectorView.AnimateBuilder` → `MaterialPulse`, Kistenzahl = Zahl der noch fehlenden Waren der Stückliste) setzt erst im Takt des Arms ab — und nur, solange die Baustelle Material braucht (Montage ohne fehlende Ware: nur Funken und Schweißlicht). Selbsttest-Stufe 280 prüft die durchgehende Bewegung und das Absetzen im Takt.
+
 ## Abweichende Ausrüstung der KI
 Nutzerwunsch: „NPC-Schiffe können per Zufall auch andere Module verbaut haben als normal.“ Schalter `rules.shipVariants` (Code aus = bitgleiche Welt, kein Zufallswurf;
 Standardwelt an; Werte in `Model/EconomyRules.ShipVariants.cs`: `shipVariantChance` 0,3 je Schiff, `shipVariantMaxSlots` 2, `shipVariantTierSpan` 1). Logik `Simulation/ShipVariants.cs`;

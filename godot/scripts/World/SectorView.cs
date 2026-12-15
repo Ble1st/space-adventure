@@ -685,20 +685,27 @@ public partial class SectorView : Node3D
 	/// <summary>Funken am Greifer des Poliers (Ort); Main zeigt sie über <c>Fx</c>.</summary>
 	public event System.Action<Vector3>? WeldSpark;
 	float _sparkClock;
-	/// <summary>Materialstrom vom Greifer zur Baustelle (von, nach); Main zeigt ihn über <see cref="SiteTransfer"/>.</summary>
-	public event System.Action<Vector3, Vector3>? MaterialPulse;
-	float _pulseClock;
+	/// <summary>Materialstrom vom Greifer zur Baustelle (von, nach, Zahl der noch fehlenden Waren); Main zeigt ihn über <see cref="SiteTransfer"/>.</summary>
+	public event System.Action<Vector3, Vector3, int>? MaterialPulse;
+	float _sparkClock;
 
-	/// <summary>Baustellen-Paket: der Manipulator klappt aus, wenn die Montage läuft (<see cref="ShipSnapshot.Working"/>), schwenkt zur Baustelle, Schweißlicht und Funken am Greifer.</summary>
+	/// <summary>
+	/// Baustellen-Paket: der Manipulator klappt aus, wenn die Montage läuft (<see cref="ShipSnapshot.Working"/>), schwenkt zur Baustelle, Schweißlicht und Funken am
+	/// Greifer. Der Arm arbeitet dauerhaft im eigenen Takt (greifen und setzen); der Materialstrom setzt im selben Takt ab — nicht einfach „rüberwerfen“: er fliegt
+	/// nur, solange die Baustelle Material ihrer Stückliste braucht, und seine Dichte folgt der Zahl der fehlenden Waren. Rein Darstellung.
+	/// </summary>
 	void AnimateBuilder(Universe u, ShipVisual vis, Ship ship, ShipSnapshot s, float delta)
 	{
 		vis.AnimateArm(delta, s.Working);
 		Vector3? site = null;
+		int missing = 0;
 		if (s.Working && SpaceSim.Core.Simulation.BuilderWork.SiteOf(u, ship) is { } st)
 		{
 			var toC = (st.Position - s.Position).Normalized();
 			var edge = st.Position - toC * (st.Radius * 0.96f);
 			site = new Vector3(edge.X, 0.5f, edge.Y);
+			if (st.Site is { Abandoned: false } bs)
+				missing = bs.Required.Count(g => bs.Missing(st, g) > 0.001f);   // Stückliste: so viele Waren fehlen noch
 		}
 		double now = Time.GetTicksMsec() / 1000.0;
 		vis.WeldFx(s.Working, site, (float)now);
@@ -706,8 +713,8 @@ public partial class SectorView : Node3D
 		{
 			_sparkClock += delta;
 			if (_sparkClock >= 0.14f) { _sparkClock = 0f; WeldSpark?.Invoke(site ?? tip); }
-			_pulseClock += delta;
-			if (_pulseClock >= 2.4f && site is { } sp) { _pulseClock = 0f; MaterialPulse?.Invoke(tip, sp); }   // Material wandert vom Greifer in die Baustelle
+			if (missing > 0 && site is { } sp && vis.ArmPlaceNow)
+				MaterialPulse?.Invoke(tip, sp, System.Math.Clamp(missing + 2, 3, 10));   // der Greifer setzt ab: Kisten je fehlender Ware
 		}
 	}
 

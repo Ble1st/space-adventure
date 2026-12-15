@@ -388,7 +388,7 @@ public partial class Main : Node3D
 		};
 		_hud.CcSystem.SystemAction += a => OnMenu(a);
 		_player.Hit += OnPlayerHit;
-		_view.MaterialPulse += (from, to) => _siteFx.Add(from, to, 1.8f, 3);
+		_view.MaterialPulse += (from, to, crates) => _siteFx.Add(from, to, 1.8f, crates);   // Polier: Kisten je fehlender Ware der Stückliste
 		_view.WeldSpark += pos => _fx.Burst(pos, new Color(1f, 0.85f, 0.45f), 5, 4f, 0.35f);   // Baustellen-Paket: Funken beim Montieren
 		_view.AsteroidSplitBurst += (pos, r) =>
 		{
