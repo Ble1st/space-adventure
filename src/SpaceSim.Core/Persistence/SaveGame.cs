@@ -517,6 +517,8 @@ public sealed class CombatParticipantSave
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? CastOffUntil { get; set; }
     /// <summary>Türme richten aus (Linien-Gefecht): Ziel, auf das die Türme zuletzt ausgerichtet wurden (fehlt = keins).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int AimTarget { get; set; }
+    /// <summary>Dynamisches Gefecht: [Phase, Beginn-Tick, Flanke, Kurs des Ausbrechens (Bits des float), Fluchtfrist-Beginn] (fehlt = keine Phase).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long[]? Run { get; set; }
 }
 
 public sealed class PlayerWalletSave

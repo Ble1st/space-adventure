@@ -160,6 +160,9 @@ public sealed record RaiderIntercepted(SectorId Sector, ShipId Police, ShipId Ra
 /// <summary>Vorwarnung an den Spieler (Phase 11): Begegnung angekündigt (Überfall oder Abfangen), aufgelöst bei <paramref name="DueTick"/>.</summary>
 public sealed record EncounterWarning(EncounterKind Kind, SectorId Sector, ShipId Source, ShipId Target, long DueTick, string Message) : SimEvent;
 /// <summary>Angekündigte Begegnung entfallen: der Spieler hat angedockt oder den Sektor verlassen.</summary>
+/// <summary>Polizeijagd: Streifen werden zu einem Verband gegen den gesuchten Spieler zusammengerufen (Anzahl, vorhandene und nötige Stärke).</summary>
+public sealed record PoliceMustered(SectorId Sector, ShipId Player, int Ships, float Have, float Need) : SimEvent;
+
 public sealed record EncounterEscaped(EncounterKind Kind, ShipId Source, ShipId Target, string Message) : SimEvent;
 /// <summary>Die Polizei hat den Spieler gestellt (Fahndungsstufe „gesucht“): Strafe eingezogen, Schmuggelware beschlagnahmt.</summary>
 public sealed record PlayerIntercepted(SectorId Sector, FactionId Faction, float FineCollected, float SeizedUnits, string Message) : SimEvent;

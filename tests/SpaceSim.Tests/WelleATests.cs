@@ -98,6 +98,7 @@ public class WelleATests
     {
         var u = World(oldScale: !once);
         u.Rules.FleetAttackOnce = once;
+        u.Rules.FleeHoldTicks = 0;   // Kampfdynamik 2: der Test misst die Meldehäufigkeit ohne verlängerte Flucht
         u.Rules.StrafeRuns = false;   // Flug-Feuerfrei: der Test misst die Meldehäufigkeit der alten Regel bei dauerhaftem Belagerungskontakt (kein Vorbeiflug)
         u.Rules.ShipDamageFactor = 1f; u.Rules.HeavyShipDamageFactor = 1f; u.Rules.MissileSpeedFactor = 1f;
         var st = St(u, 17);

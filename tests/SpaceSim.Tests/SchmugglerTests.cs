@@ -284,7 +284,8 @@ public class SchmugglerTests
         Universe u = null!;
         foreach (ulong seed in new ulong[] { 1, 2 })
         {
-            u = WorldBuilder.BuildDefault(seed);
+            var sdef = WorldBuilder.Parse(WorldBuilder.DefaultWorldJson()); KampfdynamikTests.RevertCombatDynamics(sdef);   // Kampfdynamik 2: der Kauf hängt am Weltpfad
+            u = WorldBuilder.Build(sdef, seed);
             u.Events.Raised += e => { if (e is SmugglerBought) bought++; if (e is SmugglerRunStarted) runs++; if (e is ShipDeparted { Role: ShipRole.Smuggler, Reason: DepartureReason.Bankrupt }) broke++; };
             new SimulationRunner().Run(u, 20000);
             foreach (var f in u.Actors.Values.Where(a => SmugglerSystem.LawlessFirm(u, a))) Assert.True(SmugglerSystem.CountOf(u, f.Id) <= u.Rules.SmugglersPerFirm);

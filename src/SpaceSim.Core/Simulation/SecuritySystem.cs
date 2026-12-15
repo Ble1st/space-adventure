@@ -348,12 +348,24 @@ public sealed class SecuritySystem : ISimSystem
     static void CheckWantedPlayer(Universe u)
     {
         if (!u.Ships.TryGetValue(u.PlayerShip, out var player) || !u.Sectors.TryGetValue(player.Sector, out var sector)) return;
-        if (Wanted.LevelOf(u, player.Owner, sector.Owner) < 3 || u.PendingEncounters.Any(e => e.Target == player.Id)) return;
+        if (Wanted.LevelOf(u, player.Owner, sector.Owner) < (u.Rules.PoliceHunt ? u.Rules.PoliceHuntMinLevel : 3) || u.PendingEncounters.Any(e => e.Target == player.Id)) return;
         if (Flight.Cloak.HiddenFrom(u, player, u.Rules.PoliceSensorStrength)) return;   // Tarnfeld: die Streife bemerkt das Schiff nicht
         if (u.Rules.FleetCombat && (u.Fights.IsEngaged(player.Id) || player.DockedAt.Value != 0)) return;   // Phase 27: nicht im Gefecht/angedockt ankündigen
         // Phase 28 (Prüfung Phase 27): Abkühlzeit nach Flucht, Ergeben oder Polizeigefecht — sonst Schleife „Warnung → Gefecht → Flucht → Warnung“
         if (u.Rules.ArrestCooldownTicks > 0 && u.Actors.TryGetValue(player.Owner, out var wantedActor) && u.Tick < wantedActor.ArrestCooldownUntil) return;
         var police = PirateSystem.PoliceIn(u, sector.Id, player.Position);   // Runde 44: nur Streifen in Reichweite
+        if (u.Rules.PoliceHunt)
+        {
+            // Polizeijagd: nur angreifen, wenn der Verband in Reichweite den Spieler überwiegt; sonst Streifen zusammenrufen, reicht auch das nicht: beobachten
+            var plan = PoliceHunt.Assess(u, player, sector);
+            if (!plan.Attack)
+            {
+                if (plan.Enough && plan.Coming.Count > 0 && PoliceHunt.Muster(u, player, sector, plan) > 0)
+                    u.Events.Publish(new PoliceMustered(sector.Id, player.Id, plan.Coming.Count, plan.Have, plan.Need));
+                return;
+            }
+            police = plan.Ready;
+        }
         if (police.Count == 0) return;
         var pending = new PendingEncounter { Kind = EncounterKind.Intercept, Source = police[0].Id, Target = player.Id, Sector = sector.Id, DueTick = u.Tick + u.Rules.EncounterWarningTicks };
         u.PendingEncounters.Add(pending);
@@ -382,7 +394,19 @@ public sealed class SecuritySystem : ISimSystem
             if (u.Rules.FleetCombat && u.Rules.CombatRounds && u.Rules.PlayerRaids)
             {
                 var police = PirateSystem.PoliceIn(u, sec.Id);
-                if (player.DockedAt.Value != 0 || u.Fights.IsEngaged(player.Id) || police.Count == 0 || Wanted.LevelOf(u, player.Owner, sec.Owner) < 3)
+                bool hunt = u.Rules.PoliceHunt;
+                if (hunt)
+                {
+                    var plan = PoliceHunt.Assess(u, player, sec);   // Polizeijagd: Stärke noch einmal prüfen — nur die Streifen in Reichweite, nur wenn sie überwiegen
+                    police = plan.Attack ? plan.Ready : new List<Ship>();
+                    if (police.Count == 0 && plan.Ready.Count + plan.Coming.Count > 0 && player.DockedAt.Value == 0 && !u.Fights.IsEngaged(player.Id))
+                    {
+                        ArrestCooldown(u, player.Owner);
+                        u.Events.Publish(new EncounterEscaped(EncounterKind.Intercept, e.Source, e.Target, "Die Polizei hält sich zurück — zu schwach gegen dich, sie ruft Verstärkung."));
+                        continue;
+                    }
+                }
+                if (player.DockedAt.Value != 0 || u.Fights.IsEngaged(player.Id) || police.Count == 0 || Wanted.LevelOf(u, player.Owner, sec.Owner) < (hunt ? u.Rules.PoliceHuntMinLevel : 3))
                 {
                     ArrestCooldown(u, player.Owner);
                     // Gerätetest Phase 28 (Runde 6): Grund nennen — mitten in einer Belagerung passte „der Kontrolle entzogen“ nicht

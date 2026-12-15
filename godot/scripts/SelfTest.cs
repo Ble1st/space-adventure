@@ -2909,6 +2909,9 @@ public partial class SelfTest : Node
 			case 224: if (TuermeRaketenPolizeiStage(_frame - _stageStart)) Next(); break;   // Türme drehen sichtbar, Raketen erst geradeaus, Piratenangriff ohne Polizei (SelfTest.TuermeRaketenPolizei.cs)
 			case 230: if (RearCamStage(_frame - _stageStart)) Next(); break;   // Freie Kamera bleibt hinter dem Schiff, bis der Spieler sie wegdreht (SelfTest.RearCam.cs)
 			case 310: if (SchiffsoptionenStage(_frame - _stageStart)) Next(); break;   // Schiffsoptionen: Immer tarnen und Heimatbasis in Flotte, Mehrfachwahl, Schiffsmenü (SelfTest.Schiffsoptionen.cs)
+			case 351: if (PolizeijagdStage(_frame - _stageStart)) Next(); break;   // Polizeijagd: gesuchter Spieler im Sektor, Stärkevergleich, Verstärkung, Festnahme (SelfTest.Polizeijagd.cs)
+			case 352: if (GrossschiffStage(_frame - _stageStart)) Next(); break;   // Großschiffe halten Stellung und wechseln den Abstand statt zu kreisen (SelfTest.Polizeijagd.cs)
+			case 350: if (KampfdynamikStage(_frame - _stageStart)) Next(); break;   // Dynamisches Gefecht: Anläufe statt Kreisen, Gefechtstempo = Reisetempo (SelfTest.Kampfdynamik.cs)
 			case 330: if (BaustellenAndockenStage(_frame - _stageStart)) Next(); break;   // Baustelle ohne Liegeplatz: Kontexttaste „Material übergeben“, Materialstrom, kein Andocken (SelfTest.BaustellenAndocken.cs)
 			case 320: if (SektorgroesseStage(_frame - _stageStart)) Next(); break;   // Sektorgröße ×2: Maßstäbe 4–11 je Sektor, Sicht/Karten/Autopilot im größten und kleinsten Sektor (SelfTest.Sektorgroesse.cs)
 			case 280: if (BaustellenStage(_frame - _stageStart)) Next(); break;   // Baustellen-Paket: Gründung als Baustelle, Baustand (Schild, Zielkarte, Übersicht), Polier schwebt und klappt den Arm aus, Polizeiwache (SelfTest.Baustellen.cs)
@@ -2964,7 +2967,7 @@ public partial class SelfTest : Node
 
 	void Next() { _stage++; _stageStart = _frame; Ui.Screens.CommandScreen.TestHoldRebuild = false; }
 	/// <summary>Letzte Stufennummer (Lücken davor werden übersprungen).</summary>
-	const int LastStage = 330;
+	const int LastStage = 352;
 	string _p25RaiderEnd = "";
 	int _p25RaiderFight;
 	List<SectorId> _p8Sectors = new(); readonly HashSet<string> _p8Types = new(); int _p8Over;
