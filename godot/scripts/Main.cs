@@ -4429,7 +4429,7 @@ public partial class Main : Node3D
 			{
 				// Türme richten aus: der Core dreht die Türme des aktiven Schiffs je Bild zum gewählten Ziel; die Ansicht zeigt genau diesen Winkel
 				SpaceSim.Core.Combat.TurretTracking.StepPlayer(u, me, Mathf.RadToDeg(_player.Heading), PlayerAimPoint(u), delta);
-				_player.Visual?.Hardpoints.ShowAngles(me.Systems.TurretDelta);
+				_player.Visual?.Hardpoints.ShowAngles(me);
 			}
 			else if (_player.Visual is { Hardpoints.TurretCount: > 0 } pv && ShipWorld(_fight.Target) is { } aim) pv.Hardpoints.AimAll(aim, delta);
 			else if (_player.Visual is { Hardpoints.TurretCount: > 0 } sv && _fight.AtStation && _targetStation is { } ts && u.Stations.TryGetValue(ts, out var tst))

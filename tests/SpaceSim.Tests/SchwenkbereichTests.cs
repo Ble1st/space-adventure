@@ -83,7 +83,7 @@ public class SchwenkbereichTests
         Assert.Equal(110f, bc.Slots[20].Arc);
         var cls = u.ShipClasses[u.ShipModels["battlecruiser"].ClassKey];
         Assert.NotEqual(105f, cls.Slots[18].Arc);   // die Klasse wird nicht verändert (andere Modelle derselben Klasse)
-        Assert.Equal(120f, bc.Slots[4].Arc);        // Slots ohne Eintrag behalten den Klassenwert
+        Assert.Equal(120f, bc.Slots[4].Arc);        // Bug-L-Türme: Modell-Eintrag Bug ±120° (Klasse 360°, kein fester Slot mehr)
         // Modell nur mit arc: Ausrichtung bleibt die der Klasse
         var cis = Fresh(u, "cistern");
         Assert.Equal(100f, cis.Slots[9].Arc);

@@ -5170,14 +5170,12 @@
     {
      "type": "weapon",
      "size": "L",
-     "facing": "bow",
-     "arc": 120
+     "facing": "bow"
     },
     {
      "type": "weapon",
      "size": "L",
-     "facing": "bow",
-     "arc": 120
+     "facing": "bow"
     },
     {
      "type": "weapon",
@@ -5884,7 +5882,7 @@
    "key": "battlecruiser",
    "class": "battlecruiser",
    "name": "Leviathan",
-   "slotArcs": {"8": {"facing": "port", "arc": 95}, "9": {"facing": "starboard", "arc": 95}, "18": {"facing": "port", "arc": 105}, "19": {"facing": "starboard", "arc": 105}, "20": {"facing": "stern", "arc": 110}},
+   "slotArcs": {"4": {"facing": "bow", "arc": 120}, "5": {"facing": "bow", "arc": 120}, "8": {"facing": "port", "arc": 95}, "9": {"facing": "starboard", "arc": 95}, "18": {"facing": "port", "arc": 105}, "19": {"facing": "starboard", "arc": 105}, "20": {"facing": "stern", "arc": 110}},
    "fit": [
     "reactor_l",
     "reactor_l",

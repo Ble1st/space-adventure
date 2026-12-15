@@ -62,6 +62,35 @@ public class FesteStellungenTests
     }
 
     [Fact]
+    public void Leviathan_Bugturm_IstKeineFesteStellung_DrehtImModellbogen()
+    {
+        // Handytest „vordere L-Türme des Leviathan drehen gar nicht“: echte Drehturm-Sockel am Bug — Klassenbogen 360 (keine feste Stellung),
+        // Feuerbereich unverändert über den Modell-Schwenkbereich Bug ±120°
+        var def = TestWorlds.Def(fuel: false, research: false);
+        def.Rules!.TurretTracking = true; def.Rules.FixedMounts = true; def.Rules.ModelSlotArcs = true;
+        var u = WorldBuilder.Build(def, null, "war");
+        u.Rules.PlayerRaids = false;
+        var raid0 = u.ShipsById().First(ThreatMap.IsRaider);
+        var cruiser = WorldBuilder.NewShip(u, u.NewShipId(), raid0.Role, raid0.Owner, Nebelmark, 0f, 0f, "battlecruiser");
+        u.AddShip(cruiser);
+        cruiser.Position = new Vec2(0f, 0f); cruiser.DockedAt = default;
+        int slot = cruiser.Fit.IndexOf("weapon_laser_l");
+        Assert.True(slot >= 0);
+        Assert.False(TurretTracking.IsFixedMount(u, cruiser, slot));
+        Assert.True(TurretTracking.IsTurretAt(u, cruiser, slot, u.Modules[cruiser.Fit[slot]!]));
+        Assert.Equal(120f, TurretTracking.SlotArc(cruiser, slot));
+        var side = cruiser.Position + new Vec2(-100f, 0f);   // Peilung +90 (Backbord), im Bogen
+        for (int i = 0; i < 40; i++) TurretTracking.Advance(u, cruiser, 0f, cruiser.Position, side, 0.25f);
+        Assert.Equal(90f, TurretTracking.DeltaOf(cruiser, slot), 3);
+        Assert.True(TurretTracking.Aligned(u, cruiser, slot, 0f, cruiser.Position, side));
+        TurretTracking.Reset(cruiser);
+        var behind = cruiser.Position + new Vec2(0f, 100f);   // Peilung 180, außerhalb ±120
+        for (int i = 0; i < 40; i++) TurretTracking.Advance(u, cruiser, 0f, cruiser.Position, behind, 0.25f);
+        Assert.Equal(120f, MathF.Abs(TurretTracking.DeltaOf(cruiser, slot)), 3);   // am Anschlag, nicht weiter
+        Assert.False(TurretTracking.CanReach(u, cruiser, slot, 0f, cruiser.Position, behind));
+    }
+
+    [Fact]
     public void Tuerme_MitModellSchwenkbereich_BleibenTuerme()
     {
         // Handytest „Turrets drehen jetzt überhaupt nicht“: echte Türme mit je Modell enger gesetztem Schwenkbereich (slotArcs) sind keine festen Stellungen

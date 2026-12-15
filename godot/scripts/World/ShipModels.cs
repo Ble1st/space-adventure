@@ -29,6 +29,7 @@ public sealed class HardpointSet
 		public Vector3 LocalDir;             // Schussrichtung im Raum des Ankers
 		public Basis Rest;                   // Ruhelage des Turms (Basis relativ zum Elternknoten)
 		public float Angle;                  // aktuelle Drehung um die Turmachse
+		public float Facing;                 // zuletzt gezeigter Ausgleichswinkel (Grad, Kernmaßstab): Slot-Richtung minus Ruhelage des Nodes
 		public bool Turret;                  // Anker ist ein drehbarer Turm-Node (aus dem Rumpf oder zur Laufzeit erzeugt)
 		public bool Aims = true;             // die aufgesetzte Waffe richtet sich aus (Laser/Massebeschleuniger/PD); Raketenwerfer und Abdeckung nicht
 		public Node3D? HullAnchor;           // Anker des Rumpfs (Turm-Node bzw. Modellwurzel), zu dem Place() zurückkehrt
@@ -120,7 +121,7 @@ public sealed class HardpointSet
 		// Rückbau: Waffe, zur Laufzeit erzeugter Turm; Anker zurück auf den Rumpf-Anker
 		if (b.Weapon is { } old) { old.GetParent()?.RemoveChild(old); old.QueueFree(); b.Weapon = null; }
 		if (b.Owned is { } own) { own.GetParent()?.RemoveChild(own); own.QueueFree(); b.Owned = null; }
-		b.Anchor = b.HullAnchor!; b.Turret = b.HullIsTurret; b.Rest = b.HullRest; b.Local = b.HullLocal; b.LocalDir = b.HullLocalDir; b.Angle = 0f; b.Aims = b.HullIsTurret;
+		b.Anchor = b.HullAnchor!; b.Turret = b.HullIsTurret; b.Rest = b.HullRest; b.Local = b.HullLocal; b.LocalDir = b.HullLocalDir; b.Angle = 0f; b.Facing = 0f; b.Aims = b.HullIsTurret;
 		if (b.HullIsTurret) b.Anchor.Basis = b.HullRest;
 		var d = b.Def;
 		string? key = WeaponModels.Resolve(module, d.Kind);
@@ -182,7 +183,7 @@ public sealed class HardpointSet
 					// (Turmwinkel im Spielzustand), die Ansicht zeigt genau diesen Winkel — vorher stand das Rohr starr und schoss trotzdem seitlich (Handytest).
 					var node = new Node3D { Name = $"Turret_{d.Index}", Position = d.Pos, Basis = basis };
 					model.AddChild(node);
-					b.Owned = node; b.Anchor = node; b.Turret = true; b.Aims = true; b.Rest = node.Basis; b.Angle = 0f;
+					b.Owned = node; b.Anchor = node; b.Turret = true; b.Aims = true; b.Rest = node.Basis; b.Angle = 0f; b.Facing = 0f;
 					w.Basis = Basis.FromScale(Vector3.One * sz);
 					w.Position = -(info.Muzzle * sz);
 					node.AddChild(w);
@@ -232,7 +233,7 @@ public sealed class HardpointSet
 		var node = new Node3D { Name = $"Turret_{b.Def.Index}", Position = at };
 		node.Basis = down ? new Basis(Vector3.Back, Mathf.Pi) : Basis.Identity;   // unten: Y → −Y, Rohr bleibt nach −Z
 		model.AddChild(node);
-		b.Owned = node; b.Anchor = node; b.Turret = true; b.Aims = true; b.Rest = node.Basis; b.Angle = 0f;
+		b.Owned = node; b.Anchor = node; b.Turret = true; b.Aims = true; b.Rest = node.Basis; b.Angle = 0f; b.Facing = 0f;
 		return node;
 	}
 
@@ -258,34 +259,70 @@ public sealed class HardpointSet
 		flat = flat.Normalized(); fwd = fwd.Normalized();
 		float want = Mathf.Atan2(axis.Dot(fwd.Cross(flat)), fwd.Dot(flat));
 		b.Angle = rate <= 0f ? want : Mathf.LerpAngle(b.Angle, want, 1f - Mathf.Exp(-rate * delta));
+		b.Facing = 0f;
 		b.Anchor.Basis = new Basis(axis, b.Angle) * b.Rest;
 	}
 
 	/// <summary>
-	/// „Türme richten aus“: zeigt genau den Spielzustand — Winkel je Slot in Grad relativ zur Ruhelage (Core <c>ShipSystemsState.TurretDelta</c>, positiv = nach
-	/// Backbord/links); null/fehlend = Ruhelage. Keine Glättung: Bild = Zustand. Starre Rohre, Schächte und Werfer drehen nicht.
+	/// „Türme richten aus“: zeigt genau den Spielzustand — Winkel je Slot in Grad relativ zur Slot-Richtung (Core <c>ShipSystemsState.TurretDelta</c>, positiv =
+	/// nach Backbord/links); null/fehlend = Ruhelage in der Slot-Richtung. Keine Glättung: Bild = Zustand. Starre Rohre, Schächte und Werfer drehen nicht.
+	/// Der Ausgleich <paramref name="facingDeg"/> dreht die Ruhelage des Modell-Nodes auf die Slot-Richtung: der Core misst den Turmwinkel an der Slot-Ausrichtung
+	/// (<c>slotArcs</c>, z. B. Backbord beim Leviathan), der Modell-Node ruht aber mit Rohr nach Bug — ohne Ausgleich zeigte jeder Turm um den Unterschied daneben.
 	/// </summary>
-	public void ShowAngles(IReadOnlyList<float>? deltaDeg)
+	public void ShowAngles(IReadOnlyList<float>? deltaDeg, IReadOnlyList<float>? facingDeg = null)
 	{
 		foreach (var (i, b) in _byIndex)
 		{
 			if (!b.Turret || !b.Aims || !b.Anchor.IsInsideTree()) continue;
 			float deg = deltaDeg is not null && i < deltaDeg.Count ? deltaDeg[i] : 0f;
-			var axis = b.Rest.Y.Normalized();
-			float sign = axis.Dot(Vector3.Up) >= 0f ? 1f : -1f;   // Bauchtürme drehen um die nach unten zeigende Achse
-			b.Angle = Mathf.DegToRad(deg) * sign;
-			b.Anchor.Basis = new Basis(axis, b.Angle) * b.Rest;
+			float facing = facingDeg is not null && i < facingDeg.Count ? facingDeg[i] - RestBearingDeg(b) : 0f;
+			ShowTurret(b, deg + facing, facing);
 		}
 	}
 
-	/// <summary>Selbsttest: tatsächlich gezeigter Winkel (Grad, Vorzeichen wie <see cref="ShowAngles"/>) des Turms <paramref name="index"/>, gemessen am Knoten; null ohne drehenden Turm.</summary>
+	/// <summary>Wie <see cref="ShowAngles(IReadOnlyList{float}?, IReadOnlyList{float}?)"/>, aber liest Winkel und Slot-Ausrichtungen direkt vom Schiff des Cores.</summary>
+	public void ShowAngles(SpaceSim.Core.Model.Ship ship)
+	{
+		var delta = ship.Systems.TurretDelta;
+		foreach (var (i, b) in _byIndex)
+		{
+			if (!b.Turret || !b.Aims || !b.Anchor.IsInsideTree()) continue;
+			float deg = delta is not null && i < delta.Count ? delta[i] : 0f;
+			float facing = SpaceSim.Core.Combat.TurretTracking.FacingOf(ship, i) - RestBearingDeg(b);
+			ShowTurret(b, deg + facing, facing);
+		}
+	}
+
+	/// <summary>Setzt den Turm auf <paramref name="deg"/> Grad relativ zur Slot-Richtung (Kernmaßstab; <paramref name="facing"/> = zuletzt genutzter Ausgleich, für <see cref="ShownDeltaDeg"/>).</summary>
+	static void ShowTurret(Bound b, float deg, float facing)
+	{
+		var axis = b.Rest.Y.Normalized();
+		float sign = axis.Dot(Vector3.Up) >= 0f ? 1f : -1f;   // Bauchtürme drehen um die nach unten zeigende Achse
+		b.Angle = Mathf.DegToRad(deg) * sign;
+		b.Facing = facing;
+		b.Anchor.Basis = new Basis(axis, b.Angle) * b.Rest;
+	}
+
+	/// <summary>Peilung (Grad, Kernmaßstab: Bug 0, Backbord +90) der Ruhelage des Turm-Nodes relativ zum Bug; Bauchtürme gespiegelt. Grundlage des Ausgleichwinkels.</summary>
+	static float RestBearingDeg(Bound b)
+	{
+		var axis = b.Rest.Y.Normalized();
+		float sign = axis.Dot(Vector3.Up) >= 0f ? 1f : -1f;
+		var bow = Vector3.Forward - axis * Vector3.Forward.Dot(axis);
+		var rest = -b.Rest.Z.Normalized(); rest -= axis * rest.Dot(axis);
+		if (bow.LengthSquared() < 1e-6f || rest.LengthSquared() < 1e-6f) return 0f;
+		bow = bow.Normalized(); rest = rest.Normalized();
+		return Mathf.RadToDeg(Mathf.Atan2(axis.Dot(bow.Cross(rest)), bow.Dot(rest))) * sign;
+	}
+
+	/// <summary>Selbsttest: tatsächlich gezeigter Winkel (Grad, Vorzeichen wie <see cref="ShowAngles"/>, relativ zur Slot-Richtung) des Turms <paramref name="index"/>, gemessen am Knoten; null ohne drehenden Turm.</summary>
 	public float? ShownDeltaDeg(int index)
 	{
 		if (!_byIndex.TryGetValue(index, out var b) || !b.Turret || !b.Aims) return null;
 		var axis = b.Rest.Y.Normalized();
 		var f0 = -b.Rest.Z.Normalized(); var f1 = -b.Anchor.Basis.Z.Normalized();
 		float sign = axis.Dot(Vector3.Up) >= 0f ? 1f : -1f;
-		return Mathf.RadToDeg(Mathf.Atan2(axis.Dot(f0.Cross(f1)), f0.Dot(f1))) * sign;
+		return Mathf.RadToDeg(Mathf.Atan2(axis.Dot(f0.Cross(f1)), f0.Dot(f1))) * sign - b.Facing;
 	}
 
 	/// <summary>Alle Türme zum Ziel drehen.</summary>

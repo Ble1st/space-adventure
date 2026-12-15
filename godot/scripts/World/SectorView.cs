@@ -455,7 +455,7 @@ public partial class SectorView : Node3D
 				{
 					vis.ApplyFit(ship.Fit);   // Geschütze je Modul: Waffenoptik je Slot nach dem Fit (nur ein Stringvergleich je Stellung, solange sich nichts ändert)
 					vis.Spin(SpaceSim.Core.Mining.ContactMining.Spin(ship.Stats, s.Mining && (contact || !ship.Stats.UsesContact) ? SpaceSim.Core.Mining.ContactState.Mining : SpaceSim.Core.Mining.ContactState.NoContact), delta);
-					if (u.Rules.TurretTracking) { if (vis.Hardpoints.TurretCount > 0) vis.Hardpoints.ShowAngles(ship.Systems.TurretDelta); }   // Türme richten aus: genau der Winkel des Spielzustands (keine eigene Glättung)
+					if (u.Rules.TurretTracking) { if (vis.Hardpoints.TurretCount > 0) vis.Hardpoints.ShowAngles(ship); }   // Türme richten aus: genau der Winkel des Spielzustands (keine eigene Glättung), Ruhelage = Slot-Richtung
 					else if (vis.Hardpoints.TurretCount > 0 && u.Fights.IsEngaged(s.Id) && CombatTarget(u, s.Id) is { } aim) vis.Hardpoints.AimAll(aim, delta);   // Runde 13: nur im Gefecht
 					vis.AnimateJaws(delta);
 					if (vis.Arms.Count > 0) AnimateBuilder(u, vis, ship, s, delta);   // Baustellen-Paket: Manipulator des Poliers
