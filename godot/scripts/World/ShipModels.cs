@@ -470,13 +470,20 @@ public sealed class ShipVisual
 	public static readonly float[] ArmOpenDeg = { 26f, 132f, -38f };
 	/// <summary>Sekunden von gefaltet bis ausgeklappt.</summary>
 	public const float ArmSeconds = 1.8f;
+	/// <summary>Takt des Arbeitszyklus in Sekunden: Schulter/Ellbogen/Greifer schwingen zur Baustelle und zurück (greifen und setzen); der Materialstrom setzt im selben Takt ab.</summary>
+	public const float ArmWorkPeriod = 1.2f;
 	float _armTime;
+	float _armPhase = -1f;
+	/// <summary>Der Arbeitszyklus hat in diesem Bild von vorn begonnen (Arm voll ausgeklappt) — der Greifer setzt Material ab (SectorView.AnimateBuilder).</summary>
+	public bool ArmPlaceNow { get; private set; }
 	/// <summary>Letzte Gelenkwinkel (Grad) — Selbsttest.</summary>
 	public readonly float[] ArmAngles = new float[3];
 
 	/// <summary>
 	/// Manipulator je Bild: <paramref name="working"/> klappt ihn aus (Vorwärtskinematik: jedes Gelenk dreht um seinen Ursprung in der Modell-Nickachse +X, die
-	/// Ruhelagen sind gefaltet), sonst ein. Beim Arbeiten leichtes Zittern von Ellbogen und Greifer. Rein Darstellung.
+	/// Ruhelagen sind gefaltet), sonst ein. Beim Arbeiten schwingt er dauerhaft im <see cref="ArmWorkPeriod"/>-Takt zur Baustelle und zurück
+	/// (Handytest „Polier-Arm bewegt sich nicht beim Bauen“: nach dem Ausklappen stand das Rohr praktisch still — ±4° Zittern sind auf dem Handy unsichtbar)
+	/// plus leichtem Zittern von Ellbogen und Greifer. Rein Darstellung.
 	/// </summary>
 	public void AnimateArm(float delta, bool working)
 	{
@@ -486,13 +493,25 @@ public sealed class ShipVisual
 		_armTime += delta;
 		if (ArmOpen <= 0f && ArmAngles[0] == 0f && ArmAngles[1] == 0f && ArmAngles[2] == 0f) return;   // gefaltet und schon in Ruhelage
 		float e = ArmOpen * ArmOpen * (3f - 2f * ArmOpen);   // sanft anfahren und abbremsen
-		float shake = ArmOpen >= 0.999f ? 1f : 0f;
 		float[] deg = new float[3];
 		for (int i = 0; i < 3 && i < Arms.Count; i++) deg[i] = ArmOpenDeg[i] * e;
+		ArmPlaceNow = false;
 		if (Arms.Count >= 3)
 		{
-			deg[1] += shake * 2.5f * Mathf.Sin(_armTime * 2.3f);
-			deg[2] += shake * (4f * Mathf.Sin(_armTime * 5.1f) + 2f * Mathf.Sin(_armTime * 11f));
+			if (ArmOpen >= 0.999f)
+			{
+				// Arbeitszyklus: greifen (Ellbogen vor) und setzen (Greifer zur Baustelle) im Takt von ArmWorkPeriod
+				float cyc = _armTime * Mathf.Tau / ArmWorkPeriod;
+				deg[0] += 5f * Mathf.Sin(cyc);
+				deg[1] += 14f * Mathf.Sin(cyc + 0.9f);
+				deg[2] += 9f * Mathf.Sin(cyc + 2.1f);
+				deg[1] += 1.5f * Mathf.Sin(_armTime * 2.3f);
+				deg[2] += 2f * Mathf.Sin(_armTime * 5.1f) + Mathf.Sin(_armTime * 11f);
+				float phase = _armTime % ArmWorkPeriod;
+				ArmPlaceNow = _armPhase >= 0f && phase < _armPhase;
+				_armPhase = phase;
+			}
+			else _armPhase = -1f;
 		}
 		var chain = Transform3D.Identity;
 		for (int i = 0; i < Arms.Count; i++)

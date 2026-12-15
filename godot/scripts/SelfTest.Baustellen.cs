@@ -9,8 +9,9 @@ namespace SpaceAdventure;
 /// <summary>
 /// Selbsttest-Stufe 280 (Baustellen-Paket, docs/POLITIK.md „Gründungen als Baustelle“, docs/UI.md „Baustellen sichtbar“, docs/SCHIFFE.md „Polier“): (A) Sektorbehörde in Nebelmark
 /// per Comms gründen → Baustelle statt Behörde (Kasse belastet, noch kein Besitz des Sektors); (B) Namensschild über der Baustelle mit Prozent, Zielkarte mit Balken, Übersicht
-/// „Baustellen“ mit Zeile; (C) eigener Polier mit Befehl „Bauen“ schwebt neben der Baustelle (nicht im Körper), klappt bei der Montage den Arm aus (Gelenkwinkel, Greiferspitze), nach
-/// der Fertigstellung ist die Behörde da (Sektor gehört dem Spieler) und der Arm klappt wieder ein; (D) Polizeiwache nur mit eigener Behörde — als Baustelle, fertig → Wache da.
+/// „Baustellen“ mit Zeile; (C) eigener Polier mit Befehl „Bauen“ schwebt neben der Baustelle (nicht im Körper), klappt bei der Montage den Arm aus (Gelenkwinkel, Greiferspitze)
+/// und arbeitet dauerhaft durch (Schulter schwingt je Bild, der Greifer setzt im eigenen Takt Material der Stückliste ab), nach der Fertigstellung ist die Behörde da
+/// (Sektor gehört dem Spieler) und der Arm klappt wieder ein; (D) Polizeiwache nur mit eigener Behörde — als Baustelle, fertig → Wache da.
 /// </summary>
 public partial class SelfTest
 {
@@ -18,6 +19,9 @@ public partial class SelfTest
 	ShipId _bsForeman;
 	SectorId _bsNeb;
 	int _bsOpenFrames;
+	float _bsShoulder;
+	int _bsMoving, _bsPlaced;
+	GoodId _bsShort;
 
 	bool BaustellenStage(int f)
 	{
@@ -87,6 +91,9 @@ public partial class SelfTest
 			}
 			case 31:
 				u.Rules.ConstructionAssemblyTicks = 4000;   // Montage läuft lang genug zum Beobachten (nur dieser Test)
+				_bsMoving = 0; _bsPlaced = 0; _bsShoulder = 0f;
+				_bsShort = u.Stations[_bsSite].Site!.Required.Keys.First();
+				u.Stations[_bsSite].Stock(_bsShort).Amount -= 2f;   // eine Ware der Stückliste fehlt: der Greifer setzt sichtbar Material ab
 				return false;
 			case 90:
 			{
@@ -102,8 +109,12 @@ public partial class SelfTest
 			}
 			case 260:
 			{
+				var site = u.Stations[_bsSite];
+				site.Stock(_bsShort).Amount = site.Site!.Required[_bsShort];   // Stückliste wieder komplett → die Montage kann enden
 				var vis = _m.TestView.TestVisual(_bsForeman);
 				Check(vis is not null && vis.ArmOpen > 0.99f, $"BS: Arm ausgeklappt bei der Montage ({vis?.ArmOpen:0.00})");
+				Check(_bsMoving > 60, $"BS: Arm arbeitet durch, die Schulter schwingt je Bild ({_bsMoving})");
+				Check(_bsPlaced >= 1, $"BS: Greifer setzt im eigenen Takt Material ab ({_bsPlaced})");
 				if (vis is not null)
 				{
 					Check(vis.ArmAngles[0] > 20f && vis.ArmAngles[1] > 100f, $"BS: Gelenkwinkel Schulter/Ellbogen ({vis.ArmAngles[0]:0}°/{vis.ArmAngles[1]:0}°)");
