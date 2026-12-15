@@ -667,7 +667,7 @@ Gesetzte Werte (nach der Achskorrektur neu gemessen, kleinerer der Werte von ein
 | Bollwerk `bastion` | 12 (PD) | Steuerbord | ±95° | 225 | 360 |
 | Korsar, Wächter | 2 / 3 (starre Rohre `gun`) | Bug | ±45° | – | ±60° |
 
-Leviathan 4/5 behalten den Klassenwert ±120° (gemessen ±125°; nicht aufgeweitet), Falke hat ±45° schon in der Klasse. Ohne Einschränkung bleiben Maultier,
+Leviathan 4/5: Klassenwert jetzt 360° (Turm statt feste Stellung), `slotArcs` des Modells setzt Bug ±120° (gemessen ±125°; nicht aufgeweitet) — Feuerbereich unverändert, die Bug-L-Türme richten sich sichtbar aus. Falke hat ±45° schon in der Klasse. Ohne Einschränkung bleiben Maultier,
 Wächter-Turm, Hornisse, Keiler, Einheitsfrachter 100, Nomade, Kiebitz, Schatten, Kesselflicker, Mauersegler, Lanze, Bollwerk 5/6, Behemoth (Messung 330–360° frei).
 Der Goldsucher (Slot 6 leer) hat keine Waffe. Prüfung im Spiel (Sichtprüfung) steht aus; das Messskript liegt unter `kampfwerte/nachher/clip2.py`
 (`blender -b --python clip2.py`, 6 s) – Core liest keine GLBs, ein Test kann die Messung nicht halten.

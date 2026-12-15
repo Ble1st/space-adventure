@@ -29,6 +29,7 @@ public class TurmTests
     {
         var def = TestWorlds.Def(fuel: false, research: false);
         def.Rules!.TurretTracking = on;
+        def.Rules.ModelSlotArcs = true;   // Standardwelt: die engeren Bögen echter Türme stehen im Modell (slotArcs), nicht mehr in der Klasse
         var u = WorldBuilder.Build(def, null, "war");
         u.Rules.PlayerRaids = false;
         var me = u.Ships[u.PlayerShip];

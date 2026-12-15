@@ -16,8 +16,8 @@ namespace SpaceAdventure;
 /// </summary>
 public partial class SelfTest
 {
-	ShipId _tuFoe, _tuNpc;
-	int _tuSlot, _tuNpcSlot;
+	ShipId _tuFoe, _tuNpc, _tuCap;
+	int _tuSlot, _tuNpcSlot, _tuCapSlot;
 
 	bool TurretStage(int f)
 	{
@@ -90,6 +90,14 @@ public partial class SelfTest
 				var d = new float[npc.Fit.Count];
 				d[_tuNpcSlot] = 37f;
 				npc.Systems.TurretDelta = d;
+				// Handytest „Leviathan-Türme drehen in die falsche Richtung“: die Slot-Richtung (Backbord, ±95°) ist nicht die Ruhelage des
+				// Modell-Nodes (Rohr nach Bug) — die Ansicht gleicht die Ruhelage auf die Slot-Richtung aus und zeigt dann den Spielzustand
+				var cap = WorldBuilder.NewShip(u, u.NewShipId(), cop0.Role, cop0.Owner, u.PlayerSector, 0f, 0f, "battlecruiser");
+				u.AddShip(cap);
+				cap.Position = me.Position + new Vec2(0f, -60f); cap.DockedAt = default;
+				_tuCap = cap.Id; _tuCapSlot = 8;   // Laserturm M auf der vorderen Terrasse, Slot-Richtung Backbord
+				var dc = new float[cap.Fit.Count]; dc[_tuCapSlot] = -20f;
+				cap.Systems.TurretDelta = dc;
 				return false;
 			}
 			case 120:
@@ -100,6 +108,11 @@ public partial class SelfTest
 				var shown = vis?.Hardpoints.ShownDeltaDeg(_tuNpcSlot);
 				Check(shown is { } s2 && Mathf.Abs(s2 - 37f) < 0.05f, $"Türme: NPC-Turm zeigt exakt den Winkel des Spielzustands ({shown:0.00}° gegen 37°)");
 				npc.Systems.TurretDelta = null;
+				var cap = u.Ships[_tuCap];
+				var visc = _m.TestView.TestVisual(_tuCap);
+				var showc = visc?.Hardpoints.ShownDeltaDeg(_tuCapSlot);
+				Check(showc is { } s3 && Mathf.Abs(s3 + 20f) < 0.05f, $"Türme: Leviathan-Flankenturm zeigt den Spielzustand trotz anderer Slot-Richtung ({showc:0.00}° gegen −20°)");
+				cap.Systems.TurretDelta = null;
 				_m.TestFight.ClearTarget();
 				return true;
 			}
