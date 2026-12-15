@@ -124,6 +124,7 @@ def build(key):
     fn, _ = MODELS[key]
     b = Builder(key)
     b.hardpoints = []
+    b.burn_guns = True      # Stationen tragen ihre Rohre im Modell (nur Schiffe bekommen die Waffe zur Laufzeit)
     fn(b)
     if key not in DARK_KEEP:
         if key not in RADIUS:          # Kleinstationen bringen ihre Details selbst mit

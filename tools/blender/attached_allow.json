@@ -90,5 +90,12 @@
    "all": true,
    "reason": "Wrack: aufgerissene Huelle, abgesprengte Platten und Rippen schweben absichtlich"
   }
+ ],
+ "ships/rockbreaker_ii": [
+  {
+   "node": "Rotor_Mill",
+   "maxdist": 0.012,
+   "reason": "drehende Fraeswalze: Spiel zum Gehaeuse"
+  }
  ]
 }

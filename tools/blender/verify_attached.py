@@ -15,6 +15,8 @@ Aufruf (aus dem Repo-Wurzelverzeichnis, mit dem bpy-Modul oder Blender):
     blender --background --factory-startup --python tools/blender/verify_attached.py -- ...
 Exitcode 1, wenn nicht erlaubte schwebende Teile gefunden werden.
 
+Fern-LODs (ships_lod, per --dir godot/assets/ships_lod, Toleranz --lodtol 0.03) sind standardmaessig nicht dabei: die Dezimierung loest Teile um bis zu 0,06 Modelleinheiten vom Rumpf, sichtbar erst ab 220+ Einheiten Kameraabstand; massgeblich sind die Vollmodelle.
+
 Erlaubnisliste (attached_allow.json): {"<ordner>/<datei ohne .glb>": [{"all": true | "mat": "Glass" | "node": "Rotor_X",
 "maxdist": 0.012, "reason": "..."}, ...]} - nur absichtlich frei schwebende Teile (Truemmer in Wracks, drehende Werkzeuge mit
 Spiel zum Gehaeuse) mit Begruendung.
@@ -32,19 +34,21 @@ from mathutils.bvhtree import BVHTree
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 DEFAULT_DIRS = [
-    "godot/assets/ships", "godot/assets/ships_lod", "godot/assets/stations", "godot/assets/gates",
+    "godot/assets/ships", "godot/assets/stations", "godot/assets/gates",
     "godot/assets/debris", "godot/assets/weapons",
 ]
 
 
 def parse_args():
     a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
-    opt = {"tol": 0.004, "dirs": [], "only": None, "allow": os.path.join(HERE, "attached_allow.json"),
+    opt = {"tol": 0.004, "lodtol": 0.03, "dirs": [], "only": None, "allow": os.path.join(HERE, "attached_allow.json"),
            "verbose": False, "sunk": False, "report": None}
     i = 0
     while i < len(a):
         if a[i] == "--tol":
             opt["tol"] = float(a[i + 1]); i += 2
+        elif a[i] == "--lodtol":
+            opt["lodtol"] = float(a[i + 1]); i += 2
         elif a[i] == "--dir":
             opt["dirs"].append(a[i + 1]); i += 2
         elif a[i] == "--only":
@@ -265,7 +269,7 @@ def main():
             tag = os.path.basename(d.rstrip("/")) + "/" + name
             if opt["only"] and name not in opt["only"] and tag not in opt["only"]:
                 continue
-            verts, infos, res = analyse(os.path.join(dd, fn), opt["tol"])
+            verts, infos, res = analyse(os.path.join(dd, fn), opt["tol"] if "_lod" not in d else opt["lodtol"])
             allowed = allow.get(tag, allow.get(name, []))
             bad = []
             for c, dist, j in res:
