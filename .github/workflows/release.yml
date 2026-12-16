@@ -1,0 +1,128 @@
+name: Release (signierte APK)
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    name: Signierten Release-Export bauen
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: dotnet build godot
+        run: dotnet build godot -c Debug
+
+      - name: Download Godot 4.7.2 Mono
+        run: |
+          curl -fsSL --proto '=https' --tlsv1.2 -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_mono_linux_x86_64.zip" || \
+            python3 -c "import urllib.request;urllib.request.urlretrieve('https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_mono_linux_x86_64.zip','godot.zip')"
+          mkdir -p "$HOME/.local/opt/godot-mono" "$HOME/.local/bin"
+          unzip -q godot.zip -d "$HOME/.local/opt/godot-mono"
+          ln -sf "$HOME/.local/opt/godot-mono/Godot_v4.7.2-stable_mono_linux_x86_64/Godot_v4.7.2-stable_mono.x86_64" "$HOME/.local/bin/godot-mono"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install export templates
+        run: |
+          python3 -c "import urllib.request;urllib.request.urlretrieve('https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_mono_export_templates.tpz','templates.tpz')"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.7.2.stable.mono"
+          unzip -q templates.tpz -d "$HOME/.local/share/godot/export_templates/4.7.2.stable.mono/tmp"
+          mv "$HOME/.local/share/godot/export_templates/4.7.2.stable.mono/tmp/templates/"* "$HOME/.local/share/godot/export_templates/4.7.2.stable.mono/"
+          rm -rf "$HOME/.local/share/godot/export_templates/4.7.2.stable.mono/tmp"
+
+      - name: Release-Keystore aus Secrets bereitstellen
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SPACEADVENTURE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SPACEADVENTURE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SPACEADVENTURE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SPACEADVENTURE_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "Secret SPACEADVENTURE_KEYSTORE_BASE64 fehlt" >&2; exit 1; }
+          mkdir -p "$HOME/.release-keys" && chmod 700 "$HOME/.release-keys"
+          base64 -d <<< "$KEYSTORE_BASE64" > "$HOME/.release-keys/release.jks"
+          chmod 600 "$HOME/.release-keys/release.jks"
+          mkdir -p "$HOME/.config/godot"
+          {
+            echo '[application]'
+            echo 'config/features=PackedStringArray("4.7")'
+            echo '[export]'
+            echo "android/release_keystore = \"$HOME/.release-keys/release.jks\""
+            echo "android/release_keystore_pass = \"$STORE_PASSWORD\""
+            echo "android/release_keystore_user = \"$KEY_ALIAS\""
+            echo "android/java_sdk_path = \"$JAVA_HOME\""
+            echo "android/android_sdk_path = \"$ANDROID_HOME\""
+          } > "$HOME/.config/godot/editor_settings-4.7.tres"
+
+      - name: Export-Presets auf Release-Keystore umlenken
+        run: |
+          python3 - <<'PY'
+          import re
+          p = "godot/export_presets.cfg"
+          t = open(p).read()
+          import os
+          t = re.sub(r'keystore/release=""', 'keystore/release="%s"' % os.path.expanduser("~/.release-keys/release.jks"), t)
+          t = re.sub(r'keystore/release_user=""', 'keystore/release_user="%s"' % os.environ["KEY_ALIAS"], t)
+          t = re.sub(r'keystore/release_password=""', 'keystore/release_password="%s"' % os.environ["KEY_PASSWORD"], t)
+          open(p, "w").write(t)
+          PY
+        env:
+          KEY_ALIAS: ${{ secrets.SPACEADVENTURE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SPACEADVENTURE_KEY_PASSWORD }}
+
+      - name: Release-APK bauen
+        run: |
+          mkdir -p build
+          godot-mono --headless --path godot --import || true
+          godot-mono --headless --path godot --export-release "Android" ../build/space-adventure-release.apk
+
+      - name: APK verifizieren
+        run: |
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs build/space-adventure-release.apk | head -2
+          "$ANDROID_HOME/build-tools/34.0.0/zipalign" -c 4 build/space-adventure-release.apk
+          unzip -l build/space-adventure-release.apk | grep -q "assets/.godot/mono/publish/" \
+            || { echo "APK enthaelt keine .NET-Assemblies (dotnet publish im Export gescheitert)" >&2; exit 1; }
+          unzip -l build/space-adventure-release.apk | grep -q "libmonosgen" \
+            || { echo "APK enthaelt keine Mono-Laufzeit" >&2; exit 1; }
+
+      - name: Checksummen erstellen
+        run: |
+          cd build
+          sha256sum -- *.apk > SHA256SUMS
+          cat SHA256SUMS
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: |
+            build/space-adventure-release.apk
+            build/SHA256SUMS
+          archive: false
+          retention-days: 90
+
+      - name: GitHub Release anlegen
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          gh release create "$TAG" build/space-adventure-release.apk build/SHA256SUMS \
+            --title "Space Adventure $TAG" \
+            --notes "Signierter Release-Build von Tag $TAG. Pruefsummen in SHA256SUMS."
