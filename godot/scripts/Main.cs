@@ -3478,6 +3478,7 @@ public partial class Main : Node3D
 		var d = new FlightHudData
 		{
 			Hull = PlayerData.Hull,
+			HullMax = PlayerData.MaxHull,
 			Fuel = PlayerData.TotalFuel,
 			FuelCapacity = PlayerData.Stats.FuelCapacity,
 			FuelActive = u.Rules.FuelActive,   // Phase 14

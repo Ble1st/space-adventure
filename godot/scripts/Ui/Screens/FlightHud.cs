@@ -37,7 +37,7 @@ public sealed class GroupView
 /// <summary>Pro Frame vom Main gelieferte HUD-Daten – die Oberfläche folgt den Daten, sie kennt keine Spielregeln.</summary>
 public sealed class FlightHudData
 {
-	public float Hull, Credits;
+	public float Hull, HullMax = 100f, Credits;
 	/// <summary>UI-Umbau: Laderaum (belegt/gesamt in m³), Farbstücke je Ware (Farbe, Anteil am Laderaum) und Kurztext der größten Posten; versiegelte Auftragsfracht in Gold.</summary>
 	public float CargoUsed, CargoCap;
 	public List<(Color Color, float Share)> CargoSegments = new();
@@ -1389,8 +1389,9 @@ public partial class FlightHud : Control, IScreen
 
 	void Apply(FlightHudData d)
 	{
-		_hullBar.Set(d.Hull, d.Hull > 60f ? UiKit.Green : UiKit.Orange);
-		_hullVal.Text = $"{(int)d.Hull}";
+		float hullMax = MathF.Max(1f, d.HullMax);
+		_hullBar.Set(d.Hull, d.Hull / hullMax > 0.6f ? UiKit.Green : UiKit.Orange, hullMax);
+		_hullVal.Text = $"{(int)d.Hull}/{(int)d.HullMax}";
 		float fuelPct = d.FuelCapacity > 0f ? 100f * d.Fuel / d.FuelCapacity : 0f;
 		_fuelLowShown = d.FuelLow || fuelPct < 20f;
 		_fuelBar.Set(fuelPct, _fuelLowShown ? UiKit.Red : UiKit.Orange);
