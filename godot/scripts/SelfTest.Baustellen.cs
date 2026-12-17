@@ -26,11 +26,13 @@ public partial class SelfTest
 	{
 		var u = _m.Session.U;
 		var hud = _m.HudRef;
-		// je Bild gesampelt (31–260): zählt Bilder mit anderem Schulterwinkel — der Arm arbeitet durch, die Schulter schwingt
+		// je Bild gesampelt (31–260): zählt Bilder mit anderem Schulterwinkel — der Arm arbeitet durch, die Schulter schwingt.
+		// Der Greifer zählt am eigenen Polier (ArmPlaceNow), nicht am Sektor-Event: Aktivität einer anderen Baustelle darf den Test nicht grün machen.
 		if (f > 31 && f < 260 && _bsForeman.Value != 0 && _m.TestView.TestVisual(_bsForeman) is { } bvis)
 		{
 			if (System.MathF.Abs(bvis.ArmAngles[0] - _bsShoulder) > 0.01f) _bsMoving++;
 			_bsShoulder = bvis.ArmAngles[0];
+			if (bvis.ArmPlaceNow) _bsPlaced++;
 		}
 		switch (f)
 		{
@@ -102,7 +104,6 @@ public partial class SelfTest
 				// Polier bleibt vor Ort: sonst denkt die Bau-KI (Think, Schritt „fehlendes Material holen") und fliegt zum Lieferanten —
 				// Montage und Arm stehen dann still (die 2 fehlenden Einheiten sind nur für den sichtbaren Materialstrom da)
 				u.Ships[_bsForeman].NextThinkTick = u.Tick + 1_000_000;
-				_m.TestView.MaterialPulse += (_, _, _) => _bsPlaced++;   // der Greifer setzt im eigenen Takt ab (Kisten je fehlender Ware)
 				return false;
 			case 90:
 			{

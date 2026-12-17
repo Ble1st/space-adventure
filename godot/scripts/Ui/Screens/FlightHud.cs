@@ -468,6 +468,11 @@ public partial class FlightHud : Control, IScreen
 	// Phase 23: Leistungsverteilung
 	/// <summary>Selbsttest: angezeigte Schild- und Leistungswerte, aktive Stellung.</summary>
 	public string TestShieldText => _shieldVal.Text;
+	/// <summary>Selbsttest: Hüllenwertzeile und Balken (Wert, Höchstwert, Füllfarbe) — der Balken rechnet gegen MaxHull, nicht gegen fest 100.</summary>
+	public string TestHullText => _hullVal.Text;
+	public double TestHullBarValue => _hullBar.Value;
+	public double TestHullBarMax => _hullBar.MaxValue;
+	public Color TestHullColor => _hullBar.Fill;
 	public string TestPowerText => _powerVal.Text;
 
 	/// <summary>

@@ -22,6 +22,8 @@ public partial class KitBar : Control
 	/// <summary>Aktueller Wert (0..<see cref="MaxValue"/>).</summary>
 	public double Value { get => _value; set { _value = (float)value; QueueRedraw(); } }
 	public double MaxValue { get => _max; set { _max = (float)value; QueueRedraw(); } }
+	/// <summary>Aktuelle Füllfarbe — Selbsttest (Schwellen am Anteil statt am Absolutwert).</summary>
+	public Color Fill => _fill;
 
 	/// <summary>Wert 0..max mit optional neuer Füllfarbe.</summary>
 	public void Set(float value, Color? fill = null, float max = 100f)
