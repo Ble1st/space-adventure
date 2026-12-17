@@ -18,7 +18,6 @@ public partial class SelfTest
 	StationId _bsSite, _bsPolice;
 	ShipId _bsForeman;
 	SectorId _bsNeb;
-	int _bsOpenFrames;
 	float _bsShoulder;
 	int _bsMoving, _bsPlaced;
 	GoodId _bsShort;
@@ -27,6 +26,14 @@ public partial class SelfTest
 	{
 		var u = _m.Session.U;
 		var hud = _m.HudRef;
+		// je Bild gesampelt (31–260): zählt Bilder mit anderem Schulterwinkel — der Arm arbeitet durch, die Schulter schwingt.
+		// Der Greifer zählt am eigenen Polier (ArmPlaceNow), nicht am Sektor-Event: Aktivität einer anderen Baustelle darf den Test nicht grün machen.
+		if (f > 31 && f < 260 && _bsForeman.Value != 0 && _m.TestView.TestVisual(_bsForeman) is { } bvis)
+		{
+			if (System.MathF.Abs(bvis.ArmAngles[0] - _bsShoulder) > 0.01f) _bsMoving++;
+			_bsShoulder = bvis.ArmAngles[0];
+			if (bvis.ArmPlaceNow) _bsPlaced++;
+		}
 		switch (f)
 		{
 			case 1: _m.TestMenu("new:trader"); return false;
@@ -74,9 +81,10 @@ public partial class SelfTest
 				Check(send is not null, "BS: Taste „Bauschiff schicken“ in der Übersicht");
 				Check(send is not null && send.State == Ui.Kit.KitButtonState.Disabled, "BS: ohne freies Bauschiff gesperrt");
 				_m.TestCloseCommand();
-				// eigener Polier mit Befehl „Bauen“, am Liegeplatz der Baustelle
+				// eigener Polier mit Befehl „Bauen“, am Liegeplatz der Baustelle (Rolle Builder: nur dann gilt er der Simulation als Bauschiff — IsSiteBuilder —
+				// und nur dann zeigt die Momentaufnahme „arbeitet“ (BuilderWork), Montage und Arm-Animation laufen)
 				var m = u.ShipModels["foreman"];
-				var s = ShipPurchase.Create(u, u.NewShipId(), m.Key, u.ShipClasses[m.ClassKey].Slots, m.Fit, ShipRole.Player, Controller.Player, u.PlayerActor, site, 0f);
+				var s = ShipPurchase.Create(u, u.NewShipId(), m.Key, u.ShipClasses[m.ClassKey].Slots, m.Fit, ShipRole.Builder, Controller.Player, u.PlayerActor, site, 0f);
 				s.DockedAt = default;
 				u.AddShip(s);
 				s.FillFuel();
@@ -86,7 +94,6 @@ public partial class SelfTest
 				// Material komplett, Montage fast fertig (kurz vor dem Ende, damit der Selbsttest nicht minutenlang wartet)
 				foreach (var (g, units) in site.Site!.Required) site.Stock(g).Amount = units;
 				site.Site.AssemblyTicks = u.Rules.ConstructionAssemblyTicks - 160;
-				_bsOpenFrames = 0;
 				return false;
 			}
 			case 31:
@@ -94,6 +101,9 @@ public partial class SelfTest
 				_bsMoving = 0; _bsPlaced = 0; _bsShoulder = 0f;
 				_bsShort = u.Stations[_bsSite].Site!.Required.Keys.First();
 				u.Stations[_bsSite].Stock(_bsShort).Amount -= 2f;   // eine Ware der Stückliste fehlt: der Greifer setzt sichtbar Material ab
+				// Polier bleibt vor Ort: sonst denkt die Bau-KI (Think, Schritt „fehlendes Material holen") und fliegt zum Lieferanten —
+				// Montage und Arm stehen dann still (die 2 fehlenden Einheiten sind nur für den sichtbaren Materialstrom da)
+				u.Ships[_bsForeman].NextThinkTick = u.Tick + 1_000_000;
 				return false;
 			case 90:
 			{

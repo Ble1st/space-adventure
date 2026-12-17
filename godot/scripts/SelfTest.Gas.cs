@@ -24,6 +24,9 @@ public partial class SelfTest
 		var me = u.Ships[u.PlayerShip];
 		var gas = GasHarvest.GasGood(u);
 		int Group(string label) => fl.TestGroupLabels.IndexOf(label);
+		// Tipp-Position je Bild frisch lesen: die Gruppentaste kann zwischen den Bildern umbauen (Umbruch, Relayout) —
+		// ein Loslassen an der alten Stelle feuert dann nicht mehr (KitButton: „inside“-Bedingung), der Tipp ginge verloren.
+		Vector2 GroupCenter(string label) => fl.TestGroupRect(Group(label)).GetCenter();
 		float Held() => gas is null ? 0f : me.Cargo.GetValueOrDefault(gas.Id);
 		switch (f)
 		{
@@ -62,7 +65,7 @@ public partial class SelfTest
 				Tap(_gasAt, true);
 				return false;
 			}
-			case 22: Tap(_gasAt, false); return false;
+			case 22: Tap(GroupCenter("Gas"), false); return false;   // frische Position: die Taste kann umgebaut haben
 			case 90:
 			{
 				Check(_m.TestGasOn, $"GA: Sammler per Tipp an ({_m.LastGasMessage})");
@@ -70,20 +73,22 @@ public partial class SelfTest
 				int g = Group("Gas");
 				Check(g >= 0 && fl.TestGroupSub(g) == "sammelt", $"GA: Taste zeigt „sammelt“ ({(g >= 0 ? fl.TestGroupSub(g) : "-")})");
 				Check(fl.TestGroupOverflow.Length == 0, $"GA: Text passt beim Sammeln ({fl.TestGroupOverflow})");
+				_gasAt = GroupCenter("Gas");
 				Tap(_gasAt, true);
 				return false;
 			}
-			case 92: Tap(_gasAt, false); return false;
-			case 96: _gasBefore = Held(); Check(!_m.TestGasOn, $"GA: Sammler per Tipp aus ({_m.LastGasMessage})"); return false;
+			case 92: Tap(GroupCenter("Gas"), false); return false;
+			case 96: _gasBefore = Held(); Check(!_m.TestGasOn, $"GA: Sammler per Tipp aus ({_m.LastGasMessage}; Untertext „{fl.TestGroupSub(Group("Gas"))}“, noch gedrückt {Ui.Kit.KitButton.AnyHeld}, Punkt in der Taste {fl.TestGroupRect(Group("Gas")).HasPoint(_gasAt)})"); return false;
 			case 130:
 			{
 				Check(Held() <= _gasBefore + 1e-3f, $"GA: ausgeschaltet kommt nichts dazu ({_gasBefore:0.00} → {Held():0.00})");
 				var sec = u.Sectors[u.PlayerSector];
 				_m.TestTeleportTo(sec.GasFields[0].Position + new Vec2(sec.GasFields[0].Radius + 80f, 0f));
+				_gasAt = GroupCenter("Gas");
 				Tap(_gasAt, true);
 				return false;
 			}
-			case 132: Tap(_gasAt, false); return false;
+			case 132: Tap(GroupCenter("Gas"), false); return false;
 			case 140:
 			{
 				int g = Group("Gas");

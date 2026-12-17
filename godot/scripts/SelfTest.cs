@@ -1263,6 +1263,15 @@ public partial class SelfTest : Node
 					var hud = _m.HudRef.Flight;
 					Check(hud.TestPowerText.StartsWith($"{ship.Stats.PowerDraw:0}/{ship.Stats.PowerOutput:0}"), $"HUD-Leistung aus dem Core („{hud.TestPowerText}“)");
 					Check(hud.TestShieldText == (ship.Stats.Shield > 0f ? $"{(int)ship.ShieldNow}" : "–"), $"HUD-Schild aus dem Core („{hud.TestShieldText}“)");
+					// Hüllenleiste: Anteil gegen die Höchsthülle statt fest 100 (Gerätetest „Schiff zerstört, Anzeige noch halb“ — bei MaxHull 200 zeigte der Balken real 25 % als „halb“)
+					hud.Refresh(new Ui.Screens.FlightHudData { Hull = 50f, HullMax = 200f });
+					Check(hud.TestHullText == "50/200", $"HUD-Hülle als Wert/Höchstwert („{hud.TestHullText}“)");
+					Check(hud.TestHullBarValue == 50 && hud.TestHullBarMax == 200, $"HUD-Hüllenbalken gegen die Höchsthülle ({hud.TestHullBarValue}/{hud.TestHullBarMax})");
+					Check(hud.TestHullColor == Ui.Kit.UiKit.Orange, $"HUD-Hüllenfarbe am Anteil: 50/200 ist unter der Schwelle ({hud.TestHullColor.ToHtml()})");
+					hud.Refresh(new Ui.Screens.FlightHudData { Hull = 150f, HullMax = 200f });
+					Check(hud.TestHullText == "150/200" && hud.TestHullBarValue == 150, $"HUD-Hülle über 100 Punkte bei Höchsthülle 200 („{hud.TestHullText}“)");
+					Check(hud.TestHullColor == Ui.Kit.UiKit.Green, $"HUD-Hüllenfarbe am Anteil: 150/200 über der Schwelle ({hud.TestHullColor.ToHtml()})");
+					hud.Refresh(new Ui.Screens.FlightHudData { Hull = ship.Hull, HullMax = ship.MaxHull });   // echte Werte zurückstellen
 					// drei Tasten: Mindest-Trefferfläche 56 px, keine Überdeckung untereinander, mit der Statusleiste (bis y 214) und den Wendetasten (ab y 560)
 					// HUD-Neu: eine Taste ⚡ (reihum) in der rechten Spalte — Mindestgröße 64, auf keiner anderen Taste
 					var pr = hud.TestModeRect(PowerMode.Weapons);
